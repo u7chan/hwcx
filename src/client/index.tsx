@@ -1,16 +1,15 @@
-import { render, useEffect, useState } from 'hono/jsx/dom'
+import { render } from 'hono/jsx/dom'
+import { CoreStatus } from './core-status'
+import { Projects } from './projects'
 
 function App() {
-  const [status, setStatus] = useState('確認中…')
-
-  useEffect(() => {
-    fetch('/api/core')
-      .then((response) => response.json())
-      .then((data) => setStatus(data.error ?? `${data.name} (v${data.version})`))
-      .catch(() => setStatus('BFF に接続できません'))
-  }, [])
-
-  return <><h1>orc</h1><p>herdr-core · {status}</p></>
+  return (
+    <>
+      <h1>orc</h1>
+      <CoreStatus />
+      <Projects />
+    </>
+  )
 }
 
 render(<App />, document.getElementById('root')!)

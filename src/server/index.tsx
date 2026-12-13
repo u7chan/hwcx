@@ -1,16 +1,9 @@
 import { Hono } from 'hono'
+import { api } from './api'
 
 const app = new Hono()
 
-app.get('/api/core', async (c) => {
-  try {
-    const status = await Bun.$`hc server status --json`.quiet().json()
-    return c.json({ name: status.core.name, version: status.version })
-  } catch {
-    return c.json({ error: 'herdr-core の状態を取得できません' }, 503)
-  }
-})
-
+app.route('/api', api)
 app.get('/static/index.js', () => new Response(Bun.file('static/index.js')))
 app.get('/', (c) => c.html(
   <html lang="ja">
@@ -24,4 +17,4 @@ app.get('/', (c) => c.html(
   </html>
 ))
 
-export default { hostname: '127.0.0.1', port: 3000, fetch: app.fetch }
+export default { hostname: '0.0.0.0', port: 3000, fetch: app.fetch }
