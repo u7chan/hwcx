@@ -87,7 +87,7 @@ test('sandbox send accepts only authenticated same-origin valid messages', async
   const received: string[] = []
   const app = createApi(dir, undefined, undefined, async (text) => {
     received.push(text)
-    return true
+    return 'sent' as const
   })
   const register = await submit(app, 'register')
   const cookie = register.headers.get('set-cookie')!.split(';')[0]!
@@ -107,7 +107,7 @@ test('sandbox send accepts only authenticated same-origin valid messages', async
 
 test('sandbox send distinguishes busy terminals from delivery errors', async () => {
   const app = createApi(dir, undefined, undefined, async (text) => {
-    if (text === 'busy') return false
+    if (text === 'working' || text === 'blocked') return text
     throw new Error('internal')
   })
   const register = await submit(app, 'register')
@@ -118,7 +118,12 @@ test('sandbox send distinguishes busy terminals from delivery errors', async () 
       headers: { cookie, 'Content-Type': 'application/json' },
       body: JSON.stringify({ text }),
     })
-  expect((await post('busy')).status).toBe(409)
+  const busy = await post('working')
+  expect(busy.status).toBe(409)
+  expect(await busy.text()).toContain('処理中')
+  const blocked = await post('blocked')
+  expect(blocked.status).toBe(409)
+  expect(await blocked.text()).toContain('確認待ち')
   const response = await post('error')
   expect(response.status).toBe(503)
   expect(await response.text()).not.toContain('internal')

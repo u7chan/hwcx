@@ -22,19 +22,34 @@ async function findTerminal() {
     }
     return {
       address: current.address as string,
-      idle: info.status?.app === 'codex' && info.status.state === 'idle',
+      status: info.status?.app === 'codex' ? String(info.status.state) : undefined,
     }
   }
 }
 
-export async function sendMessage(text: string) {
+type SendResult = 'sent' | 'working' | 'blocked' | 'unavailable' | 'changed'
+let delivering = false
+
+export async function sendMessage(text: string): Promise<SendResult> {
+  if (delivering) return 'working'
+  delivering = true
+  try {
+    return await deliver(text)
+  } finally {
+    delivering = false
+  }
+}
+
+async function deliver(text: string): Promise<SendResult> {
   const target = await findTerminal()
-  if (!target?.idle) return false
+  if (target?.status === 'working' || target?.status === 'blocked') return target.status
+  if (target?.status !== 'idle' && target?.status !== 'done') return 'unavailable'
+  // hc only supports idle/working as conditions. It still rejects blocked dialogs without force.
   const request = {
     jsonrpc: '2.0',
     id: 2,
     method: 'terminal.send',
-    params: { terminal: target.address, text, if: 'idle' },
+    params: { terminal: target.address, text, if: target.status === 'idle' ? 'idle' : undefined },
   }
   const proc = connect()
   try {
@@ -49,8 +64,9 @@ export async function sendMessage(text: string) {
       for (const line of lines) {
         const reply = JSON.parse(line)
         if (reply.id !== 2) continue
-        if (reply.result) return true
-        if (['blocked', 'status_mismatch'].includes(reply.error?.data?.kind)) return false
+        if (reply.result) return 'sent'
+        if (reply.error?.data?.kind === 'blocked') return 'blocked'
+        if (reply.error?.data?.kind === 'status_mismatch') return 'changed'
         throw new Error('hc send failed')
       }
     }

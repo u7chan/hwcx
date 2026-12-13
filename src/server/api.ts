@@ -34,9 +34,15 @@ export function createApi(
       }),
       async (c) => {
         try {
-          if (!(await send(c.req.valid('json').text)))
-            return c.json({ error: '送信できません。TUIで状態を確認してください' }, 409)
-          return c.json({ ok: true }, 200)
+          const result = await send(c.req.valid('json').text)
+          if (result === 'sent') return c.json({ ok: true }, 200)
+          const errors = {
+            working: '処理中です。完了後にもう一度送信してください',
+            blocked: '確認待ちです。TUIで内容を確認してください',
+            unavailable: 'Codexが送信を受け付けられません。TUIで状態を確認してください',
+            changed: '送信前に状態が変わりました。もう一度送信してください',
+          }
+          return c.json({ error: errors[result] }, 409)
         } catch {
           return c.json({ error: '送信結果を確認できません。TUIを確認してください' }, 503)
         }
