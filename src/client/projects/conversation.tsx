@@ -22,14 +22,17 @@ function History() {
   return (
     <>
       {history.map((message, i) => (
-        <article key={i} class="message">
-          <strong>{message.role === 'user' ? 'あなた' : 'Codex'}</strong>{' '}
+        <article
+          key={i}
+          class={message.role === 'user' ? 'message user-message' : 'message'}
+          aria-label={message.role === 'user' ? 'あなた' : 'Codex'}
+        >
+          <p>{message.text}</p>
           <small>
             {message.durationMs != null && `Worked for ${Math.floor(message.durationMs / 1000)}s`}
             {message.durationMs != null && message.timestampMs != null && ' • '}
             {message.timestampMs != null && clock.format(message.timestampMs)}
           </small>
-          <p>{message.text}</p>
         </article>
       ))}
       <div ref={end} />

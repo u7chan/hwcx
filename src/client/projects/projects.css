@@ -101,11 +101,27 @@
 }
 
 .message {
+  margin-block: 1rem;
   overflow-wrap: anywhere;
 
   & p {
     white-space: pre-wrap;
-    margin-top: var(--space-sm);
+    margin: 0 0 var(--space-sm);
+  }
+}
+
+.user-message {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+
+  & p {
+    box-sizing: border-box;
+    max-width: 85%;
+    padding: var(--space-md) 0.875rem;
+    border-radius: 1.125rem 1.125rem var(--radius-md) 1.125rem;
+    background: #e8c484;
+    color: var(--color-text);
   }
 }
 
