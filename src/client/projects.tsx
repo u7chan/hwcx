@@ -1,7 +1,6 @@
 import './projects.css'
-import { useEffect, useState } from 'hono/jsx/dom'
 import type { Project, Worktree } from '../shared/project'
-import { api } from './api'
+import { projectsState } from './projects-store'
 
 function GitPath({ value }: { value: string }) {
   return <code>{value.split('/').map((part, i) => <span key={i}>{i > 0 && <>/<wbr /></>}{part}</span>)}</code>
@@ -59,26 +58,20 @@ function ProjectView({ project }: { project: Project }) {
   )
 }
 
+function ProjectList() {
+  const state = projectsState.value
+  if (state.status === 'loading') return <p>読み込み中…</p>
+  if (state.status === 'error') return <p>プロジェクトを取得できません</p>
+  if (!state.projects.length) return <p>プロジェクトはありません</p>
+
+  return <>{state.projects.map((project) => <ProjectView key={project.id} project={project} />)}</>
+}
+
 export function Projects() {
-  const [projects, setProjects] = useState<Project[]>([])
-  const [message, setMessage] = useState('読み込み中…')
-
-  useEffect(() => {
-    async function load() {
-      const response = await api.projects.$get()
-      if (!response.ok) throw new Error()
-      const data = await response.json()
-      setProjects(data)
-      setMessage(data.length ? '' : 'プロジェクトはありません')
-    }
-    load().catch(() => setMessage('プロジェクトを取得できません'))
-  }, [])
-
   return (
     <>
       <h2><small>プロジェクト（サンプル）</small></h2>
-      {message && <p>{message}</p>}
-      {projects.map((project) => <ProjectView key={project.id} project={project} />)}
+      <ProjectList />
     </>
   )
 }

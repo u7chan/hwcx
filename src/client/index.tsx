@@ -2,6 +2,8 @@ import './global.css'
 import { render } from 'hono/jsx/dom'
 import { CoreStatus } from './core-status'
 import { Projects } from './projects'
+import { loadCoreStatus } from './core-store'
+import { loadProjects } from './projects-store'
 
 function App() {
   return (
@@ -14,3 +16,6 @@ function App() {
 }
 
 render(<App />, document.getElementById('root')!)
+
+void loadCoreStatus()
+void loadProjects()
