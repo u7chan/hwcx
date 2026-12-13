@@ -76,6 +76,32 @@
     cursor: pointer;
   }
 
+  & .conversation-actions {
+    display: flex;
+    margin-left: auto;
+
+    & button {
+      display: grid;
+      place-items: center;
+      min-width: 44px;
+      border: 0;
+      border-radius: var(--radius-md);
+
+      &:enabled:hover {
+        background: var(--color-hover);
+      }
+
+      &:enabled:active {
+        background: var(--color-active);
+      }
+
+      &:disabled {
+        opacity: 0.45;
+        cursor: default;
+      }
+    }
+  }
+
   & button[aria-pressed='true'] {
     background: var(--color-primary);
     border-color: var(--color-primary);
