@@ -72,6 +72,8 @@
   & textarea {
     font-family: inherit;
     resize: vertical;
+    box-sizing: content-box;
+    min-height: 2lh;
     font-size: 16px;
     flex: 1;
     min-width: 0;
