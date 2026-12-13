@@ -11,6 +11,16 @@
   --radius-md: 8px;
 }
 
+body {
+  margin: 0;
+}
+
+.workspace {
+  box-sizing: border-box;
+  height: 100dvh;
+  padding: var(--space-md);
+}
+
 .app-header {
   display: flex;
   align-items: baseline;
@@ -29,10 +39,11 @@
     display: grid;
     grid-template-columns: clamp(300px, 30vw, 380px) minmax(0, 1fr);
     gap: 24px;
-    min-height: calc(100dvh - 16px);
+    grid-template-rows: minmax(0, 1fr);
   }
 
   .sidebar {
+    overflow-y: auto;
     padding-right: 16px;
     border-right: 1px solid var(--color-border);
   }

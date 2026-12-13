@@ -7,7 +7,9 @@ export function Conversation({ agent }: { agent: Agent }) {
         ← プロジェクト一覧
       </a>
       <h2>{agent.name}</h2>
-      <p>何をお手伝いしましょうか？</p>
+      <div class="messages">
+        <p>何をお手伝いしましょうか？</p>
+      </div>
       <div class="composer">
         <input aria-label="メッセージ" placeholder="メッセージを入力" disabled />
         <button type="button" disabled>

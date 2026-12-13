@@ -53,6 +53,17 @@
   }
 }
 
+.conversation {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+.messages {
+  flex: 1;
+  overflow-y: auto;
+}
+
 .composer {
   display: flex;
   gap: var(--space-md);
