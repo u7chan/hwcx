@@ -35,10 +35,6 @@ function ProjectView({ project }: { project: Project }) {
           )
         })}
       </ul>
-      <h4>ワークツリー</h4>
-      <ul>
-        {worktrees.map((tree) => <li key={tree.id}><Location tree={tree} /></li>)}
-      </ul>
     </article>
   )
 }
