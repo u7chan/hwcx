@@ -1,7 +1,6 @@
 import './projects.css'
 import type { Project, Worktree } from '../../shared/project'
-import { Conversation } from './conversation'
-import { agentHash, currentHash, projectsState } from './projects-store'
+import { agentHash, projectsState } from './projects-store'
 
 function GitPath({ value }: { value: string }) {
   return (
@@ -105,14 +104,6 @@ function ProjectList() {
 }
 
 export function Projects() {
-  const hash = currentHash.value
-  const state = projectsState.value
-  if (hash.startsWith('#chat/') && state.status === 'ready') {
-    for (const project of state.projects) {
-      const agent = project.agents.find((item) => agentHash(project.id, item.id) === hash)
-      if (agent) return <Conversation agent={agent} />
-    }
-  }
   return (
     <>
       <h2>
