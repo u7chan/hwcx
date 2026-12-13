@@ -3,6 +3,7 @@ import { api } from './api'
 
 const app = new Hono()
 
+app.get('/health', (c) => c.json({ status: 'ok' }))
 app.route('/api', api)
 app.get('/static/index.js', () => new Response(Bun.file('static/index.js')))
 app.get('/', (c) => c.html(
