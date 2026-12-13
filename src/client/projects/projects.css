@@ -84,17 +84,15 @@
 }
 
 .chat,
-.terminal-preview {
+.terminal-host {
   flex: 1;
   min-height: 0;
 }
 
-.terminal-preview {
-  background: var(--color-text);
-  color: var(--color-surface);
-  padding: var(--space-lg);
-  font-family: monospace;
-  overflow: auto;
+.terminal-host {
+  background: black;
+  overflow: hidden;
+  min-width: 0;
 }
 
 .messages {

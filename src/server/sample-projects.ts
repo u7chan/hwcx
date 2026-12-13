@@ -1,4 +1,7 @@
+import { homedir } from 'node:os'
 import type { Project } from '../shared/project'
+
+export const sandbox = `${homedir()}/.local/share/orc/sandbox`
 
 export const projects: Project[] = [
   {
@@ -17,8 +20,8 @@ export const projects: Project[] = [
   {
     id: 'sandbox',
     name: 'sandbox',
-    repository: { kind: 'local', path: '/tmp/sandbox' },
-    worktrees: [{ id: 'main', path: '/tmp/sandbox', branch: 'main' }],
-    agents: [],
+    repository: { kind: 'local', path: sandbox },
+    worktrees: [{ id: 'main', path: sandbox, branch: 'main' }],
+    agents: [{ id: 'codex', name: 'Codex', worktreeId: 'main', terminal: true }],
   },
 ]

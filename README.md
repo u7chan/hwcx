@@ -8,3 +8,17 @@
 ログインは30日間有効です。ログアウトすると、そのブラウザのCookieを削除します。
 
 HTTPではPINやCookieが暗号化されないため、信頼できるLAN内でのみ使用してください。
+
+## Codex TUI
+
+`sandbox` → `Codex` → `TUI` で、herdr-core の端末 `orc-sandbox` に接続します。
+端末がなければ `gpt-6-luna`、推論強度 `medium` で Codex CLI を起動します。
+GUIへの切り替えやブラウザを閉じても端末は残ります。
+
+新しい環境では `hc` とログイン済みの `codex` を用意し、検証用リポジトリを作成します。
+
+```sh
+git init -b main ~/.local/share/orc/sandbox
+```
+
+PINを知る人は同じ端末の表示と操作を共有します。作業ディレクトリは権限の隔離を保証しません。

@@ -50,6 +50,20 @@ test('API requires a signed session and logout clears the cookie', async () => {
   expect(logout.headers.get('set-cookie')).toContain('Max-Age=0')
 })
 
+test('terminal access requires both a signed session and a matching origin', async () => {
+  const app = createApi(dir)
+  const origin = 'http://localhost'
+  const path = origin + '/terminal'
+  expect((await app.request(path, { headers: { origin } })).status).toBe(401)
+  const response = await submit(app, 'register')
+  const cookie = response.headers.get('set-cookie')!.split(';')[0]!
+  expect((await app.request(path, { headers: { cookie } })).status).toBe(403)
+  expect(
+    (await app.request(path, { headers: { cookie, origin: 'http://other.test' } })).status,
+  ).toBe(403)
+  expect((await app.request(path, { headers: { cookie, origin } })).status).toBe(204)
+})
+
 test('login rejects malformed and wrong PINs and throttles retries', async () => {
   const app = createApi(dir)
   await submit(app, 'register')

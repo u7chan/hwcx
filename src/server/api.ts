@@ -7,6 +7,11 @@ function readCoreStatus(): Promise<{ core: { name: string }; version: string }> 
 
 export function createApi(dir: string, getStatus = readCoreStatus) {
   return createAuth(dir)
+    .get('/terminal', (c) => {
+      if (c.req.header('Origin') !== new URL(c.req.url).origin)
+        return c.json({ error: 'forbidden' }, 403)
+      return c.body(null, 204)
+    })
     .get('/projects', (c) => c.json(projects))
     .get('/core', async (c) => {
       try {

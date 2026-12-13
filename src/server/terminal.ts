@@ -1,0 +1,158 @@
+import type { ServerWebSocket } from 'bun'
+import { sandbox } from './sample-projects'
+
+const name = 'orc-sandbox'
+const command = [
+  'codex',
+  '--no-daemon',
+  '-m',
+  'gpt-6-luna',
+  '-c',
+  'model_reasoning_effort="medium"',
+]
+
+async function findOrStart() {
+  const { terminals } = await Bun.$`hc ls --json --label app=orc`.quiet().json()
+  const current = terminals.find((t: { name: string }) => t.name === name)
+  if (current) {
+    const info = await Bun.$`hc get --json ${current.address}`.quiet().json()
+    if (info.cwd !== sandbox || JSON.stringify(info.argv) !== JSON.stringify(command)) {
+      throw new Error('Unexpected terminal')
+    }
+    return current.address as string
+  }
+  const result =
+    await Bun.$`hc run --json --bg --no-parent --name ${name} --label app=orc --cwd ${sandbox} -- ${command}`
+      .quiet()
+      .json()
+  return result.address as string
+}
+
+let pending: Promise<string> | undefined
+
+// hc connect: channel (u32 LE), kind (u8), payload length (u32 LE), payload.
+const DATA = 0,
+  CREDIT = 1,
+  CLOSE = 2,
+  RESIZE = 3
+
+function connect() {
+  return Bun.spawn(['hc', 'connect'], { stdin: 'pipe', stdout: 'pipe', stderr: 'ignore' })
+}
+
+export class TerminalSession {
+  private proc?: ReturnType<typeof connect>
+  private channel = 0
+  private cols = 80
+  private rows = 24
+
+  private write(kind: number, data: Buffer) {
+    if (!this.proc) return
+    const header = Buffer.alloc(9)
+    header.writeUInt32LE(this.channel)
+    header[4] = kind
+    header.writeUInt32LE(data.length, 5)
+    this.proc.stdin.write(Buffer.concat([header, data]))
+    this.proc.stdin.flush()
+  }
+
+  private resize() {
+    const size = Buffer.alloc(4)
+    size.writeUInt16LE(this.cols)
+    size.writeUInt16LE(this.rows, 2)
+    this.write(RESIZE, size)
+  }
+
+  // Only keyboard bytes and bounded dimensions may come from the browser.
+  input(message: string | Buffer) {
+    if (typeof message !== 'string') {
+      if (this.channel) this.write(DATA, message)
+      return
+    }
+    const [cols, rows] = message.split(',').map(Number)
+    if (
+      !Number.isInteger(cols) ||
+      !Number.isInteger(rows) ||
+      cols < 2 ||
+      cols > 500 ||
+      rows < 1 ||
+      rows > 300
+    )
+      return
+    this.cols = cols
+    this.rows = rows
+    if (this.channel) this.resize()
+  }
+
+  close() {
+    this.proc?.kill()
+    this.proc = undefined
+  }
+
+  async attach(ws: ServerWebSocket<TerminalSession>) {
+    pending ??= findOrStart().finally(() => {
+      pending = undefined
+    })
+    const terminal = await pending
+    if (ws.readyState !== 1) return
+    const proc = connect()
+    this.proc = proc
+    proc.stdin.write('{"jsonrpc":"2.0","id":1,"method":"hello","params":{"framed":true}}\n')
+    proc.stdin.flush()
+    let hello = true
+    let buffer: Buffer = Buffer.alloc(0)
+    for await (const chunk of proc.stdout) {
+      buffer = Buffer.concat([buffer, chunk])
+      if (hello) {
+        const end = buffer.indexOf(10)
+        if (end < 0) continue
+        if (!JSON.parse(buffer.toString('utf8', 0, end)).result) throw new Error('hc hello failed')
+        buffer = buffer.subarray(end + 1)
+        hello = false
+        const params = { terminal, cols: this.cols, rows: this.rows }
+        this.write(
+          DATA,
+          Buffer.from(JSON.stringify({ jsonrpc: '2.0', id: 2, method: 'terminal.attach', params })),
+        )
+      }
+      while (buffer.length >= 9) {
+        const length = buffer.readUInt32LE(5)
+        if (buffer.length < 9 + length) break
+        const channel = buffer.readUInt32LE()
+        const kind = buffer[4]
+        const data = buffer.subarray(9, 9 + length)
+        buffer = buffer.subarray(9 + length)
+        if (channel === 0) {
+          const { result } = JSON.parse(data.toString())
+          if (!result?.channel) throw new Error('hc attach failed')
+          this.channel = result.channel
+          this.resize()
+        } else if (channel === this.channel && kind === CLOSE) {
+          ws.close()
+          return
+        } else if (channel === this.channel && kind === DATA) {
+          if (!ws.sendBinary(data)) throw new Error('Terminal disconnected')
+          const credit = Buffer.alloc(4)
+          credit.writeUInt32LE(length)
+          this.write(CREDIT, credit)
+        }
+      }
+    }
+    ws.close(1011)
+  }
+}
+
+export const websocket: Bun.WebSocketHandler<TerminalSession> = {
+  idleTimeout: 0,
+  maxPayloadLength: 1024 * 1024,
+  closeOnBackpressureLimit: true,
+  open(ws) {
+    void ws.data.attach(ws).catch(() => ws.close(1011))
+  },
+  message(ws, message) {
+    ws.data.input(message)
+  },
+  close(ws) {
+    ws.data.close()
+  },
+}

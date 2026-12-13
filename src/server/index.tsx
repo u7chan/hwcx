@@ -1,3 +1,4 @@
+import { TerminalSession, websocket } from './terminal'
 import { Hono } from 'hono'
 import { createApi } from './api'
 import { authDir } from './credentials'
@@ -25,4 +26,16 @@ app.get('/', (c) =>
   ),
 )
 
-export default { hostname: '0.0.0.0', port: 3000, fetch: app.fetch }
+export default {
+  hostname: '0.0.0.0',
+  port: 3000,
+  websocket,
+  async fetch(req: Request, server: Bun.Server<TerminalSession>) {
+    const response = await app.fetch(req)
+    if (response.status === 204 && new URL(req.url).pathname === '/api/terminal') {
+      if (server.upgrade(req, { data: new TerminalSession() })) return
+      return new Response('WebSocket required', { status: 426 })
+    }
+    return response
+  },
+}
