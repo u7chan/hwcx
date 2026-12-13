@@ -104,8 +104,8 @@ function ProjectList() {
 export function Projects() {
   return (
     <>
-      <h2 class="projects-heading">
-        <small>プロジェクト</small>
+      <h2>
+        <small>プロジェクト</small>{' '}
         <button
           type="button"
           class="add-project"
