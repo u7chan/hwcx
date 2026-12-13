@@ -165,3 +165,29 @@
     padding-inline: 0.2em;
   }
 }
+
+.table-scroll {
+  overflow-x: auto;
+
+  & table {
+    border-collapse: collapse;
+    text-align: left;
+    overflow-wrap: normal;
+  }
+
+  & th,
+  & td {
+    padding: var(--space-sm) var(--space-md);
+    border: 1px solid var(--color-border);
+  }
+
+  & th {
+    background: #f1f5f9;
+  }
+}
+
+.markdown hr {
+  border: 0;
+  border-top: 1px solid var(--color-border);
+  margin-block: 1rem;
+}

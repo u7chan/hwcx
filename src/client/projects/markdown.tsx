@@ -16,6 +16,14 @@ function inline(text: string) {
     })
 }
 
+function cells(line: string) {
+  return line
+    .trim()
+    .replace(/^\||\|$/g, '')
+    .split(/(?<!\\)\|/)
+    .map((cell) => cell.trim().replaceAll('\\|', '|'))
+}
+
 export function Markdown({ text }: { text: string }) {
   const lines = text.split(/\r?\n/)
   const blocks: Child[] = []
@@ -34,6 +42,45 @@ export function Markdown({ text }: { text: string }) {
       )
       i++
       continue
+    }
+    if (/^(?:-{3,}|\*{3,}|_{3,})$/.test(line.trim())) {
+      blocks.push(<hr />)
+      continue
+    }
+    if (line.includes('|') && lines[i]?.includes('|')) {
+      const headers = cells(line)
+      const separator = cells(lines[i])
+      if (
+        separator.length === headers.length &&
+        separator.every((cell) => /^:?-{3,}:?$/.test(cell))
+      ) {
+        i++
+        const rows: string[][] = []
+        while (lines[i]?.includes('|')) rows.push(cells(lines[i++]))
+        blocks.push(
+          <div class="table-scroll">
+            <table>
+              <thead>
+                <tr>
+                  {headers.map((cell) => (
+                    <th>{inline(cell)}</th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {rows.map((row) => (
+                  <tr>
+                    {headers.map((_, index) => (
+                      <td>{inline(row[index] ?? '')}</td>
+                    ))}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>,
+        )
+        continue
+      }
     }
     const heading = /^(#{1,6})\s+(.+)$/.exec(line)
     if (heading) {
