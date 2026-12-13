@@ -1,5 +1,5 @@
 import type { Child } from 'hono/jsx'
-import { authenticated, authError, login } from './auth-store'
+import { authenticated, authError, registered, submitPin } from './auth-store'
 
 export function AuthGate({ children }: { children: Child }) {
   if (authenticated.value === null) return null
@@ -10,12 +10,12 @@ export function AuthGate({ children }: { children: Child }) {
       onSubmit={(event) => {
         event.preventDefault()
         const form = event.currentTarget as HTMLFormElement
-        void login(String(new FormData(form).get('pin')))
+        void submitPin(String(new FormData(form).get('pin')))
         form.reset()
       }}
     >
       <h1>orc</h1>
-      <label for="pin">PIN（6桁）</label>
+      <label for="pin">{registered.value ? 'PIN（6桁）' : '新しいPIN（6桁）'}</label>
       <input
         id="pin"
         name="pin"
@@ -24,9 +24,9 @@ export function AuthGate({ children }: { children: Child }) {
         pattern="[0-9]{6}"
         maxLength={6}
         required
-        autoComplete="current-password"
+        autoComplete={registered.value ? 'current-password' : 'new-password'}
       />
-      <button type="submit">ログイン</button>
+      <button type="submit">{registered.value ? 'ログイン' : 'PINを登録'}</button>
       <p role="alert">{authError.value}</p>
     </form>
   )

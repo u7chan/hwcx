@@ -1,11 +1,17 @@
-import { expect, test } from 'bun:test'
+import { mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { afterEach, beforeEach, expect, test } from 'bun:test'
 import { createApi } from '../src/server/api'
 
-const credentials = { pin: '012345', secret: crypto.randomUUID() }
+let dir: string
+beforeEach(() => {
+  dir = mkdtempSync(tmpdir() + '/orc-test-')
+})
+afterEach(() => rmSync(dir, { recursive: true, force: true }))
 type App = ReturnType<typeof createApi>
 
-function login(app: App, pin = credentials.pin) {
-  return app.request('/auth/login', {
+function submit(app: App, action: 'register' | 'login', pin = '012345') {
+  return app.request('/auth/' + action, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ pin }),
@@ -13,30 +19,47 @@ function login(app: App, pin = credentials.pin) {
 }
 
 async function authorized(app: App, path: string) {
-  const response = await login(app)
+  const response = await submit(app, 'register')
   const cookie = response.headers.get('set-cookie')!.split(';')[0]!
   return app.request(path, { headers: { cookie } })
 }
 
+test('only the first valid registration succeeds and persists across restarts', async () => {
+  const app = createApi(dir)
+  expect((await submit(app, 'login')).status).toBe(409)
+  expect((await submit(app, 'register', '123')).status).toBe(400)
+  expect((await submit(app, 'register')).status).toBe(200)
+  const restarted = createApi(dir)
+  expect((await submit(restarted, 'register', '654321')).status).toBe(409)
+  expect((await submit(restarted, 'login')).status).toBe(200)
+})
+
 test('API requires a signed session and logout clears the cookie', async () => {
-  const app = createApi(credentials)
+  const app = createApi(dir)
   expect((await app.request('/projects')).status).toBe(401)
   expect((await app.request('/core')).status).toBe(401)
-  expect(await (await app.request('/auth/session')).json()).toEqual({ authenticated: false })
-  expect(await (await authorized(app, '/auth/session')).json()).toEqual({ authenticated: true })
+  expect(await (await app.request('/auth/session')).json()).toEqual({
+    registered: false,
+    authenticated: false,
+  })
+  expect(await (await authorized(app, '/auth/session')).json()).toEqual({
+    registered: true,
+    authenticated: true,
+  })
   const logout = await app.request('/auth/logout', { method: 'POST' })
   expect(logout.headers.get('set-cookie')).toContain('Max-Age=0')
 })
 
 test('login rejects malformed and wrong PINs and throttles retries', async () => {
-  const app = createApi(credentials)
-  expect((await login(app, '123')).status).toBe(400)
-  expect((await login(app, '999999')).status).toBe(401)
-  expect((await login(app)).status).toBe(429)
+  const app = createApi(dir)
+  await submit(app, 'register')
+  expect((await submit(app, 'login', '123')).status).toBe(400)
+  expect((await submit(app, 'login', '999999')).status).toBe(401)
+  expect((await submit(app, 'login')).status).toBe(429)
 })
 
 test('GET /projects returns Git projects with agents and worktrees', async () => {
-  const app = createApi(credentials)
+  const app = createApi(dir)
   const res = await authorized(app, '/projects')
   expect(res.status).toBe(200)
   const projects = await res.json()
@@ -56,7 +79,7 @@ test('GET /projects returns Git projects with agents and worktrees', async () =>
 })
 
 test('GET /core returns only the core name and version', async () => {
-  const app = createApi(credentials, async () => ({
+  const app = createApi(dir, async () => ({
     core: { name: 'test' },
     version: '1.0',
     pid: 42,
@@ -67,7 +90,7 @@ test('GET /core returns only the core name and version', async () => {
 })
 
 test('GET /core returns 503 when core is unavailable', async () => {
-  const app = createApi(credentials, async () => {
+  const app = createApi(dir, async () => {
     throw new Error('offline')
   })
   const res = await authorized(app, '/core')

@@ -1,13 +1,12 @@
 import { createAuth } from './auth'
-import type { Credentials } from './credentials'
 import { projects } from './sample-projects'
 
 function readCoreStatus(): Promise<{ core: { name: string }; version: string }> {
   return Bun.$`hc server status --json`.quiet().json()
 }
 
-export function createApi(credentials: Credentials, getStatus = readCoreStatus) {
-  return createAuth(credentials)
+export function createApi(dir: string, getStatus = readCoreStatus) {
+  return createAuth(dir)
     .get('/projects', (c) => c.json(projects))
     .get('/core', async (c) => {
       try {

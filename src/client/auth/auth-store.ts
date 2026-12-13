@@ -2,12 +2,15 @@ import { signal } from 'hono/jsx/signal'
 import { api } from '../api'
 
 export const authenticated = signal<boolean | null>(null)
+export const registered = signal(true)
 export const authError = signal('')
 
 export async function checkSession() {
   try {
     const response = await api.auth.session.$get()
-    authenticated.value = (await response.json()).authenticated
+    const session = await response.json()
+    registered.value = session.registered
+    authenticated.value = session.authenticated
   } catch {
     authenticated.value = false
     authError.value = 'BFF に接続できません'
@@ -15,11 +18,17 @@ export async function checkSession() {
   return authenticated.value
 }
 
-export async function login(pin: string) {
+export async function submitPin(pin: string) {
   try {
-    const response = await api.auth.login.$post({ json: { pin } })
-    if (response.ok) return location.reload()
-    authError.value = response.status === 429 ? '5秒待ってから再試行してください' : 'PINが違います'
+    const endpoint = registered.value ? api.auth.login : api.auth.register
+    const response = await endpoint.$post({ json: { pin } })
+    if (response.ok || response.status === 409) return location.reload()
+    authError.value =
+      response.status === 429
+        ? '5秒待ってから再試行してください'
+        : response.status === 401
+          ? 'PINが違います'
+          : 'PINの処理に失敗しました'
   } catch {
     authError.value = 'BFF に接続できません'
   }

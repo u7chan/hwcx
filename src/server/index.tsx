@@ -1,11 +1,11 @@
 import { Hono } from 'hono'
 import { createApi } from './api'
-import { loadCredentials } from './credentials'
+import { authDir } from './credentials'
 
 const app = new Hono()
 
 app.get('/health', (c) => c.json({ status: 'ok' }))
-app.route('/api', createApi(loadCredentials()))
+app.route('/api', createApi(authDir))
 app.get('/static/index.js', () => new Response(Bun.file('static/index.js')))
 app.get('/static/index.css', () => new Response(Bun.file('static/index.css')))
 app.get('/', (c) =>
