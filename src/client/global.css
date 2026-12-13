@@ -10,3 +10,9 @@
   --space-lg: 10px;
   --radius-md: 8px;
 }
+
+.app-header {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-lg);
+}
