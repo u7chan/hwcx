@@ -43,7 +43,7 @@ function History() {
 
 export function Conversation({ agent }: { agent: Agent }) {
   const mode = agent.terminal ? conversationMode.value : 'GUI'
-  const busy = agent.terminal && sending.value
+  const busy = agent.terminal && !!sending.value
   return (
     <section class="conversation">
       <a class="back-to-projects" href="#">
@@ -81,9 +81,9 @@ export function Conversation({ agent }: { agent: Agent }) {
         <div class="messages">
           {agent.terminal ? <History /> : <p>何をお手伝いしましょうか？</p>}
         </div>
-        {agent.terminal && working.value && (
+        {agent.terminal && (working.value || sending.value === 'new') && (
           <div class="working" role="status">
-            処理中…
+            {sending.value === 'new' ? '新しい会話を作成中…' : '処理中…'}
           </div>
         )}
         {agent.terminal && sendError.value && <p role="alert">{sendError.value}</p>}
@@ -108,7 +108,7 @@ export function Conversation({ agent }: { agent: Agent }) {
             type="submit"
             disabled={busy || (agent.terminal && !Array.isArray(historyState.value))}
           >
-            {busy ? '送信中…' : '送信'}
+            {busy && sending.value === 'message' ? '送信中…' : '送信'}
           </button>
         </form>
       </div>

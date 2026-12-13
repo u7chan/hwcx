@@ -111,7 +111,9 @@ test('sandbox send accepts only authenticated same-origin valid messages', async
   for (const text of [null, '  ', '\x1b[A']) expect((await post(text)).status).toBe(400)
   const message = '--test\n改行'
   expect(await (await post(message)).json()).toEqual({ ok: true })
-  expect(received).toEqual([message])
+  expect((await post('/new')).status).toBe(200)
+  expect((await post('/resume')).status).toBe(200)
+  expect(received).toEqual([message, '/clear', '/resume'])
 })
 
 test('sandbox send distinguishes busy terminals from delivery errors', async () => {

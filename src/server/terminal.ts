@@ -1,3 +1,4 @@
+import type { HistoryEvents } from './events'
 import type { Session } from './auth'
 import type { ServerWebSocket } from 'bun'
 import { sandbox } from './sample-projects'
@@ -20,6 +21,11 @@ async function sandboxTerminal() {
     { address: string; status: string | null } | undefined
 }
 
+// Codex may shorten the UUID in the terminal title.
+function threadPrefix(title: string) {
+  return /^([0-9a-f-]{18,36})(?:\.\.\.)?$/.exec(title)?.[1]
+}
+
 export async function findTerminal() {
   const current = await sandboxTerminal()
   if (current) {
@@ -36,8 +42,7 @@ export async function findTerminal() {
     }
     return {
       address: current.address,
-      // Codex shortens the UUID in the terminal title on narrow screens.
-      threadPrefix: /^([0-9a-f-]{18,36})(?:\.\.\.)?$/.exec(info.title)?.[1],
+      threadPrefix: threadPrefix(info.title),
       status: info.status?.app === 'codex' ? String(info.status.state) : undefined,
     }
   }
@@ -46,17 +51,17 @@ export async function findTerminal() {
 type SendResult = 'sent' | 'working' | 'blocked' | 'unavailable' | 'changed'
 let delivering = false
 
-export async function sendMessage(text: string): Promise<SendResult> {
+export async function sendMessage(text: string, events: HistoryEvents): Promise<SendResult> {
   if (delivering) return 'working'
   delivering = true
   try {
-    return await deliver(text)
+    return await deliver(text, events)
   } finally {
     delivering = false
   }
 }
 
-async function deliver(text: string): Promise<SendResult> {
+async function deliver(text: string, events: HistoryEvents): Promise<SendResult> {
   const target = await findTerminal()
   if (target?.status === 'working' || target?.status === 'blocked') return target.status
   if (target?.status !== 'idle' && target?.status !== 'done') return 'unavailable'
@@ -72,25 +77,44 @@ async function deliver(text: string): Promise<SendResult> {
     proc.stdin.write('{"jsonrpc":"2.0","id":1,"method":"hello","params":{}}\n')
     proc.stdin.write(JSON.stringify(request) + '\n')
     await proc.stdin.flush()
-    let buffer = ''
-    for await (const chunk of proc.stdout.pipeThrough(new TextDecoderStream())) {
-      buffer += chunk
-      const lines = buffer.split('\n')
-      buffer = lines.pop()!
-      for (const line of lines) {
-        const reply = JSON.parse(line)
-        if (reply.id !== 2) continue
-        if (reply.result) return 'sent'
-        if (reply.error?.data?.kind === 'blocked') return 'blocked'
-        if (reply.error?.data?.kind === 'status_mismatch') return 'changed'
-        throw new Error('hc send failed')
+    const reply = readSendResult(proc)
+    if (text !== '/clear') return await reply
+    // Slash commands don't start a model turn, so hc otherwise waits five seconds.
+    const changed = new Promise<SendResult>((resolve) => {
+      events.onTitle = (address, title) => {
+        const next = threadPrefix(title)
+        if (address === target.address && next && next !== target.threadPrefix) resolve('sent')
       }
-    }
-    throw new Error('hc disconnected')
+    })
+    const result = await Promise.race([changed, reply])
+    if (result !== 'sent') return result
+    const current = await findTerminal()
+    return current?.threadPrefix && current.threadPrefix !== target.threadPrefix
+      ? 'sent'
+      : 'unavailable'
   } finally {
+    events.onTitle = undefined
     proc.stdin.end()
     proc.kill()
   }
+}
+
+async function readSendResult(proc: ReturnType<typeof connect>): Promise<SendResult> {
+  let buffer = ''
+  for await (const chunk of proc.stdout.pipeThrough(new TextDecoderStream())) {
+    buffer += chunk
+    const lines = buffer.split('\n')
+    buffer = lines.pop()!
+    for (const line of lines) {
+      const reply = JSON.parse(line)
+      if (reply.id !== 2) continue
+      if (reply.result) return 'sent'
+      if (reply.error?.data?.kind === 'blocked') return 'blocked'
+      if (reply.error?.data?.kind === 'status_mismatch') return 'changed'
+      throw new Error('hc send failed')
+    }
+  }
+  throw new Error('hc disconnected')
 }
 
 async function findOrStart() {

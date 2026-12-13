@@ -44,7 +44,9 @@ export function createApi(
       }),
       async (c) => {
         try {
-          const result = await send(c.req.valid('json').text)
+          const text = c.req.valid('json').text
+          // Codex /clear starts a fresh conversation in the current worktree.
+          const result = await send(text.trim() === '/new' ? '/clear' : text, events)
           if (result === 'sent') {
             events.changed()
             return c.json({ ok: true }, 200)

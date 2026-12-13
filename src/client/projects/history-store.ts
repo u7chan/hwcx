@@ -45,14 +45,14 @@ async function loadHistory(signal: AbortSignal) {
   }
 }
 
-export const sending = signal(false)
+export const sending = signal<'message' | 'new' | null>(null)
 export const sendError = signal('')
 
 export async function sendMessage(text: string) {
   const history = historyState.value
   const command = text.trim() === '/new' || text.trim() === '/resume'
   if (sending.value || !text.trim() || (!command && !Array.isArray(history))) return false
-  sending.value = true
+  sending.value = text.trim() === '/new' ? 'new' : 'message'
   sendError.value = ''
   try {
     const response = await api.sandbox.send.$post({ json: { text: command ? text.trim() : text } })
@@ -65,7 +65,9 @@ export async function sendMessage(text: string) {
       sendError.value = data.error
       return false
     }
-    if (command) {
+    if (sending.value === 'new') {
+      if (historyState.value === history) historyState.value = []
+    } else if (command) {
       if (getSelectedAgent()?.terminal) setConversationMode('TUI')
     } else if (Array.isArray(history) && historyState.value === history) {
       working.value = true
@@ -76,6 +78,6 @@ export async function sendMessage(text: string) {
     sendError.value = '送信結果を確認できません。TUIを確認してください'
     return false
   } finally {
-    sending.value = false
+    sending.value = null
   }
 }
