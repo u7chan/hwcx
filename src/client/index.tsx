@@ -1,3 +1,4 @@
+import './global.css'
 import { render } from 'hono/jsx/dom'
 import { CoreStatus } from './core-status'
 import { Projects } from './projects'

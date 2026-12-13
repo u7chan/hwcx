@@ -1,0 +1,12 @@
+:root {
+  --color-surface: white;
+  --color-text: #1e293b;
+  --color-border: #cbd5e1;
+  --color-hover: #eaf2ff;
+  --color-active: #dbeafe;
+
+  --space-sm: 6px;
+  --space-md: 8px;
+  --space-lg: 10px;
+  --radius-md: 8px;
+}

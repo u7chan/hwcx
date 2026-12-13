@@ -1,3 +1,4 @@
+import './projects.css'
 import { useEffect, useState } from 'hono/jsx/dom'
 import type { Project, Worktree } from '../shared/project'
 import { api } from './api'
@@ -48,7 +49,7 @@ function ProjectView({ project }: { project: Project }) {
                   <strong>{agent.name}</strong><br />
                   {tree ? <Location tree={tree} /> : '作業先が見つかりません'}
                 </span>
-                <span aria-hidden="true">›</span>
+                <span class="agent-chevron" aria-hidden="true">›</span>
               </button>
             </li>
           )

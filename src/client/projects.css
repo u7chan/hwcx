@@ -1,0 +1,41 @@
+.agents {
+  list-style: none;
+  padding: 0;
+}
+
+.agent {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-md);
+  width: 100%;
+  min-height: 44px;
+  margin-block: var(--space-sm);
+  padding: var(--space-lg);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font: inherit;
+  text-align: left;
+  overflow-wrap: anywhere;
+
+  & .agent-chevron {
+    font-size: 1.5em;
+  }
+}
+
+.agent,
+.add-agent {
+  cursor: pointer;
+
+  @media (hover: hover) {
+    &:hover {
+      background-color: var(--color-hover);
+    }
+  }
+}
+
+.agent:active {
+  background-color: var(--color-active);
+}
