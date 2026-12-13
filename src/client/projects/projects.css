@@ -100,6 +100,15 @@
   overflow-y: auto;
 }
 
+.message {
+  overflow-wrap: anywhere;
+
+  & p {
+    white-space: pre-wrap;
+    margin-top: var(--space-sm);
+  }
+}
+
 .composer {
   display: flex;
   gap: var(--space-md);

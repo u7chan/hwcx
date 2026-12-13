@@ -1,6 +1,30 @@
+import { useEffect, useRef } from 'hono/jsx'
 import { TerminalView } from './terminal'
 import type { Agent } from '../../shared/project'
 import { conversationMode, setConversationMode } from './projects-store'
+import { historyState } from './history-store'
+
+function History() {
+  const history = historyState.value
+  const end = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    end.current?.scrollIntoView({ block: 'nearest' })
+  }, [history])
+  if (typeof history === 'string') return <p>{history}</p>
+  if (!history.length) return <p>会話履歴はありません。TUIで会話を始めてください。</p>
+
+  return (
+    <>
+      {history.map((message, i) => (
+        <article key={i} class="message">
+          <strong>{message.role === 'user' ? 'あなた' : 'Codex'}</strong>
+          <p>{message.text}</p>
+        </article>
+      ))}
+      <div ref={end} />
+    </>
+  )
+}
 
 export function Conversation({ agent }: { agent: Agent }) {
   const mode = agent.terminal ? conversationMode.value : 'GUI'
@@ -28,7 +52,7 @@ export function Conversation({ agent }: { agent: Agent }) {
       </header>
       <div class="chat" hidden={mode !== 'GUI'}>
         <div class="messages">
-          <p>何をお手伝いしましょうか？</p>
+          {agent.terminal ? <History /> : <p>何をお手伝いしましょうか？</p>}
         </div>
         <form class="composer" onSubmit={(event) => event.preventDefault()}>
           <textarea rows={2} aria-label="メッセージ" placeholder="メッセージを入力" />

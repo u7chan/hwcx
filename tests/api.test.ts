@@ -72,6 +72,31 @@ test('login rejects malformed and wrong PINs and throttles retries', async () =>
   expect((await submit(app, 'login')).status).toBe(429)
 })
 
+test('sandbox history requires a session and returns ordered messages', async () => {
+  const messages = [
+    { role: 'user', text: 'first' },
+    { role: 'assistant', text: 'second' },
+  ] as const
+  const app = createApi(dir, undefined, async () => [...messages])
+  expect((await app.request('/sandbox/history')).status).toBe(401)
+  const response = await authorized(app, '/sandbox/history')
+  expect(await response.json()).toEqual({ messages })
+})
+
+test('sandbox history refuses ambiguous threads', async () => {
+  const app = createApi(dir, undefined, async () => null)
+  expect((await authorized(app, '/sandbox/history')).status).toBe(409)
+})
+
+test('sandbox history hides Codex errors', async () => {
+  const app = createApi(dir, undefined, async () => {
+    throw new Error('internal')
+  })
+  const response = await authorized(app, '/sandbox/history')
+  expect(response.status).toBe(503)
+  expect(await response.json()).toEqual({ error: '会話履歴を取得できません' })
+})
+
 test('GET /projects returns Git projects with agents and worktrees', async () => {
   const app = createApi(dir)
   const res = await authorized(app, '/projects')

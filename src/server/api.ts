@@ -1,11 +1,12 @@
 import { createAuth } from './auth'
+import { readHistory } from './history'
 import { projects } from './sample-projects'
 
 function readCoreStatus(): Promise<{ core: { name: string }; version: string }> {
   return Bun.$`hc server status --json`.quiet().json()
 }
 
-export function createApi(dir: string, getStatus = readCoreStatus) {
+export function createApi(dir: string, getStatus = readCoreStatus, getHistory = readHistory) {
   return createAuth(dir)
     .get('/terminal', (c) => {
       if (c.req.header('Origin') !== new URL(c.req.url).origin)
@@ -13,6 +14,16 @@ export function createApi(dir: string, getStatus = readCoreStatus) {
       return c.body(null, 204)
     })
     .get('/projects', (c) => c.json(projects))
+    .get('/sandbox/history', async (c) => {
+      try {
+        const messages = await getHistory()
+        if (!messages)
+          return c.json({ error: '会話を特定できません。TUIで確認してください。' }, 409)
+        return c.json({ messages }, 200)
+      } catch {
+        return c.json({ error: '会話履歴を取得できません' }, 503)
+      }
+    })
     .get('/core', async (c) => {
       try {
         const status = await getStatus()

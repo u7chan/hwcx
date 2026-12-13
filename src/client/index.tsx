@@ -1,6 +1,8 @@
 import './global.css'
 import { AuthGate } from './auth/auth-gate'
 import { checkSession, logout } from './auth/auth-store'
+import { effect } from 'hono/jsx/signal'
+import { watchHistory } from './projects/history-store'
 import { render } from 'hono/jsx/dom'
 import { CoreStatus } from './core/core-status'
 import { Conversation } from './projects/conversation'
@@ -44,5 +46,6 @@ render(
 void checkSession().then((ok) => {
   if (!ok) return
   void loadCoreStatus()
+  effect(watchHistory)
   void loadProjects()
 })
