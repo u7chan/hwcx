@@ -19,7 +19,6 @@ body {
 .workspace {
   box-sizing: border-box;
   height: 100dvh;
-  padding: var(--space-md);
 }
 
 .app-header {
