@@ -1,3 +1,4 @@
+import { HistoryEvents } from '../src/server/events'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { afterEach, beforeEach, expect, test } from 'bun:test'
@@ -127,4 +128,50 @@ test('sandbox send distinguishes busy terminals from delivery errors', async () 
   const response = await post('error')
   expect(response.status).toBe(503)
   expect(await response.text()).not.toContain('internal')
+})
+
+test('sandbox events notify both logins and stop for a logged-out session', async () => {
+  let starts = 0
+  let emit!: () => void
+  const events = new HistoryEvents(() => {
+    starts++
+    const proc = Bun.spawn(['cat'], { stdin: 'pipe', stdout: 'pipe', stderr: 'ignore' })
+    emit = () => {
+      proc.stdin.write(JSON.stringify({ method: 'event', params: { type: 'turn' } }) + '\n')
+      proc.stdin.flush()
+    }
+    return proc
+  })
+  const app = createApi(dir, undefined, undefined, async () => 'sent' as const, events)
+  const path = '/sandbox/events'
+  expect((await app.request(path)).status).toBe(401)
+  async function open(action: 'register' | 'login') {
+    const auth = await submit(app, action)
+    const cookie = auth.headers.get('set-cookie')!.split(';')[0]!
+    const response = await app.request(path, { headers: { cookie } })
+    expect(response.headers.get('content-type')).toContain('text/event-stream')
+    const reader = response.body!.pipeThrough(new TextDecoderStream()).getReader()
+    expect((await reader.read()).value).toContain(': connected')
+    return { reader, cookie }
+  }
+  const a = await open('register')
+  const b = await open('login')
+  try {
+    expect(starts).toBe(1)
+    const sent = await app.request('/sandbox/send', {
+      method: 'POST',
+      headers: { cookie: a.cookie, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ text: 'test' }),
+    })
+    expect(sent.status).toBe(200)
+    for (const client of [a, b])
+      expect((await client.reader.read()).value).toBe('data: refresh\n\n')
+    await app.request('/auth/logout', { method: 'POST', headers: { cookie: a.cookie } })
+    expect((await a.reader.read()).done).toBe(true)
+    emit()
+    expect((await b.reader.read()).value).toBe('data: refresh\n\n')
+  } finally {
+    await a.reader.cancel()
+    await b.reader.cancel()
+  }
 })

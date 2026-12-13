@@ -14,7 +14,7 @@ export type AuthBindings = {
   disconnect?: (id: string) => void
 }
 
-export function createAuth(dir: string) {
+export function createAuth(dir: string, onLogout: (id: string) => void) {
   let retryAt = 0
   const path = `${dir}/revoked.json`
   const revoked = new Map<string, number>(
@@ -101,6 +101,7 @@ export function createAuth(dir: string) {
       const credentials = loadCredentials(dir)
       const current = credentials && (await session(c, credentials.secret))
       if (current) {
+        onLogout(current.id)
         c.env?.disconnect?.(current.id)
         revoke(current)
       }
@@ -111,7 +112,8 @@ export function createAuth(dir: string) {
       const credentials = loadCredentials(dir)
       const current = credentials && (await session(c, credentials.secret))
       if (!current) return c.json({ error: 'unauthorized' }, 401)
-      if (c.env) c.env.session = current
+      c.env ??= {}
+      c.env.session = current
       await next()
     })
 }

@@ -1,3 +1,4 @@
+import { HistoryEvents } from './events'
 import { validator } from 'hono/validator'
 import { sendMessage } from './terminal'
 import { createAuth } from './auth'
@@ -13,14 +14,16 @@ export function createApi(
   getStatus = readCoreStatus,
   getHistory = readHistory,
   send = sendMessage,
+  events = new HistoryEvents(),
 ) {
-  return createAuth(dir)
+  return createAuth(dir, (id) => events.disconnect(id))
     .get('/terminal', (c) => {
       if (c.req.header('Origin') !== new URL(c.req.url).origin)
         return c.json({ error: 'forbidden' }, 403)
       return c.body(null, 204)
     })
     .get('/projects', (c) => c.json(projects))
+    .get('/sandbox/events', (c) => events.subscribe(c.env.session!, c.req.raw.signal))
     .post(
       '/sandbox/send',
       validator('json', (body: { text: string }, c) => {
@@ -35,7 +38,10 @@ export function createApi(
       async (c) => {
         try {
           const result = await send(c.req.valid('json').text)
-          if (result === 'sent') return c.json({ ok: true }, 200)
+          if (result === 'sent') {
+            events.changed()
+            return c.json({ ok: true }, 200)
+          }
           const errors = {
             working: '処理中です。完了後にもう一度送信してください',
             blocked: '確認待ちです。TUIで内容を確認してください',

@@ -39,10 +39,12 @@ export function createServer(dir: string) {
     port: 3000,
     websocket: websocket(sockets),
     async fetch(req: Request, server: Bun.Server<TerminalSession>) {
-      if (new URL(req.url).pathname === '/api/sandbox/send') server.timeout(req, 75)
+      const path = new URL(req.url).pathname
+      if (path === '/api/sandbox/events') server.timeout(req, 30)
+      if (path === '/api/sandbox/send') server.timeout(req, 75)
       const env: AuthBindings = { disconnect }
       const response = await app.fetch(req, env)
-      if (env.session && response.status === 204 && new URL(req.url).pathname === '/api/terminal') {
+      if (env.session && response.status === 204 && path === '/api/terminal') {
         if (server.upgrade(req, { data: new TerminalSession(env.session) })) return
         return new Response('WebSocket required', { status: 426 })
       }

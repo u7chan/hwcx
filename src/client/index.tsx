@@ -2,7 +2,7 @@ import './global.css'
 import { AuthGate } from './auth/auth-gate'
 import { checkSession, logout } from './auth/auth-store'
 import { effect } from 'hono/jsx/signal'
-import { watchHistory, watchReply } from './projects/history-store'
+import { watchHistory } from './projects/history-store'
 import { render } from 'hono/jsx/dom'
 import { CoreStatus } from './core/core-status'
 import { Conversation } from './projects/conversation'
@@ -47,6 +47,5 @@ void checkSession().then((ok) => {
   if (!ok) return
   void loadCoreStatus()
   effect(watchHistory)
-  effect(watchReply)
   void loadProjects()
 })
