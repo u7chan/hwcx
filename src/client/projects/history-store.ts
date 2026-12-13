@@ -22,3 +22,34 @@ async function loadHistory(signal: AbortSignal) {
     if (!signal.aborted) historyState.value = '会話履歴を取得できません'
   }
 }
+
+export const sending = signal(false)
+export const sendError = signal('')
+
+export async function sendMessage(text: string) {
+  const history = historyState.value
+  if (sending.value || !text.trim() || !Array.isArray(history)) return false
+  sending.value = true
+  sendError.value = ''
+  try {
+    const response = await api.sandbox.send.$post({ json: { text } })
+    if (Number(response.status) === 401) {
+      sendError.value = '再ログインしてください'
+      return false
+    }
+    const data = await response.json()
+    if ('error' in data) {
+      sendError.value = data.error
+      return false
+    }
+    if (historyState.value === history) {
+      historyState.value = [...history, { role: 'user', text, timestampMs: Date.now() }]
+    }
+    return true
+  } catch {
+    sendError.value = '送信結果を確認できません。TUIを確認してください'
+    return false
+  } finally {
+    sending.value = false
+  }
+}

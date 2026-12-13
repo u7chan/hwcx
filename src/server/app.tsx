@@ -39,6 +39,7 @@ export function createServer(dir: string) {
     port: 3000,
     websocket: websocket(sockets),
     async fetch(req: Request, server: Bun.Server<TerminalSession>) {
+      if (new URL(req.url).pathname === '/api/sandbox/send') server.timeout(req, 75)
       const env: AuthBindings = { disconnect }
       const response = await app.fetch(req, env)
       if (env.session && response.status === 204 && new URL(req.url).pathname === '/api/terminal') {

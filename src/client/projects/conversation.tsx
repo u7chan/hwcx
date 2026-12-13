@@ -3,7 +3,7 @@ import { useEffect, useRef } from 'hono/jsx'
 import { TerminalView } from './terminal'
 import type { Agent } from '../../shared/project'
 import { conversationMode, setConversationMode } from './projects-store'
-import { historyState } from './history-store'
+import { historyState, sending, sendMessage, sendError } from './history-store'
 
 const clock = new Intl.DateTimeFormat('ja-JP', {
   hour: '2-digit',
@@ -18,7 +18,7 @@ function History() {
     end.current?.scrollIntoView({ block: 'nearest' })
   }, [history])
   if (typeof history === 'string') return <p>{history}</p>
-  if (!history.length) return <p>会話履歴はありません。TUIで会話を始めてください。</p>
+  if (!history.length) return <p>会話履歴はありません。</p>
 
   return (
     <>
@@ -43,6 +43,7 @@ function History() {
 
 export function Conversation({ agent }: { agent: Agent }) {
   const mode = agent.terminal ? conversationMode.value : 'GUI'
+  const busy = agent.terminal && sending.value
   return (
     <section class="conversation">
       <a class="back-to-projects" href="#">
@@ -69,9 +70,30 @@ export function Conversation({ agent }: { agent: Agent }) {
         <div class="messages">
           {agent.terminal ? <History /> : <p>何をお手伝いしましょうか？</p>}
         </div>
-        <form class="composer" onSubmit={(event) => event.preventDefault()}>
-          <textarea rows={2} aria-label="メッセージ" placeholder="メッセージを入力" />
-          <button type="reset">送信</button>
+        {agent.terminal && sendError.value && <p role="alert">{sendError.value}</p>}
+        <form
+          key={agent.id}
+          class="composer"
+          onSubmit={async (event) => {
+            event.preventDefault()
+            const form = event.currentTarget as HTMLFormElement
+            const text = new FormData(form).get('text') as string
+            if (!agent.terminal || (await sendMessage(text))) form.reset()
+          }}
+        >
+          <textarea
+            name="text"
+            rows={2}
+            readOnly={busy}
+            aria-label="メッセージ"
+            placeholder="メッセージを入力"
+          />
+          <button
+            type="submit"
+            disabled={busy || (agent.terminal && !Array.isArray(historyState.value))}
+          >
+            {busy ? '送信中…' : '送信'}
+          </button>
         </form>
       </div>
       {mode === 'TUI' && <TerminalView />}

@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os'
 import { afterEach, beforeEach, expect, test } from 'bun:test'
 import { createApi } from '../src/server/api'
 import { createServer } from '../src/server/app'
-import { authorized } from './helpers'
+import { authorized, submit } from './helpers'
 
 let dir: string
 beforeEach(() => {
@@ -81,4 +81,45 @@ test('GET /core returns 503 when core is unavailable', async () => {
   const res = await authorized(app, '/core')
   expect(res.status).toBe(503)
   expect(await res.json()).toEqual({ error: expect.any(String) })
+})
+
+test('sandbox send accepts only authenticated same-origin valid messages', async () => {
+  const received: string[] = []
+  const app = createApi(dir, undefined, undefined, async (text) => {
+    received.push(text)
+    return true
+  })
+  const register = await submit(app, 'register')
+  const cookie = register.headers.get('set-cookie')!.split(';')[0]!
+  const post = (text: unknown, session = cookie, origin = 'http://localhost') =>
+    app.request('/sandbox/send', {
+      method: 'POST',
+      headers: { cookie: session, origin, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ text }),
+    })
+  expect((await post('test', '')).status).toBe(401)
+  expect((await post('test', cookie, 'https://example.com')).status).toBe(403)
+  for (const text of [null, '  ', '\x1b[A']) expect((await post(text)).status).toBe(400)
+  const message = '--test\n改行'
+  expect(await (await post(message)).json()).toEqual({ ok: true })
+  expect(received).toEqual([message])
+})
+
+test('sandbox send distinguishes busy terminals from delivery errors', async () => {
+  const app = createApi(dir, undefined, undefined, async (text) => {
+    if (text === 'busy') return false
+    throw new Error('internal')
+  })
+  const register = await submit(app, 'register')
+  const cookie = register.headers.get('set-cookie')!.split(';')[0]!
+  const post = (text: string) =>
+    app.request('/sandbox/send', {
+      method: 'POST',
+      headers: { cookie, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ text }),
+    })
+  expect((await post('busy')).status).toBe(409)
+  const response = await post('error')
+  expect(response.status).toBe(503)
+  expect(await response.text()).not.toContain('internal')
 })

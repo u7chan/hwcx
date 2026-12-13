@@ -12,7 +12,7 @@ const command = [
   'model_reasoning_effort="medium"',
 ]
 
-async function findOrStart() {
+async function findTerminal() {
   const { terminals } = await Bun.$`hc ls --json --label app=orc`.quiet().json()
   const current = terminals.find((t: { name: string }) => t.name === name)
   if (current) {
@@ -20,8 +20,50 @@ async function findOrStart() {
     if (info.cwd !== sandbox || JSON.stringify(info.argv) !== JSON.stringify(command)) {
       throw new Error('Unexpected terminal')
     }
-    return current.address as string
+    return {
+      address: current.address as string,
+      idle: info.status?.app === 'codex' && info.status.state === 'idle',
+    }
   }
+}
+
+export async function sendMessage(text: string) {
+  const target = await findTerminal()
+  if (!target?.idle) return false
+  const request = {
+    jsonrpc: '2.0',
+    id: 2,
+    method: 'terminal.send',
+    params: { terminal: target.address, text, if: 'idle' },
+  }
+  const proc = connect()
+  try {
+    proc.stdin.write('{"jsonrpc":"2.0","id":1,"method":"hello","params":{}}\n')
+    proc.stdin.write(JSON.stringify(request) + '\n')
+    await proc.stdin.flush()
+    let buffer = ''
+    for await (const chunk of proc.stdout.pipeThrough(new TextDecoderStream())) {
+      buffer += chunk
+      const lines = buffer.split('\n')
+      buffer = lines.pop()!
+      for (const line of lines) {
+        const reply = JSON.parse(line)
+        if (reply.id !== 2) continue
+        if (reply.result) return true
+        if (['blocked', 'status_mismatch'].includes(reply.error?.data?.kind)) return false
+        throw new Error('hc send failed')
+      }
+    }
+    throw new Error('hc disconnected')
+  } finally {
+    proc.stdin.end()
+    proc.kill()
+  }
+}
+
+async function findOrStart() {
+  const current = await findTerminal()
+  if (current) return current.address
   const result =
     await Bun.$`hc run --json --bg --no-parent --name ${name} --label app=orc --cwd ${sandbox} -- ${command}`
       .quiet()
