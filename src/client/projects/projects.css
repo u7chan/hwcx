@@ -40,3 +40,16 @@
 .agent:active {
   background-color: var(--color-active);
 }
+
+.repository {
+  display: flex;
+  align-items: center;
+  gap: var(--space-md);
+  overflow-wrap: anywhere;
+
+  & svg {
+    width: 20px;
+    height: 20px;
+    flex-shrink: 0;
+  }
+}
