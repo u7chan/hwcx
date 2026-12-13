@@ -76,8 +76,8 @@
   }
 
   & button[aria-pressed='true'] {
-    background: #1d4ed8;
-    border-color: #1d4ed8;
+    background: var(--color-primary);
+    border-color: var(--color-primary);
     font-weight: bold;
     color: var(--color-surface);
   }
@@ -120,8 +120,8 @@
     max-width: 85%;
     padding: var(--space-md) 0.875rem;
     border-radius: 1.125rem 1.125rem var(--radius-md) 1.125rem;
-    background: #e8c484;
-    color: var(--color-text);
+    background: var(--color-primary);
+    color: var(--color-surface);
   }
 }
 
