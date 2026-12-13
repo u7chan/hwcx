@@ -191,3 +191,29 @@
   border-top: 1px solid var(--color-border);
   margin-block: 1rem;
 }
+
+.working {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  padding: var(--space-md);
+  font-size: 0.875rem;
+
+  &::before {
+    content: '';
+    width: 0.85em;
+    height: 0.85em;
+    border: 2px solid var(--color-border);
+    border-top-color: var(--color-primary);
+    border-radius: 50%;
+    @media (prefers-reduced-motion: no-preference) {
+      animation: spin 0.8s linear infinite;
+    }
+  }
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}

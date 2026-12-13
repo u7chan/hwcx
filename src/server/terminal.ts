@@ -12,16 +12,21 @@ const command = [
   'model_reasoning_effort="medium"',
 ]
 
-async function findTerminal() {
+export async function sandboxTerminal() {
   const { terminals } = await Bun.$`hc ls --json --label app=orc`.quiet().json()
-  const current = terminals.find((t: { name: string }) => t.name === name)
+  return terminals.find((t: { name: string }) => t.name === name) as
+    { address: string; status: string | null } | undefined
+}
+
+async function findTerminal() {
+  const current = await sandboxTerminal()
   if (current) {
     const info = await Bun.$`hc get --json ${current.address}`.quiet().json()
     if (info.cwd !== sandbox || JSON.stringify(info.argv) !== JSON.stringify(command)) {
       throw new Error('Unexpected terminal')
     }
     return {
-      address: current.address as string,
+      address: current.address,
       status: info.status?.app === 'codex' ? String(info.status.state) : undefined,
     }
   }

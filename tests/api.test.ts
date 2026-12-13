@@ -24,10 +24,18 @@ test('sandbox history requires a session and returns ordered messages', async ()
     { role: 'user', text: 'first', timestampMs: 1700000000000 },
     { role: 'assistant', text: 'second', timestampMs: 1700000003000, durationMs: 3000 },
   ] as const
-  const app = createApi(dir, undefined, async () => [...messages])
+  const app = createApi(dir, undefined, async () => ({ messages: [...messages], working: false }))
   expect((await app.request('/sandbox/history')).status).toBe(401)
   const response = await authorized(app, '/sandbox/history')
-  expect(await response.json()).toEqual({ messages })
+  expect(await response.json()).toEqual({ messages, working: false })
+})
+
+test('sandbox history reports work in progress before the reply arrives', async () => {
+  const app = createApi(dir, undefined, async () => ({ messages: [], working: true }))
+  expect(await (await authorized(app, '/sandbox/history')).json()).toEqual({
+    messages: [],
+    working: true,
+  })
 })
 
 test('sandbox history refuses ambiguous threads', async () => {

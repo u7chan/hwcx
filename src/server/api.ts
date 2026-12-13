@@ -1,6 +1,6 @@
 import { HistoryEvents } from './events'
 import { validator } from 'hono/validator'
-import { sendMessage } from './terminal'
+import { sandboxTerminal, sendMessage } from './terminal'
 import { createAuth } from './auth'
 import { readHistory } from './history'
 import { projects } from './sample-projects'
@@ -9,10 +9,18 @@ function readCoreStatus(): Promise<{ core: { name: string }; version: string }> 
   return Bun.$`hc server status --json`.quiet().json()
 }
 
+async function readConversation() {
+  const [messages, terminal] = await Promise.all([
+    readHistory(),
+    sandboxTerminal().catch(() => undefined),
+  ])
+  return messages && { messages, working: terminal?.status === 'working' }
+}
+
 export function createApi(
   dir: string,
   getStatus = readCoreStatus,
-  getHistory = readHistory,
+  getHistory = readConversation,
   send = sendMessage,
   events = new HistoryEvents(),
 ) {
@@ -56,10 +64,9 @@ export function createApi(
     )
     .get('/sandbox/history', async (c) => {
       try {
-        const messages = await getHistory()
-        if (!messages)
-          return c.json({ error: '会話を特定できません。TUIで確認してください。' }, 409)
-        return c.json({ messages }, 200)
+        const history = await getHistory()
+        if (!history) return c.json({ error: '会話を特定できません。TUIで確認してください。' }, 409)
+        return c.json(history, 200)
       } catch {
         return c.json({ error: '会話履歴を取得できません' }, 503)
       }

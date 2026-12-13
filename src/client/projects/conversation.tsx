@@ -3,7 +3,7 @@ import { useEffect, useRef } from 'hono/jsx'
 import { TerminalView } from './terminal'
 import type { Agent } from '../../shared/project'
 import { conversationMode, setConversationMode } from './projects-store'
-import { historyState, sending, sendMessage, sendError } from './history-store'
+import { historyState, sending, sendMessage, sendError, working } from './history-store'
 
 const clock = new Intl.DateTimeFormat('ja-JP', {
   hour: '2-digit',
@@ -70,6 +70,11 @@ export function Conversation({ agent }: { agent: Agent }) {
         <div class="messages">
           {agent.terminal ? <History /> : <p>何をお手伝いしましょうか？</p>}
         </div>
+        {agent.terminal && working.value && (
+          <div class="working" role="status">
+            処理中…
+          </div>
+        )}
         {agent.terminal && sendError.value && <p role="alert">{sendError.value}</p>}
         <form
           key={agent.id}

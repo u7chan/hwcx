@@ -3,10 +3,12 @@ import type { Message } from '../../server/history'
 import { api } from '../api'
 import { conversationMode, getSelectedAgent } from './projects-store'
 
+export const working = signal(false)
 export const historyState = signal<Message[] | string>('読み込み中…')
 
 export function watchHistory() {
   if (!getSelectedAgent()?.terminal || conversationMode.value !== 'GUI') return
+  working.value = false
   historyState.value = '読み込み中…'
   sendError.value = ''
   const events = new EventSource('/api' + api.sandbox.events.$path())
@@ -19,6 +21,7 @@ export function watchHistory() {
   events.onopen = refresh
   events.onmessage = refresh
   events.onerror = () => {
+    working.value = false
     if (events.readyState === EventSource.CLOSED)
       sendError.value = '接続できません。再読み込みしてください'
   }
@@ -32,9 +35,13 @@ async function loadHistory(signal: AbortSignal) {
   try {
     const response = await api.sandbox.history.$get({}, { init: { signal } })
     const data = await response.json()
-    if (!signal.aborted) historyState.value = 'messages' in data ? data.messages : data.error
+    if (signal.aborted) return
+    working.value = 'working' in data && data.working
+    historyState.value = 'messages' in data ? data.messages : data.error
   } catch {
-    if (!signal.aborted) historyState.value = '会話履歴を取得できません'
+    if (signal.aborted) return
+    working.value = false
+    historyState.value = '会話履歴を取得できません'
   }
 }
 
@@ -58,6 +65,7 @@ export async function sendMessage(text: string) {
       return false
     }
     if (historyState.value === history) {
+      working.value = true
       historyState.value = [...history, { role: 'user', text, timestampMs: Date.now() }]
     }
     return true
