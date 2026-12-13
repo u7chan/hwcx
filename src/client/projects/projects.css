@@ -244,3 +244,66 @@
     transform: rotate(360deg);
   }
 }
+
+.thread-dialog {
+  box-sizing: border-box;
+  width: min(92vw, 28rem);
+  max-height: 75dvh;
+  padding: 0 var(--space-lg) var(--space-lg);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  color: var(--color-text);
+
+  &::backdrop {
+    background: rgb(0 0 0 / 30%);
+  }
+
+  & header,
+  & .thread-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-md);
+  }
+
+  & header {
+    position: sticky;
+    top: 0;
+    background: var(--color-surface);
+    padding-left: var(--space-md);
+  }
+
+  & button {
+    min-height: 44px;
+    min-width: 44px;
+    background: transparent;
+    border: 0;
+    border-radius: var(--radius-md);
+    font: inherit;
+    color: inherit;
+    cursor: pointer;
+
+    &:hover {
+      background: var(--color-hover);
+    }
+  }
+
+  & .thread-row {
+    width: 100%;
+    padding: var(--space-md);
+
+    &[aria-current] {
+      color: var(--color-primary);
+    }
+
+    & span {
+      overflow: hidden;
+      white-space: nowrap;
+      text-overflow: ellipsis;
+    }
+
+    & small {
+      flex-shrink: 0;
+    }
+  }
+}

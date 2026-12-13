@@ -24,14 +24,22 @@ test('sandbox history requires a session and returns ordered messages', async ()
     { role: 'user', text: 'first', timestampMs: 1700000000000 },
     { role: 'assistant', text: 'second', timestampMs: 1700000003000, durationMs: 3000 },
   ] as const
-  const app = createApi(dir, undefined, async () => ({ messages: [...messages], working: false }))
+  const app = createApi(dir, undefined, async () => ({
+    messages: [...messages],
+    threadPrefix: 'active',
+    working: false,
+  }))
   expect((await app.request('/sandbox/history')).status).toBe(401)
   const response = await authorized(app, '/sandbox/history')
-  expect(await response.json()).toEqual({ messages, working: false })
+  expect(await response.json()).toEqual({ messages, threadPrefix: 'active', working: false })
 })
 
 test('sandbox history reports work in progress before the reply arrives', async () => {
-  const app = createApi(dir, undefined, async () => ({ messages: [], working: true }))
+  const app = createApi(dir, undefined, async () => ({
+    messages: [],
+    threadPrefix: undefined,
+    working: true,
+  }))
   expect(await (await authorized(app, '/sandbox/history')).json()).toEqual({
     messages: [],
     working: true,
@@ -112,8 +120,8 @@ test('sandbox send accepts only authenticated same-origin valid messages', async
   const message = '--test\n改行'
   expect(await (await post(message)).json()).toEqual({ ok: true })
   expect((await post('/new')).status).toBe(200)
-  expect((await post('/resume')).status).toBe(200)
-  expect(received).toEqual([message, '/clear', '/resume'])
+  expect((await post('/resume')).status).toBe(400)
+  expect(received).toEqual([message, '/clear'])
 })
 
 test('sandbox send distinguishes busy terminals from delivery errors', async () => {
@@ -187,4 +195,45 @@ test('sandbox events notify both logins and stop for a logged-out session', asyn
     await a.reader.cancel()
     await b.reader.cancel()
   }
+})
+
+test('only listed sandbox threads can be resumed by authenticated clients', async () => {
+  const id = crypto.randomUUID()
+  const threads = [{ id, title: 'first', updatedAt: 1700000000 }]
+  const sent: string[] = []
+  const app = createApi(
+    dir,
+    undefined,
+    undefined,
+    async (text) => {
+      sent.push(text)
+      return 'sent' as const
+    },
+    undefined,
+    async () => threads,
+  )
+  const path = '/sandbox/threads'
+  expect((await app.request(path)).status).toBe(401)
+  const auth = await submit(app, 'register')
+  const cookie = auth.headers.get('set-cookie')!.split(';')[0]!
+  expect(await (await app.request(path, { headers: { cookie } })).json()).toEqual({ threads })
+  const resume = (target: string) =>
+    app.request('/sandbox/send', {
+      method: 'POST',
+      headers: { cookie, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ text: '/resume ' + target }),
+    })
+  expect((await resume('bad')).status).toBe(400)
+  expect((await resume(crypto.randomUUID())).status).toBe(404)
+  expect((await resume(id)).status).toBe(200)
+  expect(sent).toEqual(['/resume ' + id])
+})
+
+test('thread list hides Codex errors', async () => {
+  const app = createApi(dir, undefined, undefined, undefined, undefined, async () => {
+    throw new Error('internal')
+  })
+  const result = await authorized(app, '/sandbox/threads')
+  expect(result.status).toBe(503)
+  expect(await result.text()).not.toContain('internal')
 })

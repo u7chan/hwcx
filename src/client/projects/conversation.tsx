@@ -1,9 +1,17 @@
+import { ThreadList } from './thread-list'
 import { Markdown } from './markdown'
 import { useEffect, useRef } from 'hono/jsx'
 import { TerminalView } from './terminal'
 import type { Agent } from '../../shared/project'
 import { conversationMode, setConversationMode } from './projects-store'
-import { historyState, sending, sendMessage, sendError, working } from './history-store'
+import {
+  loadThreads,
+  historyState,
+  sending,
+  sendMessage,
+  sendError,
+  working,
+} from './history-store'
 
 const actions = [
   {
@@ -55,6 +63,13 @@ function History() {
 }
 
 export function Conversation({ agent }: { agent: Agent }) {
+  const dialog = useRef<HTMLDialogElement>(null)
+  function submit(text: string) {
+    if (text.trim() !== '/resume') return sendMessage(text)
+    dialog.current?.showModal()
+    void loadThreads()
+    return true
+  }
   const mode = agent.terminal ? conversationMode.value : 'GUI'
   const busy = agent.terminal && !!sending.value
   return (
@@ -75,7 +90,7 @@ export function Conversation({ agent }: { agent: Agent }) {
                     aria-label={label}
                     title={label}
                     disabled={busy || working.value}
-                    onClick={() => void sendMessage(command)}
+                    onClick={() => void submit(command)}
                   >
                     <svg
                       width="22"
@@ -109,15 +124,25 @@ export function Conversation({ agent }: { agent: Agent }) {
           </>
         )}
       </header>
+      {agent.terminal && (
+        <dialog class="thread-dialog" aria-label="会話履歴" ref={dialog}>
+          <ThreadList close={() => dialog.current?.close()} />
+        </dialog>
+      )}
       <div class="chat" hidden={mode !== 'GUI'}>
         <div class="messages">
           {agent.terminal ? <History /> : <p>何をお手伝いしましょうか？</p>}
         </div>
-        {agent.terminal && (working.value || sending.value === 'new') && (
-          <div class="working" role="status">
-            {sending.value === 'new' ? '新しい会話を作成中…' : '処理中…'}
-          </div>
-        )}
+        {agent.terminal &&
+          (working.value || sending.value === 'new' || sending.value === 'resume') && (
+            <div class="working" role="status">
+              {sending.value === 'new'
+                ? '新しい会話を作成中…'
+                : sending.value === 'resume'
+                  ? '会話を切り替え中…'
+                  : '処理中…'}
+            </div>
+          )}
         {agent.terminal && sendError.value && <p role="alert">{sendError.value}</p>}
         <form
           key={agent.id}
@@ -126,7 +151,7 @@ export function Conversation({ agent }: { agent: Agent }) {
             event.preventDefault()
             const form = event.currentTarget as HTMLFormElement
             const text = new FormData(form).get('text') as string
-            if (!agent.terminal || (await sendMessage(text))) form.reset()
+            if (!agent.terminal || (await submit(text))) form.reset()
           }}
         >
           <textarea

@@ -1,10 +1,25 @@
 import { signal } from 'hono/jsx/signal'
-import type { Message } from '../../server/history'
+import type { Message, listThreads } from '../../server/history'
 import { api } from '../api'
-import { conversationMode, getSelectedAgent, setConversationMode } from './projects-store'
+import { conversationMode, getSelectedAgent } from './projects-store'
 
 export const working = signal(false)
 export const historyState = signal<Message[] | string>('読み込み中…')
+
+export const currentThread = signal<string | undefined>(undefined)
+export const threads = signal<Awaited<ReturnType<typeof listThreads>> | string>('読み込み中…')
+let refreshHistory: (() => void) | undefined
+
+export async function loadThreads() {
+  threads.value = '読み込み中…'
+  try {
+    const response = await api.sandbox.threads.$get()
+    const data = await response.json()
+    threads.value = 'threads' in data ? data.threads : data.error
+  } catch {
+    threads.value = '履歴一覧を取得できません'
+  }
+}
 
 export function watchHistory() {
   if (!getSelectedAgent()?.terminal || conversationMode.value !== 'GUI') return
@@ -18,6 +33,7 @@ export function watchHistory() {
     controller = new AbortController()
     void loadHistory(controller.signal)
   }
+  refreshHistory = refresh
   events.onopen = refresh
   events.onmessage = refresh
   events.onerror = () => {
@@ -26,6 +42,7 @@ export function watchHistory() {
       sendError.value = '接続できません。再読み込みしてください'
   }
   return () => {
+    refreshHistory = undefined
     events.close()
     controller?.abort()
   }
@@ -36,6 +53,7 @@ async function loadHistory(signal: AbortSignal) {
     const response = await api.sandbox.history.$get({}, { init: { signal } })
     const data = await response.json()
     if (signal.aborted) return
+    currentThread.value = 'messages' in data ? data.threadPrefix : undefined
     working.value = 'working' in data && data.working
     historyState.value = 'messages' in data ? data.messages : data.error
   } catch {
@@ -45,17 +63,19 @@ async function loadHistory(signal: AbortSignal) {
   }
 }
 
-export const sending = signal<'message' | 'new' | null>(null)
+export const sending = signal<'message' | 'new' | 'resume' | null>(null)
 export const sendError = signal('')
 
 export async function sendMessage(text: string) {
   const history = historyState.value
-  const command = text.trim() === '/new' || text.trim() === '/resume'
+  const command = text.trim() === '/new' ? 'new' : /^\/resume\s/.test(text.trim()) ? 'resume' : null
   if (sending.value || !text.trim() || (!command && !Array.isArray(history))) return false
-  sending.value = text.trim() === '/new' ? 'new' : 'message'
+  sending.value = command ?? 'message'
   sendError.value = ''
   try {
-    const response = await api.sandbox.send.$post({ json: { text: command ? text.trim() : text } })
+    const response = await api.sandbox.send.$post({
+      json: { text: command ? text.trim() : text, threadPrefix: currentThread.value },
+    })
     if (Number(response.status) === 401) {
       sendError.value = '再ログインしてください'
       return false
@@ -65,10 +85,11 @@ export async function sendMessage(text: string) {
       sendError.value = data.error
       return false
     }
-    if (sending.value === 'new') {
-      if (historyState.value === history) historyState.value = []
-    } else if (command) {
-      if (getSelectedAgent()?.terminal) setConversationMode('TUI')
+    if (command) {
+      if (refreshHistory) {
+        historyState.value = '読み込み中…'
+        refreshHistory()
+      }
     } else if (Array.isArray(history) && historyState.value === history) {
       working.value = true
       historyState.value = [...history, { role: 'user', text, timestampMs: Date.now() }]

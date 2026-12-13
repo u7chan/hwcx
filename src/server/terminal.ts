@@ -51,20 +51,31 @@ export async function findTerminal() {
 type SendResult = 'sent' | 'working' | 'blocked' | 'unavailable' | 'changed'
 let delivering = false
 
-export async function sendMessage(text: string, events: HistoryEvents): Promise<SendResult> {
+export async function sendMessage(
+  text: string,
+  events: HistoryEvents,
+  expected?: string,
+): Promise<SendResult> {
   if (delivering) return 'working'
   delivering = true
   try {
-    return await deliver(text, events)
+    return await deliver(text, events, expected)
   } finally {
     delivering = false
   }
 }
 
-async function deliver(text: string, events: HistoryEvents): Promise<SendResult> {
+async function deliver(
+  text: string,
+  events: HistoryEvents,
+  expected?: string,
+): Promise<SendResult> {
   const target = await findTerminal()
   if (target?.status === 'working' || target?.status === 'blocked') return target.status
   if (target?.status !== 'idle' && target?.status !== 'done') return 'unavailable'
+  if (expected && target.threadPrefix !== expected) return 'changed'
+  const resumeId = text.startsWith('/resume ') ? text.slice('/resume '.length) : undefined
+  if (resumeId && target.threadPrefix && resumeId.startsWith(target.threadPrefix)) return 'sent'
   // hc only supports idle/working as conditions. It still rejects blocked dialogs without force.
   const request = {
     jsonrpc: '2.0',
@@ -78,7 +89,7 @@ async function deliver(text: string, events: HistoryEvents): Promise<SendResult>
     proc.stdin.write(JSON.stringify(request) + '\n')
     await proc.stdin.flush()
     const reply = readSendResult(proc)
-    if (text !== '/clear') return await reply
+    if (text !== '/clear' && !resumeId) return await reply
     // Slash commands don't start a model turn, so hc otherwise waits five seconds.
     const changed = new Promise<SendResult>((resolve) => {
       events.onTitle = (address, title) => {
@@ -89,6 +100,12 @@ async function deliver(text: string, events: HistoryEvents): Promise<SendResult>
     const result = await Promise.race([changed, reply])
     if (result !== 'sent') return result
     const current = await findTerminal()
+    if (resumeId)
+      return current?.threadPrefix &&
+        current.address === target.address &&
+        resumeId.startsWith(current.threadPrefix)
+        ? 'sent'
+        : 'changed'
     return current?.threadPrefix && current.threadPrefix !== target.threadPrefix
       ? 'sent'
       : 'unavailable'

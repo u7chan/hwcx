@@ -2,7 +2,7 @@ import { HistoryEvents } from './events'
 import { validator } from 'hono/validator'
 import { findTerminal, sendMessage } from './terminal'
 import { createAuth } from './auth'
-import { readHistory } from './history'
+import { readHistory, listThreads } from './history'
 import { projects } from './sample-projects'
 
 function readCoreStatus(): Promise<{ core: { name: string }; version: string }> {
@@ -13,7 +13,13 @@ async function readConversation() {
   const terminal = await findTerminal()
   if (terminal && !terminal.threadPrefix) return null
   const messages = await readHistory(terminal?.threadPrefix)
-  return messages && { messages, working: terminal?.status === 'working' }
+  return (
+    messages && {
+      messages,
+      threadPrefix: terminal?.threadPrefix,
+      working: terminal?.status === 'working',
+    }
+  )
 }
 
 export function createApi(
@@ -22,6 +28,7 @@ export function createApi(
   getHistory = readConversation,
   send = sendMessage,
   events = new HistoryEvents(),
+  getThreads = listThreads,
 ) {
   return createAuth(dir, (id) => events.disconnect(id))
     .get('/terminal', (c) => {
@@ -30,10 +37,17 @@ export function createApi(
       return c.body(null, 204)
     })
     .get('/projects', (c) => c.json(projects))
+    .get('/sandbox/threads', async (c) => {
+      try {
+        return c.json({ threads: await getThreads() }, 200)
+      } catch {
+        return c.json({ error: '履歴一覧を取得できません' }, 503)
+      }
+    })
     .get('/sandbox/events', (c) => events.subscribe(c.env.session!, c.req.raw.signal))
     .post(
       '/sandbox/send',
-      validator('json', (body: { text: string }, c) => {
+      validator('json', (body: { text: string; threadPrefix?: string }, c) => {
         if (
           typeof body?.text !== 'string' ||
           !body.text.trim() ||
@@ -44,9 +58,21 @@ export function createApi(
       }),
       async (c) => {
         try {
-          const text = c.req.valid('json').text
+          const input = c.req.valid('json')
+          let text = input.text
+          if (/^\/resume(?:\s|$)/.test(text.trim())) {
+            const id = text.trim().slice('/resume'.length).trim()
+            if (!/^[0-9a-f-]{36}$/.test(id)) return c.json({ error: '会話を選択してください' }, 400)
+            if (!(await getThreads()).some((thread) => thread.id === id))
+              return c.json({ error: '選択した会話が見つかりません' }, 404)
+            text = '/resume ' + id
+          }
           // Codex /clear starts a fresh conversation in the current worktree.
-          const result = await send(text.trim() === '/new' ? '/clear' : text, events)
+          const result = await send(
+            text.trim() === '/new' ? '/clear' : text,
+            events,
+            input.threadPrefix,
+          )
           if (result === 'sent') {
             events.changed()
             return c.json({ ok: true }, 200)

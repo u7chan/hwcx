@@ -1,7 +1,7 @@
 import { sandbox } from './sample-projects'
 
 type Page<T> = { data: T[]; nextCursor: string | null }
-type Thread = { id: string; cwd: string }
+type Thread = { id: string; cwd: string; name: string | null; preview: string; updatedAt: number }
 type Turn = {
   startedAt: number | null
   completedAt: number | null
@@ -49,7 +49,9 @@ function messages(turn: Turn) {
   return result
 }
 
-export async function readHistory(threadPrefix?: string): Promise<Message[] | null> {
+type Call = <T>(method: string, params: object) => Promise<T>
+
+async function withCodex<T>(read: (call: Call) => Promise<T>) {
   const proc = Bun.spawn(['codex', 'app-server', '--stdio'], {
     stdin: 'pipe',
     stdout: 'pipe',
@@ -81,12 +83,40 @@ export async function readHistory(threadPrefix?: string): Promise<Message[] | nu
   try {
     await call('initialize', { clientInfo: { name: 'orc', version: '0.1.0' } })
     proc.stdin.write('{"method":"initialized","params":{}}\n')
+    return await read(call)
+  } finally {
+    proc.stdin.end()
+    proc.kill()
+  }
+}
+
+const threadFilter = {
+  cwd: sandbox,
+  sourceKinds: ['cli'],
+  sortKey: 'updated_at',
+  sortDirection: 'desc',
+}
+
+export function listThreads() {
+  return withCodex(async (call) => {
+    const page = await call<Page<Thread>>('thread/list', { ...threadFilter, limit: 20 })
+    return page.data
+      .filter((thread) => thread.cwd === sandbox)
+      .map((thread) => ({
+        id: thread.id,
+        title: (thread.name?.trim() || thread.preview?.trim() || '無題の会話').slice(0, 160),
+        updatedAt: thread.updatedAt,
+      }))
+  })
+}
+
+export function readHistory(threadPrefix?: string): Promise<Message[] | null> {
+  return withCodex(async (call) => {
     let thread: Thread | undefined
     let next: string | null = null
     do {
       const page: Page<Thread> = await call('thread/list', {
-        cwd: sandbox,
-        sourceKinds: ['cli'],
+        ...threadFilter,
         limit: 100,
         cursor: next,
       })
@@ -114,8 +144,5 @@ export async function readHistory(threadPrefix?: string): Promise<Message[] | nu
       cursor = page.nextCursor
     } while (cursor)
     return turns.reverse().flatMap(messages)
-  } finally {
-    proc.stdin.end()
-    proc.kill()
-  }
+  })
 }
