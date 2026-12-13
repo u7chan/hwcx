@@ -3,6 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "pin": "bun src/server/credentials.ts",
     "dev": "bun run --parallel dev:client dev:server",
     "dev:client": "bun build src/client/index.tsx --outdir static --target browser --watch",
     "dev:server": "bun --watch src/server/index.tsx",

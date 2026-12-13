@@ -1,4 +1,6 @@
 import './global.css'
+import { AuthGate } from './auth/auth-gate'
+import { checkSession, logout } from './auth/auth-store'
 import { render } from 'hono/jsx/dom'
 import { CoreStatus } from './core/core-status'
 import { Conversation } from './projects/conversation'
@@ -19,6 +21,9 @@ function App() {
           <CoreStatus />
         </header>
         <Projects />
+        <button type="button" onClick={logout}>
+          ログアウト
+        </button>
       </aside>
       {agent ? (
         <Conversation agent={agent} />
@@ -29,7 +34,15 @@ function App() {
   )
 }
 
-render(<App />, document.getElementById('root')!)
+render(
+  <AuthGate>
+    <App />
+  </AuthGate>,
+  document.getElementById('root')!,
+)
 
-void loadCoreStatus()
-void loadProjects()
+void checkSession().then((ok) => {
+  if (!ok) return
+  void loadCoreStatus()
+  void loadProjects()
+})

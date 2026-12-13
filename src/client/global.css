@@ -56,3 +56,17 @@ body {
     place-self: center;
   }
 }
+
+.login {
+  display: grid;
+  gap: var(--space-lg);
+  max-width: 280px;
+  margin: 10vh auto;
+  padding: var(--space-lg);
+
+  & input,
+  & button {
+    min-height: 44px;
+    font-size: 16px;
+  }
+}

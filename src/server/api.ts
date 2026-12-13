@@ -1,12 +1,13 @@
-import { Hono } from 'hono'
+import { createAuth } from './auth'
+import type { Credentials } from './credentials'
 import { projects } from './sample-projects'
 
 function readCoreStatus(): Promise<{ core: { name: string }; version: string }> {
   return Bun.$`hc server status --json`.quiet().json()
 }
 
-export function createApi(getStatus = readCoreStatus) {
-  return new Hono()
+export function createApi(credentials: Credentials, getStatus = readCoreStatus) {
+  return createAuth(credentials)
     .get('/projects', (c) => c.json(projects))
     .get('/core', async (c) => {
       try {
@@ -18,5 +19,4 @@ export function createApi(getStatus = readCoreStatus) {
     })
 }
 
-export const api = createApi()
-export type Api = typeof api
+export type Api = ReturnType<typeof createApi>
