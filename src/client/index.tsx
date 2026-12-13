@@ -6,7 +6,7 @@ import { CoreStatus } from './core/core-status'
 import { Conversation } from './projects/conversation'
 import { Projects } from './projects/projects'
 import { loadCoreStatus } from './core/core-store'
-import { getSelectedAgent, loadProjects } from './projects/projects-store'
+import { currentHash, getSelectedAgent, loadProjects } from './projects/projects-store'
 
 function App() {
   const agent = getSelectedAgent()
@@ -26,7 +26,7 @@ function App() {
         </button>
       </aside>
       {agent ? (
-        <Conversation agent={agent} />
+        <Conversation key={currentHash.value} agent={agent} />
       ) : (
         <p class="empty-chat">エージェントを選択してください</p>
       )}

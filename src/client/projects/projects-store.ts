@@ -38,3 +38,9 @@ export function getSelectedAgent() {
     if (agent) return agent
   }
 }
+
+export const conversationMode = signal<'GUI' | 'TUI'>('GUI')
+
+export function setConversationMode(mode: 'GUI' | 'TUI') {
+  conversationMode.value = mode
+}
