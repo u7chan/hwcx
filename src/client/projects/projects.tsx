@@ -1,6 +1,6 @@
 import './projects.css'
 import type { Project, Worktree } from '../../shared/project'
-import { agentHash, projectsState } from './projects-store'
+import { agentHash, currentHash, projectsState } from './projects-store'
 
 function GitPath({ value }: { value: string }) {
   return (
@@ -67,10 +67,15 @@ function ProjectView({ project }: { project: Project }) {
       {agents.length === 0 && <p>なし</p>}
       <ul class="agents">
         {agents.map((agent) => {
+          const href = agentHash(project.id, agent.id)
           const tree = worktrees.find((item) => item.id === agent.worktreeId)
           return (
             <li key={agent.id}>
-              <a class="agent" href={agentHash(project.id, agent.id)}>
+              <a
+                class="agent"
+                href={href}
+                aria-current={currentHash.value === href ? 'page' : undefined}
+              >
                 <span>
                   <strong>{agent.name}</strong>
                   <br />

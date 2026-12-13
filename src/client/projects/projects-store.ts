@@ -27,3 +27,14 @@ window.addEventListener('hashchange', () => {
 export function agentHash(projectId: string, agentId: string) {
   return `#chat/${encodeURIComponent(projectId)}/${encodeURIComponent(agentId)}`
 }
+
+export function getSelectedAgent() {
+  const hash = currentHash.value
+  const state = projectsState.value
+  if (!hash.startsWith('#chat/') || state.status !== 'ready') return
+
+  for (const project of state.projects) {
+    const agent = project.agents.find((item) => agentHash(project.id, item.id) === hash)
+    if (agent) return agent
+  }
+}

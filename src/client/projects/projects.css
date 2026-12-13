@@ -35,7 +35,8 @@
   }
 }
 
-.agent:active {
+.agent:active,
+.agent[aria-current='page'] {
   background-color: var(--color-active);
 }
 
