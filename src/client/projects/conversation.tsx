@@ -11,7 +11,7 @@ export function Conversation({ agent }: { agent: Agent }) {
         <p>何をお手伝いしましょうか？</p>
       </div>
       <div class="composer">
-        <input aria-label="メッセージ" placeholder="メッセージを入力" disabled />
+        <input aria-label="メッセージ" placeholder="メッセージを入力" />
         <button type="button" disabled>
           送信
         </button>
