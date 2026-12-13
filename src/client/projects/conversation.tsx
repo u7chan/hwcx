@@ -10,12 +10,10 @@ export function Conversation({ agent }: { agent: Agent }) {
       <div class="messages">
         <p>何をお手伝いしましょうか？</p>
       </div>
-      <div class="composer">
+      <form class="composer" onSubmit={(event) => event.preventDefault()}>
         <input aria-label="メッセージ" placeholder="メッセージを入力" />
-        <button type="button" disabled>
-          送信
-        </button>
-      </div>
+        <button type="reset">送信</button>
+      </form>
     </section>
   )
 }
