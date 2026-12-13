@@ -8,7 +8,7 @@ import { authorized, submit } from './helpers'
 
 let dir: string
 beforeEach(() => {
-  dir = mkdtempSync(tmpdir() + '/orc-test-')
+  dir = mkdtempSync(tmpdir() + '/hwcx-test-')
 })
 afterEach(() => rmSync(dir, { recursive: true, force: true }))
 

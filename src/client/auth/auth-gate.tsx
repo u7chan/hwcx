@@ -14,7 +14,7 @@ export function AuthGate({ children }: { children: Child }) {
         form.reset()
       }}
     >
-      <h1>orc</h1>
+      <h1>hwcx</h1>
       <label for="pin">{registered.value ? 'PIN（6桁）' : '新しいPIN（6桁）'}</label>
       <input
         id="pin"

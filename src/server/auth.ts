@@ -5,7 +5,7 @@ import { deleteCookie, getSignedCookie, setSignedCookie } from 'hono/cookie'
 import { validator } from 'hono/validator'
 import { loadCredentials, pinPattern, registerPin } from './credentials'
 
-const cookie = 'orc_session'
+const cookie = 'hwcx_session'
 const maxAge = 30 * 24 * 60 * 60
 
 export type Session = { id: string; expires: number; revoked: boolean }

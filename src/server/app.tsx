@@ -16,7 +16,7 @@ export function createServer(dir: string) {
         <head>
           <meta charset="utf-8" />
           <meta name="viewport" content="width=device-width, initial-scale=1" />
-          <title>orc</title>
+          <title>hwcx</title>
           <link rel="stylesheet" href="/static/index.css" />
           <script type="module" src="/static/index.js"></script>
         </head>

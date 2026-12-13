@@ -9,7 +9,7 @@ import { TerminalSession } from '../src/server/terminal'
 const lifetime = 30 * 24 * 60 * 60 * 1000
 let dir: string
 beforeEach(() => {
-  dir = mkdtempSync(tmpdir() + '/orc-test-')
+  dir = mkdtempSync(tmpdir() + '/hwcx-test-')
 })
 afterEach(() => {
   setSystemTime()

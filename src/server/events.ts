@@ -5,7 +5,7 @@ import type { Session } from './auth'
 type Listener = { session: Session; write: (data: string) => void; close: () => void }
 
 function startWatcher() {
-  return Bun.spawn(['hc', 'events', '--json', '--label', 'app=orc'], {
+  return Bun.spawn(['hc', 'events', '--json', '--label', 'app=hwcx'], {
     stdout: 'pipe',
     stderr: 'ignore',
   })

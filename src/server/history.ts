@@ -81,7 +81,7 @@ async function withCodex<T>(read: (call: Call) => Promise<T>) {
   }
 
   try {
-    await call('initialize', { clientInfo: { name: 'orc', version: '0.1.0' } })
+    await call('initialize', { clientInfo: { name: 'hwcx', version: '0.1.0' } })
     proc.stdin.write('{"method":"initialized","params":{}}\n')
     return await read(call)
   } finally {

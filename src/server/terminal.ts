@@ -3,7 +3,7 @@ import type { Session } from './auth'
 import type { ServerWebSocket } from 'bun'
 import { sandbox } from './sample-projects'
 
-const name = 'orc-sandbox'
+const name = 'hwcx-sandbox'
 const command = [
   'codex',
   '--no-daemon',
@@ -16,7 +16,7 @@ const command = [
 ]
 
 async function sandboxTerminal() {
-  const { terminals } = await Bun.$`hc ls --json --label app=orc`.quiet().json()
+  const { terminals } = await Bun.$`hc ls --json --label app=hwcx`.quiet().json()
   return terminals.find((t: { name: string }) => t.name === name) as
     { address: string; status: string | null } | undefined
 }
@@ -138,7 +138,7 @@ async function findOrStart() {
   const current = await findTerminal()
   if (current) return current.address
   const result =
-    await Bun.$`hc run --json --bg --no-parent --name ${name} --label app=orc --cwd ${sandbox} -- ${command}`
+    await Bun.$`hc run --json --bg --no-parent --name ${name} --label app=hwcx --cwd ${sandbox} -- ${command}`
       .quiet()
       .json()
   return result.address as string

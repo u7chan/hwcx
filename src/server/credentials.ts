@@ -5,7 +5,7 @@ import { homedir } from 'node:os'
 export type Credentials = { pin: string; secret: string }
 export const pinPattern = /^\d{6}$/
 
-export const authDir = `${homedir()}/.local/state/orc`
+export const authDir = `${homedir()}/.local/state/hwcx`
 
 export function registerPin(dir: string, pin: string) {
   mkdirSync(dir, { recursive: true, mode: 0o700 })

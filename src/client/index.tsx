@@ -18,7 +18,7 @@ function App() {
       <aside class="sidebar">
         <header class="app-header">
           <h1>
-            <small>orc</small>
+            <small>hwcx</small>
           </h1>
           <CoreStatus />
         </header>
