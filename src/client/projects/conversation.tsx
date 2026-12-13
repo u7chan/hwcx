@@ -1,0 +1,17 @@
+import type { Agent } from '../../shared/project'
+
+export function Conversation({ agent }: { agent: Agent }) {
+  return (
+    <section>
+      <a href="#">← プロジェクト一覧</a>
+      <h2>{agent.name}</h2>
+      <p>何をお手伝いしましょうか？</p>
+      <div class="composer">
+        <input aria-label="メッセージ" placeholder="メッセージを入力" disabled />
+        <button type="button" disabled>
+          送信
+        </button>
+      </div>
+    </section>
+  )
+}

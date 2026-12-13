@@ -8,7 +8,7 @@
   align-items: center;
   justify-content: space-between;
   gap: var(--space-md);
-  width: 100%;
+  text-decoration: none;
   min-height: 44px;
   margin-block: var(--space-sm);
   padding: var(--space-lg);
@@ -16,8 +16,6 @@
   border-radius: var(--radius-md);
   background: var(--color-surface);
   color: var(--color-text);
-  font: inherit;
-  text-align: left;
   overflow-wrap: anywhere;
 
   & .agent-chevron {
@@ -51,5 +49,16 @@
     width: 20px;
     height: 20px;
     flex-shrink: 0;
+  }
+}
+
+.composer {
+  display: flex;
+  gap: var(--space-md);
+  min-height: 44px;
+
+  & input {
+    flex: 1;
+    min-width: 0;
   }
 }

@@ -17,3 +17,13 @@ export async function loadProjects() {
     projectsState.value = { status: 'error' }
   }
 }
+
+export const currentHash = signal(location.hash)
+
+window.addEventListener('hashchange', () => {
+  currentHash.value = location.hash
+})
+
+export function agentHash(projectId: string, agentId: string) {
+  return `#chat/${encodeURIComponent(projectId)}/${encodeURIComponent(agentId)}`
+}

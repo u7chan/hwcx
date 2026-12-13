@@ -1,6 +1,7 @@
 import './projects.css'
 import type { Project, Worktree } from '../../shared/project'
-import { projectsState } from './projects-store'
+import { Conversation } from './conversation'
+import { agentHash, currentHash, projectsState } from './projects-store'
 
 function GitPath({ value }: { value: string }) {
   return (
@@ -70,11 +71,7 @@ function ProjectView({ project }: { project: Project }) {
           const tree = worktrees.find((item) => item.id === agent.worktreeId)
           return (
             <li key={agent.id}>
-              <button
-                type="button"
-                class="agent"
-                onClick={() => alert(`${agent.name} の詳細は準備中です。`)}
-              >
+              <a class="agent" href={agentHash(project.id, agent.id)}>
                 <span>
                   <strong>{agent.name}</strong>
                   <br />
@@ -83,7 +80,7 @@ function ProjectView({ project }: { project: Project }) {
                 <span class="agent-chevron" aria-hidden="true">
                   ›
                 </span>
-              </button>
+              </a>
             </li>
           )
         })}
@@ -108,6 +105,14 @@ function ProjectList() {
 }
 
 export function Projects() {
+  const hash = currentHash.value
+  const state = projectsState.value
+  if (hash.startsWith('#chat/') && state.status === 'ready') {
+    for (const project of state.projects) {
+      const agent = project.agents.find((item) => agentHash(project.id, item.id) === hash)
+      if (agent) return <Conversation agent={agent} />
+    }
+  }
   return (
     <>
       <h2>
