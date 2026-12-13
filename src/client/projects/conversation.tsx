@@ -1,3 +1,4 @@
+import { Markdown } from './markdown'
 import { useEffect, useRef } from 'hono/jsx'
 import { TerminalView } from './terminal'
 import type { Agent } from '../../shared/project'
@@ -27,7 +28,7 @@ function History() {
           class={message.role === 'user' ? 'message user-message' : 'message'}
           aria-label={message.role === 'user' ? 'あなた' : 'Codex'}
         >
-          <p>{message.text}</p>
+          {message.role === 'user' ? <p>{message.text}</p> : <Markdown text={message.text} />}
           <small>
             {message.timestampMs != null && clock.format(message.timestampMs)}
             {message.timestampMs != null && message.durationMs != null && ' · '}

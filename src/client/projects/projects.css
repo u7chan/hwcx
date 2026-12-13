@@ -140,3 +140,28 @@
     min-width: 0;
   }
 }
+
+.markdown {
+  & > * {
+    margin-block: 0 var(--space-sm);
+  }
+
+  & :is(ul, ol) {
+    padding-left: 1.5rem;
+  }
+
+  & pre {
+    overflow-x: auto;
+    padding: var(--space-lg);
+  }
+
+  & pre,
+  & code {
+    background: #f1f5f9;
+    border-radius: var(--radius-md);
+  }
+
+  & code {
+    padding-inline: 0.2em;
+  }
+}
