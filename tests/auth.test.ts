@@ -2,6 +2,7 @@ import { mkdtempSync, rmSync, writeFileSync, readFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { afterEach, beforeEach, expect, test, setSystemTime, spyOn, mock } from 'bun:test'
 import { createApi } from '../src/server/api'
+import { clearPin } from '../src/server/clear-pin'
 import { createServer } from '../src/server/app'
 import { submit, authorized } from './helpers'
 import { TerminalSession } from '../src/server/terminal'
@@ -29,6 +30,15 @@ test('only the first valid registration succeeds and persists across restarts', 
   const restarted = createApi(dir)
   expect((await submit(restarted, 'register', '654321')).status).toBe(409)
   expect((await submit(restarted, 'login')).status).toBe(200)
+})
+
+test('clear-pin allows registration again and invalidates old cookies', async () => {
+  const app = createApi(dir)
+  const cookie = cookieOf(await submit(app, 'register'))
+  clearPin(dir)
+  expect((await submit(app, 'login')).status).toBe(409)
+  expect((await submit(app, 'register', '654321')).status).toBe(200)
+  expect((await app.request('/projects', { headers: { cookie } })).status).toBe(401)
 })
 
 test('registration authenticates the browser and protects project and core data', async () => {

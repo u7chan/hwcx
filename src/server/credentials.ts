@@ -33,5 +33,3 @@ export function loadCredentials(dir: string): Credentials | null {
   }
   return data
 }
-
-if (import.meta.main) console.log(loadCredentials(authDir)?.pin ?? 'PIN未登録')
