@@ -140,12 +140,12 @@ test('sandbox send distinguishes busy terminals from delivery errors', async () 
 
 test('sandbox events notify both logins and stop for a logged-out session', async () => {
   let starts = 0
-  let emit!: () => void
+  let emit!: (type: string) => void
   const events = new HistoryEvents(() => {
     starts++
     const proc = Bun.spawn(['cat'], { stdin: 'pipe', stdout: 'pipe', stderr: 'ignore' })
-    emit = () => {
-      proc.stdin.write(JSON.stringify({ method: 'event', params: { type: 'turn' } }) + '\n')
+    emit = (type) => {
+      proc.stdin.write(JSON.stringify({ method: 'event', params: { type } }) + '\n')
       proc.stdin.flush()
     }
     return proc
@@ -174,9 +174,12 @@ test('sandbox events notify both logins and stop for a logged-out session', asyn
     expect(sent.status).toBe(200)
     for (const client of [a, b])
       expect((await client.reader.read()).value).toBe('data: refresh\n\n')
+    emit('title')
+    for (const client of [a, b])
+      expect((await client.reader.read()).value).toBe('data: refresh\n\n')
     await app.request('/auth/logout', { method: 'POST', headers: { cookie: a.cookie } })
     expect((await a.reader.read()).done).toBe(true)
-    emit()
+    emit('turn')
     expect((await b.reader.read()).value).toBe('data: refresh\n\n')
   } finally {
     await a.reader.cancel()

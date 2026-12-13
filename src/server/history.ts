@@ -49,7 +49,7 @@ function messages(turn: Turn) {
   return result
 }
 
-export async function readHistory(): Promise<Message[] | null> {
+export async function readHistory(threadPrefix?: string): Promise<Message[] | null> {
   const proc = Bun.spawn(['codex', 'app-server', '--stdio'], {
     stdin: 'pipe',
     stdout: 'pipe',
@@ -81,15 +81,24 @@ export async function readHistory(): Promise<Message[] | null> {
   try {
     await call('initialize', { clientInfo: { name: 'orc', version: '0.1.0' } })
     proc.stdin.write('{"method":"initialized","params":{}}\n')
-    const threads = await call<Page<Thread>>('thread/list', {
-      cwd: sandbox,
-      sourceKinds: ['cli'],
-      limit: 2,
-    })
-    if (threads.nextCursor || threads.data.length > 1) return null
-    const thread = threads.data[0]
+    let thread: Thread | undefined
+    let next: string | null = null
+    do {
+      const page: Page<Thread> = await call('thread/list', {
+        cwd: sandbox,
+        sourceKinds: ['cli'],
+        limit: 100,
+        cursor: next,
+      })
+      for (const candidate of page.data) {
+        if (candidate.cwd !== sandbox || !candidate.id.startsWith(threadPrefix ?? '')) continue
+        if (thread) return null
+        thread = candidate
+      }
+      next = page.nextCursor
+    } while (next)
+    // A fresh /new thread isn't persisted until its first message.
     if (!thread) return []
-    if (thread.cwd !== sandbox) return null
 
     const turns: Turn[] = []
     let cursor: string | null = null

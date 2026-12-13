@@ -1,6 +1,6 @@
 import { HistoryEvents } from './events'
 import { validator } from 'hono/validator'
-import { sandboxTerminal, sendMessage } from './terminal'
+import { findTerminal, sendMessage } from './terminal'
 import { createAuth } from './auth'
 import { readHistory } from './history'
 import { projects } from './sample-projects'
@@ -10,10 +10,9 @@ function readCoreStatus(): Promise<{ core: { name: string }; version: string }> 
 }
 
 async function readConversation() {
-  const [messages, terminal] = await Promise.all([
-    readHistory(),
-    sandboxTerminal().catch(() => undefined),
-  ])
+  const terminal = await findTerminal()
+  if (terminal && !terminal.threadPrefix) return null
+  const messages = await readHistory(terminal?.threadPrefix)
   return messages && { messages, working: terminal?.status === 'working' }
 }
 

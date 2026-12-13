@@ -10,23 +10,34 @@ const command = [
   'gpt-6-luna',
   '-c',
   'model_reasoning_effort="medium"',
+  '-c',
+  'tui.terminal_title=["thread-id"]',
 ]
 
-export async function sandboxTerminal() {
+async function sandboxTerminal() {
   const { terminals } = await Bun.$`hc ls --json --label app=orc`.quiet().json()
   return terminals.find((t: { name: string }) => t.name === name) as
     { address: string; status: string | null } | undefined
 }
 
-async function findTerminal() {
+export async function findTerminal() {
   const current = await sandboxTerminal()
   if (current) {
     const info = await Bun.$`hc get --json ${current.address}`.quiet().json()
-    if (info.cwd !== sandbox || JSON.stringify(info.argv) !== JSON.stringify(command)) {
+    const args: string[] = info.argv
+    const extra = args.slice(command.length)
+    const resume = extra.length === 2 && extra[0] === 'resume' && /^[0-9a-f-]{36}$/.test(extra[1])
+    if (
+      info.cwd !== sandbox ||
+      !command.every((arg, i) => args[i] === arg) ||
+      (extra.length && !resume)
+    ) {
       throw new Error('Unexpected terminal')
     }
     return {
       address: current.address,
+      // Codex shortens the UUID in the terminal title on narrow screens.
+      threadPrefix: /^([0-9a-f-]{18,36})(?:\.\.\.)?$/.exec(info.title)?.[1],
       status: info.status?.app === 'codex' ? String(info.status.state) : undefined,
     }
   }

@@ -53,6 +53,17 @@ export function Conversation({ agent }: { agent: Agent }) {
         <h2>{agent.name}</h2>
         {agent.terminal && (
           <div role="group" aria-label="表示モード">
+            {mode === 'GUI' &&
+              (['/new', '/resume'] as const).map((command) => (
+                <button
+                  key={command}
+                  type="button"
+                  disabled={busy || working.value}
+                  onClick={() => void sendMessage(command)}
+                >
+                  {command}
+                </button>
+              ))}
             {(['GUI', 'TUI'] as const).map((option) => (
               <button
                 key={option}

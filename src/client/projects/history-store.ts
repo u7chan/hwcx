@@ -1,7 +1,7 @@
 import { signal } from 'hono/jsx/signal'
 import type { Message } from '../../server/history'
 import { api } from '../api'
-import { conversationMode, getSelectedAgent } from './projects-store'
+import { conversationMode, getSelectedAgent, setConversationMode } from './projects-store'
 
 export const working = signal(false)
 export const historyState = signal<Message[] | string>('読み込み中…')
@@ -50,11 +50,12 @@ export const sendError = signal('')
 
 export async function sendMessage(text: string) {
   const history = historyState.value
-  if (sending.value || !text.trim() || !Array.isArray(history)) return false
+  const command = text.trim() === '/new' || text.trim() === '/resume'
+  if (sending.value || !text.trim() || (!command && !Array.isArray(history))) return false
   sending.value = true
   sendError.value = ''
   try {
-    const response = await api.sandbox.send.$post({ json: { text } })
+    const response = await api.sandbox.send.$post({ json: { text: command ? text.trim() : text } })
     if (Number(response.status) === 401) {
       sendError.value = '再ログインしてください'
       return false
@@ -64,7 +65,9 @@ export async function sendMessage(text: string) {
       sendError.value = data.error
       return false
     }
-    if (historyState.value === history) {
+    if (command) {
+      if (getSelectedAgent()?.terminal) setConversationMode('TUI')
+    } else if (Array.isArray(history) && historyState.value === history) {
       working.value = true
       historyState.value = [...history, { role: 'user', text, timestampMs: Date.now() }]
     }

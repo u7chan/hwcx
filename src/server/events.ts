@@ -92,7 +92,7 @@ export class HistoryEvents {
         if (
           event.terminals ||
           event.method === 'missed' ||
-          ['status', 'turn', 'finished'].includes(event.params?.type)
+          ['status', 'turn', 'title', 'finished'].includes(event.params?.type)
         )
           this.changed()
       }
