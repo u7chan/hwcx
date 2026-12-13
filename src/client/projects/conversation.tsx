@@ -39,9 +39,9 @@ function History({ name }: { name: string }) {
     end.current?.scrollIntoView({ block: 'nearest' })
   }, [history])
   if (typeof history === 'string') return <p>{history}</p>
-  if (!Array.isArray(history))
+  if (!Array.isArray(history) || !history.length)
     return (
-      <div class="tui-notice" role="status">
+      <div class="history-notice" role="status">
         <svg
           width="36"
           height="36"
@@ -53,13 +53,18 @@ function History({ name }: { name: string }) {
           stroke-linejoin="round"
           aria-hidden="true"
         >
-          <rect x="2" y="4" width="20" height="16" rx="3" />
-          <path d="m6 9 3 3-3 3m6 0h5" />
+          {Array.isArray(history) ? (
+            <path d="M6 3h12a3 3 0 0 1 3 3v9a3 3 0 0 1-3 3h-9l-6 4V6a3 3 0 0 1 3-3Z M8 9h8 M8 13h5" />
+          ) : (
+            <>
+              <rect x="2" y="4" width="20" height="16" rx="3" />
+              <path d="m6 9 3 3-3 3m6 0h5" />
+            </>
+          )}
         </svg>
-        <span>{history.tuiNotice}</span>
+        <span>{Array.isArray(history) ? '会話履歴はありません。' : history.tuiNotice}</span>
       </div>
     )
-  if (!history.length) return <p>会話履歴はありません。</p>
 
   return (
     <>
