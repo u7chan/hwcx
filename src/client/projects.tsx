@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'hono/jsx/dom'
 import type { Project, Worktree } from '../shared/project'
+import { api } from './api'
 
 function GitPath({ value }: { value: string }) {
   return <code>{value.split('/').map((part, i) => <span key={i}>{i > 0 && <>/<wbr /></>}{part}</span>)}</code>
@@ -48,9 +49,9 @@ export function Projects() {
 
   useEffect(() => {
     async function load() {
-      const response = await fetch('/api/projects')
+      const response = await api.projects.$get()
       if (!response.ok) throw new Error()
-      const data: Project[] = await response.json()
+      const data = await response.json()
       setProjects(data)
       setMessage(data.length ? '' : 'プロジェクトはありません')
     }
