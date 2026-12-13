@@ -1,0 +1,51 @@
+import { TerminalSession, websocket } from './terminal'
+import { Hono } from 'hono'
+import { createApi } from './api'
+import type { AuthBindings } from './auth'
+
+export function createServer(dir: string) {
+  const app = new Hono<{ Bindings: AuthBindings }>()
+
+  app.get('/health', (c) => c.json({ status: 'ok' }))
+  app.route('/api', createApi(dir))
+  app.get('/static/index.js', () => new Response(Bun.file('static/index.js')))
+  app.get('/static/index.css', () => new Response(Bun.file('static/index.css')))
+  app.get('/', (c) =>
+    c.html(
+      <html lang="ja">
+        <head>
+          <meta charset="utf-8" />
+          <meta name="viewport" content="width=device-width, initial-scale=1" />
+          <title>orc</title>
+          <link rel="stylesheet" href="/static/index.css" />
+          <script type="module" src="/static/index.js"></script>
+        </head>
+        <body>
+          <main id="root" />
+        </body>
+      </html>,
+    ),
+  )
+
+  const sockets = new Set<Bun.ServerWebSocket<TerminalSession>>()
+  function disconnect(id: string) {
+    for (const ws of sockets) {
+      if (ws.data.session.id === id) ws.close(1008, 'Logged out')
+    }
+  }
+
+  return {
+    hostname: '0.0.0.0',
+    port: 3000,
+    websocket: websocket(sockets),
+    async fetch(req: Request, server: Bun.Server<TerminalSession>) {
+      const env: AuthBindings = { disconnect }
+      const response = await app.fetch(req, env)
+      if (env.session && response.status === 204 && new URL(req.url).pathname === '/api/terminal') {
+        if (server.upgrade(req, { data: new TerminalSession(env.session) })) return
+        return new Response('WebSocket required', { status: 426 })
+      }
+      return response
+    },
+  }
+}

@@ -1,3 +1,4 @@
+import type { Session } from './auth'
 import type { ServerWebSocket } from 'bun'
 import { sandbox } from './sample-projects'
 
@@ -41,6 +42,19 @@ function connect() {
 }
 
 export class TerminalSession {
+  constructor(readonly session: Session) {}
+  private timer?: ReturnType<typeof setTimeout>
+
+  watchExpiry(ws: ServerWebSocket<TerminalSession>) {
+    const remaining = this.session.expires - Date.now()
+    if (this.session.revoked || remaining <= 0) {
+      ws.close(1008, 'Session expired')
+      return
+    }
+    // A 30-day session exceeds the maximum delay of one timer.
+    this.timer = setTimeout(() => this.watchExpiry(ws), Math.min(remaining, 2_147_483_647))
+  }
+
   private proc?: ReturnType<typeof connect>
   private channel = 0
   private cols = 80
@@ -85,6 +99,7 @@ export class TerminalSession {
   }
 
   close() {
+    clearTimeout(this.timer)
     this.proc?.kill()
     this.proc = undefined
   }
@@ -142,17 +157,27 @@ export class TerminalSession {
   }
 }
 
-export const websocket: Bun.WebSocketHandler<TerminalSession> = {
-  idleTimeout: 0,
-  maxPayloadLength: 1024 * 1024,
-  closeOnBackpressureLimit: true,
-  open(ws) {
-    void ws.data.attach(ws).catch(() => ws.close(1011))
-  },
-  message(ws, message) {
-    ws.data.input(message)
-  },
-  close(ws) {
-    ws.data.close()
-  },
+export function websocket(
+  sockets: Set<ServerWebSocket<TerminalSession>>,
+): Bun.WebSocketHandler<TerminalSession> {
+  return {
+    idleTimeout: 0,
+    maxPayloadLength: 1024 * 1024,
+    closeOnBackpressureLimit: true,
+    open(ws) {
+      sockets.add(ws)
+      ws.data.watchExpiry(ws)
+      if (ws.readyState !== 1) return
+      void ws.data.attach(ws).catch(() => ws.close(1011))
+    },
+    message(ws, message) {
+      if (ws.data.session.revoked || ws.data.session.expires <= Date.now())
+        return ws.close(1008, 'Session expired')
+      ws.data.input(message)
+    },
+    close(ws) {
+      sockets.delete(ws)
+      ws.data.close()
+    },
+  }
 }

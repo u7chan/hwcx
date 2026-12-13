@@ -1,4 +1,5 @@
 import { timingSafeEqual } from 'node:crypto'
+import { existsSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { Hono, type Context } from 'hono'
 import { deleteCookie, getSignedCookie, setSignedCookie } from 'hono/cookie'
 import { validator } from 'hono/validator'
@@ -7,14 +8,41 @@ import { loadCredentials, pinPattern, registerPin } from './credentials'
 const cookie = 'orc_session'
 const maxAge = 30 * 24 * 60 * 60
 
+export type Session = { id: string; expires: number; revoked: boolean }
+export type AuthBindings = {
+  session?: Session
+  disconnect?: (id: string) => void
+}
+
 export function createAuth(dir: string) {
   let retryAt = 0
+  const path = `${dir}/revoked.json`
+  const revoked = new Map<string, number>(
+    existsSync(path) ? JSON.parse(readFileSync(path, 'utf8')) : [],
+  )
 
-  async function session(c: Context) {
-    const credentials = loadCredentials(dir)
-    if (!credentials) return { registered: false, authenticated: false }
-    const expires = await getSignedCookie(c, credentials.secret, cookie)
-    return { registered: true, authenticated: Number(expires) > Date.now() }
+  async function session(c: Context, secret: string): Promise<Session | null> {
+    const value = await getSignedCookie(c, secret, cookie)
+    if (!value || revoked.has(value)) return null
+    // Older signed cookies contained only the expiry.
+    const expires = Number(value.split(':')[0])
+    if (expires <= Date.now() || !Number.isSafeInteger(expires)) return null
+    return {
+      id: value,
+      expires,
+      get revoked() {
+        return revoked.has(value)
+      },
+    }
+  }
+
+  function revoke({ id, expires }: Session) {
+    revoked.set(id, expires)
+    for (const [key, until] of revoked) {
+      if (until <= Date.now()) revoked.delete(key)
+    }
+    writeFileSync(path + '.tmp', JSON.stringify([...revoked]), { mode: 0o600 })
+    renameSync(path + '.tmp', path)
   }
 
   const validatePin = validator('json', (body: { pin: string }, c) => {
@@ -24,23 +52,35 @@ export function createAuth(dir: string) {
   })
 
   async function startSession(c: Context, secret: string) {
-    await setSignedCookie(c, cookie, String(Date.now() + maxAge * 1000), secret, {
-      httpOnly: true,
-      sameSite: 'Strict',
-      path: '/api',
-      maxAge,
-    })
+    await setSignedCookie(
+      c,
+      cookie,
+      `${Date.now() + maxAge * 1000}:${crypto.randomUUID()}`,
+      secret,
+      {
+        httpOnly: true,
+        sameSite: 'Strict',
+        path: '/api',
+        maxAge,
+      },
+    )
     return c.json({ ok: true })
   }
 
-  return new Hono()
+  return new Hono<{ Bindings: AuthBindings }>()
     .use('*', async (c, next) => {
       c.header('Cache-Control', 'no-store')
       const origin = c.req.header('Origin')
       if (origin && origin !== new URL(c.req.url).origin) return c.json({ error: 'forbidden' }, 403)
       await next()
     })
-    .get('/auth/session', async (c) => c.json(await session(c)))
+    .get('/auth/session', async (c) => {
+      const credentials = loadCredentials(dir)
+      return c.json({
+        registered: !!credentials,
+        authenticated: !!credentials && !!(await session(c, credentials.secret)),
+      })
+    })
     .post('/auth/register', validatePin, async (c) => {
       const secret = registerPin(dir, c.req.valid('json').pin)
       if (!secret) return c.json({ error: 'already_registered' }, 409)
@@ -57,12 +97,21 @@ export function createAuth(dir: string) {
       }
       return startSession(c, secret)
     })
-    .post('/auth/logout', (c) => {
+    .post('/auth/logout', async (c) => {
+      const credentials = loadCredentials(dir)
+      const current = credentials && (await session(c, credentials.secret))
+      if (current) {
+        c.env?.disconnect?.(current.id)
+        revoke(current)
+      }
       deleteCookie(c, cookie, { path: '/api' })
       return c.json({ ok: true })
     })
     .use('*', async (c, next) => {
-      if (!(await session(c)).authenticated) return c.json({ error: 'unauthorized' }, 401)
+      const credentials = loadCredentials(dir)
+      const current = credentials && (await session(c, credentials.secret))
+      if (!current) return c.json({ error: 'unauthorized' }, 401)
+      if (c.env) c.env.session = current
       await next()
     })
 }

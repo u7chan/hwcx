@@ -1,0 +1,22 @@
+import type { createApi } from '../src/server/api'
+
+type App = ReturnType<typeof createApi>
+
+export function submit(
+  app: App,
+  action: 'register' | 'login',
+  pin: unknown = '012345',
+  origin = 'http://localhost',
+) {
+  return app.request('/auth/' + action, {
+    method: 'POST',
+    headers: { origin, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ pin }),
+  })
+}
+
+export async function authorized(app: App, path: string) {
+  const response = await submit(app, 'register')
+  const cookie = response.headers.get('set-cookie')!.split(';')[0]!
+  return app.request(path, { headers: { cookie } })
+}
