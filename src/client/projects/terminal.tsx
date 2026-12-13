@@ -3,16 +3,19 @@ import { Terminal } from '@xterm/xterm'
 import { FitAddon } from '@xterm/addon-fit'
 import { useEffect, useRef } from 'hono/jsx'
 
-export function TerminalView() {
+export function TerminalView({ cli }: { cli: string }) {
   const host = useRef<HTMLDivElement>(null)
 
+  const term = useRef<Terminal | null>(null)
   useEffect(() => {
     const element = host.current!
     const terminal = new Terminal({ fontSize: 14, cursorBlink: true })
+    term.current = terminal
     const fit = new FitAddon()
     terminal.loadAddon(fit)
     terminal.open(element)
     const url = new URL('/api/terminal', location.href)
+    url.searchParams.set('cli', cli)
     url.protocol = location.protocol === 'https:' ? 'wss:' : 'ws:'
     const socket = new WebSocket(url)
     socket.binaryType = 'arraybuffer'
@@ -34,9 +37,25 @@ export function TerminalView() {
       observer.disconnect()
       socket.onopen = socket.onmessage = socket.onclose = null
       socket.close()
+      term.current = null
       terminal.dispose()
     }
   }, [])
 
-  return <div class="terminal-host" ref={host} />
+  return (
+    <>
+      <div class="terminal-host" ref={host} />
+      {cli === 'claude' && (
+        <div class="terminal-keys">
+          {Object.entries({ Esc: '\x1b', '↑': '\x1b[A', '↓': '\x1b[B', Enter: '\r' }).map(
+            ([label, key]) => (
+              <button type="button" key={label} onClick={() => term.current?.input(key)}>
+                {label}
+              </button>
+            ),
+          )}
+        </div>
+      )}
+    </>
+  )
 }

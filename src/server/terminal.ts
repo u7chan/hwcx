@@ -3,19 +3,25 @@ import type { Session } from './auth'
 import type { ServerWebSocket } from 'bun'
 import { sandbox } from './sample-projects'
 
-const name = 'hwcx-sandbox'
-const command = [
-  'codex',
-  '--no-daemon',
-  '-m',
-  'gpt-6-luna',
-  '-c',
-  'model_reasoning_effort="medium"',
-  '-c',
-  'tui.terminal_title=["thread-id"]',
-]
+import { claudeSession } from './claude'
 
-async function sandboxTerminal() {
+export type Cli = 'codex' | 'claude'
+const names = { codex: 'hwcx-sandbox', claude: 'hwcx-sandbox-claude' }
+const commands = {
+  claude: ['claude', '--model', 'haiku'],
+  codex: [
+    'codex',
+    '--no-daemon',
+    '-m',
+    'gpt-6-luna',
+    '-c',
+    'model_reasoning_effort="medium"',
+    '-c',
+    'tui.terminal_title=["thread-id"]',
+  ],
+}
+
+async function sandboxTerminal(name: string) {
   const { terminals } = await Bun.$`hc ls --json --label app=hwcx`.quiet().json()
   return terminals.find((t: { name: string }) => t.name === name) as
     { address: string; status: string | null } | undefined
@@ -26,13 +32,18 @@ function threadPrefix(title: string) {
   return /^([0-9a-f-]{18,36})(?:\.\.\.)?$/.exec(title)?.[1]
 }
 
-export async function findTerminal() {
-  const current = await sandboxTerminal()
+export async function findTerminal(cli: Cli = 'codex') {
+  const command = commands[cli]
+  const current = await sandboxTerminal(names[cli])
   if (current) {
     const info = await Bun.$`hc get --json ${current.address}`.quiet().json()
     const args: string[] = info.argv
     const extra = args.slice(command.length)
-    const resume = extra.length === 2 && extra[0] === 'resume' && /^[0-9a-f-]{36}$/.test(extra[1])
+    const resume =
+      cli === 'codex' &&
+      extra.length === 2 &&
+      extra[0] === 'resume' &&
+      /^[0-9a-f-]{36}$/.test(extra[1])
     if (
       info.cwd !== sandbox ||
       !command.every((arg, i) => args[i] === arg) ||
@@ -42,26 +53,30 @@ export async function findTerminal() {
     }
     return {
       address: current.address,
-      threadPrefix: threadPrefix(info.title),
-      status: info.status?.app === 'codex' ? String(info.status.state) : undefined,
+      threadPrefix: cli === 'claude' ? await claudeSession(info.pid) : threadPrefix(info.title),
+      status:
+        info.status?.app === (cli === 'claude' ? 'claude-code' : 'codex')
+          ? String(info.status.state)
+          : undefined,
     }
   }
 }
 
 type SendResult = 'sent' | 'working' | 'blocked' | 'unavailable' | 'changed'
-let delivering = false
+const delivering = new Set<Cli>()
 
 export async function sendMessage(
   text: string,
   events: HistoryEvents,
   expected?: string,
+  cli: Cli = 'codex',
 ): Promise<SendResult> {
-  if (delivering) return 'working'
-  delivering = true
+  if (delivering.has(cli)) return 'working'
+  delivering.add(cli)
   try {
-    return await deliver(text, events, expected)
+    return await deliver(text, events, expected, cli)
   } finally {
-    delivering = false
+    delivering.delete(cli)
   }
 }
 
@@ -69,10 +84,12 @@ async function deliver(
   text: string,
   events: HistoryEvents,
   expected?: string,
+  cli: Cli = 'codex',
 ): Promise<SendResult> {
-  const target = await findTerminal()
+  const target = await findTerminal(cli)
   if (target?.status === 'working' || target?.status === 'blocked') return target.status
   if (target?.status !== 'idle' && target?.status !== 'done') return 'unavailable'
+  if (cli === 'claude' && !expected) return 'changed'
   if (expected && target.threadPrefix !== expected) return 'changed'
   const resumeId = text.startsWith('/resume ') ? text.slice('/resume '.length) : undefined
   if (resumeId && target.threadPrefix && resumeId.startsWith(target.threadPrefix)) return 'sent'
@@ -91,6 +108,17 @@ async function deliver(
     const reply = readSendResult(proc)
     if (text !== '/clear' && !resumeId) return await reply
     // Slash commands don't start a model turn, so hc otherwise waits five seconds.
+    if (cli === 'claude') {
+      // Claude updates the session file instead of putting the UUID in its title.
+      const result = await reply
+      if (result !== 'sent') return result
+      const next = await findTerminal(cli)
+      return next?.address === target.address &&
+        next.threadPrefix &&
+        (resumeId ? next.threadPrefix === resumeId : next.threadPrefix !== target.threadPrefix)
+        ? 'sent'
+        : 'changed'
+    }
     const changed = new Promise<SendResult>((resolve) => {
       events.onTitle = (address, title) => {
         const next = threadPrefix(title)
@@ -99,7 +127,7 @@ async function deliver(
     })
     const result = await Promise.race([changed, reply])
     if (result !== 'sent') return result
-    const current = await findTerminal()
+    const current = await findTerminal(cli)
     if (resumeId)
       return current?.threadPrefix &&
         current.address === target.address &&
@@ -110,7 +138,7 @@ async function deliver(
       ? 'sent'
       : 'unavailable'
   } finally {
-    events.onTitle = undefined
+    if (cli === 'codex') events.onTitle = undefined
     proc.stdin.end()
     proc.kill()
   }
@@ -134,8 +162,10 @@ async function readSendResult(proc: ReturnType<typeof connect>): Promise<SendRes
   throw new Error('hc disconnected')
 }
 
-async function findOrStart() {
-  const current = await findTerminal()
+async function findOrStart(cli: Cli) {
+  const name = names[cli],
+    command = commands[cli]
+  const current = await findTerminal(cli)
   if (current) return current.address
   const result =
     await Bun.$`hc run --json --bg --no-parent --name ${name} --label app=hwcx --cwd ${sandbox} -- ${command}`
@@ -144,7 +174,7 @@ async function findOrStart() {
   return result.address as string
 }
 
-let pending: Promise<string> | undefined
+const pending: Partial<Record<Cli, Promise<string>>> = {}
 
 // hc connect: channel (u32 LE), kind (u8), payload length (u32 LE), payload.
 const DATA = 0,
@@ -157,7 +187,10 @@ function connect() {
 }
 
 export class TerminalSession {
-  constructor(readonly session: Session) {}
+  constructor(
+    readonly session: Session,
+    readonly cli: Cli,
+  ) {}
   private timer?: ReturnType<typeof setTimeout>
 
   watchExpiry(ws: ServerWebSocket<TerminalSession>) {
@@ -220,10 +253,10 @@ export class TerminalSession {
   }
 
   async attach(ws: ServerWebSocket<TerminalSession>) {
-    pending ??= findOrStart().finally(() => {
-      pending = undefined
+    pending[this.cli] ??= findOrStart(this.cli).finally(() => {
+      delete pending[this.cli]
     })
-    const terminal = await pending
+    const terminal = await pending[this.cli]
     if (ws.readyState !== 1) return
     const proc = connect()
     this.proc = proc

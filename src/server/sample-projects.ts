@@ -22,6 +22,9 @@ export const projects: Project[] = [
     name: 'sandbox',
     repository: { kind: 'local', path: sandbox },
     worktrees: [{ id: 'main', path: sandbox, branch: 'main' }],
-    agents: [{ id: 'codex', name: 'Codex', worktreeId: 'main', terminal: true }],
+    agents: [
+      { id: 'codex', name: 'Codex', worktreeId: 'main', terminal: true },
+      { id: 'claude', name: 'Claude Code', worktreeId: 'main', terminal: true },
+    ],
   },
 ]

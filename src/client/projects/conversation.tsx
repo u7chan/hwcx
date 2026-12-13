@@ -32,7 +32,7 @@ const clock = new Intl.DateTimeFormat('ja-JP', {
   hourCycle: 'h23',
 })
 
-function History() {
+function History({ name }: { name: string }) {
   const history = historyState.value
   const end = useRef<HTMLDivElement>(null)
   useEffect(() => {
@@ -47,7 +47,7 @@ function History() {
         <article
           key={i}
           class={message.role === 'user' ? 'message user-message' : 'message'}
-          aria-label={message.role === 'user' ? 'あなた' : 'Codex'}
+          aria-label={message.role === 'user' ? 'あなた' : name}
         >
           {message.role === 'user' ? <p>{message.text}</p> : <Markdown text={message.text} />}
           <small>
@@ -131,7 +131,7 @@ export function Conversation({ agent }: { agent: Agent }) {
       )}
       <div class="chat" hidden={mode !== 'GUI'}>
         <div class="messages">
-          {agent.terminal ? <History /> : <p>何をお手伝いしましょうか？</p>}
+          {agent.terminal ? <History name={agent.name} /> : <p>何をお手伝いしましょうか？</p>}
         </div>
         {agent.terminal &&
           (working.value || sending.value === 'new' || sending.value === 'resume') && (
@@ -169,7 +169,7 @@ export function Conversation({ agent }: { agent: Agent }) {
           </button>
         </form>
       </div>
-      {mode === 'TUI' && <TerminalView />}
+      {mode === 'TUI' && <TerminalView cli={agent.id} />}
     </section>
   )
 }

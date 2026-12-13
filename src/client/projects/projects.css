@@ -307,3 +307,13 @@
     }
   }
 }
+
+.terminal-keys {
+  display: flex;
+  gap: var(--space-md);
+
+  & button {
+    flex: 1;
+    min-height: 44px;
+  }
+}

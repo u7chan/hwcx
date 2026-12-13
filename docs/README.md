@@ -31,3 +31,9 @@ git init -b main ~/.local/share/hwcx/sandbox
 ```
 
 PIN を知っている人は同じ端末の表示と操作を共有します。作業ディレクトリは権限の隔離を保証しません。
+
+## Claude Code
+
+ログイン済みの `claude` を用意し、`sandbox` → `Claude Code` → `TUI` を開きます。専用端末 `hwcx-sandbox-claude` で `claude --model haiku` が起動します。初回は作業フォルダーを確認し、信頼できる場合に限り矢印と Enter で承認してください。
+
+GUI に戻るとメッセージを送信できます。権限の確認には TUI を使います。GUI は Claude Code の `sessions` と `projects` のローカル記録から、現在の会話と sandbox の直近20件の履歴を読み取ります。

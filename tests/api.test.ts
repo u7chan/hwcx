@@ -237,3 +237,37 @@ test('thread list hides Codex errors', async () => {
   expect(result.status).toBe(503)
   expect(await result.text()).not.toContain('internal')
 })
+
+test('sandbox routes history and delivery to the selected CLI', async () => {
+  const calls: string[] = []
+  const app = createApi(
+    dir,
+    undefined,
+    async (cli) => {
+      calls.push('history ' + cli)
+      return { messages: [], working: false, threadPrefix: 'active' }
+    },
+    async (_text, _events, _prefix, cli) => {
+      calls.push('send ' + cli)
+      return 'sent' as const
+    },
+    undefined,
+    async (cli) => {
+      calls.push('list ' + cli)
+      return []
+    },
+  )
+  const cookie = (await submit(app, 'register')).headers.get('set-cookie')!.split(';')[0]!
+  for (const path of ['history', 'history?cli=claude', 'threads?cli=claude']) {
+    expect((await app.request('/sandbox/' + path, { headers: { cookie } })).status).toBe(200)
+  }
+  const post = (cli: string) =>
+    app.request('/sandbox/send?cli=' + cli, {
+      method: 'POST',
+      headers: { cookie, origin: 'http://localhost', 'Content-Type': 'application/json' },
+      body: JSON.stringify({ text: 'hello', threadPrefix: 'active' }),
+    })
+  expect((await post('claude')).status).toBe(200)
+  expect((await post('other')).status).toBe(400)
+  expect(calls).toEqual(['history codex', 'history claude', 'list claude', 'send claude'])
+})

@@ -10,19 +10,27 @@ export const currentThread = signal<string | undefined>(undefined)
 export const threads = signal<Awaited<ReturnType<typeof listThreads>> | string>('読み込み中…')
 let refreshHistory: (() => void) | undefined
 
+function query(): { cli: 'claude' | 'codex' } {
+  return { cli: getSelectedAgent()?.id === 'claude' ? 'claude' : 'codex' }
+}
+
 export async function loadThreads() {
+  const view = refreshHistory
   threads.value = '読み込み中…'
   try {
-    const response = await api.sandbox.threads.$get()
+    const response = await api.sandbox.threads.$get({ query: query() })
     const data = await response.json()
+    if (view !== refreshHistory) return
     threads.value = 'threads' in data ? data.threads : data.error
   } catch {
+    if (view !== refreshHistory) return
     threads.value = '履歴一覧を取得できません'
   }
 }
 
 export function watchHistory() {
   if (!getSelectedAgent()?.terminal || conversationMode.value !== 'GUI') return
+  currentThread.value = undefined
   working.value = false
   historyState.value = '読み込み中…'
   sendError.value = ''
@@ -50,7 +58,7 @@ export function watchHistory() {
 
 async function loadHistory(signal: AbortSignal) {
   try {
-    const response = await api.sandbox.history.$get({}, { init: { signal } })
+    const response = await api.sandbox.history.$get({ query: query() }, { init: { signal } })
     const data = await response.json()
     if (signal.aborted) return
     currentThread.value = 'messages' in data ? data.threadPrefix : undefined
@@ -67,6 +75,7 @@ export const sending = signal<'message' | 'new' | 'resume' | null>(null)
 export const sendError = signal('')
 
 export async function sendMessage(text: string) {
+  const view = refreshHistory
   const history = historyState.value
   const command = text.trim() === '/new' ? 'new' : /^\/resume\s/.test(text.trim()) ? 'resume' : null
   if (sending.value || !text.trim() || (!command && !Array.isArray(history))) return false
@@ -74,13 +83,16 @@ export async function sendMessage(text: string) {
   sendError.value = ''
   try {
     const response = await api.sandbox.send.$post({
+      query: query(),
       json: { text: command ? text.trim() : text, threadPrefix: currentThread.value },
     })
+    if (view !== refreshHistory) return response.ok
     if (Number(response.status) === 401) {
       sendError.value = '再ログインしてください'
       return false
     }
     const data = await response.json()
+    if (view !== refreshHistory) return response.ok
     if ('error' in data) {
       sendError.value = data.error
       return false
@@ -96,6 +108,7 @@ export async function sendMessage(text: string) {
     }
     return true
   } catch {
+    if (view !== refreshHistory) return false
     sendError.value = '送信結果を確認できません。TUIを確認してください'
     return false
   } finally {

@@ -1,3 +1,5 @@
+import { listClaudeThreads, readClaudeHistory } from './claude'
+import type { Cli } from './terminal'
 import { HistoryEvents } from './events'
 import { validator } from 'hono/validator'
 import { findTerminal, sendMessage } from './terminal'
@@ -9,14 +11,26 @@ function readCoreStatus(): Promise<{ core: { name: string }; version: string }> 
   return Bun.$`hc server status --json`.quiet().json()
 }
 
-async function readConversation() {
-  const terminal = await findTerminal()
-  if (terminal && !terminal.threadPrefix) return null
-  const messages = await readHistory(terminal?.threadPrefix)
+const selectCli = validator('query', (query: { cli?: Cli }, c) => {
+  if (query.cli !== undefined && query.cli !== 'claude' && query.cli !== 'codex')
+    return c.json({ error: '不明なCLIです' }, 400)
+  return query.cli ?? 'codex'
+})
+
+async function readConversation(cli: Cli) {
+  const terminal = await findTerminal(cli)
+  const threadPrefix = terminal?.threadPrefix
+  if (terminal && !threadPrefix) return null
+  const messages =
+    cli === 'claude'
+      ? threadPrefix
+        ? await readClaudeHistory(threadPrefix)
+        : null
+      : await readHistory(threadPrefix)
   return (
     messages && {
       messages,
-      threadPrefix: terminal?.threadPrefix,
+      threadPrefix,
       working: terminal?.status === 'working',
     }
   )
@@ -28,18 +42,18 @@ export function createApi(
   getHistory = readConversation,
   send = sendMessage,
   events = new HistoryEvents(),
-  getThreads = listThreads,
+  getThreads = (cli: Cli) => (cli === 'claude' ? listClaudeThreads() : listThreads()),
 ) {
   return createAuth(dir, (id) => events.disconnect(id))
-    .get('/terminal', (c) => {
+    .get('/terminal', selectCli, (c) => {
       if (c.req.header('Origin') !== new URL(c.req.url).origin)
         return c.json({ error: 'forbidden' }, 403)
       return c.body(null, 204)
     })
     .get('/projects', (c) => c.json(projects))
-    .get('/sandbox/threads', async (c) => {
+    .get('/sandbox/threads', selectCli, async (c) => {
       try {
-        return c.json({ threads: await getThreads() }, 200)
+        return c.json({ threads: await getThreads(c.req.valid('query')) }, 200)
       } catch {
         return c.json({ error: '履歴一覧を取得できません' }, 503)
       }
@@ -47,6 +61,7 @@ export function createApi(
     .get('/sandbox/events', (c) => events.subscribe(c.env.session!, c.req.raw.signal))
     .post(
       '/sandbox/send',
+      selectCli,
       validator('json', (body: { text: string; threadPrefix?: string }, c) => {
         if (
           typeof body?.text !== 'string' ||
@@ -63,7 +78,7 @@ export function createApi(
           if (/^\/resume(?:\s|$)/.test(text.trim())) {
             const id = text.trim().slice('/resume'.length).trim()
             if (!/^[0-9a-f-]{36}$/.test(id)) return c.json({ error: '会話を選択してください' }, 400)
-            if (!(await getThreads()).some((thread) => thread.id === id))
+            if (!(await getThreads(c.req.valid('query'))).some((thread) => thread.id === id))
               return c.json({ error: '選択した会話が見つかりません' }, 404)
             text = '/resume ' + id
           }
@@ -72,6 +87,7 @@ export function createApi(
             text.trim() === '/new' ? '/clear' : text,
             events,
             input.threadPrefix,
+            c.req.valid('query'),
           )
           if (result === 'sent') {
             events.changed()
@@ -80,7 +96,7 @@ export function createApi(
           const errors = {
             working: '処理中です。完了後にもう一度送信してください',
             blocked: '確認待ちです。TUIで内容を確認してください',
-            unavailable: 'Codexが送信を受け付けられません。TUIで状態を確認してください',
+            unavailable: 'CLIが送信を受け付けられません。TUIで状態を確認してください',
             changed: '送信前に状態が変わりました。もう一度送信してください',
           }
           return c.json({ error: errors[result] }, 409)
@@ -89,9 +105,11 @@ export function createApi(
         }
       },
     )
-    .get('/sandbox/history', async (c) => {
+    .get('/sandbox/history', selectCli, async (c) => {
       try {
-        const history = await getHistory()
+        const history = await getHistory(c.req.valid('query'))
+        if (!history && c.req.valid('query') === 'claude')
+          return c.json({ error: 'TUIでClaude Codeを起動し、初回確認を済ませてください。' }, 409)
         if (!history) return c.json({ error: '会話を特定できません。TUIで確認してください。' }, 409)
         return c.json(history, 200)
       } catch {

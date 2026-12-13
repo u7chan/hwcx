@@ -45,7 +45,15 @@ export function createServer(dir: string) {
       const env: AuthBindings = { disconnect }
       const response = await app.fetch(req, env)
       if (env.session && response.status === 204 && path === '/api/terminal') {
-        if (server.upgrade(req, { data: new TerminalSession(env.session) })) return
+        if (
+          server.upgrade(req, {
+            data: new TerminalSession(
+              env.session,
+              new URL(req.url).searchParams.get('cli') === 'claude' ? 'claude' : 'codex',
+            ),
+          })
+        )
+          return
         return new Response('WebSocket required', { status: 426 })
       }
       return response
