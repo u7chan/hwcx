@@ -4,6 +4,12 @@ import type { Agent } from '../../shared/project'
 import { conversationMode, setConversationMode } from './projects-store'
 import { historyState } from './history-store'
 
+const clock = new Intl.DateTimeFormat('ja-JP', {
+  hour: '2-digit',
+  minute: '2-digit',
+  hourCycle: 'h23',
+})
+
 function History() {
   const history = historyState.value
   const end = useRef<HTMLDivElement>(null)
@@ -17,7 +23,12 @@ function History() {
     <>
       {history.map((message, i) => (
         <article key={i} class="message">
-          <strong>{message.role === 'user' ? 'あなた' : 'Codex'}</strong>
+          <strong>{message.role === 'user' ? 'あなた' : 'Codex'}</strong>{' '}
+          <small>
+            {message.durationMs != null && `Worked for ${Math.floor(message.durationMs / 1000)}s`}
+            {message.durationMs != null && message.timestampMs != null && ' • '}
+            {message.timestampMs != null && clock.format(message.timestampMs)}
+          </small>
           <p>{message.text}</p>
         </article>
       ))}

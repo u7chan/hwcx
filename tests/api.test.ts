@@ -20,8 +20,8 @@ test('health is public', async () => {
 
 test('sandbox history requires a session and returns ordered messages', async () => {
   const messages = [
-    { role: 'user', text: 'first' },
-    { role: 'assistant', text: 'second' },
+    { role: 'user', text: 'first', timestampMs: 1700000000000 },
+    { role: 'assistant', text: 'second', timestampMs: 1700000003000, durationMs: 3000 },
   ] as const
   const app = createApi(dir, undefined, async () => [...messages])
   expect((await app.request('/sandbox/history')).status).toBe(401)

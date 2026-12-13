@@ -3,13 +3,29 @@ import { sandbox } from './sample-projects'
 type Page<T> = { data: T[]; nextCursor: string | null }
 type Thread = { id: string; cwd: string }
 type Turn = {
+  startedAt: number | null
+  completedAt: number | null
+  durationMs: number | null
   items: (
-    | { type: 'userMessage'; content: { type: string; text?: string }[] }
-    | { type: 'agentMessage'; phase: string; text: string }
+    | {
+        type: 'userMessage'
+        startedAtMs?: number | null
+        content: { type: string; text?: string }[]
+      }
+    | { type: 'agentMessage'; completedAtMs?: number | null; phase: string; text: string }
   )[]
 }
 
-export type Message = { role: 'user' | 'assistant'; text: string }
+export type Message = {
+  role: 'user' | 'assistant'
+  text: string
+  timestampMs: number | null
+  durationMs?: number
+}
+
+function unixMs(seconds: number | null) {
+  return seconds == null ? null : seconds * 1000
+}
 
 function messages(turn: Turn) {
   const result: Message[] = []
@@ -19,9 +35,15 @@ function messages(turn: Turn) {
         .filter((part) => part.type === 'text')
         .map((part) => part.text)
         .join('')
-      if (text) result.push({ role: 'user', text })
+      if (text)
+        result.push({ role: 'user', text, timestampMs: item.startedAtMs ?? unixMs(turn.startedAt) })
     } else if (item.type === 'agentMessage' && item.phase === 'final_answer') {
-      result.push({ role: 'assistant', text: item.text })
+      result.push({
+        role: 'assistant',
+        text: item.text,
+        timestampMs: unixMs(turn.completedAt) ?? item.completedAtMs ?? null,
+        durationMs: turn.durationMs ?? undefined,
+      })
     }
   }
   return result
