@@ -1,5 +1,5 @@
 import './projects.css'
-import type { Project, Worktree } from '../shared/project'
+import type { Project, Worktree } from '../../shared/project'
 import { projectsState } from './projects-store'
 
 function GitPath({ value }: { value: string }) {

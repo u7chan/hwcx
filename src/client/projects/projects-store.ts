@@ -1,6 +1,6 @@
 import { signal } from 'hono/jsx/signal'
-import type { Project } from '../shared/project'
-import { api } from './api'
+import type { Project } from '../../shared/project'
+import { api } from '../api'
 
 type ProjectsState =
   { status: 'loading' } | { status: 'ready'; projects: Project[] } | { status: 'error' }

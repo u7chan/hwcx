@@ -1,9 +1,9 @@
 import './global.css'
 import { render } from 'hono/jsx/dom'
-import { CoreStatus } from './core-status'
-import { Projects } from './projects'
-import { loadCoreStatus } from './core-store'
-import { loadProjects } from './projects-store'
+import { CoreStatus } from './core/core-status'
+import { Projects } from './projects/projects'
+import { loadCoreStatus } from './core/core-store'
+import { loadProjects } from './projects/projects-store'
 
 function App() {
   return (

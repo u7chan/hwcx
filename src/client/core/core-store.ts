@@ -1,5 +1,5 @@
 import { signal } from 'hono/jsx/signal'
-import { api } from './api'
+import { api } from '../api'
 
 export const coreStatus = signal('確認中…')
 
