@@ -56,7 +56,7 @@ export function Projects() {
 
   return (
     <>
-      <h2>プロジェクト（サンプル）</h2>
+      <h2><small>プロジェクト（サンプル）</small></h2>
       {message && <p>{message}</p>}
       {projects.map((project) => <ProjectView key={project.id} project={project} />)}
     </>

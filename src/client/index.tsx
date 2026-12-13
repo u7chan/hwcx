@@ -5,7 +5,7 @@ import { Projects } from './projects'
 function App() {
   return (
     <>
-      <h1>orc</h1>
+      <h1><small>orc</small></h1>
       <CoreStatus />
       <Projects />
     </>

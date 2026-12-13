@@ -13,5 +13,5 @@ export function CoreStatus() {
     load().catch(() => setStatus('BFF に接続できません'))
   }, [])
 
-  return <p>herdr-core · {status}</p>
+  return <p><small>herdr-core · {status}</small></p>
 }
