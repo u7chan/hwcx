@@ -76,7 +76,9 @@
   }
 
   & button[aria-pressed='true'] {
-    background: var(--color-text);
+    background: #1d4ed8;
+    border-color: #1d4ed8;
+    font-weight: bold;
     color: var(--color-surface);
   }
 }

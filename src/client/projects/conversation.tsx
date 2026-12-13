@@ -15,7 +15,7 @@ export function Conversation({ agent }: { agent: Agent }) {
             <button
               key={option}
               type="button"
-              aria-pressed={mode === option}
+              aria-pressed={mode === option ? 'true' : 'false'}
               onClick={() => setConversationMode(option)}
             >
               {option}
