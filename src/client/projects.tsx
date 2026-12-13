@@ -22,13 +22,23 @@ function ProjectView({ project }: { project: Project }) {
       {repository.kind === 'remote'
         ? <p>リモート Git<br /><GitPath value={repository.url} /></p>
         : <p>ローカル Git<br /><GitPath value={repository.path} /></p>}
-      <h4>エージェント</h4>
+      <h4>
+        エージェント{' '}
+        <button
+          type="button"
+          class="add-agent"
+          aria-label={`${project.name} にエージェントを追加`}
+          onClick={() => alert(`${project.name} へのエージェント追加は準備中です。`)}
+        >
+          ＋
+        </button>
+      </h4>
       {agents.length === 0 && <p>なし</p>}
       <ul>
         {agents.map((agent) => {
           const tree = worktrees.find((item) => item.id === agent.worktreeId)
           return (
-            <li key={agent.id}>
+            <li key={agent.id} class="agent">
               <strong>{agent.name}</strong><br />
               {tree ? <Location tree={tree} /> : '作業先が見つかりません'}
             </li>

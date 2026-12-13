@@ -12,6 +12,12 @@ app.get('/', (c) => c.html(
       <meta charset="utf-8" />
       <meta name="viewport" content="width=device-width, initial-scale=1" />
       <title>orc</title>
+      <style>{`
+        @media (hover: hover) {
+          .agent:hover, .add-agent:hover { background-color: #eaf2ff; }
+          .add-agent:hover { cursor: pointer; }
+        }
+      `}</style>
       <script type="module" src="/static/index.js"></script>
     </head>
     <body><main id="root" /></body>
