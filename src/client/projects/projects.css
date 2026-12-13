@@ -1,3 +1,9 @@
+.projects-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
 .agents {
   list-style: none;
   padding: 0;
@@ -26,6 +32,7 @@
 }
 
 .agent,
+.add-project,
 .add-agent {
   cursor: pointer;
 

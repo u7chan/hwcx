@@ -104,8 +104,16 @@ function ProjectList() {
 export function Projects() {
   return (
     <>
-      <h2>
-        <small>プロジェクト（サンプル）</small>
+      <h2 class="projects-heading">
+        <small>プロジェクト</small>
+        <button
+          type="button"
+          class="add-project"
+          aria-label="プロジェクトを追加"
+          onClick={() => alert('プロジェクト追加は準備中です。')}
+        >
+          ＋
+        </button>
       </h2>
       <ProjectList />
     </>
