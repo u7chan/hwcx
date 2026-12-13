@@ -8,7 +8,9 @@ import { loadProjects } from './projects-store'
 function App() {
   return (
     <>
-      <h1><small>orc</small></h1>
+      <h1>
+        <small>orc</small>
+      </h1>
       <CoreStatus />
       <Projects />
     </>

@@ -3,9 +3,7 @@ import type { Project } from '../shared/project'
 import { api } from './api'
 
 type ProjectsState =
-  | { status: 'loading' }
-  | { status: 'ready'; projects: Project[] }
-  | { status: 'error' }
+  { status: 'loading' } | { status: 'ready'; projects: Project[] } | { status: 'error' }
 
 export const projectsState = signal<ProjectsState>({ status: 'loading' })
 
