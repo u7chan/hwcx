@@ -69,7 +69,9 @@
   gap: var(--space-md);
   min-height: 44px;
 
-  & input {
+  & textarea {
+    font-family: inherit;
+    resize: vertical;
     font-size: 16px;
     flex: 1;
     min-width: 0;
