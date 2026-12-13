@@ -29,9 +29,9 @@ function History() {
         >
           <p>{message.text}</p>
           <small>
-            {message.durationMs != null && `Worked for ${Math.floor(message.durationMs / 1000)}s`}
-            {message.durationMs != null && message.timestampMs != null && ' • '}
             {message.timestampMs != null && clock.format(message.timestampMs)}
+            {message.timestampMs != null && message.durationMs != null && ' · '}
+            {message.durationMs != null && `${Math.floor(message.durationMs / 1000)}秒`}
           </small>
         </article>
       ))}
