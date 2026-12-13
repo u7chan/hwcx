@@ -34,13 +34,22 @@ function ProjectView({ project }: { project: Project }) {
         </button>
       </h4>
       {agents.length === 0 && <p>なし</p>}
-      <ul>
+      <ul class="agents">
         {agents.map((agent) => {
           const tree = worktrees.find((item) => item.id === agent.worktreeId)
           return (
-            <li key={agent.id} class="agent">
-              <strong>{agent.name}</strong><br />
-              {tree ? <Location tree={tree} /> : '作業先が見つかりません'}
+            <li key={agent.id}>
+              <button
+                type="button"
+                class="agent"
+                onClick={() => alert(`${agent.name} の詳細は準備中です。`)}
+              >
+                <span>
+                  <strong>{agent.name}</strong><br />
+                  {tree ? <Location tree={tree} /> : '作業先が見つかりません'}
+                </span>
+                <span aria-hidden="true">›</span>
+              </button>
             </li>
           )
         })}
