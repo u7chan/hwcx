@@ -19,19 +19,15 @@ const selectCli = validator('query', (query: { cli?: Cli }, c) => {
 
 async function readConversation(cli: Cli) {
   const terminal = await findTerminal(cli)
-  const threadPrefix = terminal?.threadPrefix
-  if (terminal && !threadPrefix) return null
+  if (!terminal?.threadPrefix) return null
+  const { threadPrefix } = terminal
   const messages =
-    cli === 'claude'
-      ? threadPrefix
-        ? await readClaudeHistory(threadPrefix)
-        : null
-      : await readHistory(threadPrefix)
+    cli === 'claude' ? await readClaudeHistory(threadPrefix) : await readHistory(threadPrefix)
   return (
     messages && {
       messages,
       threadPrefix,
-      working: terminal?.status === 'working',
+      working: terminal.status === 'working',
     }
   )
 }
@@ -108,9 +104,10 @@ export function createApi(
     .get('/sandbox/history', selectCli, async (c) => {
       try {
         const history = await getHistory(c.req.valid('query'))
-        if (!history && c.req.valid('query') === 'claude')
-          return c.json({ error: 'TUIでClaude Codeを起動し、初回確認を済ませてください。' }, 409)
-        if (!history) return c.json({ error: '会話を特定できません。TUIで確認してください。' }, 409)
+        if (!history) {
+          const name = c.req.valid('query') === 'claude' ? 'Claude Code' : 'Codex'
+          return c.json({ error: `TUIで${name}を開き、確認を済ませてください。` }, 409)
+        }
         return c.json(history, 200)
       } catch {
         return c.json({ error: '会話履歴を取得できません' }, 503)

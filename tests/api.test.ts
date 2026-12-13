@@ -37,19 +37,27 @@ test('sandbox history requires a session and returns ordered messages', async ()
 test('sandbox history reports work in progress before the reply arrives', async () => {
   const app = createApi(dir, undefined, async () => ({
     messages: [],
-    threadPrefix: undefined,
+    threadPrefix: 'active',
     working: true,
   }))
   expect(await (await authorized(app, '/sandbox/history')).json()).toEqual({
+    threadPrefix: 'active',
     messages: [],
     working: true,
   })
 })
 
-test('sandbox history refuses ambiguous threads', async () => {
-  const app = createApi(dir, undefined, async () => null)
-  expect((await authorized(app, '/sandbox/history')).status).toBe(409)
-})
+for (const [cli, name] of [
+  ['codex', 'Codex'],
+  ['claude', 'Claude Code'],
+]) {
+  test(`${name} directs the user to TUI when no conversation is available`, async () => {
+    const app = createApi(dir, undefined, async () => null)
+    const response = await authorized(app, '/sandbox/history?cli=' + cli)
+    expect(response.status).toBe(409)
+    expect(await response.json()).toEqual({ error: `TUIで${name}を開き、確認を済ませてください。` })
+  })
+}
 
 test('sandbox history hides Codex errors', async () => {
   const app = createApi(dir, undefined, async () => {

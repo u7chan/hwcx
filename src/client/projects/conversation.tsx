@@ -39,6 +39,26 @@ function History({ name }: { name: string }) {
     end.current?.scrollIntoView({ block: 'nearest' })
   }, [history])
   if (typeof history === 'string') return <p>{history}</p>
+  if (!Array.isArray(history))
+    return (
+      <div class="tui-notice" role="status">
+        <svg
+          width="36"
+          height="36"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.6"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          aria-hidden="true"
+        >
+          <rect x="2" y="4" width="20" height="16" rx="3" />
+          <path d="m6 9 3 3-3 3m6 0h5" />
+        </svg>
+        <span>{history.tuiNotice}</span>
+      </div>
+    )
   if (!history.length) return <p>会話履歴はありません。</p>
 
   return (
@@ -71,6 +91,8 @@ export function Conversation({ agent }: { agent: Agent }) {
     return true
   }
   const mode = agent.terminal ? conversationMode.value : 'GUI'
+  const history = historyState.value
+  const needsTui = !!agent.terminal && typeof history === 'object' && !Array.isArray(history)
   const busy = agent.terminal && !!sending.value
   return (
     <section class="conversation">
@@ -146,6 +168,7 @@ export function Conversation({ agent }: { agent: Agent }) {
         {agent.terminal && sendError.value && <p role="alert">{sendError.value}</p>}
         <form
           key={agent.id}
+          hidden={needsTui}
           class="composer"
           onSubmit={async (event) => {
             event.preventDefault()

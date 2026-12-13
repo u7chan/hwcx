@@ -4,7 +4,7 @@ import { api } from '../api'
 import { conversationMode, getSelectedAgent } from './projects-store'
 
 export const working = signal(false)
-export const historyState = signal<Message[] | string>('読み込み中…')
+export const historyState = signal<Message[] | string | { tuiNotice: string }>('読み込み中…')
 
 export const currentThread = signal<string | undefined>(undefined)
 export const threads = signal<Awaited<ReturnType<typeof listThreads>> | string>('読み込み中…')
@@ -63,7 +63,12 @@ async function loadHistory(signal: AbortSignal) {
     if (signal.aborted) return
     currentThread.value = 'messages' in data ? data.threadPrefix : undefined
     working.value = 'working' in data && data.working
-    historyState.value = 'messages' in data ? data.messages : data.error
+    historyState.value =
+      'messages' in data
+        ? data.messages
+        : response.status === 409
+          ? { tuiNotice: data.error }
+          : data.error
   } catch {
     if (signal.aborted) return
     working.value = false
