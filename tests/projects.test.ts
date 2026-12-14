@@ -75,41 +75,6 @@ test('only authenticated users can register a repository and registrations survi
   }
 })
 
-test('saved agents reconnect only when their original repository is registered', async () => {
-  const dir = mkdtempSync(tmpdir() + '/hwcx-legacy-')
-  try {
-    const root = dir + '/workspace/hwcx'
-    await Bun.$`git init -q -b main ${root}`
-    await Bun.$`git -C ${root} -c user.name=test -c user.email=test@example.org commit -qm init --allow-empty`
-    await Bun.$`git -C ${root} worktree add -q -b dev ${root + '-dev'}`
-    await Bun.write(
-      dir + '/agents.json',
-      JSON.stringify([
-        {
-          id: 'example',
-          projectId: 'hwcx',
-          provider: 'codex',
-          worktreeId: 'dev',
-          name: 'Test',
-          terminal: true,
-        },
-      ]),
-    )
-    const other = dir + '/other/hwcx'
-    await Bun.$`git init -q ${other}`
-    registerProject(dir, other, dir)
-    expect(targets(dir)).toEqual([])
-    registerProject(dir, root, dir)
-    const app = createApi(dir)
-    const cookie = (await submit(app, 'register')).headers.get('set-cookie')!.split(';')[0]!
-    const response = await app.request('/projects/hwcx', { method: 'DELETE', headers: { cookie } })
-    expect(response.status).toBe(409)
-    expect(targets(dir)).toMatchObject([{ id: 'example', cwd: root + '-dev' }])
-  } finally {
-    rmSync(dir, { recursive: true, force: true })
-  }
-})
-
 test('directory picker marks repositories and blocks traversal outside home', async () => {
   const dir = mkdtempSync(tmpdir() + '/hwcx-picker-')
   try {

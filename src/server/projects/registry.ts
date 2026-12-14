@@ -1,4 +1,3 @@
-import { homedir } from 'node:os'
 import { basename } from 'node:path'
 import type { Project } from '../../shared/project'
 import { originUrl, repositoryRoot, worktreeBase, worktrees } from './repositories'
@@ -10,28 +9,17 @@ function registrations(dir: string): Registration[] {
   return readSettings(dir + '/projects.json', [])
 }
 
-export function registerProject(dir: string, input: string, home = homedir()) {
+export function registerProject(dir: string, input: string) {
   const path = repositoryRoot(input)
   if (!path) return 'invalid'
   const entries = registrations(dir)
   if (entries.some((item) => item.path === path)) return 'duplicate'
-  // Preserve saved agent links only at their original repository locations.
-  const id =
-    path === home + '/.local/share/hwcx/sandbox'
-      ? 'sandbox'
-      : path === home + '/workspace/hwcx'
-        ? 'hwcx'
-        : crypto.randomUUID()
-  writeSettings(dir + '/projects.json', [...entries, { id, path }])
+  writeSettings(dir + '/projects.json', [...entries, { id: crypto.randomUUID(), path }])
   return 'created'
 }
 
 function toProject({ id, path }: Registration): Project {
   const trees = worktrees(path)
-  if (id === 'hwcx') {
-    const dev = trees.find((tree) => tree.path === path + '-dev')
-    if (dev) dev.id = 'dev'
-  }
   const url = trees[0]?.path === path && originUrl(path)
   return {
     id,
