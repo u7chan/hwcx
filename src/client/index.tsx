@@ -30,11 +30,11 @@ function App() {
             <small>hwcx</small>
           </h1>
           <CoreStatus />
+          <button type="button" onClick={logout}>
+            ログアウト
+          </button>
         </header>
         <Projects />
-        <button type="button" onClick={logout}>
-          ログアウト
-        </button>
       </aside>
       <div
         class="sidebar-resizer"
