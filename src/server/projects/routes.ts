@@ -16,7 +16,7 @@ import {
   readNames,
   projectList,
   savedAgents,
-  targets,
+  findTarget,
 } from './agents'
 
 const nameError = '名前は1〜64文字で入力してください'
@@ -29,7 +29,7 @@ function agentName(value: unknown) {
 export function agentSelector(dir: string, closing: Set<string>) {
   return validator('query', (query: { agentId?: string; cli?: Provider }, c) => {
     const id = query.agentId ?? query.cli ?? 'codex'
-    const agent = targets(dir).find((item) => item.id === id)
+    const agent = findTarget(dir, id)
     if (!agent || closing.has(id) || (query.cli && query.cli !== agent.cli))
       return c.json({ error: '不明なエージェントです' }, 400)
     c.env.target = agent
@@ -176,7 +176,7 @@ export function projectRoutes(dir: string, closing: Set<string>, close = closeTe
       }),
       async (c) => {
         const id = c.req.param('id')
-        const agent = targets(dir).find((item) => item.id === id)
+        const agent = findTarget(dir, id)
         if (!agent) return c.json({ error: 'エージェントが見つかりません' }, 404)
         const { confirmed, deleteWorktree } = c.req.valid('json')
         const root = () => removableWorktreeRoot(dir, id, agent.cwd)

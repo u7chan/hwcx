@@ -4,11 +4,14 @@ import { createApi } from '../src/server/api'
 import { submit } from './helpers'
 
 import { registeredProjects, registerProject } from '../src/server/projects/registry'
-import { targets } from '../src/server/projects/agents'
+import { findTarget, savedAgents } from '../src/server/projects/agents'
 import { expect, test } from 'bun:test'
 import { mkdirSync, mkdtempSync, rmSync, symlinkSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { repositoryRoot, worktrees } from '../src/server/projects/repositories'
+
+const targets = (dir: string) =>
+  savedAgents(dir).flatMap((agent) => findTarget(dir, agent.id) ?? [])
 
 test('registration resolves linked worktrees and tracks branch changes by path', async () => {
   const dir = mkdtempSync(tmpdir() + '/hwcx-git-')

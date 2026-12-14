@@ -1,5 +1,5 @@
 import type { Agent, Provider } from '../../shared/project'
-import { registeredProjects } from './registry'
+import { registeredProject, registeredProjects } from './registry'
 import { readSettings, writeSettings } from '../settings'
 
 export type Target = Pick<Agent, 'model' | 'effort'> & {
@@ -61,23 +61,20 @@ export function removableWorktreeRoot(dir: string, agentId: string, path: string
   if (linked && !shared) return project.worktrees[0]?.path
 }
 
-export function targets(dir: string): Target[] {
-  return projectList(dir).flatMap((project) =>
-    project.agents.flatMap((agent) => {
-      const tree = project.worktrees.find((t) => t.id === agent.worktreeId)
-      if (!agent.provider || !tree?.available) return []
-      const cli = agent.provider
-      const name = 'hwcx-' + agent.id
-      return [
-        {
-          id: agent.id,
-          cli,
-          model: agent.model,
-          effort: agent.effort,
-          cwd: tree.path,
-          name,
-        },
-      ]
-    }),
+// Resolve one agent without inspecting every registered repository.
+export function findTarget(dir: string, id: string): Target | undefined {
+  const agent = savedAgents(dir).find((item) => item.id === id)
+  if (!agent?.provider) return
+  const tree = registeredProject(dir, agent.projectId)?.worktrees.find(
+    (item) => item.id === agent.worktreeId,
   )
+  if (!tree?.available) return
+  return {
+    id,
+    cli: agent.provider,
+    model: agent.model,
+    effort: agent.effort,
+    cwd: tree.path,
+    name: 'hwcx-' + id,
+  }
 }

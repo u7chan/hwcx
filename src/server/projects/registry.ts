@@ -26,23 +26,30 @@ export function registerProject(dir: string, input: string, home = homedir()) {
   return 'created'
 }
 
-export function registeredProjects(dir: string): Project[] {
-  return registrations(dir).map(({ id, path }) => {
-    const trees = worktrees(path)
-    if (id === 'hwcx') {
-      const dev = trees.find((tree) => tree.path === path + '-dev')
-      if (dev) dev.id = 'dev'
-    }
-    const url = trees[0]?.path === path && originUrl(path)
-    return {
-      id,
-      name: basename(path),
-      repository: url ? { kind: 'remote', url } : { kind: 'local', path },
-      worktreeBase: trees[0]?.path === path ? worktreeBase(path) : undefined,
-      worktrees: trees[0]?.path === path ? trees : [],
-      agents: [],
-    }
-  })
+function toProject({ id, path }: Registration): Project {
+  const trees = worktrees(path)
+  if (id === 'hwcx') {
+    const dev = trees.find((tree) => tree.path === path + '-dev')
+    if (dev) dev.id = 'dev'
+  }
+  const url = trees[0]?.path === path && originUrl(path)
+  return {
+    id,
+    name: basename(path),
+    repository: url ? { kind: 'remote', url } : { kind: 'local', path },
+    worktreeBase: trees[0]?.path === path ? worktreeBase(path) : undefined,
+    worktrees: trees[0]?.path === path ? trees : [],
+    agents: [],
+  }
+}
+
+export function registeredProjects(dir: string) {
+  return registrations(dir).map(toProject)
+}
+
+export function registeredProject(dir: string, id: string) {
+  const registration = registrations(dir).find((item) => item.id === id)
+  return registration && toProject(registration)
 }
 
 export function registeredPaths(dir: string) {
