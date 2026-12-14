@@ -1,7 +1,7 @@
 import './global.css'
 import { MessageDialog } from './message-dialog'
 import { AuthGate } from './auth/auth-gate'
-import { checkSession, logout } from './auth/auth-store'
+import { checkSession } from './auth/auth-store'
 import { effect } from 'hono/jsx/signal'
 import { watchHistory } from './projects/history-store'
 import { render } from 'hono/jsx/dom'
@@ -9,6 +9,8 @@ import { CoreStatus } from './core/core-status'
 import { Conversation } from './projects/conversation'
 import { Projects } from './projects/projects'
 import { StrokeIcon } from './projects/stroke-icon'
+import { Settings } from './settings/settings'
+import { followSystemTheme } from './settings/theme-store'
 import { loadCoreStatus } from './core/core-store'
 import {
   currentHash,
@@ -29,9 +31,7 @@ function App() {
         <header class="app-header">
           <h1>HWCX</h1>
           <CoreStatus />
-          <button type="button" onClick={logout}>
-            ログアウト
-          </button>
+          <Settings />
         </header>
         <Projects />
       </aside>
@@ -75,6 +75,8 @@ function App() {
     </div>
   )
 }
+
+followSystemTheme()
 
 render(
   <AuthGate>

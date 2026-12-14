@@ -11,7 +11,7 @@ export function Dialog({
   title: string
   children: Child
   confirmLabel?: string
-  onClose: () => void
+  onClose?: () => void
 }) {
   return (
     <dialog class="agent-dialog" ref={dialogRef} onClose={onClose}>

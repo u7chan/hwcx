@@ -3,14 +3,35 @@
   src: url('./fonts/jetbrains-mono-nerd.woff2') format('woff2');
 }
 
+:root[data-theme='light'] {
+  color-scheme: light;
+}
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
+}
+
 :root {
-  background-color: white;
-  --color-surface: white;
-  --color-text: #1e293b;
-  --color-border: #cbd5e1;
-  --color-hover: #eaf2ff;
-  --color-active: #dbeafe;
-  --color-primary: #1d4ed8;
+  color-scheme: light dark;
+  background-color: var(--color-surface);
+  --color-surface: light-dark(white, #0f172a);
+  --color-canvas: light-dark(#f6f8fb, #0a1020);
+  --color-text: light-dark(#1e293b, #e2e8f0);
+  --color-text-strong: light-dark(#0f172a, #f8fafc);
+  --color-text-muted: light-dark(#475569, #a8b5c7);
+  --color-text-subtle: light-dark(#64748b, #8494aa);
+  --color-border: light-dark(#cbd5e1, #334155);
+  --color-divider: light-dark(#e2e8f0, #1e293b);
+  --color-fill: light-dark(#f1f5f9, #1e293b);
+  --color-fill-strong: light-dark(#e2e8f0, #334155);
+  --color-fill-focus: light-dark(#edf3fc, #1a2742);
+  --color-hover: light-dark(#eaf2ff, #1a2a48);
+  --color-active: light-dark(#dbeafe, #1e3a6e);
+  --color-primary: light-dark(#1d4ed8, #2563eb);
+  --color-primary-pressed: light-dark(#1e40af, #1d4ed8);
+  --color-link: light-dark(#1d4ed8, #7cacff);
+  --color-success: light-dark(#15803d, #4ade80);
+  --color-danger: light-dark(#b91c1c, #f87171);
 
   --space-sm: 6px;
   --space-md: 8px;
@@ -60,15 +81,15 @@ pre code {
   box-sizing: border-box;
   min-height: 100%;
   padding: 0 16px 24px;
-  background: #f6f8fb;
+  background: var(--color-canvas);
   color: var(--color-text);
 }
 
 .app-header {
   margin: 0 -16px;
   padding: 8px 16px;
-  background: white;
-  border-bottom: 1px solid #e2e8f0;
+  background: var(--color-surface);
+  border-bottom: 1px solid var(--color-divider);
 
   & h1 {
     margin: 0;
@@ -81,21 +102,14 @@ pre code {
 
   & > small {
     font-size: 12px;
-    color: #64748b;
+    color: var(--color-text-subtle);
     overflow-wrap: anywhere;
   }
 
-  & > button {
+  & > .project-action {
     margin-left: auto;
-    border: 0;
-    border-radius: var(--radius-md);
-    padding: 0 10px;
-    background: #f1f5f9;
-    color: #475569;
-    font-size: 13px;
-    cursor: pointer;
     flex-shrink: 0;
-    min-height: 44px;
+    margin-right: -8px;
   }
 }
 
@@ -127,7 +141,7 @@ pre code {
 
     &:hover,
     &:active {
-      border-left: 8px solid rgb(30 41 59 / 28%);
+      border-left: 8px solid light-dark(rgb(30 41 59 / 28%), rgb(148 163 184 / 35%));
     }
   }
 
@@ -150,7 +164,7 @@ pre code {
   min-height: 100dvh;
   box-sizing: border-box;
   padding: 16px;
-  background: #f6f8fb;
+  background: var(--color-canvas);
 }
 
 .login {
@@ -161,7 +175,7 @@ pre code {
   box-sizing: border-box;
   padding: clamp(20px, 6vw, 32px);
   background: var(--color-surface);
-  border: 1px solid #e2e8f0;
+  border: 1px solid var(--color-divider);
   border-radius: 16px;
   color: var(--color-text);
 
@@ -187,6 +201,8 @@ pre code {
   & input {
     padding: 0 12px;
     border: 1px solid var(--color-border);
+    background: var(--color-surface);
+    color: inherit;
     text-align: center;
     letter-spacing: 0.35em;
     outline-color: var(--color-primary);
@@ -203,7 +219,7 @@ pre code {
 
   & [role='alert'] {
     margin: 0;
-    color: #b91c1c;
+    color: var(--color-danger);
     font-size: 14px;
 
     &:empty {

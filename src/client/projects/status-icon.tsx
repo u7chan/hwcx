@@ -1,15 +1,18 @@
 const icons = new Map([
-  ['working', { label: '作業中', color: '#0758bd', path: 'M21 12a9 9 0 1 1-9-9' }],
+  [
+    'working',
+    { label: '作業中', color: 'light-dark(#0758bd, #60a5fa)', path: 'M21 12a9 9 0 1 1-9-9' },
+  ],
   [
     'blocked',
     {
       label: '入力待ち',
-      color: '#c45100',
+      color: 'light-dark(#c45100, #fb923c)',
       path: 'M5 3h14a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2h-9l-5 4v-4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Z M12 7v4m0 3v.1',
     },
   ],
-  ['done', { label: '完了', color: '#087448', path: 'M8 12l3 3 5-6' }],
-  ['idle', { label: '待機中', color: '#586779', path: 'M12 7v5l3 2' }],
+  ['done', { label: '完了', color: 'light-dark(#087448, #4ade80)', path: 'M8 12l3 3 5-6' }],
+  ['idle', { label: '待機中', color: 'light-dark(#586779, #94a3b8)', path: 'M12 7v5l3 2' }],
 ])
 
 export function StatusIcon({
@@ -31,7 +34,8 @@ export function StatusIcon({
       height="21"
       viewBox="0 0 24 24"
       fill="none"
-      stroke={icon.color}
+      stroke="currentColor"
+      style={{ color: icon.color }}
       stroke-width={status === 'blocked' ? 2.5 : 2.2}
       stroke-linecap="round"
       stroke-linejoin="round"

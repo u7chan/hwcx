@@ -44,7 +44,7 @@ function ContextMeter() {
             stroke-width="3"
             aria-hidden="true"
           >
-            <circle cx="10" cy="10" r="8" stroke="#d5ddea" />
+            <circle cx="10" cy="10" r="8" style={{ stroke: 'light-dark(#d5ddea, #334155)' }} />
             <circle
               cx="10"
               cy="10"

@@ -30,7 +30,7 @@
     display: grid;
     grid-template-columns: minmax(0, 1fr);
     gap: 4px;
-    color: #475569;
+    color: var(--color-text-muted);
   }
   & nav {
     display: flex;
@@ -42,7 +42,7 @@
     align-items: center;
     max-width: 100%;
     text-align: left;
-    color: var(--color-primary);
+    color: var(--color-link);
   }
   & nav button {
     padding-inline: 4px;
@@ -71,7 +71,7 @@
       padding-block: 8px;
     }
     & button + button {
-      border-top: 1px solid #e2e8f0;
+      border-top: 1px solid var(--color-divider);
     }
     & span {
       flex: 1;
@@ -82,7 +82,7 @@
       flex: none;
     }
     & svg:last-child {
-      color: #64748b;
+      color: var(--color-text-subtle);
       width: 16px;
     }
     & > small {
