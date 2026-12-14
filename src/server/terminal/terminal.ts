@@ -1,3 +1,4 @@
+import type { AgentStatuses } from '../../shared/project'
 import type { Target } from '../projects/agents'
 import { providers } from '../providers/providers'
 import { matchesCommand, prepareCommand } from '../providers/commands'
@@ -7,11 +8,11 @@ async function listTerminals() {
   return terminals as { name: string; address: string; status: string | null }[]
 }
 
-export async function agentStatuses(agents: { id: string }[]) {
+export async function agentStatuses(agents: { id: string }[]): Promise<AgentStatuses> {
   const terminals = await listTerminals()
-  const statuses: Record<string, string | null> = {}
+  const statuses: AgentStatuses = {}
   for (const { id } of agents) {
-    statuses[id] = terminals.find((t) => t.name === 'hwcx-' + id)?.status ?? null
+    statuses[id] = { status: terminals.find((t) => t.name === 'hwcx-' + id)?.status ?? null }
   }
   return statuses
 }

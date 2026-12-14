@@ -101,7 +101,8 @@ export function createServer(dir: string) {
     async fetch(req: Request, server: Bun.Server<TerminalSession>) {
       const path = new URL(req.url).pathname
       if (path === '/api/projects/clone') server.timeout(req, 150)
-      if (path === '/api/conversation/events') server.timeout(req, 30)
+      if (path === '/api/conversation/events' || path === '/api/agents/statuses')
+        server.timeout(req, 30)
       if (path === '/api/conversation/send') server.timeout(req, 75)
       const env: AuthBindings = { disconnect }
       const response = await app.fetch(req, env)

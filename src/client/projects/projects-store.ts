@@ -1,7 +1,7 @@
 import { draftFiles, writeDraft } from './drafts'
 import { showMessage } from '../dialog-store'
 import { computed, effect, signal, untracked } from 'hono/jsx/signal'
-import type { Project, Provider, Catalog } from '../../shared/project'
+import type { AgentStatuses, Project, Provider, Catalog } from '../../shared/project'
 import { api } from '../api'
 
 type ProjectsState =
@@ -111,7 +111,7 @@ function navigate(hash: string, mode: 'GUI' | 'TUI') {
   conversationMode.value = mode
 }
 
-const fetchedAgentStatuses = signal<Record<string, string | null>>({})
+const fetchedAgentStatuses = signal<AgentStatuses>({})
 const seenDoneAgentIds = signal<ReadonlySet<string>>(new Set())
 
 export const agentStatuses = computed(() => {
@@ -119,7 +119,7 @@ export const agentStatuses = computed(() => {
   return Object.fromEntries(
     Object.entries(fetchedAgentStatuses.value).map(([id, status]) => [
       id,
-      status === 'done' && seen.has(id) ? 'idle' : status,
+      status.status === 'done' && seen.has(id) ? { ...status, status: 'idle' } : status,
     ]),
   )
 })
@@ -129,36 +129,54 @@ export function watchAgentStatuses(sidebar: Element) {
     const statuses = fetchedAgentStatuses.value
     const openedId = selectedAgentId.value
     const seenIds = [...untracked(() => seenDoneAgentIds.value)].filter(
-      (id) => statuses[id] === 'done',
+      (id) => statuses[id]?.status === 'done',
     )
-    if (openedId && statuses[openedId] === 'done') seenIds.push(openedId)
+    if (openedId && statuses[openedId]?.status === 'done') seenIds.push(openedId)
     seenDoneAgentIds.value = new Set(seenIds)
   })
 
   let visible = false
-  let timer: number | undefined
-  let loading = false
+  let stream: EventSource | undefined
 
-  async function refresh() {
-    clearTimeout(timer)
-    if (!visible || document.hidden || loading) return
-    loading = true
-    try {
-      const response = await api.agents.statuses.$get()
-      fetchedAgentStatuses.value = response.ok ? await response.json() : {}
-    } catch {
-      fetchedAgentStatuses.value = {}
-    } finally {
-      loading = false
-      if (visible && !document.hidden) timer = window.setTimeout(refresh, 3000)
+  function updateConnection() {
+    if (!visible || document.hidden) {
+      stream?.close()
+      stream = undefined
+      return
+    }
+    if (stream) return
+    const connection = new EventSource('/api' + api.agents.statuses.$path())
+    stream = connection
+    connection.onmessage = ({ data }) => {
+      try {
+        const value: unknown = JSON.parse(data)
+        if (isAgentStatuses(value)) fetchedAgentStatuses.value = value
+      } catch {
+        return
+      }
     }
   }
 
   new IntersectionObserver(([entry]) => {
     visible = entry.isIntersecting
-    void refresh()
+    updateConnection()
   }).observe(sidebar)
-  document.addEventListener('visibilitychange', refresh)
+  document.addEventListener('visibilitychange', updateConnection)
+}
+
+function isAgentStatuses(value: unknown): value is AgentStatuses {
+  return (
+    typeof value === 'object' &&
+    value !== null &&
+    !Array.isArray(value) &&
+    Object.values(value).every(
+      (entry) =>
+        typeof entry === 'object' &&
+        entry !== null &&
+        'status' in entry &&
+        (typeof entry.status === 'string' || entry.status === null),
+    )
+  )
 }
 
 export async function closeAgent(

@@ -215,7 +215,7 @@ function Location({ tree }: { tree: Worktree }) {
 const AgentRow = memo(({ agent, projectId }: { agent: Agent; projectId: string }) => {
   const href = agentHash(projectId, agent.id)
   const name = agent.name
-  const status = computed(() => agentStatuses.value[agent.id]).value
+  const status = computed(() => agentStatuses.value[agent.id]?.status).value
   return (
     <li>
       <a

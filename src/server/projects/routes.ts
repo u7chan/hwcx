@@ -10,7 +10,8 @@ import { validator } from 'hono/validator'
 import { getCatalog } from '../providers/models'
 import { providers } from '../providers/providers'
 import { agentStatuses, closeTerminal } from '../terminal/terminal'
-import type { Provider } from '../../shared/project'
+import type { HistoryEvents } from '../conversation/events'
+import type { AgentStatuses, Provider } from '../../shared/project'
 import { randomBytes } from 'node:crypto'
 import {
   removableWorktreeRoot,
@@ -38,7 +39,19 @@ export function agentSelector(dir: string, closing: Set<string>) {
   })
 }
 
-export function projectRoutes(dir: string, closing: Set<string>, close = closeTerminal) {
+export function projectRoutes(
+  dir: string,
+  closing: Set<string>,
+  {
+    close = closeTerminal,
+    events,
+    getAgentStatuses = agentStatuses,
+  }: {
+    close?: typeof closeTerminal
+    events: HistoryEvents
+    getAgentStatuses?: typeof agentStatuses
+  },
+) {
   return new Hono<{ Bindings: AuthBindings }>()
     .get('/models', async (c) => c.json(await getCatalog()))
     .get(
@@ -249,11 +262,17 @@ export function projectRoutes(dir: string, closing: Set<string>, close = closeTe
         }
       },
     )
-    .get('/agents/statuses', async (c) => {
-      try {
-        return c.json(await agentStatuses(savedAgents(dir)), 200)
-      } catch {
-        return c.json({ error: 'エージェントの状態を取得できません' }, 503)
-      }
+    .get('/agents/statuses', (c) => {
+      let previous: AgentStatuses | undefined
+      return events.subscribe(c.env.session!, c.req.raw.signal, async () => {
+        try {
+          const next = await getAgentStatuses(savedAgents(dir))
+          if (Bun.deepEquals(previous, next)) return
+          previous = next
+          return next
+        } catch {
+          return { error: 'エージェントの状態を取得できません' }
+        }
+      })
     })
 }
