@@ -123,6 +123,8 @@
 }
 
 .chat {
+  width: min(100%, 768px);
+  margin-inline: auto;
   container-type: size;
 }
 
