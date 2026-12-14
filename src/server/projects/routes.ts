@@ -1,3 +1,4 @@
+import { createWorktree } from './repositories'
 import { cloneProject } from './clone'
 import { browse } from './directories'
 import { writeSettings } from './settings'
@@ -106,12 +107,28 @@ export function projectRoutes(dir: string, closing: Set<string>, close = closeTe
           return { name, provider, worktreeId, model, effort }
         },
       ),
-      (c) => {
+      async (c) => {
         const projectId = c.req.param('projectId')
         const project = projectList(dir).find((item) => item.id === projectId)
         if (!project) return c.json({ error: 'プロジェクトが見つかりません' }, 404)
         const input = c.req.valid('json')
-        if (!project.worktrees.some((tree) => tree.id === input.worktreeId && tree.available))
+        if (input.worktreeId === 'new') {
+          const root = project.worktrees[0]
+          if (!root?.available || !project.worktreeBase)
+            return c.json({ error: '作成元が見つかりません' }, 400)
+          const path = await createWorktree(root.path, project.worktreeBase)
+          if (!path)
+            return c.json(
+              {
+                error:
+                  'ワークツリーを作成できません。コミットの有無と保存先の権限を確認してください',
+              },
+              400,
+            )
+          input.worktreeId = path
+        } else if (
+          !project.worktrees.some((tree) => tree.id === input.worktreeId && tree.available)
+        )
           return c.json({ error: '作業先が見つかりません' }, 400)
         const agent = { ...input, id: randomBytes(12).toString('hex'), terminal: true }
         writeSettings(dir + '/agents.json', [...savedAgents(dir), { ...agent, projectId }])

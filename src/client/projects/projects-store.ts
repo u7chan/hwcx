@@ -136,8 +136,9 @@ export async function createAgent(
     })
     const agent = await response.json()
     if ('error' in agent) return agent.error
+    if (input.worktreeId === 'new') await loadProjects()
     const state = projectsState.value
-    if (state.status === 'ready') {
+    if (input.worktreeId !== 'new' && state.status === 'ready') {
       projectsState.value = {
         status: 'ready',
         projects: state.projects.map((project) =>

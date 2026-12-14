@@ -50,3 +50,61 @@ export function repositoryRoot(input: string) {
     return
   }
 }
+
+export function worktreeBase(path: string) {
+  const refs = Bun.spawnSync(
+    [
+      'git',
+      '-C',
+      path,
+      'for-each-ref',
+      '--format=%(refname) %(symref)',
+      'refs/remotes/origin/HEAD',
+      'refs/heads/main',
+      'refs/heads/master',
+    ],
+    { stderr: 'ignore' },
+  )
+    .stdout.toString()
+    .split('\n')
+  const remote = refs.find((line) =>
+    line.startsWith('refs/remotes/origin/HEAD refs/remotes/origin/'),
+  )
+  if (remote) return remote.split(' ')[1]!.slice('refs/remotes/'.length)
+  for (const name of ['main', 'master']) if (refs.includes('refs/heads/' + name + ' ')) return name
+  if (Bun.spawnSync(['git', '-C', path, 'rev-parse', '--verify', '--quiet', 'HEAD']).success)
+    return 'HEAD'
+}
+
+export async function createWorktree(path: string, base: string) {
+  const name = 'hwcx-' + crypto.randomUUID().slice(0, 8)
+  const target = path + '-' + name
+  const ref =
+    base === 'HEAD'
+      ? base
+      : base.startsWith('origin/')
+        ? 'refs/remotes/' + base
+        : 'refs/heads/' + base
+  const git = Bun.spawn(
+    [
+      'git',
+      '-C',
+      path,
+      '-c',
+      'core.hooksPath=/dev/null',
+      'worktree',
+      'add',
+      '--no-track',
+      '-b',
+      name,
+      target,
+      ref,
+    ],
+    {
+      stdin: 'ignore',
+      stdout: 'ignore',
+      stderr: 'ignore',
+    },
+  )
+  if ((await git.exited) === 0) return target
+}

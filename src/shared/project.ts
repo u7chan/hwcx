@@ -23,6 +23,7 @@ export type Project = {
   id: string
   name: string
   repository: GitRepository
+  worktreeBase?: string
   worktrees: Worktree[]
   agents: Agent[]
 }

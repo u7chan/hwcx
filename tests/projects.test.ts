@@ -178,3 +178,43 @@ test('clone requires authentication and rejects invalid URLs and destinations be
     rmSync(dir, { recursive: true, force: true })
   }
 })
+
+test('new agents get separate branches from the default ref and run in their own worktrees', async () => {
+  const dir = mkdtempSync(tmpdir() + '/hwcx-new-tree-')
+  try {
+    const root = dir + '/repo'
+    await Bun.$`git init -q -b main ${root}`
+    registerProject(dir, root)
+    const app = createApi(dir)
+    const cookie = (await submit(app, 'register')).headers.get('set-cookie')!.split(';')[0]!
+    const project = () => registeredProjects(dir)[0]!
+    const create = () =>
+      app.request('/projects/' + project().id + '/agents', {
+        method: 'POST',
+        headers: { cookie, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name: 'Codex', provider: 'codex', worktreeId: 'new' }),
+      })
+    expect((await create()).status).toBe(400)
+    expect(targets(dir)).toEqual([])
+    await Bun.$`git -C ${root} -c user.name=test -c user.email=test@example.org commit -qm init --allow-empty`
+    await Bun.$`git -C ${root} checkout -qb feature`
+    await Bun.$`git -C ${root} -c user.name=test -c user.email=test@example.org commit -qm feature --allow-empty`
+    expect(project().worktreeBase).toBe('main')
+    const first = await create()
+    expect(first.status).toBe(201)
+    const agent = await first.json()
+    expect(targets(dir)[0]?.cwd).toBe(agent.worktreeId)
+    expect((await Bun.$`git -C ${agent.worktreeId} log -1 --format=%s`.text()).trim()).toBe('init')
+    await Bun.$`git -C ${root} update-ref refs/remotes/origin/trunk HEAD`
+    await Bun.$`git -C ${root} symbolic-ref refs/remotes/origin/HEAD refs/remotes/origin/trunk`
+    expect(project().worktreeBase).toBe('origin/trunk')
+    const second = await (await create()).json()
+    expect(second.worktreeId).not.toBe(agent.worktreeId)
+    expect((await Bun.$`git -C ${second.worktreeId} log -1 --format=%s`.text()).trim()).toBe(
+      'feature',
+    )
+    expect(new Set(worktrees(root).map((tree) => tree.branch)).size).toBe(3)
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
