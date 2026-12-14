@@ -1,6 +1,5 @@
 import type { Message } from '../conversation/history'
 import { contextUsage } from '../conversation/context'
-import { sandbox } from '../projects/sample-projects'
 
 type Page<T> = { data: T[]; nextCursor: string | null }
 type Thread = {
@@ -106,7 +105,7 @@ const threadFilter = {
   sortDirection: 'desc',
 }
 
-export function listCodexThreads(cwd = sandbox) {
+export function listCodexThreads(cwd: string) {
   return withCodex(async (call) => {
     const page = await call<Page<Thread>>('thread/list', { ...threadFilter, cwd, limit: 20 })
     return page.data
@@ -119,7 +118,7 @@ export function listCodexThreads(cwd = sandbox) {
   })
 }
 
-export function readCodexHistory(threadPrefix?: string, cwd = sandbox) {
+export function readCodexHistory(threadPrefix: string, cwd: string) {
   return withCodex(async (call) => {
     let thread: Thread | undefined
     let next: string | null = null

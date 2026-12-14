@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test'
 import { parseClaudeHistory } from '../src/server/providers/claude'
-import { sandbox } from '../src/server/projects/sample-projects'
+const sandbox = '/test/repo'
 
 test('Claude history only includes visible text from the selected sandbox session', () => {
   const row = {
@@ -32,7 +32,7 @@ test('Claude history only includes visible text from the selected sandbox sessio
     .map((item) => JSON.stringify(item))
     .join('\n')
   const timestampMs = Date.parse(row.timestamp)
-  const history = parseClaudeHistory(content + '\n{', 'active')
+  const history = parseClaudeHistory(content + '\n{', 'active', sandbox)
   expect(history.modelId).toBe('claude-haiku-5-5')
   expect(history.messages).toEqual([
     { role: 'user', text: 'hello', timestampMs },
@@ -51,9 +51,9 @@ test('Claude /clear leaves the new conversation empty until the first message', 
   const clear = user(
     '<command-name>/clear</command-name>\n    <command-message>clear</command-message>\n    <command-args></command-args>',
   )
-  expect(parseClaudeHistory(clear, 'new').messages).toEqual([])
+  expect(parseClaudeHistory(clear, 'new', sandbox).messages).toEqual([])
   const text = '/clear の使い方を教えて'
-  expect(parseClaudeHistory(clear + '\n' + user(text), 'new').messages).toEqual([
+  expect(parseClaudeHistory(clear + '\n' + user(text), 'new', sandbox).messages).toEqual([
     { role: 'user', text, timestampMs: null },
   ])
 })
@@ -70,7 +70,10 @@ test('Claude interruption markers belong to the previous turn and are not user p
     row('user', 'third'),
   ]
   expect(
-    parseClaudeHistory(history.join('\n'), 'active').messages.map((m) => [m.text, m.turnStatus]),
+    parseClaudeHistory(history.join('\n'), 'active', sandbox).messages.map((m) => [
+      m.text,
+      m.turnStatus,
+    ]),
   ).toEqual([
     ['first', undefined],
     ['partial', 'interrupted'],

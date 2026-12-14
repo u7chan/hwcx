@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test'
-import { sandbox } from '../src/server/projects/sample-projects'
+const sandbox = '/test/repo'
 import { agyContext, parseAgyMessages, parseAgyThreads } from '../src/server/providers/agy'
 
 test('Antigravity displays user requests and Markdown without metadata or tool output', () => {
@@ -34,7 +34,7 @@ test('Antigravity lists sandbox threads by last prompt with the first prompt as 
   ]
     .map((item) => JSON.stringify(item))
     .join('\n')
-  expect(parseAgyThreads(history)).toEqual([
+  expect(parseAgyThreads(history, sandbox)).toEqual([
     { id, title: 'first', updatedAt: 3 },
     { id: other, title: 'first', updatedAt: 2 },
   ])

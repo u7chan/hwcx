@@ -2,7 +2,6 @@ import { appendFile, readdir, readlink } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import type { Message } from '../conversation/history'
 import { contextUsage } from '../conversation/context'
-import { sandbox } from '../projects/sample-projects'
 
 const root = homedir() + '/.gemini/antigravity-cli'
 const uuid = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/
@@ -38,7 +37,7 @@ function* records(content: string) {
   }
 }
 
-export async function agySession(pid: number, cwd = sandbox) {
+export async function agySession(pid: number, cwd: string) {
   // agy holds the active conversation's presence lock open on Linux.
   const dir = '/proc/' + pid + '/fd'
   const prefix = root + '/presence/'
@@ -56,7 +55,7 @@ export async function agySession(pid: number, cwd = sandbox) {
   if ((await workspaceThreads(cwd)).some((thread) => thread.id === id)) return id
 }
 
-export function parseAgyThreads(content: string, cwd = sandbox) {
+export function parseAgyThreads(content: string, cwd: string) {
   const threads = new Map<string, { id: string; title: string; updatedAt: number }>()
   for (const row of records(content)) {
     const id = row?.conversationId
@@ -80,7 +79,7 @@ async function workspaceThreads(cwd: string) {
   return (await history.exists()) ? parseAgyThreads(await history.text(), cwd) : []
 }
 
-export async function listAgyThreads(cwd = sandbox) {
+export async function listAgyThreads(cwd: string) {
   const threads = []
   for (const thread of await workspaceThreads(cwd)) {
     if (await transcript(thread.id).exists()) threads.push(thread)

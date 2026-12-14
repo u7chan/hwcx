@@ -2,14 +2,13 @@ import { contextUsage } from '../conversation/context'
 import { homedir } from 'node:os'
 import { readdir } from 'node:fs/promises'
 import type { Message } from '../conversation/history'
-import { sandbox } from '../projects/sample-projects'
 
 export const contextDir = homedir() + '/.local/share/hwcx/claude-context'
 const root = process.env.CLAUDE_CONFIG_DIR || homedir() + '/.claude'
 const projectDir = (cwd: string) => root + '/projects/' + cwd.replace(/[^a-zA-Z0-9]/g, '-')
 const uuid = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/
 
-export async function claudeSession(pid: number, cwd = sandbox) {
+export async function claudeSession(pid: number, cwd: string) {
   const file = Bun.file(root + '/sessions/' + pid + '.json')
   if (!(await file.exists())) return
   const data = await file.json()
@@ -17,7 +16,7 @@ export async function claudeSession(pid: number, cwd = sandbox) {
     return String(data.sessionId)
 }
 
-export function parseClaudeHistory(content: string, id: string, cwd = sandbox) {
+export function parseClaudeHistory(content: string, id: string, cwd: string) {
   const messages: Message[] = []
   let compactedAt = 0
   let modelId: string | null = null
@@ -76,7 +75,7 @@ export function parseClaudeHistory(content: string, id: string, cwd = sandbox) {
   return { messages, modelId, compactedAt }
 }
 
-export async function readClaudeHistory(id: string, cwd = sandbox) {
+export async function readClaudeHistory(id: string, cwd: string) {
   const directory = projectDir(cwd)
   if (!uuid.test(id)) throw new Error('Invalid session')
   const file = Bun.file(directory + '/' + id + '.jsonl')
@@ -88,7 +87,7 @@ export async function readClaudeHistory(id: string, cwd = sandbox) {
   return { ...history, context }
 }
 
-export async function listClaudeThreads(cwd = sandbox) {
+export async function listClaudeThreads(cwd: string) {
   const directory = projectDir(cwd)
   const files = await readdir(directory).catch((error) => {
     if (error.code === 'ENOENT') return [] as string[]

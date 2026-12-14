@@ -49,6 +49,7 @@ test('Claude keeps the compaction time of the main conversation only', () => {
   }
   const rows = [boundary, { ...boundary, isSidechain: true, timestamp: '2026-01-02T00:00:00Z' }]
   expect(
-    parseClaudeHistory(rows.map((row) => JSON.stringify(row)).join('\n'), 'active').compactedAt,
+    parseClaudeHistory(rows.map((row) => JSON.stringify(row)).join('\n'), 'active', '/test/repo')
+      .compactedAt,
   ).toBe(Date.parse(boundary.timestamp))
 })
