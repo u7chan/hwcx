@@ -1,0 +1,106 @@
+.agent-dialog.project-picker {
+  box-sizing: border-box;
+  width: min(94vw, 440px);
+  max-width: 94vw;
+  max-height: 94dvh;
+  padding: 16px;
+  text-align: left;
+  color: var(--color-text);
+
+  & form {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+  }
+  & strong {
+    font-size: 18px;
+  }
+  & button {
+    padding-inline: 10px;
+  }
+  & svg {
+    flex: none;
+  }
+  & button:disabled {
+    cursor: default;
+  }
+  & footer button:disabled {
+    opacity: 0.5;
+  }
+  & .project-modes {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    border-radius: 10px;
+    background: #f1f5f9;
+    padding: 3px;
+
+    & button {
+      background: transparent;
+      color: #475569;
+    }
+    & [aria-pressed='true'] {
+      background: white;
+      color: var(--color-primary);
+      font-weight: 600;
+      box-shadow: 0 1px 4px #0f172a22;
+    }
+  }
+  & .picker-body {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 4px;
+    color: #475569;
+  }
+  & nav {
+    display: flex;
+    flex-wrap: wrap;
+  }
+  & nav button,
+  & .folders button {
+    display: flex;
+    align-items: center;
+    max-width: 100%;
+    text-align: left;
+    color: var(--color-primary);
+  }
+  & nav button {
+    padding-inline: 4px;
+  }
+  & nav button:disabled {
+    color: var(--color-text);
+    font-weight: 600;
+  }
+  & .folders {
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    height: clamp(100px, 32dvh, 320px);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+
+    & button {
+      width: 100%;
+      gap: 8px;
+      min-height: 48px;
+      border-radius: 0;
+      padding-block: 8px;
+    }
+    & button + button {
+      border-top: 1px solid #e2e8f0;
+    }
+    & span {
+      flex: 1;
+      min-width: 0;
+      color: var(--color-text);
+    }
+    & small {
+      flex: none;
+    }
+    & svg:last-child {
+      color: #64748b;
+      width: 16px;
+    }
+    & > small {
+      display: block;
+      padding: 12px;
+    }
+  }
+}

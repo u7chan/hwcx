@@ -20,7 +20,7 @@ export function browse(dir: string, input: string, home = homedir()) {
   if (!current) return
   const { path, root } = current
   const registered = new Set(registeredPaths(dir))
-  function status(path: string) {
+  function status(path: string): 'folder' | 'git' | 'registered' {
     if (!existsSync(join(path, '.git'))) return 'folder'
     const repo = repositoryRoot(path)
     return !repo ? 'folder' : registered.has(repo) ? 'registered' : 'git'

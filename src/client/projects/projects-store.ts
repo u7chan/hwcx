@@ -166,9 +166,20 @@ export async function loadModels() {
   }
 }
 
-export async function registerProject(path: string) {
+export async function loadDirectory(path: string) {
   try {
-    const response = await api.projects.$post({ json: { path } })
+    const result = await api.directories.$get({ query: { path } })
+    if (result.ok) return await result.json()
+  } catch {
+    return
+  }
+}
+
+export async function registerProject(path: string, url?: string) {
+  try {
+    const response = url
+      ? await api.projects.clone.$post({ json: { path, url } })
+      : await api.projects.$post({ json: { path } })
     if (!response.ok) return (await response.json()).error
     projectsState.value = { status: 'ready', projects: await response.json() }
     return ''

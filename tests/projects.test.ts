@@ -1,4 +1,4 @@
-import { remoteName } from '../src/server/projects/clone'
+import { remoteName } from '../src/shared/remote'
 import { browse } from '../src/server/projects/directories'
 import { symlinkSync } from 'node:fs'
 import { createApi } from '../src/server/api'
