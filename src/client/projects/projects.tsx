@@ -8,6 +8,8 @@ import { memo } from 'hono/jsx/dom'
 import { AddProject } from './add-project'
 import { AgentMenu } from './agent-menu'
 import { InfoHint } from './info-hint'
+import { copyText } from './copy-button'
+import { githubRepositoryUrl } from '../../shared/remote'
 import { ProviderIcon } from './provider-icons'
 import { AddAgent } from './add-agent'
 import './projects.css'
@@ -34,17 +36,33 @@ function slideCards(list: Element, tops: Map<string | undefined, number>, droppe
   }
 }
 
-function dragProject(event: PointerEvent) {
+function pressProject(event: PointerEvent) {
   if (event.button !== 0) return
-  event.preventDefault()
-  const handle = event.currentTarget as HTMLButtonElement
+  const handle = event.currentTarget as HTMLElement
+  if (event.pointerType !== 'touch' || (event.target as Element).closest('.project-grip')) {
+    event.preventDefault()
+    dragProject(handle, event.pointerId, event.clientY)
+    return
+  }
+  let pointerY = event.clientY
+  const longPress = setTimeout(() => {
+    navigator.vibrate?.(10)
+    dragProject(handle, event.pointerId, pointerY)
+  }, 300)
+  handle.onpointermove = (move) => {
+    pointerY = move.clientY
+  }
+  handle.onpointerup = handle.onpointercancel = () => clearTimeout(longPress)
+}
+
+function dragProject(handle: HTMLElement, pointerId: number, startY: number) {
   const card = handle.closest<HTMLElement>('.project-card')!
   const list = card.parentElement!
   const cards = [...list.children] as HTMLElement[]
   const others = cards.filter((item) => item !== card)
   const start = cards.indexOf(card)
-  const grabOffset = event.clientY - card.getBoundingClientRect().top
-  let pointerY = event.clientY
+  const grabOffset = startY - card.getBoundingClientRect().top
+  let pointerY = startY
   let shift = 0
   let target = start
   let frame = 0
@@ -70,7 +88,7 @@ function dragProject(event: PointerEvent) {
     frame = requestAnimationFrame(follow)
   }
 
-  handle.setPointerCapture(event.pointerId)
+  handle.setPointerCapture(pointerId)
   card.classList.add('dragging')
   frame = requestAnimationFrame(follow)
   handle.onpointermove = (move) => {
@@ -90,6 +108,36 @@ function dragProject(event: PointerEvent) {
     if (target !== start) void reorderProjects(ids)
     requestAnimationFrame(() => slideCards(list, tops, card.dataset.projectId))
   }
+}
+
+const copyIconPath =
+  'M15 5V4a1 1 0 0 0-1-1H4a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h1M10 8h9a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-9a2 2 0 0 1-2-2v-9a2 2 0 0 1 2-2Z'
+
+const githubPages = [
+  {
+    path: '',
+    label: 'リポジトリ',
+    icon: 'M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20',
+  },
+  {
+    path: '/issues',
+    label: 'Issue 一覧',
+    icon: 'M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0ZM13 12a1 1 0 1 1-2 0 1 1 0 0 1 2 0Z',
+  },
+  {
+    path: '/pulls',
+    label: 'PR 一覧',
+    icon: 'M9 6a3 3 0 1 1-6 0 3 3 0 0 1 6 0ZM21 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0ZM13 6h3a2 2 0 0 1 2 2v7M6 9v12',
+  },
+  {
+    path: '/actions',
+    label: 'Actions',
+    icon: 'M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0ZM10 8l6 4-6 4Z',
+  },
+]
+
+function card(event: Event) {
+  return (event.currentTarget as Element).closest('.project-card')!
 }
 
 function GitPath({ value }: { value: string }) {
@@ -199,56 +247,109 @@ const ProjectView = memo(function ProjectView({
   const { repository, agents, worktrees } = project
   const [removing, setRemoving] = useState(false)
   const [error, setError] = useState('')
+  const [copied, setCopied] = useState(false)
   const menu = useRef<HTMLDivElement>(null)
+  const location = repository.kind === 'remote' ? repository.url : repository.path
+  const github = repository.kind === 'remote' ? githubRepositoryUrl(repository.url) : undefined
   return (
     <article class="project-card" data-project-id={project.id}>
       <div class="project-heading">
-        <div class="project-title">
-          <h3>{project.name}</h3>
-          <p class="repository">
-            {repository.kind === 'remote' ? (
-              <GitHubIcon />
-            ) : (
-              <svg role="img" viewBox="0 .113 91.887 91.887" fill="currentColor">
-                <title>ローカル Git</title>
-                <path d="M90.156 41.965 50.036 1.848a5.92 5.92 0 0 0-8.372 0l-8.328 8.332 10.566 10.566a7.03 7.03 0 0 1 7.23 1.684 7.03 7.03 0 0 1 1.669 7.277l10.187 10.184a7.03 7.03 0 0 1 7.278 1.672 7.04 7.04 0 0 1 0 9.957 7.05 7.05 0 0 1-9.965 0 7.04 7.04 0 0 1-1.528-7.66l-9.5-9.497V59.36a7.04 7.04 0 0 1 1.86 11.29 7.04 7.04 0 0 1-9.957 0 7.04 7.04 0 0 1 0-9.958 7.1 7.1 0 0 1 2.304-1.539V33.926a7.05 7.05 0 0 1-3.82-9.234l-10.418-10.42L1.73 41.777a5.925 5.925 0 0 0 0 8.371L41.852 90.27a5.925 5.925 0 0 0 8.37 0l39.934-39.934a5.925 5.925 0 0 0 0-8.371" />
-              </svg>
-            )}
-            <GitPath value={repository.kind === 'remote' ? repository.url : repository.path} />
-          </p>
-        </div>
-        <div class="project-actions">
+        <div
+          class="project-title"
+          data-movable={String(movable)}
+          onPointerDown={movable ? pressProject : undefined}
+          onTouchMove={(event: TouchEvent) => {
+            if (movable && card(event).classList.contains('dragging')) event.preventDefault()
+          }}
+          onContextMenu={(event: Event) => movable && event.preventDefault()}
+        >
           {movable && (
-            <button type="button" class="project-action project-grip" onPointerDown={dragProject}>
+            <span class="project-grip">
               <StrokeIcon
                 path="M9 5h.01M9 12h.01M9 19h.01M15 5h.01M15 12h.01M15 19h.01"
                 strokeWidth={3}
               />
-            </button>
+            </span>
           )}
-          <OptionsMenu triggerClass="project-action agent-options" menuHeight={64} menuRef={menu}>
-            <button
-              type="button"
-              class="danger"
-              disabled={removing}
-              onClick={() => {
-                menu.current?.hidePopover()
-                showMessage(`「${project.name}」の登録を解除しますか？`, {
-                  description: 'リポジトリと作業ファイルは残ります。',
-                  label: '解除する',
-                  onConfirm: async () => {
-                    setRemoving(true)
-                    setError(await unregisterProject(project.id))
-                    setRemoving(false)
-                  },
-                })
-              }}
-            >
-              <StrokeIcon path="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2ZM9 14h6" />
-              登録を解除
-            </button>
-          </OptionsMenu>
+          <div class="project-name">
+            <h3>{project.name}</h3>
+            <p class="repository">
+              {repository.kind === 'remote' ? (
+                <GitHubIcon />
+              ) : (
+                <svg role="img" viewBox="0 .113 91.887 91.887" fill="currentColor">
+                  <title>ローカル Git</title>
+                  <path d="M90.156 41.965 50.036 1.848a5.92 5.92 0 0 0-8.372 0l-8.328 8.332 10.566 10.566a7.03 7.03 0 0 1 7.23 1.684 7.03 7.03 0 0 1 1.669 7.277l10.187 10.184a7.03 7.03 0 0 1 7.278 1.672 7.04 7.04 0 0 1 0 9.957 7.05 7.05 0 0 1-9.965 0 7.04 7.04 0 0 1-1.528-7.66l-9.5-9.497V59.36a7.04 7.04 0 0 1 1.86 11.29 7.04 7.04 0 0 1-9.957 0 7.04 7.04 0 0 1 0-9.958 7.1 7.1 0 0 1 2.304-1.539V33.926a7.05 7.05 0 0 1-3.82-9.234l-10.418-10.42L1.73 41.777a5.925 5.925 0 0 0 0 8.371L41.852 90.27a5.925 5.925 0 0 0 8.37 0l39.934-39.934a5.925 5.925 0 0 0 0-8.371" />
+                </svg>
+              )}
+              <GitPath value={location} />
+            </p>
+          </div>
         </div>
+        <OptionsMenu
+          triggerClass="project-action agent-options"
+          menuHeight={github ? 296 : 112}
+          menuRef={menu}
+        >
+          {github &&
+            githubPages.map((page) => (
+              <a
+                key={page.path}
+                href={github + page.path}
+                target="_blank"
+                rel="noreferrer"
+                onClick={() => menu.current?.hidePopover()}
+              >
+                <StrokeIcon path={page.icon} />
+                {page.label}
+                <span class="external-mark">
+                  <StrokeIcon
+                    path="M15 3h6v6M10 14 21 3M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"
+                    size={16}
+                  />
+                </span>
+              </a>
+            ))}
+          <button
+            type="button"
+            onClick={async (event) => {
+              if (!(await copyText(location, event.currentTarget as HTMLButtonElement)))
+                return showMessage('コピーできませんでした')
+              setCopied(true)
+              setTimeout(() => {
+                menu.current?.hidePopover()
+                setCopied(false)
+              }, 700)
+            }}
+          >
+            <StrokeIcon path={copied ? 'M4 12 9 17 20 6' : copyIconPath} />
+            {copied
+              ? 'コピーしました'
+              : repository.kind === 'remote'
+                ? 'URL をコピー'
+                : 'パスをコピー'}
+          </button>
+          <button
+            type="button"
+            class="danger"
+            disabled={removing}
+            onClick={() => {
+              menu.current?.hidePopover()
+              showMessage(`「${project.name}」の登録を解除しますか？`, {
+                description: 'リポジトリと作業ファイルは残ります。',
+                label: '解除する',
+                onConfirm: async () => {
+                  setRemoving(true)
+                  setError(await unregisterProject(project.id))
+                  setRemoving(false)
+                },
+              })
+            }}
+          >
+            <StrokeIcon path="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2ZM9 14h6" />
+            登録を解除
+          </button>
+        </OptionsMenu>
       </div>
       {error && <small role="alert">{error}</small>}
       <section class="agent-panel">

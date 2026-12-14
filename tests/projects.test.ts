@@ -1,4 +1,4 @@
-import { remoteName } from '../src/shared/remote'
+import { githubRepositoryUrl, remoteName } from '../src/shared/remote'
 import { browse } from '../src/server/projects/directories'
 import { createApi } from '../src/server/api'
 import { submit } from './helpers'
@@ -196,6 +196,18 @@ test('remote URLs accept HTTPS and SSH and reject credentials, options and trave
     'ext::cmd',
   ])
     expect(remoteName(url)).toBeUndefined()
+})
+
+test('GitHub remotes resolve to their repository page', () => {
+  for (const url of [
+    'https://github.com/team/demo.git',
+    'https://github.com/team/demo',
+    'git@github.com:team/demo.git',
+    'ssh://git@github.com/team/demo.git',
+  ])
+    expect(githubRepositoryUrl(url)).toBe('https://github.com/team/demo')
+  for (const url of ['https://example.org/team/demo.git', 'git@github.com:demo.git'])
+    expect(githubRepositoryUrl(url)).toBeUndefined()
 })
 
 test('clone requires authentication and rejects invalid URLs and destinations before connecting', async () => {

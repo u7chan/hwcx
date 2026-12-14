@@ -27,11 +27,24 @@
   }
 
   & .project-title {
+    display: flex;
+    align-items: center;
+    flex: 1;
+    min-width: 0;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
+  }
+
+  & .project-title[data-movable='true'] {
+    cursor: grab;
+  }
+
+  & .project-name {
     min-width: 0;
   }
 
-  & .project-actions {
-    display: flex;
+  & .project-heading > .project-action {
     flex: none;
     margin-right: -8px;
   }
@@ -66,17 +79,22 @@
 }
 
 .project-grip {
-  color: var(--color-text-muted);
-  cursor: grab;
+  display: grid;
+  place-items: center;
+  flex: none;
+  align-self: stretch;
+  width: 28px;
+  margin-left: -8px;
+  color: var(--color-text-subtle);
   touch-action: none;
-  user-select: none;
-  -webkit-user-select: none;
-  -webkit-touch-callout: none;
 
   .dragging & {
-    cursor: grabbing;
-    background-color: var(--color-active);
+    color: var(--color-primary);
   }
+}
+
+.dragging .project-title {
+  cursor: grabbing;
 }
 
 .agent-panel {
@@ -1548,12 +1566,32 @@
     }
   }
 
-  & button {
+  & :is(button, a) {
+    box-sizing: border-box;
     display: flex;
     align-items: center;
     gap: 10px;
     width: 100%;
     text-align: left;
+  }
+
+  & a {
+    min-height: 44px;
+    padding-inline: 14px;
+    border-radius: var(--radius-md);
+    color: inherit;
+    font-size: 16px;
+    text-decoration: none;
+
+    &:hover {
+      background: var(--color-hover);
+    }
+  }
+
+  & .external-mark {
+    display: flex;
+    margin-left: auto;
+    color: var(--color-text-subtle);
   }
 }
 

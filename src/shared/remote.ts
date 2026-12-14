@@ -8,3 +8,9 @@ export function remoteName(url: string) {
   const name = parts.at(-1)?.replace(/\.git$/, '')
   if (name && !name.startsWith('.')) return name
 }
+
+export function githubRepositoryUrl(url: string) {
+  const match =
+    /^(?:https:\/\/|ssh:\/\/git@|git@)github\.com[:/]([\w.-]+)\/([\w.-]+?)(?:\.git)?\/?$/.exec(url)
+  if (match) return `https://github.com/${match[1]}/${match[2]}`
+}

@@ -16,7 +16,7 @@ function copyWithoutClipboardApi(text: string, button: HTMLButtonElement) {
   return copied
 }
 
-async function copyText(text: string, button: HTMLButtonElement) {
+export async function copyText(text: string, button: HTMLButtonElement) {
   try {
     await navigator.clipboard.writeText(text)
     return true
