@@ -1,5 +1,6 @@
-import { existsSync, readFileSync, renameSync, statSync, writeFileSync } from 'node:fs'
+import { existsSync, readFileSync, statSync } from 'node:fs'
 import type { Agent, Provider } from '../../shared/project'
+import { registeredProjects } from './registry'
 import { projects } from './sample-projects'
 
 export type Target = Pick<Agent, 'model' | 'effort'> & {
@@ -10,11 +11,7 @@ export type Target = Pick<Agent, 'model' | 'effort'> & {
 }
 type SavedAgent = Agent & { projectId: string; provider: Provider }
 
-export function writeSettings(path: string, data: unknown) {
-  writeFileSync(path + '.tmp', JSON.stringify(data), { mode: 0o600 })
-  renameSync(path + '.tmp', path)
-}
-
+import { writeSettings } from './settings'
 export function savedAgents(dir: string): SavedAgent[] {
   const path = dir + '/agents.json'
   return existsSync(path) ? JSON.parse(readFileSync(path, 'utf8')) : []
@@ -59,11 +56,11 @@ export function projectList(dir: string) {
   const states = agentStates(dir)
   const saved = savedAgents(dir)
   const names = readNames(dir)
-  return projects.map((project) => ({
+  return [...projects, ...registeredProjects(dir)].map((project) => ({
     ...project,
     worktrees: project.worktrees.map((tree) => ({
       ...tree,
-      available: !!statSync(tree.path, { throwIfNoEntry: false })?.isDirectory(),
+      available: tree.available ?? !!statSync(tree.path, { throwIfNoEntry: false })?.isDirectory(),
     })),
     agents: [...project.agents, ...saved.filter((a) => a.projectId === project.id)]
       .filter((agent) => !states[agent.id]?.closedAt)

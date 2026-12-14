@@ -25,3 +25,36 @@ test('registration resolves linked worktrees and tracks branch changes by path',
     rmSync(dir, { recursive: true, force: true })
   }
 })
+
+import { createApi } from '../src/server/api'
+import { submit } from './helpers'
+
+test('only authenticated users can register a repository and registrations survive restart', async () => {
+  const dir = mkdtempSync(tmpdir() + '/hwcx-project-')
+  try {
+    const app = createApi(dir)
+    const root = dir + '/repo'
+    await Bun.$`git init -q -b main ${root}`
+    const headers = { 'Content-Type': 'application/json', cookie: '' }
+    const add = (path: unknown) =>
+      app.request('/projects', { method: 'POST', headers, body: JSON.stringify({ path }) })
+    expect((await add(root)).status).toBe(401)
+    headers.cookie = (await submit(app, 'register')).headers.get('set-cookie')!.split(';')[0]!
+    for (const path of [null, dir, root + '/missing', 'relative'])
+      expect((await add(path)).status).toBe(400)
+    const result = await add(root)
+    expect(result.status).toBe(201)
+    const project = (await result.json()).at(-1)
+    expect(project).toMatchObject({
+      name: 'repo',
+      worktrees: [{ branch: 'main', path: root, available: true }],
+    })
+    expect((await add(root + '/.')).status).toBe(409)
+    const list = async () => (await createApi(dir).request('/projects', { headers })).json()
+    expect(await list()).toContainEqual(project)
+    rmSync(root, { recursive: true })
+    expect(await list()).toContainEqual({ ...project, worktrees: [] })
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})

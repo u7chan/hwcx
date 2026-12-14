@@ -1,3 +1,5 @@
+import { writeSettings } from './settings'
+import { registerProject } from './registry'
 import { Hono } from 'hono'
 import type { AuthBindings } from '../auth/auth'
 import { validator } from 'hono/validator'
@@ -5,7 +7,7 @@ import { getCatalog } from '../providers/models'
 import { agentStatuses, closeTerminal } from '../terminal/terminal'
 import type { Provider } from '../../shared/project'
 import { randomBytes } from 'node:crypto'
-import { removeAgent, readNames, projectList, savedAgents, targets, writeSettings } from './agents'
+import { removeAgent, readNames, projectList, savedAgents, targets } from './agents'
 
 export function agentSelector(dir: string, closing: Set<string>) {
   return validator('query', (query: { agentId?: string; cli?: Provider }, c) => {
@@ -22,6 +24,23 @@ export function projectRoutes(dir: string, closing: Set<string>, close = closeTe
   return new Hono<{ Bindings: AuthBindings }>()
     .get('/models', async (c) => c.json(await getCatalog()))
     .get('/projects', (c) => c.json(projectList(dir)))
+    .post(
+      '/projects',
+      validator('json', (body: { path: string }, c) => {
+        if (typeof body?.path !== 'string') return c.json({ error: 'パスを入力してください' }, 400)
+        return body.path
+      }),
+      (c) => {
+        const result = registerProject(dir, c.req.valid('json'))
+        if (result === 'invalid')
+          return c.json(
+            { error: 'サーバー上の Git リポジトリのルートを絶対パスで指定してください' },
+            400,
+          )
+        if (result === 'duplicate') return c.json({ error: '登録済みのプロジェクトです' }, 409)
+        return c.json(projectList(dir), 201)
+      },
+    )
     .post(
       '/projects/:projectId/agents',
       validator(
