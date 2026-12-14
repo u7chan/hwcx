@@ -21,7 +21,7 @@ export async function agentStatuses(agents: Agent[]): Promise<AgentStatuses> {
         if (!(await providers[provider].session(info, info.cwd))) status = 'confirm'
       } catch {}
     }
-    statuses[id] = { status }
+    statuses[id] = status
   }
   return statuses
 }
