@@ -466,10 +466,9 @@
       display: none;
     }
 
-    &::before {
-      content: '▸';
-      display: inline-block;
+    & svg {
       margin-right: var(--space-sm);
+      vertical-align: -2px;
     }
   }
 
@@ -483,7 +482,7 @@
       white-space: pre-wrap;
     }
 
-    & summary::before {
+    & summary svg {
       rotate: 90deg;
     }
 
@@ -497,7 +496,7 @@
       interpolate-size: allow-keywords;
     }
 
-    & summary::before {
+    & summary svg {
       transition: rotate 0.2s ease;
     }
 

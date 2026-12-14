@@ -67,7 +67,9 @@ function messageClass(message: HistoryMessage) {
 function CommandBody({ message }: { message: HistoryMessage }) {
   return (
     <details>
-      <summary>$ {message.content.value}</summary>
+      <summary>
+        <StrokeIcon path="m9 6 6 6-6 6" size={14} strokeWidth={2.2} />$ {message.content.value}
+      </summary>
       {message.output && <pre>{message.output}</pre>}
     </details>
   )
