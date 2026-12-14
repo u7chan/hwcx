@@ -846,3 +846,96 @@
     transform: rotate(360deg);
   }
 }
+
+.conversation-header .agent-options {
+  border: 0;
+  min-width: 44px;
+  font-size: 24px;
+}
+
+#agent-menu,
+.agent-dialog {
+  border: 1px solid var(--color-border);
+  border-radius: 12px;
+  color: var(--color-text);
+  box-shadow: 0 6px 24px rgb(0 0 0 / 14%);
+
+  & button {
+    border: 0;
+    border-radius: var(--radius-md);
+    padding-inline: 14px;
+    font-size: 16px;
+
+    &:hover {
+      background: var(--color-hover);
+    }
+  }
+}
+
+#agent-menu {
+  margin: 0;
+  inset: auto;
+  padding: 4px;
+  width: 156px;
+
+  & button {
+    width: 100%;
+    text-align: left;
+  }
+}
+
+.agent-dialog {
+  width: min(80vw, 320px);
+  padding: 20px;
+
+  &::backdrop {
+    background: rgb(0 0 0 / 30%);
+  }
+
+  & form {
+    display: grid;
+    gap: 16px;
+    overflow-wrap: anywhere;
+  }
+
+  & input {
+    min-width: 0;
+    font-size: 16px;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+    padding: 12px;
+  }
+
+  & footer {
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+  }
+
+  & button:last-child {
+    background: var(--color-primary);
+    color: white;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    &[open] {
+      animation: agent-bounce 280ms ease-out;
+    }
+  }
+}
+
+@keyframes agent-bounce {
+  from {
+    opacity: 0;
+    transform: scale(0.9);
+  }
+  60% {
+    transform: scale(1.035);
+  }
+  82% {
+    transform: scale(0.99);
+  }
+  to {
+    transform: scale(1);
+  }
+}

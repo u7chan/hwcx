@@ -109,6 +109,70 @@ function History({ name }: { name: string }) {
   )
 }
 
+function AgentMenu({ name, busy }: { name: string; busy: boolean }) {
+  const menu = useRef<HTMLDivElement>(null)
+  const rename = useRef<HTMLDialogElement>(null)
+  const close = useRef<HTMLDialogElement>(null)
+
+  function open(dialog: HTMLDialogElement | null) {
+    menu.current?.hidePopover()
+    const input = dialog?.querySelector('input')
+    if (input) input.value = name
+    dialog?.showModal()
+  }
+
+  return (
+    <>
+      <button
+        type="button"
+        class="agent-options"
+        aria-label="エージェント操作"
+        popovertarget="agent-menu"
+        onClick={(event) => {
+          const rect = (event.currentTarget as HTMLButtonElement).getBoundingClientRect()
+          if (menu.current) {
+            menu.current.style.top = rect.bottom + 'px'
+            menu.current.style.right = Math.min(innerWidth - rect.right, innerWidth - 180) + 'px'
+          }
+        }}
+      >
+        ⋯
+      </button>
+      <div id="agent-menu" popover="auto" ref={menu}>
+        <button type="button" onClick={() => open(rename.current)}>
+          名前を変更
+        </button>
+        <button type="button" onClick={() => open(close.current)}>
+          閉じる
+        </button>
+      </div>
+      <dialog class="agent-dialog" ref={rename} aria-labelledby="rename-title">
+        <form method="dialog">
+          <strong id="rename-title">エージェント名を変更</strong>
+          <input aria-label="エージェント名" defaultValue={name} />
+          <small>モックのため変更は保存されません。</small>
+          <footer>
+            <button>キャンセル</button>
+            <button>保存</button>
+          </footer>
+        </form>
+      </dialog>
+      <dialog class="agent-dialog" ref={close} aria-labelledby="close-title">
+        <form method="dialog">
+          <strong id="close-title">エージェントを閉じる</strong>
+          <span>「{name}」を閉じますか？</span>
+          {busy && <span>実行中の作業が中断されます。</span>}
+          <small>モックのため実際には終了しません。</small>
+          <footer>
+            <button>キャンセル</button>
+            <button>閉じる</button>
+          </footer>
+        </form>
+      </dialog>
+    </>
+  )
+}
+
 export function Conversation({ agent }: { agent: Agent }) {
   const dialog = useRef<HTMLDialogElement>(null)
   const section = useRef<HTMLElement>(null)
@@ -183,6 +247,7 @@ export function Conversation({ agent }: { agent: Agent }) {
                 ))}
               </div>
             )}
+            <AgentMenu name={agent.name} busy={canStop} />
             <div role="group" aria-label="表示モード">
               {(['GUI', 'TUI'] as const).map((option) => (
                 <button
