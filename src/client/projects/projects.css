@@ -634,6 +634,16 @@
     &:enabled:active {
       background: #1e40af;
     }
+
+    @media (hover: hover) and (pointer: fine) {
+      justify-self: center;
+      width: 36px;
+      height: 36px;
+
+      & svg {
+        scale: 0.84;
+      }
+    }
   }
 }
 
