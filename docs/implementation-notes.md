@@ -13,16 +13,20 @@
 
 - 別に起動した app-server からは、CLI で進行中のターンが「中断」と報告されることがある。端末が作業中なら、最後のターンを進行中として扱う（`src/server/providers/codex.ts`）。
 - `/new` 直後のスレッドは、最初の発言まで保存されない。スレッドが見つからなければ、空の履歴として扱う（`src/server/providers/codex.ts`）。
+- シェルコマンドは `/bin/bash -lc '…'` のようにログインシェルで包んだ形で記録される。`commandActions` は分割のされ方が一定しないため使わず、包んでいる引数のクォートを外して表示する（`src/server/providers/codex.ts`）。
 
 ## Claude Code
 
 - プラグインディレクトリの引数は、既存の端末と照合するため `src/server` から見た相対表記のまま渡す。表記を変えると、起動済みの端末を同じエージェントの端末と判定できなくなる（`src/server/providers/commands.ts`）。
+- `!` で実行したコマンドは、`<bash-input>` と、続く `<bash-stdout>`・`<bash-stderr>` で囲まれたユーザー発言として記録される（`src/server/providers/claude.ts`）。
 
 ## Antigravity（agy）
 
 - agy は Linux では、進行中の会話の presence lock ファイルを開いたままにする。プロセスが開いているファイルから、進行中の会話 ID を特定する（`src/server/providers/agy.ts`）。
 - `/new` は、最初の発言で transcript が作られる前に lock を取る。transcript がない lock も、進行中の会話として扱う（`src/server/providers/agy.ts`）。
 - ツールのキャンセルは、ターンの中断を意味しない。そのため GUI から停止を確認した時刻を別ファイルに記録し、中断の表示に使う（`src/server/providers/agy.ts`）。
+- `run_command` の引数は、JSON 文字列としてもう一度エンコードされている。結果は ID を持たない `GENERIC` 行として、呼び出しと同じ順に続く（`src/server/providers/agy.ts`）。
+- `!` で実行したコマンドは transcript に残らず、`history.jsonl` に `type: "shell"` の行としてコマンドと時刻だけが残る。出力は取得できない（`src/server/providers/agy.ts`）。
 
 ## 認証
 

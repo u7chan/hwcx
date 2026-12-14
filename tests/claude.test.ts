@@ -81,3 +81,27 @@ test('Claude interruption markers belong to the previous turn and are not user p
     ['third', undefined],
   ])
 })
+
+test('Claude shows user shell commands and Bash tool calls with their output', () => {
+  const row = (role: string, content: unknown) =>
+    JSON.stringify({ type: role, cwd: sandbox, sessionId: 'active', message: { role, content } })
+  const history = [
+    row('user', '<bash-input>ls -la</bash-input>'),
+    row('user', '<bash-stdout>a.txt</bash-stdout><bash-stderr>warn</bash-stderr>'),
+    row('user', 'run it'),
+    row('assistant', [
+      { type: 'tool_use', id: 'one', name: 'Bash', input: { command: 'cat a.txt' } },
+    ]),
+    row('assistant', [{ type: 'tool_use', id: 'two', name: 'Read', input: { path: 'a.txt' } }]),
+    row('user', [
+      { type: 'tool_result', tool_use_id: 'one', content: [{ type: 'text', text: 'hello' }] },
+    ]),
+    row('assistant', 'ok'),
+  ]
+  expect(parseClaudeHistory(history.join('\n'), 'active', sandbox).messages).toEqual([
+    { role: 'command', text: 'ls -la', ranBy: 'user', output: 'a.txt\nwarn', timestampMs: null },
+    { role: 'user', text: 'run it', timestampMs: null },
+    { role: 'command', text: 'cat a.txt', ranBy: 'agent', output: 'hello', timestampMs: null },
+    { role: 'assistant', text: 'ok', timestampMs: null },
+  ])
+})

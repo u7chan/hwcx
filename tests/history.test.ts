@@ -1,5 +1,9 @@
 import { expect, test } from 'bun:test'
-import { codexHistoryMessages, codexMessages } from '../src/server/providers/codex'
+import {
+  codexCommandText,
+  codexHistoryMessages,
+  codexMessages,
+} from '../src/server/providers/codex'
 
 const turn = {
   startedAt: 1,
@@ -48,4 +52,31 @@ test('a live Codex turn does not show a stop while earlier interruptions remain 
   expect(codexHistoryMessages([{ ...turn, status: 'failed' }], true)[0]?.turnEndStatus).toBe(
     'failed',
   )
+})
+
+test('Codex shows user and agent shell commands without the login shell wrapper', () => {
+  const command = (raw: string, source: string) => ({
+    type: 'commandExecution' as const,
+    command: raw,
+    source,
+    aggregatedOutput: 'out',
+    startedAtMs: 1200,
+  })
+  const messages = codexMessages({
+    ...turn,
+    status: 'completed',
+    items: [
+      command("/bin/bash -lc 'ls -la'", 'userShell'),
+      command(
+        `/bin/bash -lc "rg -g '"'!node_modules'"' x && printf '\\\\n'"`,
+        'unifiedExecStartup',
+      ),
+    ],
+  })
+  expect(messages.map(({ text, ranBy, output }) => [text, ranBy, output])).toEqual([
+    ['ls -la', 'user', 'out'],
+    ["rg -g '!node_modules' x && printf '\\n'", 'agent', 'out'],
+  ])
+  expect(codexCommandText('git status')).toBe('git status')
+  expect(codexCommandText("/bin/bash -lc 'unterminated")).toBe("/bin/bash -lc 'unterminated")
 })

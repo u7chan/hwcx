@@ -23,11 +23,47 @@ type Turn = {
         content: { type: string; text?: string }[]
       }
     | { type: 'agentMessage'; completedAtMs?: number | null; phase: string; text: string }
+    | {
+        type: 'commandExecution'
+        command: string
+        source: string
+        aggregatedOutput?: string | null
+        startedAtMs?: number | null
+      }
   )[]
 }
 
 function unixMs(seconds: number | null) {
   return seconds == null ? null : seconds * 1000
+}
+
+function unquoteShellWord(word: string) {
+  let text = ''
+  let i = 0
+  while (i < word.length) {
+    const char = word[i++]!
+    if (char === "'") {
+      const end = word.indexOf("'", i)
+      if (end < 0) return
+      text += word.slice(i, end)
+      i = end + 1
+    } else if (char === '"') {
+      while (word[i] !== '"') {
+        if (i >= word.length) return
+        if (word[i] === '\\' && /["\\$`\n]/.test(word.slice(i + 1, i + 2))) i++
+        text += word[i++]
+      }
+      i++
+    } else if (char === '\\') text += word[i++] ?? ''
+    else if (/\s/.test(char)) return
+    else text += char
+  }
+  return text
+}
+
+export function codexCommandText(command: string) {
+  const script = /^\/bin\/(?:ba|z)?sh -lc (.+)$/s.exec(command)?.[1]
+  return (script && unquoteShellWord(script)) || command
 }
 
 export function codexMessages(turn: Turn) {
@@ -40,6 +76,14 @@ export function codexMessages(turn: Turn) {
         .join('')
       if (text)
         result.push({ role: 'user', text, timestampMs: item.startedAtMs ?? unixMs(turn.startedAt) })
+    } else if (item.type === 'commandExecution') {
+      result.push({
+        role: 'command',
+        text: codexCommandText(item.command),
+        ranBy: item.source === 'userShell' ? 'user' : 'agent',
+        output: item.aggregatedOutput ?? '',
+        timestampMs: item.startedAtMs ?? unixMs(turn.startedAt),
+      })
     } else if (
       item.type === 'agentMessage' &&
       (item.phase === 'final_answer' || turn.status === 'interrupted')

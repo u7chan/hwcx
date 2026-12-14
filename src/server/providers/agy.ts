@@ -81,19 +81,86 @@ export async function listAgyThreads(cwd: string) {
   return threads
 }
 
+function agyCommandOutput(content: string) {
+  const text = content.replaceAll('\r\n', '\n')
+  const marker = '\nCommand output:\n'
+  const start = text.indexOf(marker)
+  if (start >= 0) return text.slice(start + marker.length)
+  return text.replace(/^Created At: .*\n(?:Completed At: .*\n)?/, '')
+}
+
+function decodeToolArgument(value: string) {
+  try {
+    const decoded = JSON.parse(value)
+    return typeof decoded === 'string' ? decoded : value
+  } catch {
+    return value
+  }
+}
+
 export function parseAgyMessages(content: string) {
   const messages: Message[] = []
+  let awaitingResults: (Message | undefined)[] = []
   for (const row of completeRecords(content)) {
-    if (typeof row?.content !== 'string') continue
-    const timestampMs = Date.parse(row.created_at) || null
-    if (row.type === 'USER_INPUT' && row.source === 'USER_EXPLICIT') {
-      const text = /^<USER_REQUEST>\n([\s\S]*?)\n<\/USER_REQUEST>/.exec(row.content)?.[1]
+    const timestampMs = Date.parse(row?.created_at) || null
+    if (row?.type === 'GENERIC') {
+      const command = awaitingResults.shift()
+      if (command && typeof row.content === 'string') command.output = agyCommandOutput(row.content)
+    } else if (row?.type === 'USER_INPUT' && row.source === 'USER_EXPLICIT') {
+      const text =
+        typeof row.content === 'string' &&
+        /^<USER_REQUEST>\n([\s\S]*?)\n<\/USER_REQUEST>/.exec(row.content)?.[1]
       if (text) messages.push({ role: 'user', text, timestampMs })
-    } else if (row.type === 'PLANNER_RESPONSE' && row.source === 'MODEL' && row.content) {
-      messages.push({ role: 'assistant', text: row.content, timestampMs })
+    } else if (row?.type === 'PLANNER_RESPONSE' && row.source === 'MODEL') {
+      if (typeof row.content === 'string' && row.content)
+        messages.push({ role: 'assistant', text: row.content, timestampMs })
+      awaitingResults = (Array.isArray(row.tool_calls) ? row.tool_calls : []).map(
+        (call: { name?: string; args?: { CommandLine?: string } }) => {
+          if (call.name !== 'run_command' || typeof call.args?.CommandLine !== 'string') return
+          const command: Message = {
+            role: 'command',
+            text: decodeToolArgument(call.args.CommandLine),
+            ranBy: 'agent',
+            output: '',
+            timestampMs,
+          }
+          messages.push(command)
+          return command
+        },
+      )
     }
   }
   return messages
+}
+
+export function parseAgyUserShellCommands(content: string, id: string) {
+  const commands: Message[] = []
+  for (const row of completeRecords(content))
+    if (
+      row?.conversationId === id &&
+      row.type === 'shell' &&
+      typeof row.display === 'string' &&
+      Number.isFinite(row.timestamp)
+    )
+      commands.push({
+        role: 'command',
+        text: row.display,
+        ranBy: 'user',
+        output: '',
+        timestampMs: row.timestamp,
+      })
+  return commands
+}
+
+export function insertByTime(messages: Message[], additions: Message[]) {
+  const result = [...messages]
+  for (const message of additions) {
+    const index = result.findIndex(
+      (item) => (item.timestampMs ?? 0) > (message.timestampMs ?? Infinity),
+    )
+    result.splice(index < 0 ? result.length : index, 0, message)
+  }
+  return result
 }
 
 function transcript(id: string) {
@@ -103,7 +170,11 @@ function transcript(id: string) {
 
 export async function readAgyHistory(id: string) {
   const file = transcript(id)
-  return (await file.exists()) ? parseAgyMessages(await file.text()) : []
+  const history = Bun.file(root + '/history.jsonl')
+  return insertByTime(
+    (await file.exists()) ? parseAgyMessages(await file.text()) : [],
+    (await history.exists()) ? parseAgyUserShellCommands(await history.text(), id) : [],
+  )
 }
 
 function stopsPath(dir: string, id: string) {

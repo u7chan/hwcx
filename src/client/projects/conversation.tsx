@@ -55,9 +55,29 @@ function HistoryEnd({ last }: { last: HistoryMessage }) {
   return <div ref={end} />
 }
 
+function messageClass(message: HistoryMessage) {
+  if (message.role === 'user') return 'message user-message'
+  if (message.role === 'command')
+    return message.ranBy === 'user'
+      ? 'message command-message user-command'
+      : 'message command-message'
+  return 'message'
+}
+
+function CommandBody({ message }: { message: HistoryMessage }) {
+  return (
+    <details>
+      <summary>$ {message.content.value}</summary>
+      {message.output && <pre>{message.output}</pre>}
+    </details>
+  )
+}
+
 const MessageItem = memo(({ message }: { message: HistoryMessage }) => (
-  <article class={message.role === 'user' ? 'message user-message' : 'message'}>
-    {message.role === 'user' ? (
+  <article class={messageClass(message)}>
+    {message.role === 'command' ? (
+      <CommandBody message={message} />
+    ) : message.role === 'user' ? (
       <>
         {!!message.images?.length && (
           <div class="message-images">
@@ -71,11 +91,13 @@ const MessageItem = memo(({ message }: { message: HistoryMessage }) => (
     ) : (
       <AssistantBody message={message} />
     )}
-    <small>
-      {message.timestampMs != null && clock.format(message.timestampMs)}
-      {message.timestampMs != null && message.durationMs != null && ' · '}
-      {message.durationMs != null && `${Math.floor(message.durationMs / 1000)}秒`}
-    </small>
+    {message.role !== 'command' && (
+      <small>
+        {message.timestampMs != null && clock.format(message.timestampMs)}
+        {message.timestampMs != null && message.durationMs != null && ' · '}
+        {message.durationMs != null && `${Math.floor(message.durationMs / 1000)}秒`}
+      </small>
+    )}
     {message.turnEndStatus === 'interrupted' && (
       <div class="turn-notice stop-divider">停止しました</div>
     )}

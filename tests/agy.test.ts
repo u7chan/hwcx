@@ -1,6 +1,12 @@
 import { expect, test } from 'bun:test'
 const sandbox = '/test/repo'
-import { agyContext, parseAgyMessages, parseAgyThreads } from '../src/server/providers/agy'
+import {
+  agyContext,
+  insertByTime,
+  parseAgyMessages,
+  parseAgyThreads,
+  parseAgyUserShellCommands,
+} from '../src/server/providers/agy'
 
 test('Antigravity displays user requests and Markdown without metadata or tool output', () => {
   const created_at = '2026-01-01T12:00:00Z'
@@ -57,4 +63,59 @@ test('Antigravity reports usage against auto-compaction separately from raw capa
   })
   expect(agyContext(`agy ${id} 1 100 NaN`, id)).toBeNull()
   expect(agyContext('Antigravity', id)).toBeNull()
+})
+
+test('Antigravity shows run_command calls with output and user shell commands by time', () => {
+  const created_at = '2026-01-01T12:00:00Z'
+  const timestampMs = Date.parse(created_at)
+  const call = (name: string, args: object) => ({ name, args })
+  const transcript = [
+    {
+      type: 'USER_INPUT',
+      source: 'USER_EXPLICIT',
+      content: '<USER_REQUEST>\nrun\n</USER_REQUEST>',
+    },
+    {
+      type: 'PLANNER_RESPONSE',
+      source: 'MODEL',
+      tool_calls: [
+        call('read_file', { Path: '"a.txt"' }),
+        call('run_command', { CommandLine: '"echo done | wc -c"' }),
+      ],
+    },
+    { type: 'GENERIC', source: 'MODEL', content: 'file contents' },
+    {
+      type: 'GENERIC',
+      source: 'MODEL',
+      content:
+        'Created At: x\nCompleted At: y\nCommand exited with code 0.\n\nCommand output:\n5\r\n',
+    },
+    { type: 'PLANNER_RESPONSE', source: 'MODEL', content: 'ok' },
+  ].map((row) => JSON.stringify({ ...row, created_at }))
+  const messages = parseAgyMessages(transcript.join('\n'))
+  expect(messages).toEqual([
+    { role: 'user', text: 'run', timestampMs },
+    { role: 'command', text: 'echo done | wc -c', ranBy: 'agent', output: '5\n', timestampMs },
+    { role: 'assistant', text: 'ok', timestampMs },
+  ])
+  const id = crypto.randomUUID()
+  const shell = { display: 'ls -la', workspace: sandbox, type: 'shell' }
+  const history = [
+    { ...shell, timestamp: timestampMs - 1 },
+    { ...shell, conversationId: id, timestamp: timestampMs - 1 },
+    { ...shell, conversationId: crypto.randomUUID(), timestamp: timestampMs - 1 },
+    { display: 'run', workspace: sandbox, conversationId: id, timestamp: timestampMs },
+  ]
+    .map((row) => JSON.stringify(row))
+    .join('\n')
+  const commands = parseAgyUserShellCommands(history, id)
+  expect(commands).toEqual([
+    { role: 'command', text: 'ls -la', ranBy: 'user', output: '', timestampMs: timestampMs - 1 },
+  ])
+  expect(insertByTime(messages, commands).map((message) => message.text)).toEqual([
+    'ls -la',
+    'run',
+    'echo done | wc -c',
+    'ok',
+  ])
 })

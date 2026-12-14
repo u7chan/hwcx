@@ -5,8 +5,10 @@ import { providers } from '../providers/providers'
 
 export type Message = {
   images?: string[]
-  role: 'user' | 'assistant'
+  role: 'user' | 'assistant' | 'command'
   text: string
+  ranBy?: 'user' | 'agent'
+  output?: string
   timestampMs: number | null
   durationMs?: number
   turnEndStatus?: 'working' | 'completed' | 'interrupted' | 'failed'

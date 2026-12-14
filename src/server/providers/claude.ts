@@ -22,8 +22,22 @@ function isClearCommandOpeningSession(body: unknown) {
   return typeof body === 'string' && body.startsWith('<command-name>/clear</command-name>')
 }
 
+function toolOutput(content: unknown) {
+  if (typeof content === 'string') return content
+  if (!Array.isArray(content)) return ''
+  return content
+    .filter((part) => part.type === 'text')
+    .map((part) => part.text)
+    .join('\n')
+}
+
+const userShellInput = /^<bash-input>([\s\S]*)<\/bash-input>$/
+const userShellOutput =
+  /^<bash-stdout>([\s\S]*)<\/bash-stdout><bash-stderr>([\s\S]*)<\/bash-stderr>$/
+
 export function parseClaudeHistory(content: string, id: string, cwd: string) {
   const messages: Message[] = []
+  const agentCommands = new Map<string, Message>()
   let compactedAt = 0
   let modelId: string | null = null
   for (const row of completeRecords(content)) {
@@ -47,7 +61,26 @@ export function parseClaudeHistory(content: string, id: string, cwd: string) {
     if (role === 'assistant' && /^claude-[a-z0-9.-]+$/.test(row.message.model))
       modelId = row.message.model
     const body = row.message.content
+    const timestampMs = Date.parse(row.timestamp) || null
     if (role === 'user' && isClearCommandOpeningSession(body)) continue
+    const shellInput = typeof body === 'string' ? userShellInput.exec(body) : null
+    if (role === 'user' && shellInput) {
+      messages.push({
+        role: 'command',
+        text: shellInput[1]!,
+        ranBy: 'user',
+        output: '',
+        timestampMs,
+      })
+      continue
+    }
+    const shellOutput = typeof body === 'string' ? userShellOutput.exec(body) : null
+    if (role === 'user' && shellOutput) {
+      const last = messages.at(-1)
+      if (last?.role === 'command' && last.ranBy === 'user')
+        last.output = [shellOutput[1], shellOutput[2]].filter(Boolean).join('\n')
+      continue
+    }
     const text =
       typeof body === 'string'
         ? body
@@ -62,7 +95,27 @@ export function parseClaudeHistory(content: string, id: string, cwd: string) {
       if (last) last.turnEndStatus = 'interrupted'
       continue
     }
-    if (text) messages.push({ role, text, timestampMs: Date.parse(row.timestamp) || null })
+    if (text) messages.push({ role, text, timestampMs })
+    if (!Array.isArray(body)) continue
+    for (const part of body) {
+      if (
+        part.type === 'tool_use' &&
+        part.name === 'Bash' &&
+        typeof part.input?.command === 'string'
+      ) {
+        const command: Message = {
+          role: 'command',
+          text: part.input.command,
+          ranBy: 'agent',
+          output: '',
+          timestampMs,
+        }
+        agentCommands.set(part.id, command)
+        messages.push(command)
+      }
+      const command = part.type === 'tool_result' && agentCommands.get(part.tool_use_id)
+      if (command) command.output = toolOutput(part.content)
+    }
   }
   return { messages, modelId, compactedAt }
 }
