@@ -239,10 +239,6 @@
     align-self: start;
     background: transparent;
     color: inherit;
-
-    &:hover {
-      background: #e2e8f0;
-    }
   }
 
   & .send {
