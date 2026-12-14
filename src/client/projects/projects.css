@@ -148,6 +148,10 @@
 
 .agent-name {
   flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
   font-weight: 500;
 }
 
@@ -230,7 +234,6 @@
 
   & .agent-name {
     color: #1e40af;
-    font-weight: 700;
   }
 }
 
