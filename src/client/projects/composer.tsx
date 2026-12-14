@@ -225,6 +225,8 @@ export function Composer({ agent, hidden, busy, disabled, stop, stopping, submit
   const input = useRef<HTMLTextAreaElement>(null)
   const [expanded, setExpanded] = useState(false)
   const [empty, setEmpty] = useState(true)
+  const viewer = useRef<HTMLDialogElement>(null)
+  const [preview, setPreview] = useState('')
   const [images, setImages] = useState<Preview[]>([])
   const [notice, setNotice] = useState('')
   const urls = useRef(new Set<string>())
@@ -285,18 +287,52 @@ export function Composer({ agent, hidden, busy, disabled, stop, stopping, submit
       {(images.length > 0 || notice) && (
         <div class="attachments">
           {images.map((image, index) => (
-            <button
-              key={image.url}
-              type="button"
-              disabled={busy || image.removing}
-              aria-label={`画像${index + 1}を削除`}
-              onPointerDown={(event) => event.preventDefault()}
-              onClick={(event) => remove(image, event.currentTarget as HTMLButtonElement)}
-            >
-              <img src={image.url} alt="" />
-              <span aria-hidden="true">×</span>
-            </button>
+            <div class="attachment" key={image.url}>
+              <button
+                type="button"
+                class="thumbnail"
+                disabled={busy || image.removing}
+                aria-label={`画像${index + 1}を拡大`}
+                aria-haspopup="dialog"
+                onClick={() => {
+                  setPreview(image.url)
+                  viewer.current?.showModal()
+                }}
+              >
+                <img src={image.url} alt="" />
+              </button>
+              <button
+                type="button"
+                class="remove-image"
+                disabled={busy || image.removing}
+                aria-label={`画像${index + 1}を削除`}
+                onPointerDown={(event) => event.preventDefault()}
+                onClick={(event) =>
+                  remove(image, (event.currentTarget as HTMLButtonElement).parentElement!)
+                }
+              >
+                ×
+              </button>
+            </div>
           ))}
+          <dialog
+            class="image-viewer"
+            ref={viewer}
+            aria-label="添付画像のプレビュー"
+            onClose={() => setPreview('')}
+            onClick={(event) => {
+              if (event.target === viewer.current) viewer.current?.close()
+            }}
+          >
+            <button
+              type="button"
+              aria-label="プレビューを閉じる"
+              onClick={() => viewer.current?.close()}
+            >
+              ×
+            </button>
+            {preview && <img src={preview} alt="添付画像" />}
+          </dialog>
           {notice && <small role="alert">{notice}</small>}
         </div>
       )}
