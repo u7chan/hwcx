@@ -1,6 +1,7 @@
 import '@xterm/xterm/css/xterm.css'
 import { Terminal } from '@xterm/xterm'
 import { FitAddon } from '@xterm/addon-fit'
+import { WebglAddon } from '@xterm/addon-webgl'
 import { useEffect, useRef } from 'hono/jsx'
 
 export function TerminalView({ cli }: { cli: string }) {
@@ -14,6 +15,13 @@ export function TerminalView({ cli }: { cli: string }) {
     const fit = new FitAddon()
     terminal.loadAddon(fit)
     terminal.open(element)
+    try {
+      const webgl = new WebglAddon()
+      webgl.onContextLoss(() => webgl.dispose())
+      terminal.loadAddon(webgl)
+    } catch {
+      // WebGL2 が使えない場合は標準の DOM 描画を続ける。
+    }
     const url = new URL('/api/terminal', location.href)
     url.searchParams.set('cli', cli)
     url.protocol = location.protocol === 'https:' ? 'wss:' : 'ws:'
