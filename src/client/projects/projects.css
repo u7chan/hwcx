@@ -319,6 +319,12 @@
   flex: 1;
   padding-inline: var(--chat-gutter);
   overflow-y: auto;
+
+  &:has(> .empty-history) {
+    min-height: 0;
+    overflow: clip;
+    touch-action: pinch-zoom;
+  }
 }
 
 .message {
@@ -366,11 +372,6 @@
     background: var(--color-primary);
     color: var(--color-surface);
   }
-}
-
-html:has(.chat:not([hidden]) .history-notice),
-.messages:has(> .history-notice) {
-  overscroll-behavior-y: none;
 }
 
 .history-notice {

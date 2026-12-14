@@ -90,7 +90,10 @@ const History = memo(function History({ name }: { name: string }) {
   if (typeof history === 'string') return <p>{history}</p>
   if (!Array.isArray(history) || !history.length)
     return (
-      <div class="history-notice" role="status">
+      <div
+        class={Array.isArray(history) ? 'history-notice empty-history' : 'history-notice'}
+        role="status"
+      >
         <svg
           width="36"
           height="36"
