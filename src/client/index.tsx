@@ -8,6 +8,7 @@ import { render } from 'hono/jsx/dom'
 import { CoreStatus } from './core/core-status'
 import { Conversation } from './projects/conversation'
 import { Projects } from './projects/projects'
+import { StrokeIcon } from './projects/stroke-icon'
 import { loadCoreStatus } from './core/core-store'
 import {
   currentHash,
@@ -62,7 +63,14 @@ function App() {
       {agent ? (
         <Conversation key={currentHash.value} agent={agent} />
       ) : (
-        <p class="empty-chat">エージェントを選択してください</p>
+        <div class="empty-chat">
+          <StrokeIcon
+            path="M14 4.1 12 6M5.1 8l-2.9-.8M6 12l-1.9 2M7.2 2.2 8 5.1M9.04 9.69a.5.5 0 0 1 .65-.65l11 4.5a.5.5 0 0 1-.07.95l-4.35 1.04a1 1 0 0 0-.74.74l-1.04 4.35a.5.5 0 0 1-.95.07z"
+            size={36}
+            strokeWidth={1.6}
+          />
+          <span>エージェントを選択してください</span>
+        </div>
       )}
     </div>
   )
