@@ -264,13 +264,6 @@ export function Conversation({ agent }: { agent: Agent & { projectId: string } }
           ))}
         </div>
         <div class="agent-controls">
-          <AgentMenu
-            worktreeId={agent.worktreeId}
-            projectId={agent.projectId}
-            agentId={agent.id}
-            name={agent.name}
-            busy={canStop}
-          />
           <div class="mode-switch" role="group">
             {(['GUI', 'TUI'] as const).map((option) => (
               <button
@@ -284,6 +277,13 @@ export function Conversation({ agent }: { agent: Agent & { projectId: string } }
               </button>
             ))}
           </div>
+          <AgentMenu
+            worktreeId={agent.worktreeId}
+            projectId={agent.projectId}
+            agentId={agent.id}
+            name={agent.name}
+            busy={canStop}
+          />
         </div>
       </header>
       <Dialog dialogRef={dialog} title="会話履歴" onClose={() => setShowThreads(false)}>
