@@ -26,6 +26,19 @@ test('ignores earlier messages and unknown footer formats', () => {
   expect(parseModelInfo('claude', 'unknown model high')).toBeNull()
 })
 
+test('reads a Codex model whose name has a space', () => {
+  expect(
+    parseModelInfo(
+      'codex',
+      '  GPT-6.1 Terra low · Ask for approval · Context 0% used\n  ? for shortcuts',
+    ),
+  ).toEqual({
+    model: 'GPT-6.1 Terra',
+    id: 'gpt-6.1-terra',
+    effort: 'low',
+  })
+})
+
 test('reads the Fable footer', () => {
   expect(parseModelInfo('claude', 'Fable 5.2 xhigh │ 1%')?.id).toBe('claude-fable-5-2')
 })
