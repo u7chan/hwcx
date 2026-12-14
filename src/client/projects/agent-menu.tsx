@@ -38,7 +38,6 @@ export function AgentMenu({
       <button
         type="button"
         class="agent-options"
-        aria-label={name + ' の操作'}
         popovertarget={id}
         onClick={(event) => {
           const rect = (event.currentTarget as HTMLButtonElement).getBoundingClientRect()
@@ -80,7 +79,7 @@ export function AgentMenu({
           </button>
         )}
       </div>
-      <dialog class="agent-dialog" ref={rename} aria-labelledby={id + '-rename'}>
+      <dialog class="agent-dialog" ref={rename}>
         <form
           onSubmit={async (event) => {
             event.preventDefault()
@@ -94,14 +93,8 @@ export function AgentMenu({
             if (!message) rename.current?.close()
           }}
         >
-          <strong id={id + '-rename'}>エージェント名を変更</strong>
-          <input
-            aria-label="エージェント名"
-            ref={input}
-            maxLength={64}
-            required
-            disabled={saving}
-          />
+          <strong>エージェント名を変更</strong>
+          <input ref={input} maxLength={64} required disabled={saving} />
           {error && <small role="alert">{error}</small>}
           <footer>
             <button type="button" disabled={saving} onClick={() => rename.current?.close()}>
@@ -114,7 +107,6 @@ export function AgentMenu({
       <dialog
         class="agent-dialog"
         ref={close}
-        aria-labelledby={id + '-close'}
         onCancel={(event: Event) => {
           if (saving) event.preventDefault()
         }}
@@ -135,9 +127,7 @@ export function AgentMenu({
             setError(result.error)
           }}
         >
-          <strong id={id + '-close'}>
-            {deleting ? 'ワークツリーを削除' : 'エージェントを閉じる'}
-          </strong>
+          <strong>{deleting ? 'ワークツリーを削除' : 'エージェントを閉じる'}</strong>
           {deleting ? (
             <>
               <span>「{name}」を閉じて、次のワークツリーを削除しますか？</span>

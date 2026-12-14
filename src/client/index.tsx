@@ -37,7 +37,6 @@ function App() {
       <div
         class="sidebar-resizer"
         role="separator"
-        aria-label="サイドバーの幅"
         aria-orientation="vertical"
         tabIndex={0}
         onPointerDown={(event) => {

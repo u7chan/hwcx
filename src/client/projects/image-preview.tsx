@@ -16,7 +16,6 @@ export function ImagePreview({
         type="button"
         class="thumbnail"
         disabled={disabled}
-        aria-label={`画像${index + 1}を拡大`}
         aria-haspopup="dialog"
         onClick={() => viewer.current?.showModal()}
       >
@@ -25,16 +24,11 @@ export function ImagePreview({
       <dialog
         class="image-viewer"
         ref={viewer}
-        aria-label="添付画像のプレビュー"
         onClick={(event) => {
           if (event.target === viewer.current) viewer.current?.close()
         }}
       >
-        <button
-          type="button"
-          aria-label="プレビューを閉じる"
-          onClick={() => viewer.current?.close()}
-        >
+        <button type="button" onClick={() => viewer.current?.close()}>
           <svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true">
             <path
               d="M6 6L18 18M18 6L6 18"

@@ -12,13 +12,11 @@ function copyWithoutClipboardApi(element: Element | null | undefined) {
 
 export function InfoHint({
   copyValue,
-  label,
   heading,
   children,
   details,
 }: {
   copyValue?: string
-  label: string
   heading?: string
   children: () => Child
   details?: () => Child
@@ -65,7 +63,6 @@ export function InfoHint({
       <button
         type="button"
         class="model-trigger"
-        aria-label={heading ? heading + ' の' + label + 'を表示' : undefined}
         aria-expanded={String(open)}
         onClick={() => {
           setCopied(false)
@@ -74,13 +71,7 @@ export function InfoHint({
       >
         {children()}
       </button>
-      <span
-        class="model-panel"
-        role="group"
-        aria-label={label}
-        aria-hidden={String(!open)}
-        data-open={String(open)}
-      >
+      <span class="model-panel" role="group" aria-hidden={String(!open)} data-open={String(open)}>
         {copyValue ? (
           <>
             <span>
@@ -91,7 +82,6 @@ export function InfoHint({
               type="button"
               tabIndex={open ? 0 : -1}
               data-copied={String(copied)}
-              aria-label={copied ? 'コピーしました' : label + 'をコピー'}
               onClick={copy}
             >
               <svg

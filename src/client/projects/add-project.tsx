@@ -41,7 +41,6 @@ export function AddProject() {
         type="button"
         class="project-action"
         disabled={loading}
-        aria-label="プロジェクトを追加"
         onClick={() => {
           setRemote(false)
           setFolder(undefined)
@@ -55,7 +54,6 @@ export function AddProject() {
       <dialog
         class="agent-dialog create-agent project-picker"
         ref={dialog}
-        aria-label="プロジェクトを追加"
         onCancel={(event: Event) => {
           if (saving) event.preventDefault()
         }}
@@ -72,7 +70,7 @@ export function AddProject() {
           }}
         >
           <strong>プロジェクトを追加</strong>
-          <div class="project-modes mode-switch" role="group" aria-label="登録方法">
+          <div class="project-modes mode-switch" role="group">
             {['ローカル', 'リモート'].map((label, i) => (
               <button
                 key={label}
@@ -110,12 +108,11 @@ export function AddProject() {
           {folder && (
             <div class="picker-body">
               <small>{remote ? 'クローン先の親フォルダー' : 'Git リポジトリを選択'}</small>
-              <nav aria-label="現在のフォルダー">
+              <nav>
                 {parts.map((part, i) => (
                   <button
                     type="button"
                     key={i}
-                    aria-label={i ? part : parts.length === 1 ? 'ホーム ' + folder.root : 'ホーム'}
                     disabled={busy || i === parts.length - 1}
                     onClick={() => browse(folder.root + parts.slice(0, i + 1).join('/'))}
                   >

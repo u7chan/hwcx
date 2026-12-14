@@ -1,4 +1,4 @@
-import { useId, type Child } from 'hono/jsx'
+import type { Child } from 'hono/jsx'
 
 export function Dialog({
   dialogRef,
@@ -13,11 +13,10 @@ export function Dialog({
   confirmLabel?: string
   onClose: () => void
 }) {
-  const id = useId()
   return (
-    <dialog class="agent-dialog" ref={dialogRef} aria-labelledby={id} onClose={onClose}>
+    <dialog class="agent-dialog" ref={dialogRef} onClose={onClose}>
       <form method="dialog">
-        <strong id={id}>{title}</strong>
+        <strong>{title}</strong>
         {children}
         <footer>
           <button>{confirmLabel ? 'キャンセル' : '閉じる'}</button>

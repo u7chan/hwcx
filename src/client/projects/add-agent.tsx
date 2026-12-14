@@ -39,7 +39,6 @@ export function AddAgent({ project }: { project: Project }) {
       <button
         type="button"
         class="project-action"
-        aria-label={project.name + ' にエージェントを追加'}
         onClick={() => {
           setNewTree(read('worktree-mode') !== 'existing')
           const saved = read('provider')
@@ -55,7 +54,6 @@ export function AddAgent({ project }: { project: Project }) {
       </button>
       <dialog
         class="agent-dialog create-agent"
-        aria-label="エージェントを追加"
         ref={dialog}
         onCancel={(event: Event) => {
           if (saving) event.preventDefault()
@@ -82,7 +80,7 @@ export function AddAgent({ project }: { project: Project }) {
           <strong>エージェントを追加</strong>
           <div>
             プロバイダー
-            <div class="provider-options" role="group" aria-label="プロバイダー">
+            <div class="provider-options" role="group">
               {(Object.keys(providers) as Provider[]).map((id) => (
                 <button
                   key={id}
@@ -152,7 +150,6 @@ export function AddAgent({ project }: { project: Project }) {
                   </div>
                   <input
                     type="range"
-                    aria-label="エフォート"
                     aria-valuetext={effort}
                     min={0}
                     max={efforts.length - 1}
@@ -181,7 +178,7 @@ export function AddAgent({ project }: { project: Project }) {
           </label>
           <div class="worktree-picker">
             作業先
-            <div class="project-modes mode-switch" role="group" aria-label="作業先">
+            <div class="project-modes mode-switch" role="group">
               {['新規作成', '既存'].map((label, i) => (
                 <button
                   key={label}
@@ -198,12 +195,7 @@ export function AddAgent({ project }: { project: Project }) {
                 </button>
               ))}
             </div>
-            <select
-              aria-label="既存のワークツリー"
-              hidden={newTree}
-              ref={tree}
-              disabled={saving || !available}
-            >
+            <select hidden={newTree} ref={tree} disabled={saving || !available}>
               {project.worktrees.map((t) => (
                 <option key={t.id} value={t.id} disabled={!t.available}>
                   {t.branch} · {t.path}

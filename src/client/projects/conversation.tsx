@@ -55,11 +55,8 @@ function HistoryEnd({ last }: { last: HistoryMessage }) {
   return <div ref={end} />
 }
 
-const MessageItem = memo(({ message, name }: { message: HistoryMessage; name: string }) => (
-  <article
-    class={message.role === 'user' ? 'message user-message' : 'message'}
-    aria-label={message.role === 'user' ? 'あなた' : name}
-  >
+const MessageItem = memo(({ message }: { message: HistoryMessage }) => (
+  <article class={message.role === 'user' ? 'message user-message' : 'message'}>
     {message.role === 'user' ? (
       <>
         {!!message.images?.length && (
@@ -86,7 +83,7 @@ const MessageItem = memo(({ message, name }: { message: HistoryMessage; name: st
   </article>
 ))
 
-const History = memo(function History({ name }: { name: string }) {
+const History = memo(function History() {
   const history = historyState.value
   if (history === null) return null
   if (typeof history === 'string') return <p>{history}</p>
@@ -123,7 +120,7 @@ const History = memo(function History({ name }: { name: string }) {
   return (
     <>
       {history.map((message, i) => (
-        <MessageItem key={i} message={message} name={name} />
+        <MessageItem key={i} message={message} />
       ))}
       <HistoryEnd last={history[history.length - 1]} />
     </>
@@ -173,21 +170,15 @@ export function Conversation({ agent }: { agent: Agent & { projectId: string } }
   return (
     <section class="conversation" ref={section}>
       <header class="conversation-header">
-        <a class="back-to-projects" href="#" aria-label="プロジェクト一覧に戻る">
+        <a class="back-to-projects" href="#">
           <StrokeIcon path="M20 12H4m7-7-7 7 7 7" />
         </a>
         <h2 title={agent.name}>{agent.name}</h2>
-        <div
-          hidden={mode !== 'GUI'}
-          class="conversation-actions"
-          role="group"
-          aria-label="会話操作"
-        >
+        <div hidden={mode !== 'GUI'} class="conversation-actions" role="group">
           {actions.map(({ command, label, path }) => (
             <button
               key={command}
               type="button"
-              aria-label={label}
               title={label}
               disabled={busy || canStop}
               onClick={() => void submit(command)}
@@ -204,11 +195,10 @@ export function Conversation({ agent }: { agent: Agent & { projectId: string } }
             name={agent.name}
             busy={canStop}
           />
-          <div class="mode-switch" role="group" aria-label="表示モード">
+          <div class="mode-switch" role="group">
             {(['GUI', 'TUI'] as const).map((option) => (
               <button
                 key={option}
-                aria-label={option}
                 title={option}
                 type="button"
                 aria-pressed={mode === option ? 'true' : 'false'}
@@ -236,7 +226,7 @@ export function Conversation({ agent }: { agent: Agent & { projectId: string } }
               {loading}
             </div>
           ) : (
-            <History name={agent.name} />
+            <History />
           )}
         </div>
         {!loading && canStop && (

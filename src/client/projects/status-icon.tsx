@@ -26,7 +26,6 @@ export function StatusIcon({
     <svg
       role="img"
       aria-hidden={decorative ? 'true' : undefined}
-      aria-label={decorative ? undefined : icon.label}
       class={status === 'working' ? 'agent-spinner' : undefined}
       width="21"
       height="21"

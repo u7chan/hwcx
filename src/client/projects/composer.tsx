@@ -14,14 +14,12 @@ function ContextMeter() {
   if (!usage) return null
   const { tokens, window, compactPercent } = usage
   const percent = Math.round(compactPercent ?? (tokens / window) * 100)
-  const label = compactPercent == null ? 'コンテキスト使用率' : '自動圧縮のしきい値に対する使用率'
   return (
     <InfoHint
-      label="コンテキストウィンドウ"
       details={() => (
         <>
           <strong>コンテキストウィンドウ</strong>
-          <progress aria-label={label} value={percent} max={100} />
+          <progress value={percent} max={100} />
           {compactPercent != null && <strong>自動圧縮のしきい値の {percent}%</strong>}
           <span>使用中</span>
           <span>{tokens.toLocaleString('ja-JP')} tokens</span>
@@ -57,7 +55,7 @@ function ContextMeter() {
               transform="rotate(-90 10 10)"
             />
           </svg>
-          <span aria-label={`${label} ${percent}%`}>{percent}%</span>
+          <span>{percent}%</span>
         </>
       )}
     </InfoHint>
@@ -69,7 +67,7 @@ function ModelInfo({ agent }: { agent: Agent }) {
   return (
     <div class="model-info">
       {info ? (
-        <InfoHint key={info.id} copyValue={info.id} label="モデル識別子">
+        <InfoHint key={info.id} copyValue={info.id}>
           {() => (
             <>
               <ProviderIcon id={agent.provider} />
@@ -232,7 +230,6 @@ function MessageForm({
                 type="button"
                 class="remove-image"
                 disabled={busy || image.removing}
-                aria-label={`画像${index + 1}を削除`}
                 onPointerDown={(event) => event.preventDefault()}
                 onClick={(event) =>
                   remove(image, (event.currentTarget as HTMLButtonElement).parentElement!)
@@ -251,7 +248,6 @@ function MessageForm({
         value={initialDraft}
         rows={1}
         readOnly={busy}
-        aria-label="メッセージ"
         placeholder="メッセージを入力"
         onPaste={(event) => {
           if (busy || removing || !event.clipboardData) return
@@ -287,7 +283,6 @@ function MessageForm({
       <button
         type="button"
         class="expand"
-        aria-label={expanded ? '入力欄を縮小' : '入力欄を拡大'}
         aria-expanded={expanded}
         onPointerDown={(event) => event.preventDefault()}
         onClick={() => {
@@ -307,14 +302,7 @@ function MessageForm({
       </button>
       <ModelInfo agent={agent} />
       {stop ? (
-        <button
-          key="stop"
-          type="button"
-          class="send"
-          aria-label="応答を停止"
-          disabled={stopping}
-          onClick={stop}
-        >
+        <button key="stop" type="button" class="send" disabled={stopping} onClick={stop}>
           <svg width="14" height="14" aria-hidden="true">
             <rect width="14" height="14" rx="2" fill="currentColor" />
           </svg>
@@ -324,7 +312,6 @@ function MessageForm({
           key="send"
           type="submit"
           class="send"
-          aria-label={busy ? '送信中' : '送信'}
           disabled={disabled || removing || (empty && !images.length)}
         >
           <StrokeIcon size={24} strokeWidth={2.4} path="M12 21V3m-7 7 7-7 7 7" />
