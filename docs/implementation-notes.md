@@ -13,7 +13,7 @@
 
 - 別に起動した app-server からは、CLI で進行中のターンが「中断」と報告されることがある。端末が作業中なら、最後のターンを進行中として扱う（`src/server/providers/codex.ts`）。
 - `/new` 直後のスレッドは、最初の発言まで保存されない。スレッドが見つからなければ、空の履歴として扱う（`src/server/providers/codex.ts`）。
-- `codex debug models` は、`gpt-6.3-astra` のように「バージョン-系統」の ID を持つモデルを新しい順（`priority` 順）に返す。同じ系統の旧バージョンも並ぶため、選択肢には系統ごとに最初の1件だけを出す（`src/server/providers/models.ts`）。
+- `codex debug models` は、`gpt-6.3-astra` のように「バージョン-系統」の ID を持つモデルを新しい順（`priority` 順）に返す。同じ系統の旧バージョンも並ぶため、選択肢には系統ごとに最初の1件だけを出す。表示名は `GPT-6.1 Terra` のように区切りがスペースのものが混ざるため、ハイフンにそろえる（`src/server/providers/models.ts`）。
 - シェルコマンドは `/bin/bash -lc '…'` のようにログインシェルで包んだ形で記録される。`commandActions` は分割のされ方が一定しないため使わず、包んでいる引数のクォートを外して表示する（`src/server/providers/codex.ts`）。
 
 ## Claude Code

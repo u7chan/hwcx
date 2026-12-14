@@ -45,7 +45,7 @@ export function codexModels(output: string): Model[] {
     )
     .map((m) => ({
       id: m.slug,
-      name: m.display_name,
+      name: m.display_name.replaceAll(' ', '-'),
       efforts: m.supported_reasoning_levels.map((e) => e.effort),
       defaultEffort: m.default_reasoning_level,
     }))

@@ -60,12 +60,18 @@ test('Codex offers the newest model of each family by display name in catalog or
         model('gpt-6.3-astra', 'GPT-6.3-Astra'),
         model('gpt-6.2-sol', 'GPT-6.2-Sol'),
         model('gpt-6.2-astra', 'GPT-6.2-Astra'),
+        model('gpt-6.1-terra', 'GPT-6.1 Terra'),
         model('gpt-6-luna', 'GPT-6-Luna'),
         model('gpt-5.6-luna', 'GPT-5.6-Luna'),
       ],
     }),
   )
-  expect(models.map((m) => m.name)).toEqual(['GPT-6.3-Astra', 'GPT-6.2-Sol', 'GPT-6-Luna'])
+  expect(models.map((m) => m.name)).toEqual([
+    'GPT-6.3-Astra',
+    'GPT-6.2-Sol',
+    'GPT-6.1-Terra',
+    'GPT-6-Luna',
+  ])
 })
 
 test('built-in agents leave model and effort to each CLI', () => {
