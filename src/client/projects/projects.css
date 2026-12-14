@@ -58,11 +58,8 @@
   }
 
   & .model-panel {
-    top: 100%;
-    bottom: auto;
     left: 0;
     max-width: 100%;
-    transform-origin: 30% top;
 
     & strong {
       display: block;
