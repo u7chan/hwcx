@@ -299,3 +299,35 @@ test('sandbox routes history and delivery to the selected CLI', async () => {
     'send agy',
   ])
 })
+
+test('stop requires a session, same origin and the current thread', async () => {
+  const calls: string[] = []
+  const app = createApi(
+    dir,
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    async (cli, thread) => {
+      calls.push(cli + '/' + thread)
+      if (thread === 'old') return 'changed'
+      if (thread === 'busy') return 'unconfirmed'
+      return 'stopped'
+    },
+  )
+  const cookie = (await submit(app, 'register')).headers.get('set-cookie')!.split(';')[0]!
+  const post = (threadPrefix: unknown, session = cookie, origin = 'http://localhost') =>
+    app.request('/sandbox/stop?cli=claude', {
+      method: 'POST',
+      headers: { cookie: session, origin, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ threadPrefix }),
+    })
+  expect((await post('active', '')).status).toBe(401)
+  expect((await post('active', cookie, 'https://example.com')).status).toBe(403)
+  expect((await post('')).status).toBe(400)
+  expect((await post('old')).status).toBe(409)
+  expect((await post('busy')).status).toBe(503)
+  expect(await (await post('active')).json()).toEqual({ ok: true })
+  expect(calls).toEqual(['claude/old', 'claude/busy', 'claude/active'])
+})

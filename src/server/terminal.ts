@@ -79,6 +79,13 @@ export async function findTerminal(cli: Cli = 'codex') {
 type SendResult = 'sent' | 'working' | 'blocked' | 'unavailable' | 'changed'
 const delivering = new Set<Cli>()
 
+export async function stopMessage(cli: Cli, expected: string) {
+  const target = await findTerminal(cli)
+  if (target?.status !== 'working' || target.threadPrefix !== expected) return 'changed'
+  const { outcome } = await Bun.$`hc interrupt --json --timeout 5 ${target.address}`.quiet().json()
+  return outcome === 'stopped' ? 'stopped' : 'unconfirmed'
+}
+
 export async function sendMessage(
   text: string,
   events: HistoryEvents,

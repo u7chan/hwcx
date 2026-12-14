@@ -59,6 +59,7 @@ export function watchHistory() {
   return () => {
     refreshHistory = undefined
     sending.value = null
+    stopping.value = false
     events.close()
     controller?.abort()
   }
@@ -96,6 +97,31 @@ async function loadHistory(signal: AbortSignal, matches?: MatchesThread) {
 
 export const sending = signal<'message' | 'new' | 'resume' | null>(null)
 export const sendError = signal('')
+
+export const stopping = signal(false)
+
+export async function stopMessage() {
+  const view = refreshHistory
+  const threadPrefix = currentThread.value
+  if (!view || !threadPrefix || !working.value || stopping.value) return
+  stopping.value = true
+  sendError.value = ''
+  try {
+    const response = await api.sandbox.stop.$post({ query: query(), json: { threadPrefix } })
+    if (Number(response.status) === 401) {
+      if (view === refreshHistory) sendError.value = '再ログインしてください'
+      return
+    }
+    const data = await response.json()
+    if (view !== refreshHistory) return
+    if ('error' in data) sendError.value = data.error
+    await view()
+  } catch {
+    if (view === refreshHistory) sendError.value = '停止を確認できません。TUIを確認してください'
+  } finally {
+    if (view === refreshHistory) stopping.value = false
+  }
+}
 
 export async function sendMessage(text: string) {
   const view = refreshHistory

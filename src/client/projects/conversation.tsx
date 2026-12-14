@@ -12,6 +12,8 @@ import {
   sendMessage,
   sendError,
   working,
+  stopping,
+  stopMessage,
 } from './history-store'
 
 const actions = [
@@ -124,7 +126,8 @@ export function Conversation({ agent }: { agent: Agent }) {
   const needsTui =
     !!agent.terminal && history !== null && typeof history === 'object' && !Array.isArray(history)
   const busy = !!loading || !!sending.value
-  const sendDisabled = busy || (agent.terminal && !Array.isArray(historyState.value))
+  const canStop = !!agent.terminal && (working.value || stopping.value)
+  const sendDisabled = busy || canStop || (agent.terminal && !Array.isArray(historyState.value))
   return (
     <section class="conversation" ref={section}>
       <a class="back-to-projects" href="#">
@@ -142,7 +145,7 @@ export function Conversation({ agent }: { agent: Agent }) {
                     type="button"
                     aria-label={label}
                     title={label}
-                    disabled={busy || working.value}
+                    disabled={busy || canStop}
                     onClick={() => void submit(command)}
                   >
                     <svg
@@ -194,15 +197,17 @@ export function Conversation({ agent }: { agent: Agent }) {
             <p>何をお手伝いしましょうか？</p>
           )}
         </div>
-        {agent.terminal && !loading && working.value && (
+        {!loading && canStop && (
           <div class="working" role="status">
-            処理中…
+            {stopping.value ? '停止中…' : '処理中…'}
           </div>
         )}
         {agent.terminal && sendError.value && <p role="alert">{sendError.value}</p>}
         <Composer
           hidden={!!loading || needsTui}
           busy={busy}
+          stop={canStop ? stopMessage : undefined}
+          stopping={stopping.value}
           disabled={!!sendDisabled}
           submit={(text) => !agent.terminal || submit(text)}
         />

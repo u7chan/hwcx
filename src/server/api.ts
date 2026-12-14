@@ -3,7 +3,7 @@ import { listClaudeThreads, readClaudeHistory } from './claude'
 import type { Cli } from './terminal'
 import { HistoryEvents } from './events'
 import { validator } from 'hono/validator'
-import { findTerminal, sendMessage, terminalCli } from './terminal'
+import { findTerminal, sendMessage, stopMessage, terminalCli } from './terminal'
 import { createAuth } from './auth'
 import { readHistory, listThreads } from './history'
 import { projects } from './sample-projects'
@@ -50,6 +50,7 @@ export function createApi(
   events = new HistoryEvents(),
   getThreads = (cli: Cli) =>
     cli === 'agy' ? listAgyThreads() : cli === 'claude' ? listClaudeThreads() : listThreads(),
+  stop = stopMessage,
 ) {
   return createAuth(dir, (id) => events.disconnect(id))
     .get('/terminal', (c) => {
@@ -67,6 +68,28 @@ export function createApi(
       }
     })
     .get('/sandbox/events', (c) => events.subscribe(c.env.session!, c.req.raw.signal))
+    .post(
+      '/sandbox/stop',
+      selectCli,
+      validator('json', (body: { threadPrefix: string }, c) => {
+        if (typeof body?.threadPrefix !== 'string' || !body.threadPrefix.trim())
+          return c.json({ error: '会話を確認してください' }, 400)
+        return body
+      }),
+      async (c) => {
+        try {
+          const result = await stop(c.req.valid('query'), c.req.valid('json').threadPrefix)
+          if (result === 'changed')
+            return c.json({ error: 'この会話はすでに処理中ではありません' }, 409)
+          if (result === 'stopped') return c.json({ ok: true }, 200)
+        } catch {
+          // The CLI may have stopped even if its response was lost.
+        } finally {
+          events.changed()
+        }
+        return c.json({ error: '停止を確認できません。TUIで状態を確認してください' }, 503)
+      },
+    )
     .post(
       '/sandbox/send',
       selectCli,

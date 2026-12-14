@@ -20,11 +20,13 @@ function MockModelInfo() {
 type Props = {
   hidden: boolean
   busy: boolean
+  stop?: () => void
+  stopping: boolean
   disabled: boolean
   submit: (text: string) => boolean | Promise<boolean>
 }
 
-export function Composer({ hidden, busy, disabled, submit }: Props) {
+export function Composer({ hidden, busy, disabled, stop, stopping, submit }: Props) {
   const input = useRef<HTMLTextAreaElement>(null)
   const [expanded, setExpanded] = useState(false)
   const [empty, setEmpty] = useState(true)
@@ -97,26 +99,42 @@ export function Composer({ hidden, busy, disabled, submit }: Props) {
         </svg>
       </button>
       <MockModelInfo />
-      <button
-        type="submit"
-        class="send"
-        aria-label={busy ? '送信中' : '送信'}
-        disabled={disabled || empty}
-      >
-        <svg
-          width="24"
-          height="24"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          stroke-width="2.4"
-          stroke-linecap="round"
-          stroke-linejoin="round"
-          aria-hidden="true"
+      {stop ? (
+        <button
+          key="stop"
+          type="button"
+          class="send"
+          aria-label="応答を停止"
+          disabled={stopping}
+          onClick={stop}
         >
-          <path d="M12 21V3m-7 7 7-7 7 7" />
-        </svg>
-      </button>
+          <svg width="14" height="14" aria-hidden="true">
+            <rect width="14" height="14" rx="2" fill="currentColor" />
+          </svg>
+        </button>
+      ) : (
+        <button
+          key="send"
+          type="submit"
+          class="send"
+          aria-label={busy ? '送信中' : '送信'}
+          disabled={disabled || empty}
+        >
+          <svg
+            width="24"
+            height="24"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2.4"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+          >
+            <path d="M12 21V3m-7 7 7-7 7 7" />
+          </svg>
+        </button>
+      )}
     </form>
   )
 }
