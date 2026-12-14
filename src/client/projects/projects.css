@@ -15,6 +15,7 @@
 }
 
 .project-card {
+  container-type: inline-size;
   margin-bottom: 12px;
   padding: 12px 14px 14px;
   background: var(--color-surface);
@@ -343,6 +344,12 @@
     width: 16px;
     height: 16px;
     flex-shrink: 0;
+  }
+
+  & code {
+    @container (width < 220px) {
+      display: none;
+    }
   }
 }
 

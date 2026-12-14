@@ -4,6 +4,7 @@ import { createApi } from '../src/server/api'
 import { submit } from './helpers'
 
 import {
+  displayPath,
   registeredPaths,
   registeredProjects,
   registerProject,
@@ -196,6 +197,13 @@ test('remote URLs accept HTTPS and SSH and reject credentials, options and trave
     'ext::cmd',
   ])
     expect(remoteName(url)).toBeUndefined()
+})
+
+test('local paths under home are shown relative to ~', () => {
+  expect(displayPath('/home/me/workspace/demo', '/home/me')).toBe('~/workspace/demo')
+  expect(displayPath('/home/me', '/home/me')).toBe('~')
+  expect(displayPath('/home/meow/demo', '/home/me')).toBe('/home/meow/demo')
+  expect(displayPath('/srv/demo', '/home/me')).toBe('/srv/demo')
 })
 
 test('GitHub remotes resolve to their repository page', () => {

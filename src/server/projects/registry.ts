@@ -1,4 +1,5 @@
-import { basename } from 'node:path'
+import { homedir } from 'node:os'
+import { basename, sep } from 'node:path'
 import type { Project } from '../../shared/project'
 import { originUrl, repositoryRoot, worktreeBase, worktrees } from './repositories'
 import { readSettings, writeSettings } from '../settings'
@@ -18,13 +19,19 @@ export function registerProject(dir: string, input: string) {
   return 'created'
 }
 
+export function displayPath(path: string, home = homedir()) {
+  return path === home || path.startsWith(home + sep) ? '~' + path.slice(home.length) : path
+}
+
 function toProject({ id, path }: Registration): Project {
   const trees = worktrees(path)
   const url = trees[0]?.path === path && originUrl(path)
   return {
     id,
     name: basename(path),
-    repository: url ? { kind: 'remote', url } : { kind: 'local', path },
+    repository: url
+      ? { kind: 'remote', url }
+      : { kind: 'local', path, displayPath: displayPath(path) },
     worktreeBase: trees[0]?.path === path ? worktreeBase(path) : undefined,
     worktrees: trees[0]?.path === path ? trees : [],
     agents: [],

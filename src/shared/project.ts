@@ -1,4 +1,5 @@
-export type GitRepository = { kind: 'remote'; url: string } | { kind: 'local'; path: string }
+export type GitRepository =
+  { kind: 'remote'; url: string } | { kind: 'local'; path: string; displayPath: string }
 
 export type Worktree = {
   id: string
