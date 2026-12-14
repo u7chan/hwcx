@@ -1,3 +1,4 @@
+import { writeDraft } from './drafts'
 import { signal } from 'hono/jsx/signal'
 import type { Project, Provider, Catalog } from '../../shared/project'
 import { api } from '../api'
@@ -111,6 +112,7 @@ export async function closeAgent(
     const data = await response.json()
     if ('warning' in data) return { warning: data.warning, error: '' }
     if ('error' in data) return { error: data.error }
+    writeDraft(projectId, id, '')
     const hash = agentHash(projectId, id)
     if (currentHash.value === hash) {
       location.hash = ''

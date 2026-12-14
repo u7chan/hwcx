@@ -1,3 +1,4 @@
+import { readDraft, writeDraft } from './drafts'
 import { ImagePreview } from './image-preview'
 import { imageTypes, maxImages, maxImageBytes } from '../../shared/images'
 import { useEffect, useRef, useState } from 'hono/jsx'
@@ -89,7 +90,7 @@ function ModelInfo({ agent }: { agent: Agent }) {
 type Preview = { file: File; url: string; removing?: boolean }
 
 type Props = {
-  agent: Agent
+  agent: Agent & { projectId: string }
   hidden: boolean
   busy: boolean
   stop?: () => void
@@ -101,7 +102,8 @@ type Props = {
 export function Composer({ agent, hidden, busy, disabled, stop, stopping, submit }: Props) {
   const input = useRef<HTMLTextAreaElement>(null)
   const [expanded, setExpanded] = useState(false)
-  const [empty, setEmpty] = useState(true)
+  const [initialDraft] = useState(() => readDraft(agent.projectId, agent.id))
+  const [empty, setEmpty] = useState(!initialDraft.trim())
   const [images, setImages] = useState<Preview[]>([])
   const [notice, setNotice] = useState('')
   const urls = useRef(new Set<string>())
@@ -144,15 +146,18 @@ export function Composer({ agent, hidden, busy, disabled, stop, stopping, submit
         event.preventDefault()
         const field = input.current
         if (!field || disabled || removing || (!field.value.trim() && !images.length)) return
+        const text = field.value
         if (
           await submit(
-            field.value,
+            text,
             images.map((image) => image.file),
           )
         ) {
           images.forEach((image) => release(image.url))
           setImages([])
           setNotice('')
+          if (readDraft(agent.projectId, agent.id) === text)
+            writeDraft(agent.projectId, agent.id, '')
           field.value = ''
           setEmpty(true)
           setExpanded(false)
@@ -184,6 +189,7 @@ export function Composer({ agent, hidden, busy, disabled, stop, stopping, submit
       <textarea
         ref={input}
         name="text"
+        value={initialDraft}
         rows={1}
         readOnly={busy}
         aria-label="メッセージ"
@@ -219,7 +225,11 @@ export function Composer({ agent, hidden, busy, disabled, stop, stopping, submit
           setNotice(warning)
           setImages([...images, ...added])
         }}
-        onInput={() => setEmpty(!input.current?.value.trim())}
+        onInput={(event) => {
+          const text = (event.currentTarget as HTMLTextAreaElement).value
+          setEmpty(!text.trim())
+          writeDraft(agent.projectId, agent.id, text)
+        }}
         onKeyDown={(event) => {
           if (
             event.key !== 'Enter' ||
