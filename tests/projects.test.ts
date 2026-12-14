@@ -1,3 +1,8 @@
+import { createApi } from '../src/server/api'
+import { submit } from './helpers'
+
+import { registerProject } from '../src/server/projects/registry'
+import { targets } from '../src/server/projects/agents'
 import { expect, test } from 'bun:test'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -26,9 +31,6 @@ test('registration resolves linked worktrees and tracks branch changes by path',
   }
 })
 
-import { createApi } from '../src/server/api'
-import { submit } from './helpers'
-
 test('only authenticated users can register a repository and registrations survive restart', async () => {
   const dir = mkdtempSync(tmpdir() + '/hwcx-project-')
   try {
@@ -55,6 +57,37 @@ test('only authenticated users can register a repository and registrations survi
     expect(await list()).toContainEqual(project)
     rmSync(root, { recursive: true })
     expect(await list()).toContainEqual({ ...project, worktrees: [] })
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('saved agents reconnect only when their original repository is registered', async () => {
+  const dir = mkdtempSync(tmpdir() + '/hwcx-legacy-')
+  try {
+    const root = dir + '/workspace/hwcx'
+    await Bun.$`git init -q -b main ${root}`
+    await Bun.$`git -C ${root} -c user.name=test -c user.email=test@example.org commit -qm init --allow-empty`
+    await Bun.$`git -C ${root} worktree add -q -b dev ${root + '-dev'}`
+    await Bun.write(
+      dir + '/agents.json',
+      JSON.stringify([
+        {
+          id: 'example',
+          projectId: 'hwcx',
+          provider: 'codex',
+          worktreeId: 'dev',
+          name: 'Test',
+          terminal: true,
+        },
+      ]),
+    )
+    const other = dir + '/other/hwcx'
+    await Bun.$`git init -q ${other}`
+    registerProject(dir, other, dir)
+    expect(targets(dir)).toEqual([])
+    registerProject(dir, root, dir)
+    expect(targets(dir)).toMatchObject([{ id: 'example', cwd: root + '-dev' }])
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }

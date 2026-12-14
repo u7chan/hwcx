@@ -1,4 +1,5 @@
 import { existsSync, readFileSync } from 'node:fs'
+import { homedir } from 'node:os'
 import { basename } from 'node:path'
 import type { Project } from '../../shared/project'
 import { repositoryRoot, worktrees } from './repositories'
@@ -11,18 +12,29 @@ function registrations(dir: string): Registration[] {
   return existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : []
 }
 
-export function registerProject(dir: string, input: string) {
+export function registerProject(dir: string, input: string, home = homedir()) {
   const path = repositoryRoot(input)
   if (!path) return 'invalid'
   const entries = registrations(dir)
   if (entries.some((item) => item.path === path)) return 'duplicate'
-  writeSettings(dir + '/projects.json', [...entries, { id: crypto.randomUUID(), path }])
+  // Preserve saved agent links only at their original repository locations.
+  const id =
+    path === home + '/.local/share/hwcx/sandbox'
+      ? 'sandbox'
+      : path === home + '/workspace/hwcx'
+        ? 'hwcx'
+        : crypto.randomUUID()
+  writeSettings(dir + '/projects.json', [...entries, { id, path }])
   return 'created'
 }
 
 export function registeredProjects(dir: string): Project[] {
   return registrations(dir).map(({ id, path }) => {
     const trees = worktrees(path)
+    if (id === 'hwcx') {
+      const dev = trees.find((tree) => tree.path === path + '-dev')
+      if (dev) dev.id = 'dev'
+    }
     return {
       id,
       name: basename(path),
