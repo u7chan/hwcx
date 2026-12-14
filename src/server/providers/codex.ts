@@ -1,5 +1,6 @@
-import { readCodexContext } from './context'
-import { sandbox } from './sample-projects'
+import type { Message } from '../conversation/history'
+import { contextUsage } from '../conversation/context'
+import { sandbox } from '../projects/sample-projects'
 
 type Page<T> = { data: T[]; nextCursor: string | null }
 type Thread = {
@@ -23,16 +24,6 @@ type Turn = {
       }
     | { type: 'agentMessage'; completedAtMs?: number | null; phase: string; text: string }
   )[]
-}
-
-export type Message = {
-  images?: string[]
-  role: 'user' | 'assistant'
-  text: string
-  timestampMs: number | null
-  durationMs?: number
-  // Only the last visible message of a turn carries its status.
-  turnStatus?: 'working' | 'completed' | 'interrupted' | 'failed'
 }
 
 function unixMs(seconds: number | null) {
@@ -115,7 +106,7 @@ const threadFilter = {
   sortDirection: 'desc',
 }
 
-export function listThreads(cwd = sandbox) {
+export function listCodexThreads(cwd = sandbox) {
   return withCodex(async (call) => {
     const page = await call<Page<Thread>>('thread/list', { ...threadFilter, cwd, limit: 20 })
     return page.data
@@ -128,7 +119,7 @@ export function listThreads(cwd = sandbox) {
   })
 }
 
-export function readHistory(threadPrefix?: string, cwd = sandbox) {
+export function readCodexHistory(threadPrefix?: string, cwd = sandbox) {
   return withCodex(async (call) => {
     let thread: Thread | undefined
     let next: string | null = null
@@ -168,4 +159,48 @@ export function readHistory(threadPrefix?: string, cwd = sandbox) {
       modelId: null,
     }
   })
+}
+
+export function codexContext(content: string) {
+  for (const line of content.split('\n').reverse()) {
+    if (!line.includes('"token_count"') && !line.includes('"compacted"')) continue
+    let row
+    try {
+      row = JSON.parse(line)
+    } catch {
+      continue
+    }
+    if (row.type === 'compacted') return null
+    if (row.type !== 'event_msg' || row.payload?.type !== 'token_count') continue
+    const info = row.payload.info
+    if (info) return contextUsage(info.last_token_usage?.total_tokens, info.model_context_window)
+  }
+  return undefined
+}
+
+export async function readCodexContext(path?: string | null) {
+  if (!path) return null
+  try {
+    const file = Bun.file(path)
+    // Avoid loading the entire rollout on each history refresh.
+    let suffix = ''
+    for (let end = file.size; end > 0;) {
+      const start = Math.max(0, end - 65536)
+      const chunk = (await file.slice(start, end).text()) + suffix
+      const boundary = start === 0 ? 0 : chunk.indexOf('\n') + 1
+      if (boundary || !start) {
+        const usage = codexContext(chunk.slice(boundary))
+        if (usage !== undefined) return usage
+      }
+      suffix = boundary ? chunk.slice(0, boundary) : chunk
+      end = start
+    }
+    return null
+  } catch {
+    return null
+  }
+}
+// Codex may shorten the UUID in the terminal title.
+export function threadPrefix(title: string) {
+  return /^([0-9a-f-]{18,36})(?:\.\.\.)?$/.exec(title)?.[1]
 }

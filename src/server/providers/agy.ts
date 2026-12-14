@@ -1,8 +1,8 @@
 import { appendFile, readdir, readlink } from 'node:fs/promises'
 import { homedir } from 'node:os'
-import type { Message } from './history'
-import { contextUsage } from './context'
-import { sandbox } from './sample-projects'
+import type { Message } from '../conversation/history'
+import { contextUsage } from '../conversation/context'
+import { sandbox } from '../projects/sample-projects'
 
 const root = homedir() + '/.gemini/antigravity-cli'
 const uuid = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/

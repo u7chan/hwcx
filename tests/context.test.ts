@@ -1,8 +1,9 @@
 import { expect, test } from 'bun:test'
 import { tmpdir } from 'node:os'
 import { mkdtemp, rm } from 'node:fs/promises'
-import { codexContext, contextUsage, readCodexContext } from '../src/server/context'
-import { parseClaudeHistory } from '../src/server/claude'
+import { contextUsage } from '../src/server/conversation/context'
+import { codexContext, readCodexContext } from '../src/server/providers/codex'
+import { parseClaudeHistory } from '../src/server/providers/claude'
 
 function usage(tokens: number) {
   return JSON.stringify({

@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test'
-import { sandbox } from '../src/server/sample-projects'
-import { agyContext, parseAgyMessages, parseAgyThreads } from '../src/server/agy'
+import { sandbox } from '../src/server/projects/sample-projects'
+import { agyContext, parseAgyMessages, parseAgyThreads } from '../src/server/providers/agy'
 
 test('Antigravity displays user requests and Markdown without metadata or tool output', () => {
   const created_at = '2026-01-01T12:00:00Z'

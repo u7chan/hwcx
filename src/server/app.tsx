@@ -1,7 +1,7 @@
-import { TerminalSession, websocket } from './terminal'
+import { TerminalSession, websocket } from './terminal/websocket'
 import { Hono } from 'hono'
 import { createApi } from './api'
-import type { AuthBindings } from './auth'
+import type { AuthBindings } from './auth/auth'
 
 export function createServer(dir: string) {
   const app = new Hono<{ Bindings: AuthBindings }>()

@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test'
-import { codexMessages } from '../src/server/history'
+import { codexMessages } from '../src/server/providers/codex'
 
 const turn = {
   startedAt: 1,

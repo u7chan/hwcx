@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test'
-import { parseModelInfo } from '../src/server/model-info'
+import { parseModelInfo } from '../src/server/providers/model-info'
 
 test('reads the model and effort without returning other footer text', () => {
   expect(parseModelInfo('claude', '  Haiku 5.5 high │ 1%\n  auto mode on\n')).toEqual({

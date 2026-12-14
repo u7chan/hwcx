@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test'
-import { parseClaudeHistory } from '../src/server/claude'
-import { sandbox } from '../src/server/sample-projects'
+import { parseClaudeHistory } from '../src/server/providers/claude'
+import { sandbox } from '../src/server/projects/sample-projects'
 
 test('Claude history only includes visible text from the selected sandbox session', () => {
   const row = {

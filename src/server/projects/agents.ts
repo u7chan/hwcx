@@ -1,5 +1,5 @@
 import { existsSync, readFileSync, renameSync, statSync, writeFileSync } from 'node:fs'
-import type { Agent, Provider } from '../shared/project'
+import type { Agent, Provider } from '../../shared/project'
 import { projects } from './sample-projects'
 
 export type Target = Pick<Agent, 'model' | 'effort'> & {

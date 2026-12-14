@@ -1,6 +1,8 @@
+import { resolve } from 'node:path'
+import { contextDir } from '../src/server/providers/claude'
 import { expect, test } from 'bun:test'
-import { agyModels, claudeModels, codexModels } from '../src/server/models'
-import { launchCommand, matchesCommand } from '../src/server/terminal'
+import { agyModels, claudeModels, codexModels } from '../src/server/providers/models'
+import { launchCommand, matchesCommand } from '../src/server/providers/commands'
 
 const target = { id: 'test', cwd: '/tmp', name: 'test' }
 
@@ -87,4 +89,16 @@ test('Claude initialization preserves model order and Fable levels without dupli
     defaultEffort: 'high',
   })
   expect(models[1]?.efforts).toEqual([])
+})
+
+test('Claude reconnects to terminals using the bundled plugin path from src/server', () => {
+  const plugin = resolve(import.meta.dir, '../src/server') + '/../../claude-mod'
+  const args = [
+    'claude',
+    '--settings',
+    JSON.stringify({ env: { HWCX_CONTEXT_DIR: contextDir } }),
+    '--plugin-dir',
+    plugin,
+  ]
+  expect(matchesCommand({ ...target, cli: 'claude' }, args)).toBe(true)
 })

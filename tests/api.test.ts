@@ -1,4 +1,4 @@
-import { HistoryEvents } from '../src/server/events'
+import { HistoryEvents } from '../src/server/conversation/events'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { afterEach, beforeEach, expect, test } from 'bun:test'
@@ -488,7 +488,7 @@ test('agent rename requires authentication and persists only the selected displa
 })
 
 test('created agents persist and route requests to distinct terminals in the selected worktree', async () => {
-  const { projects } = await import('../src/server/sample-projects')
+  const { projects } = await import('../src/server/projects/sample-projects')
   const project = {
     id: 'temp',
     name: 'temp',

@@ -1,6 +1,6 @@
 import { createInterface } from 'node:readline'
 import { Readable } from 'node:stream'
-import type { Session } from './auth'
+import type { Session } from '../auth/auth'
 
 type Listener = { session: Session; write: (data: string) => void; close: () => void }
 

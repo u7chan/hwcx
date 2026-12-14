@@ -1,5 +1,5 @@
 import { homedir } from 'node:os'
-import type { Project } from '../shared/project'
+import type { Project } from '../../shared/project'
 
 export const sandbox = `${homedir()}/.local/share/hwcx/sandbox`
 

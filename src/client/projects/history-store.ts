@@ -1,6 +1,6 @@
-import type { ContextUsage } from '../../server/context'
+import type { ContextUsage } from '../../server/conversation/context'
 import { signal } from 'hono/jsx/signal'
-import type { Message, listThreads } from '../../server/history'
+import type { Message, listThreads } from '../../server/conversation/history'
 import { api } from '../api'
 import { conversationMode, getSelectedAgent } from './projects-store'
 

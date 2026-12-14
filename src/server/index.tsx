@@ -1,4 +1,4 @@
 import { createServer } from './app'
-import { authDir } from './credentials'
+import { authDir } from './auth/credentials'
 
 export default createServer(authDir)

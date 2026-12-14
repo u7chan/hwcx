@@ -1,8 +1,8 @@
-import { contextUsage } from './context'
+import { contextUsage } from '../conversation/context'
 import { homedir } from 'node:os'
 import { readdir } from 'node:fs/promises'
-import type { Message } from './history'
-import { sandbox } from './sample-projects'
+import type { Message } from '../conversation/history'
+import { sandbox } from '../projects/sample-projects'
 
 export const contextDir = homedir() + '/.local/share/hwcx/claude-context'
 const root = process.env.CLAUDE_CONFIG_DIR || homedir() + '/.claude'

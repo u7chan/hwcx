@@ -1,0 +1,123 @@
+import { Hono } from 'hono'
+import type { AuthBindings } from '../auth/auth'
+import { validator } from 'hono/validator'
+import { getCatalog } from '../providers/models'
+import { agentStatuses, closeTerminal } from '../terminal/terminal'
+import type { Provider } from '../../shared/project'
+import { randomBytes } from 'node:crypto'
+import { removeAgent, readNames, projectList, savedAgents, targets, writeSettings } from './agents'
+
+export function agentSelector(dir: string, closing: Set<string>) {
+  return validator('query', (query: { agentId?: string; cli?: Provider }, c) => {
+    const id = query.agentId ?? query.cli ?? 'codex'
+    const agent = targets(dir).find((item) => item.id === id)
+    if (!agent || closing.has(id) || (query.cli && query.cli !== agent.cli))
+      return c.json({ error: '不明なエージェントです' }, 400)
+    c.env.target = agent
+    return { agentId: id }
+  })
+}
+
+export function projectRoutes(dir: string, closing: Set<string>, close = closeTerminal) {
+  return new Hono<{ Bindings: AuthBindings }>()
+    .get('/models', async (c) => c.json(await getCatalog()))
+    .get('/projects', (c) => c.json(projectList(dir)))
+    .post(
+      '/projects/:projectId/agents',
+      validator(
+        'json',
+        async (
+          body: {
+            model?: string
+            effort?: string
+            provider: Provider
+            name: string
+            worktreeId: string
+          },
+          c,
+        ) => {
+          const name = typeof body?.name === 'string' ? body.name.trim() : ''
+          if (!name || name.length > 64 || /[\r\n]/.test(name))
+            return c.json({ error: '名前は1〜64文字で入力してください' }, 400)
+          if (!['codex', 'claude', 'agy'].includes(body.provider))
+            return c.json({ error: 'プロバイダーを選択してください' }, 400)
+          const { provider, model, effort, worktreeId } = body
+          if (model !== undefined || effort !== undefined) {
+            const selected = (await getCatalog())[provider].find((m) => m.id === model)
+            if (
+              !selected ||
+              (selected.efforts.length
+                ? !effort || !selected.efforts.includes(effort)
+                : effort !== undefined)
+            )
+              return c.json({ error: 'モデルとエフォートを選び直してください' }, 400)
+          }
+          return { name, provider, worktreeId, model, effort }
+        },
+      ),
+      (c) => {
+        const projectId = c.req.param('projectId')
+        const project = projectList(dir).find((item) => item.id === projectId)
+        if (!project) return c.json({ error: 'プロジェクトが見つかりません' }, 404)
+        const input = c.req.valid('json')
+        if (!project.worktrees.some((tree) => tree.id === input.worktreeId && tree.available))
+          return c.json({ error: '作業先が見つかりません' }, 400)
+        const agent = { ...input, id: randomBytes(12).toString('hex'), terminal: true }
+        writeSettings(dir + '/agents.json', [...savedAgents(dir), { ...agent, projectId }])
+        return c.json(agent, 201)
+      },
+    )
+    .patch(
+      '/projects/:projectId/agents/:agentId',
+      validator('json', (body: { name: string }, c) => {
+        const name = typeof body?.name === 'string' ? body.name.trim() : ''
+        if (!name || name.length > 64 || /[\r\n]/.test(name))
+          return c.json({ error: '名前は1〜64文字で入力してください' }, 400)
+        return { name }
+      }),
+      (c) => {
+        const { projectId, agentId } = c.req.param()
+        const project = projectList(dir).find((item) => item.id === projectId)
+        if (!project?.agents.some((agent) => agent.id === agentId))
+          return c.json({ error: 'エージェントが見つかりません' }, 404)
+        const { name } = c.req.valid('json')
+        const names = readNames(dir)
+        names[projectId + '/' + agentId] = name
+        writeSettings(dir + '/agent-names.json', names)
+        return c.json({ name }, 200)
+      },
+    )
+    .post(
+      '/agents/:id/close',
+      validator('json', (body: { confirmed?: string }, c) => {
+        if (!body || typeof body !== 'object')
+          return c.json({ error: '操作を確認してください' }, 400)
+        return body
+      }),
+      async (c) => {
+        const id = c.req.param('id')
+        const agent = targets(dir).find((item) => item.id === id)
+        if (!agent) return c.json({ error: 'エージェントが見つかりません' }, 404)
+        const { confirmed } = c.req.valid('json')
+        if (closing.has(id)) return c.json({ error: '処理中です' }, 409)
+        closing.add(id)
+        try {
+          const result = await close(agent, confirmed ?? '')
+          if (result.warning) return c.json({ warning: result.warning }, 409)
+          removeAgent(dir, id)
+          return c.json({ projects: projectList(dir) }, 200)
+        } catch {
+          return c.json({ error: 'エージェントを閉じられませんでした' }, 503)
+        } finally {
+          closing.delete(id)
+        }
+      },
+    )
+    .get('/sandbox/statuses', async (c) => {
+      try {
+        return c.json(await agentStatuses(targets(dir)), 200)
+      } catch {
+        return c.json({ error: 'エージェントの状態を取得できません' }, 503)
+      }
+    })
+}

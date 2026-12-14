@@ -1,6 +1,6 @@
 import { promisify } from 'node:util'
 import { execFile } from 'node:child_process'
-import { defaultModels, type Catalog, type Model } from '../shared/project'
+import { defaultModels, type Catalog, type Model } from '../../shared/project'
 
 const run = promisify(execFile)
 const levels = ['low', 'medium', 'high', 'xhigh', 'max']

@@ -1,7 +1,7 @@
 import type { Message } from './history'
 import { mkdir, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import { imageTypes, maxImageBytes, maxImages } from '../shared/images'
+import { imageTypes, maxImageBytes, maxImages } from '../../shared/images'
 
 function decode(value: unknown) {
   if (typeof value !== 'string') return null

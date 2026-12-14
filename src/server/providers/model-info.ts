@@ -1,4 +1,4 @@
-import type { Cli } from './terminal'
+import type { Provider } from '../../shared/project'
 
 // Only read the CLI footer. Never forward terminal lines to the client.
 const patterns = {
@@ -8,7 +8,7 @@ const patterns = {
   agy: /(?:^|·\s+)((?:Gemini|Claude|GPT)[\w. -]{1,48}?)\s+·\s+(low|medium|high|xhigh|max)$/i,
 }
 
-export function parseModelInfo(cli: Cli, screen: string) {
+export function parseModelInfo(cli: Provider, screen: string) {
   for (const line of screen.trimEnd().split('\n').slice(-3).reverse()) {
     const match = patterns[cli].exec(line.trim())
     if (!match) continue
@@ -20,7 +20,7 @@ export function parseModelInfo(cli: Cli, screen: string) {
   return null
 }
 
-export async function readModelInfo(cli: Cli, address: string) {
+export async function readModelInfo(cli: Provider, address: string) {
   const result = await Bun.$`hc read ${address}`.quiet().nothrow()
   return result.exitCode === 0 ? parseModelInfo(cli, result.text()) : null
 }
