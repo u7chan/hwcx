@@ -368,6 +368,11 @@
   }
 }
 
+html:has(.chat:not([hidden]) .history-notice),
+.messages:has(> .history-notice) {
+  overscroll-behavior-y: none;
+}
+
 .history-notice {
   min-height: 100%;
   display: flex;
