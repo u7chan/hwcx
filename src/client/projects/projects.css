@@ -805,3 +805,27 @@
     place-items: center;
   }
 }
+
+.agent-info {
+  flex: 1;
+  min-width: 0;
+
+  & strong {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-sm);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .agent-spinner {
+    animation: agent-spin 1.5s linear infinite;
+  }
+}
+
+@keyframes agent-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}

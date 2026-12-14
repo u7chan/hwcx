@@ -8,7 +8,12 @@ import { CoreStatus } from './core/core-status'
 import { Conversation } from './projects/conversation'
 import { Projects } from './projects/projects'
 import { loadCoreStatus } from './core/core-store'
-import { currentHash, getSelectedAgent, loadProjects } from './projects/projects-store'
+import {
+  currentHash,
+  getSelectedAgent,
+  loadProjects,
+  watchAgentStatuses,
+} from './projects/projects-store'
 
 function App() {
   const agent = getSelectedAgent()
@@ -48,4 +53,5 @@ void checkSession().then((ok) => {
   void loadCoreStatus()
   effect(watchHistory)
   void loadProjects()
+  watchAgentStatuses(document.querySelector('.sidebar')!)
 })

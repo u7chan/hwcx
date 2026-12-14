@@ -44,3 +44,32 @@ export const conversationMode = signal<'GUI' | 'TUI'>('GUI')
 export function setConversationMode(mode: 'GUI' | 'TUI') {
   conversationMode.value = mode
 }
+
+export const agentStatuses = signal<Record<string, string | null>>({})
+
+export function watchAgentStatuses(sidebar: Element) {
+  let visible = false
+  let timer: number | undefined
+  let loading = false
+
+  async function refresh() {
+    clearTimeout(timer)
+    if (!visible || document.hidden || loading) return
+    loading = true
+    try {
+      const response = await api.sandbox.statuses.$get()
+      agentStatuses.value = response.ok ? await response.json() : {}
+    } catch {
+      agentStatuses.value = {}
+    } finally {
+      loading = false
+      if (visible && !document.hidden) timer = window.setTimeout(refresh, 3000)
+    }
+  }
+
+  new IntersectionObserver(([entry]) => {
+    visible = entry.isIntersecting
+    void refresh()
+  }).observe(sidebar)
+  document.addEventListener('visibilitychange', refresh)
+}

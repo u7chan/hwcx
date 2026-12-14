@@ -1,6 +1,6 @@
 import './projects.css'
 import type { Project, Worktree } from '../../shared/project'
-import { agentHash, currentHash, projectsState } from './projects-store'
+import { agentStatuses, agentHash, currentHash, projectsState } from './projects-store'
 
 function GitPath({ value }: { value: string }) {
   return (
@@ -26,6 +26,46 @@ function Location({ tree }: { tree: Worktree }) {
       <br />
       <GitPath value={tree.path} />
     </>
+  )
+}
+
+const icons = new Map([
+  ['working', { label: '作業中', color: '#0758bd', path: 'M21 12a9 9 0 1 1-9-9' }],
+  [
+    'blocked',
+    {
+      label: '確認待ち',
+      color: '#c45100',
+      path: 'M5 3h14a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2h-9l-5 4v-4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Z M12 7v4m0 3v.1',
+    },
+  ],
+  ['done', { label: '完了', color: '#087448', path: 'M8 12l3 3 5-6' }],
+  ['idle', { label: '待機中', color: '#586779', path: 'M12 7v5l3 2' }],
+])
+
+function AgentStatus({ id }: { id: string }) {
+  const status = agentStatuses.value[id]
+  if (!status) return null
+  const icon = icons.get(status)
+  if (!icon) return null
+  return (
+    <svg
+      role="img"
+      aria-label={icon.label}
+      class={status === 'working' ? 'agent-spinner' : undefined}
+      width="21"
+      height="21"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke={icon.color}
+      stroke-width={status === 'blocked' ? 2.5 : 2.2}
+      stroke-linecap="round"
+      stroke-linejoin="round"
+    >
+      <title>{icon.label}</title>
+      {(status === 'done' || status === 'idle') && <circle cx="12" cy="12" r="9" />}
+      <path d={icon.path} />
+    </svg>
   )
 }
 
@@ -76,9 +116,11 @@ function ProjectView({ project }: { project: Project }) {
                 href={href}
                 aria-current={currentHash.value === href ? 'page' : undefined}
               >
-                <span>
-                  <strong>{agent.name}</strong>
-                  <br />
+                <span class="agent-info">
+                  <strong>
+                    {agent.name}
+                    {agent.terminal && <AgentStatus id={agent.id} />}
+                  </strong>
                   {tree ? <Location tree={tree} /> : '作業先が見つかりません'}
                 </span>
                 <span class="agent-chevron" aria-hidden="true">

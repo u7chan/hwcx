@@ -5,7 +5,7 @@ import { listClaudeThreads, readClaudeHistory } from './claude'
 import type { Cli } from './terminal'
 import { HistoryEvents } from './events'
 import { validator } from 'hono/validator'
-import { findTerminal, sendMessage, stopMessage, terminalCli } from './terminal'
+import { agentStatuses, findTerminal, sendMessage, stopMessage, terminalCli } from './terminal'
 import { createAuth } from './auth'
 import { readHistory, listThreads } from './history'
 import { projects } from './sample-projects'
@@ -69,6 +69,13 @@ export function createApi(
       return c.body(null, 204)
     })
     .get('/projects', (c) => c.json(projects))
+    .get('/sandbox/statuses', async (c) => {
+      try {
+        return c.json(await agentStatuses(), 200)
+      } catch {
+        return c.json({ error: 'エージェントの状態を取得できません' }, 503)
+      }
+    })
     .get('/sandbox/threads', selectCli, async (c) => {
       try {
         return c.json({ threads: await getThreads(c.req.valid('query')) }, 200)

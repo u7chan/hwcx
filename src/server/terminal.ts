@@ -36,10 +36,18 @@ const commands = {
   ],
 }
 
-async function sandboxTerminal(name: string) {
+async function sandboxTerminals() {
   const { terminals } = await Bun.$`hc ls --json --label app=hwcx`.quiet().json()
-  return terminals.find((t: { name: string }) => t.name === name) as
-    { address: string; status: string | null } | undefined
+  return terminals as { name: string; address: string; status: string | null }[]
+}
+
+export async function agentStatuses() {
+  const terminals = await sandboxTerminals()
+  const statuses: Record<string, string | null> = {}
+  for (const [cli, name] of Object.entries(names)) {
+    statuses[cli] = terminals.find((t) => t.name === name)?.status ?? null
+  }
+  return statuses
 }
 
 // Codex may shorten the UUID in the terminal title.
@@ -49,7 +57,7 @@ function threadPrefix(title: string) {
 
 export async function findTerminal(cli: Cli = 'codex') {
   const command = commands[cli]
-  const current = await sandboxTerminal(names[cli])
+  const current = (await sandboxTerminals()).find((t) => t.name === names[cli])
   if (current) {
     const info = await Bun.$`hc get --json ${current.address}`.quiet().json()
     const args: string[] = info.argv
