@@ -63,12 +63,7 @@ async function loadHistory(signal: AbortSignal) {
     if (signal.aborted) return
     currentThread.value = 'messages' in data ? data.threadPrefix : undefined
     working.value = 'working' in data && data.working
-    historyState.value =
-      'messages' in data
-        ? data.messages
-        : response.status === 409
-          ? { tuiNotice: data.error }
-          : data.error
+    historyState.value = 'messages' in data ? data.messages : 'error' in data ? data.error : data
   } catch {
     if (signal.aborted) return
     working.value = false

@@ -106,7 +106,7 @@ export function createApi(
         const history = await getHistory(c.req.valid('query'))
         if (!history) {
           const name = c.req.valid('query') === 'claude' ? 'Claude Code' : 'Codex'
-          return c.json({ error: `TUIで${name}を開き、確認を済ませてください。` }, 409)
+          return c.json({ tuiNotice: `TUIで${name}を開き、確認を済ませてください。` }, 200)
         }
         return c.json(history, 200)
       } catch {

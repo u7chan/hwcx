@@ -54,8 +54,10 @@ for (const [cli, name] of [
   test(`${name} directs the user to TUI when no conversation is available`, async () => {
     const app = createApi(dir, undefined, async () => null)
     const response = await authorized(app, '/sandbox/history?cli=' + cli)
-    expect(response.status).toBe(409)
-    expect(await response.json()).toEqual({ error: `TUIで${name}を開き、確認を済ませてください。` })
+    expect(response.status).toBe(200)
+    expect(await response.json()).toEqual({
+      tuiNotice: `TUIで${name}を開き、確認を済ませてください。`,
+    })
   })
 }
 
