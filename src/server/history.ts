@@ -26,6 +26,7 @@ type Turn = {
 }
 
 export type Message = {
+  images?: string[]
   role: 'user' | 'assistant'
   text: string
   timestampMs: number | null

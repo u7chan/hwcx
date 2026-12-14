@@ -1,4 +1,4 @@
-import { decodeImages, withImages } from './images'
+import { decodeImages, imageFile, messageImages, withImages } from './images'
 import { readModelInfo } from './model-info'
 import { applyAgyStops, listAgyThreads, readAgyHistory, recordAgyStop } from './agy'
 import { listClaudeThreads, readClaudeHistory } from './claude'
@@ -165,6 +165,14 @@ export function createApi(
         }
       },
     )
+    .get('/sandbox/images/:batch/:name', async (c) => {
+      const { batch, name } = c.req.param()
+      const file = imageFile(dir, batch, name)
+      if (!file || !(await file.exists())) return c.notFound()
+      return new Response(file, {
+        headers: { 'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff' },
+      })
+    })
     .get('/sandbox/history', selectCli, async (c) => {
       try {
         const history = await getHistory(c.req.valid('query'))
@@ -176,7 +184,10 @@ export function createApi(
         }
         if (c.req.valid('query') === 'agy')
           await applyAgyStops(dir, history.threadPrefix, history.messages)
-        return c.json(history, 200)
+        return c.json(
+          { ...history, messages: history.messages.map((message) => messageImages(dir, message)) },
+          200,
+        )
       } catch {
         return c.json({ error: '会話履歴を取得できません' }, 503)
       }

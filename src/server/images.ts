@@ -1,3 +1,4 @@
+import type { Message } from './history'
 import { mkdir, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { imageTypes, maxImageBytes, maxImages } from '../shared/images'
@@ -58,4 +59,33 @@ export async function withImages<T extends string>(
   } finally {
     if (!sent) await rm(folder, { recursive: true, force: true })
   }
+}
+
+const batchPattern = /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/
+const namePattern = /^image-[1-4]\.(?:png|jpeg|webp|gif)$/
+
+export function imageFile(dir: string, batch: string, name: string) {
+  if (!batchPattern.test(batch) || !namePattern.test(name)) return null
+  return Bun.file(join(dir, 'attachments', batch, name))
+}
+
+export function messageImages(dir: string, message: Message): Message {
+  if (message.role !== 'user' || !message.text.includes('<attached_files>')) return message
+  const raw = message.text.trim().replaceAll('\r\n', '\n')
+  const wrapped = /^<pasted_content id="(\d+)">\s*([\s\S]*)\n<\/pasted_content id="\1">$/.exec(raw)
+  const content = wrapped?.[2]?.trim() ?? raw
+  const start = content.lastIndexOf('<attached_files>\n')
+  if (start < 0 || !content.endsWith('\n</attached_files>')) return message
+  const lines = content.slice(start).split('\n').slice(1, -1)
+  if (!lines.length || lines.length > maxImages) return message
+  const prefix = '- ' + join(dir, 'attachments') + '/'
+  const images = []
+  for (const line of lines) {
+    if (!line.startsWith(prefix)) return message
+    const parts = line.slice(prefix.length).split('/')
+    const [batch, name] = parts
+    if (parts.length !== 2 || !batch || !name || !imageFile(dir, batch, name)) return message
+    images.push(`/api/sandbox/images/${batch}/${name}`)
+  }
+  return { ...message, text: content.slice(0, start).trimEnd(), images }
 }

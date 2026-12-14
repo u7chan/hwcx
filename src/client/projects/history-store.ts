@@ -179,9 +179,8 @@ export async function sendMessage(text: string, files: File[] = []) {
         ...history,
         {
           role: 'user',
-          text: files.length
-            ? [text, '画像 ' + files.length + '枚'].filter(Boolean).join('\n')
-            : text,
+          text,
+          images,
           timestampMs: Date.now(),
         },
       ]

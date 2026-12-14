@@ -1,3 +1,4 @@
+import { ImagePreview } from './image-preview'
 import { Composer } from './composer'
 import { ThreadList } from './thread-list'
 import { Markdown } from './markdown'
@@ -78,7 +79,20 @@ function History({ name }: { name: string }) {
           class={message.role === 'user' ? 'message user-message' : 'message'}
           aria-label={message.role === 'user' ? 'あなた' : name}
         >
-          {message.role === 'user' ? <p>{message.text}</p> : <Markdown text={message.text} />}
+          {message.role === 'user' ? (
+            <>
+              {!!message.images?.length && (
+                <div class="message-images">
+                  {message.images.map((src, index) => (
+                    <ImagePreview key={index} src={src} index={index} />
+                  ))}
+                </div>
+              )}
+              {message.text.trim() && <p>{message.text}</p>}
+            </>
+          ) : (
+            <Markdown text={message.text} />
+          )}
           <small>
             {message.timestampMs != null && clock.format(message.timestampMs)}
             {message.timestampMs != null && message.durationMs != null && ' · '}

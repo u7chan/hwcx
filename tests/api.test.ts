@@ -414,3 +414,47 @@ test('sandbox send validates pasted images and keeps only delivered files', asyn
   expect(received[1]).toStartWith('busy\n\n<attached_files>\n- ')
   expect(await Bun.file(received[1]!.split('\n')[3]!.slice(2)).exists()).toBe(false)
 })
+
+test('all CLI histories expose authenticated image URLs above user text', async () => {
+  const batch = crypto.randomUUID()
+  const path = `${dir}/attachments/${batch}/image-1.gif`
+  const bytes = Buffer.from('R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw==', 'base64')
+  await Bun.write(path, bytes)
+  const block = `<attached_files>\n- ${path}\n</attached_files>`
+  const text = '説明して\n\n' + block
+  const url = `/sandbox/images/${batch}/image-1.gif`
+  const app = createApi(dir, undefined, async (cli) => ({
+    messages: [
+      {
+        role: 'user',
+        text:
+          cli === 'claude'
+            ? `\n<pasted_content id="6116">\n${text}\n</pasted_content id="6116">\n`
+            : text,
+        timestampMs: null,
+      },
+      { role: 'user', text: block, timestampMs: null },
+      { role: 'assistant', text: block, timestampMs: null },
+    ],
+    modelInfo: null,
+    threadPrefix: crypto.randomUUID(),
+    working: false,
+  }))
+  expect((await app.request(url)).status).toBe(401)
+  const register = await submit(app, 'register')
+  const headers = { cookie: register.headers.get('set-cookie')!.split(';')[0]! }
+  for (const cli of ['codex', 'claude', 'agy']) {
+    const res = await app.request('/sandbox/history?cli=' + cli, { headers })
+    expect(await res.json()).toMatchObject({
+      messages: [
+        { text: '説明して', images: ['/api' + url] },
+        { text: '', images: ['/api' + url] },
+        { text: block },
+      ],
+    })
+  }
+  const file = await app.request(url, { headers })
+  expect(file.headers.get('content-type')).toContain('image/gif')
+  expect(await file.bytes()).toEqual(new Uint8Array(bytes))
+  expect((await app.request(url.replace('image-1.gif', 'auth.json'), { headers })).status).toBe(404)
+})

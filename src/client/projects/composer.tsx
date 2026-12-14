@@ -1,3 +1,4 @@
+import { ImagePreview } from './image-preview'
 import { imageTypes, maxImages, maxImageBytes } from '../../shared/images'
 import { useEffect, useRef, useState } from 'hono/jsx'
 import type { Child } from 'hono/jsx'
@@ -225,8 +226,6 @@ export function Composer({ agent, hidden, busy, disabled, stop, stopping, submit
   const input = useRef<HTMLTextAreaElement>(null)
   const [expanded, setExpanded] = useState(false)
   const [empty, setEmpty] = useState(true)
-  const viewer = useRef<HTMLDialogElement>(null)
-  const [preview, setPreview] = useState('')
   const [images, setImages] = useState<Preview[]>([])
   const [notice, setNotice] = useState('')
   const urls = useRef(new Set<string>())
@@ -288,19 +287,7 @@ export function Composer({ agent, hidden, busy, disabled, stop, stopping, submit
         <div class="attachments">
           {images.map((image, index) => (
             <div class="attachment" key={image.url}>
-              <button
-                type="button"
-                class="thumbnail"
-                disabled={busy || image.removing}
-                aria-label={`画像${index + 1}を拡大`}
-                aria-haspopup="dialog"
-                onClick={() => {
-                  setPreview(image.url)
-                  viewer.current?.showModal()
-                }}
-              >
-                <img src={image.url} alt="" />
-              </button>
+              <ImagePreview src={image.url} index={index} disabled={busy || image.removing} />
               <button
                 type="button"
                 class="remove-image"
@@ -315,24 +302,6 @@ export function Composer({ agent, hidden, busy, disabled, stop, stopping, submit
               </button>
             </div>
           ))}
-          <dialog
-            class="image-viewer"
-            ref={viewer}
-            aria-label="添付画像のプレビュー"
-            onClose={() => setPreview('')}
-            onClick={(event) => {
-              if (event.target === viewer.current) viewer.current?.close()
-            }}
-          >
-            <button
-              type="button"
-              aria-label="プレビューを閉じる"
-              onClick={() => viewer.current?.close()}
-            >
-              ×
-            </button>
-            {preview && <img src={preview} alt="添付画像" />}
-          </dialog>
           {notice && <small role="alert">{notice}</small>}
         </div>
       )}

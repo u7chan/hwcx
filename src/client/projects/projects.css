@@ -695,36 +695,6 @@
       font: 18px/26px system-ui;
     }
 
-    & .image-viewer {
-      padding: 0;
-      border: none;
-      background: transparent;
-      max-width: none;
-      max-height: none;
-
-      &::backdrop {
-        background: rgb(0 0 0 / 85%);
-      }
-
-      & img {
-        display: block;
-        width: 96vw;
-        max-height: calc(100dvh - 120px);
-        object-fit: contain;
-      }
-
-      & button {
-        position: fixed;
-        top: max(8px, env(safe-area-inset-top));
-        right: 12px;
-        width: 44px;
-        border-radius: 50%;
-        background: #ffffff30;
-        color: white;
-        font: 28px/44px system-ui;
-      }
-    }
-
     & small {
       width: 100%;
       color: #a12626;
@@ -745,5 +715,89 @@
   }
   100% {
     transform: scale(1);
+  }
+}
+
+.message-images {
+  display: flex;
+  justify-content: flex-end;
+  gap: 6px;
+  max-width: 100%;
+  margin-bottom: var(--space-sm);
+
+  & .thumbnail {
+    width: 96px;
+    min-width: 0;
+    aspect-ratio: 1;
+    padding: 0;
+    border: none;
+    cursor: pointer;
+    border-radius: 16px;
+    background: #edf3fc;
+    overflow: hidden;
+
+    & img {
+      display: block;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+  }
+}
+
+@keyframes preview-bounce {
+  0% {
+    transform: scale(0.72);
+    opacity: 0;
+  }
+  55% {
+    transform: scale(1.035);
+    opacity: 1;
+  }
+  80% {
+    transform: scale(0.985);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+.image-viewer {
+  overflow: visible;
+  padding: 0;
+  border: none;
+  background: transparent;
+  max-width: none;
+  max-height: none;
+
+  @media (prefers-reduced-motion: no-preference) {
+    &[open] img {
+      animation: preview-bounce 340ms ease-out;
+    }
+  }
+
+  &::backdrop {
+    background: rgb(0 0 0 / 85%);
+  }
+
+  & img {
+    display: block;
+    width: 96vw;
+    max-height: calc(100dvh - 120px);
+    object-fit: contain;
+  }
+
+  & button {
+    border: none;
+    padding: 0;
+    cursor: pointer;
+    position: fixed;
+    top: max(8px, env(safe-area-inset-top));
+    right: 12px;
+    width: 44px;
+    border-radius: 50%;
+    background: #ffffff30;
+    color: white;
+    font: 28px/44px system-ui;
   }
 }
