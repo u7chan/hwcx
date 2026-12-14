@@ -16,7 +16,7 @@ export class HistoryEvents {
     private start: () => Pick<ReturnType<typeof startWatcher>, 'stdout' | 'kill'> = startWatcher,
   ) {}
 
-  onTitle?: (address: string, title: string) => void
+  onTitle = new Map<string, (title: string) => void>()
   private listeners = new Set<Listener>()
   private watcher?: Pick<ReturnType<typeof startWatcher>, 'stdout' | 'kill'>
   private timer?: ReturnType<typeof setTimeout>
@@ -87,7 +87,7 @@ export class HistoryEvents {
         if (this.watcher !== proc) return
         const event = JSON.parse(line)
         if (event.params?.type === 'title')
-          this.onTitle?.(event.params.terminal, event.params.data.title)
+          this.onTitle.get(event.params.terminal)?.(event.params.data.title)
         if (initial && event.terminals) {
           initial = false
           continue

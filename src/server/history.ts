@@ -110,17 +110,16 @@ async function withCodex<T>(read: (call: Call) => Promise<T>) {
 }
 
 const threadFilter = {
-  cwd: sandbox,
   sourceKinds: ['cli'],
   sortKey: 'updated_at',
   sortDirection: 'desc',
 }
 
-export function listThreads() {
+export function listThreads(cwd = sandbox) {
   return withCodex(async (call) => {
-    const page = await call<Page<Thread>>('thread/list', { ...threadFilter, limit: 20 })
+    const page = await call<Page<Thread>>('thread/list', { ...threadFilter, cwd, limit: 20 })
     return page.data
-      .filter((thread) => thread.cwd === sandbox)
+      .filter((thread) => thread.cwd === cwd)
       .map((thread) => ({
         id: thread.id,
         title: (thread.name?.trim() || thread.preview?.trim() || '無題の会話').slice(0, 160),
@@ -129,18 +128,19 @@ export function listThreads() {
   })
 }
 
-export function readHistory(threadPrefix?: string) {
+export function readHistory(threadPrefix?: string, cwd = sandbox) {
   return withCodex(async (call) => {
     let thread: Thread | undefined
     let next: string | null = null
     do {
       const page: Page<Thread> = await call('thread/list', {
         ...threadFilter,
+        cwd,
         limit: 100,
         cursor: next,
       })
       for (const candidate of page.data) {
-        if (candidate.cwd !== sandbox || !candidate.id.startsWith(threadPrefix ?? '')) continue
+        if (candidate.cwd !== cwd || !candidate.id.startsWith(threadPrefix ?? '')) continue
         if (thread) return null
         thread = candidate
       }

@@ -4,7 +4,7 @@ import { FitAddon } from '@xterm/addon-fit'
 import { WebglAddon } from '@xterm/addon-webgl'
 import { useEffect, useRef } from 'hono/jsx'
 
-export function TerminalView({ cli }: { cli: string }) {
+export function TerminalView({ agentId }: { agentId: string }) {
   const host = useRef<HTMLDivElement>(null)
 
   const term = useRef<Terminal | null>(null)
@@ -23,7 +23,7 @@ export function TerminalView({ cli }: { cli: string }) {
       // WebGL2 が使えない場合は標準の DOM 描画を続ける。
     }
     const url = new URL('/api/terminal', location.href)
-    url.searchParams.set('cli', cli)
+    url.searchParams.set('agentId', agentId)
     url.protocol = location.protocol === 'https:' ? 'wss:' : 'ws:'
     const socket = new WebSocket(url)
     socket.binaryType = 'arraybuffer'

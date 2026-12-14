@@ -319,7 +319,7 @@ export function Conversation({ agent }: { agent: Agent }) {
           submit={(text, files) => !agent.terminal || submit(text, files)}
         />
       </div>
-      {mode === 'TUI' && <TerminalView key={agent.id} cli={agent.id} />}
+      {mode === 'TUI' && <TerminalView key={agent.id} agentId={agent.id} />}
     </section>
   )
 }

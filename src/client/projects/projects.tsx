@@ -1,3 +1,4 @@
+import { AddAgent } from './add-agent'
 import './projects.css'
 import { ProviderIcon } from './provider-icons'
 import type { Project, Worktree } from '../../shared/project'
@@ -95,15 +96,7 @@ function ProjectView({ project }: { project: Project }) {
         <GitPath value={repository.kind === 'remote' ? repository.url : repository.path} />
       </p>
       <h4>
-        エージェント{' '}
-        <button
-          type="button"
-          class="add-agent"
-          aria-label={`${project.name} にエージェントを追加`}
-          onClick={() => alert(`${project.name} へのエージェント追加は準備中です。`)}
-        >
-          ＋
-        </button>
+        エージェント <AddAgent project={project} />
       </h4>
       {agents.length === 0 && <p>なし</p>}
       <ul class="agents">
@@ -120,7 +113,7 @@ function ProjectView({ project }: { project: Project }) {
                 <span class="agent-info">
                   <strong>
                     <span class="agent-name">
-                      {agent.terminal && <ProviderIcon id={agent.id} />}
+                      {agent.terminal && <ProviderIcon id={agent.provider} />}
                       {displayName(href, agent.name)}
                     </span>
                     {agent.terminal && <AgentStatus id={agent.id} />}

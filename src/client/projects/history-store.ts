@@ -14,9 +14,8 @@ export const threads = signal<Awaited<ReturnType<typeof listThreads>> | string>(
 type MatchesThread = (prefix: string) => boolean
 let refreshHistory: ((matches?: MatchesThread) => Promise<void>) | undefined
 
-function query(): { cli: 'claude' | 'codex' | 'agy' } {
-  const id = getSelectedAgent()?.id
-  return { cli: id === 'claude' || id === 'agy' ? id : 'codex' }
+function query() {
+  return { agentId: getSelectedAgent()!.id }
 }
 
 export async function loadThreads() {

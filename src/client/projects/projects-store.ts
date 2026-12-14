@@ -1,5 +1,5 @@
 import { signal } from 'hono/jsx/signal'
-import type { Project } from '../../shared/project'
+import type { Project, Provider } from '../../shared/project'
 import { api } from '../api'
 
 type ProjectsState =
@@ -98,4 +98,33 @@ export function watchAgentStatuses(sidebar: Element) {
     void refresh()
   }).observe(sidebar)
   document.addEventListener('visibilitychange', refresh)
+}
+
+export async function createAgent(
+  projectId: string,
+  input: { name: string; provider: Provider; worktreeId: string },
+) {
+  try {
+    const response = await api.projects[':projectId'].agents.$post({
+      param: { projectId },
+      json: input,
+    })
+    const agent = await response.json()
+    if ('error' in agent) return agent.error
+    const state = projectsState.value
+    if (state.status === 'ready') {
+      projectsState.value = {
+        status: 'ready',
+        projects: state.projects.map((project) =>
+          project.id === projectId ? { ...project, agents: [...project.agents, agent] } : project,
+        ),
+      }
+    }
+    location.hash = agentHash(projectId, agent.id)
+    currentHash.value = location.hash
+    conversationMode.value = 'TUI'
+    return ''
+  } catch {
+    return 'エージェントを作成できませんでした'
+  }
 }

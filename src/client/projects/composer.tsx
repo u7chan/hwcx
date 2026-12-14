@@ -192,7 +192,7 @@ function ModelInfo({ agent }: { agent: Agent }) {
         <InfoHint key={info.id} info={info}>
           {() => (
             <>
-              <ProviderIcon id={agent.id} />
+              <ProviderIcon id={agent.provider} />
               {info.model}
               <span class="effort">{info.effort}</span>
             </>
@@ -200,7 +200,7 @@ function ModelInfo({ agent }: { agent: Agent }) {
         </InfoHint>
       ) : (
         <span>
-          <ProviderIcon id={agent.id} />
+          <ProviderIcon id={agent.provider} />
           {agent.name}
         </span>
       )}

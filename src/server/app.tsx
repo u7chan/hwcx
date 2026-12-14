@@ -1,4 +1,4 @@
-import { terminalCli, TerminalSession, websocket } from './terminal'
+import { TerminalSession, websocket } from './terminal'
 import { Hono } from 'hono'
 import { createApi } from './api'
 import type { AuthBindings } from './auth'
@@ -47,7 +47,7 @@ export function createServer(dir: string) {
       if (env.session && response.status === 204 && path === '/api/terminal') {
         if (
           server.upgrade(req, {
-            data: new TerminalSession(env.session, terminalCli(req.url)!),
+            data: new TerminalSession(env.session, env.target!),
           })
         )
           return

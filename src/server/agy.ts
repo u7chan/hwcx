@@ -38,7 +38,7 @@ function* records(content: string) {
   }
 }
 
-export async function agySession(pid: number) {
+export async function agySession(pid: number, cwd = sandbox) {
   // agy holds the active conversation's presence lock open on Linux.
   const dir = '/proc/' + pid + '/fd'
   const prefix = root + '/presence/'
@@ -53,15 +53,15 @@ export async function agySession(pid: number) {
   const [id] = ids
   // /new holds a lock before the first prompt creates a transcript.
   if (!(await transcript(id).exists())) return id
-  if ((await sandboxThreads()).some((thread) => thread.id === id)) return id
+  if ((await workspaceThreads(cwd)).some((thread) => thread.id === id)) return id
 }
 
-export function parseAgyThreads(content: string) {
+export function parseAgyThreads(content: string, cwd = sandbox) {
   const threads = new Map<string, { id: string; title: string; updatedAt: number }>()
   for (const row of records(content)) {
     const id = row?.conversationId
     if (
-      row?.workspace !== sandbox ||
+      row?.workspace !== cwd ||
       !uuid.test(id) ||
       row.type === 'slash_command' ||
       typeof row.display !== 'string' ||
@@ -75,14 +75,14 @@ export function parseAgyThreads(content: string) {
   return [...threads.values()].sort((a, b) => b.updatedAt - a.updatedAt)
 }
 
-async function sandboxThreads() {
+async function workspaceThreads(cwd: string) {
   const history = Bun.file(root + '/history.jsonl')
-  return (await history.exists()) ? parseAgyThreads(await history.text()) : []
+  return (await history.exists()) ? parseAgyThreads(await history.text(), cwd) : []
 }
 
-export async function listAgyThreads() {
+export async function listAgyThreads(cwd = sandbox) {
   const threads = []
-  for (const thread of await sandboxThreads()) {
+  for (const thread of await workspaceThreads(cwd)) {
     if (await transcript(thread.id).exists()) threads.push(thread)
     if (threads.length === 20) break
   }

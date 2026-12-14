@@ -89,7 +89,9 @@ test('GET /projects returns Git projects with agents and worktrees', async () =>
     name: string,
     repository: { kind: 'remote', url: string },
     agents: expect.arrayContaining([{ id: string, name: string, worktreeId: string }]),
-    worktrees: expect.arrayContaining([{ id: string, path: string, branch: string }]),
+    worktrees: expect.arrayContaining([
+      { id: string, path: string, branch: string, available: expect.any(Boolean) },
+    ]),
   })
   expect(projects).toContainEqual(
     expect.objectContaining({
@@ -271,16 +273,16 @@ test('sandbox routes history and delivery to the selected CLI', async () => {
   const app = createApi(
     dir,
     undefined,
-    async (cli) => {
+    async ({ cli }) => {
       calls.push('history ' + cli)
       return { messages: [], modelInfo: null, working: false, threadPrefix: 'active' }
     },
-    async (_text, _events, _prefix, cli) => {
+    async (_text, _events, _prefix, { cli }) => {
       calls.push('send ' + cli)
       return 'sent' as const
     },
     undefined,
-    async (cli) => {
+    async ({ cli }) => {
       calls.push('list ' + cli)
       return []
     },
@@ -317,7 +319,7 @@ test('stop requires a session, same origin and the current thread', async () => 
     undefined,
     undefined,
     undefined,
-    async (cli, thread) => {
+    async ({ cli }, thread) => {
       calls.push(cli + '/' + thread)
       if (thread === 'old') return 'changed'
       if (thread === 'busy') return 'unconfirmed'
@@ -423,7 +425,7 @@ test('all CLI histories expose authenticated image URLs above user text', async 
   const block = `<attached_files>\n- ${path}\n</attached_files>`
   const text = '説明して\n\n' + block
   const url = `/sandbox/images/${batch}/image-1.gif`
-  const app = createApi(dir, undefined, async (cli) => ({
+  const app = createApi(dir, undefined, async ({ cli }) => ({
     messages: [
       {
         role: 'user',
@@ -483,4 +485,77 @@ test('agent rename requires authentication and persists only the selected displa
       ]),
     }),
   )
+})
+
+test('created agents persist and route requests to distinct terminals in the selected worktree', async () => {
+  const { projects } = await import('../src/server/sample-projects')
+  const project = {
+    id: 'temp',
+    name: 'temp',
+    repository: { kind: 'local' as const, path: dir },
+    agents: [],
+    worktrees: [{ id: 'test', branch: 'test', path: dir }],
+  }
+  projects.push(project)
+  try {
+    const app = createApi(dir)
+    const headers = { 'Content-Type': 'application/json', cookie: '' }
+    const post = (input: object = {}) =>
+      app.request('/projects/temp/agents', {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({ provider: 'codex', name: '  開発  ', worktreeId: 'test', ...input }),
+      })
+    expect((await post()).status).toBe(401)
+    headers.cookie = (await submit(app, 'register')).headers.get('set-cookie')!.split(';')[0]!
+    for (const invalid of [{ name: ' ' }, { worktreeId: '/tmp' }, { provider: 'other' }])
+      expect((await post(invalid)).status).toBe(400)
+    const a = await (await post()).json()
+    const b = await (await post()).json()
+    expect(a).toMatchObject({ provider: 'codex', terminal: true, name: '開発', worktreeId: 'test' })
+    expect(a.id).not.toBe(b.id)
+    const calls: string[] = []
+    const reopened = createApi(
+      dir,
+      undefined,
+      async (target) => {
+        expect(target.cwd).toBe(dir)
+        expect(target.cli).toBe('codex')
+        expect(target.name.length).toBeLessThanOrEqual(32)
+        calls.push(target.name)
+        return null
+      },
+      async (_text, _events, _prefix, target) => {
+        calls.push(target.name)
+        return 'sent'
+      },
+    )
+    const history = (id: string) => reopened.request('/sandbox/history?agentId=' + id, { headers })
+    expect((await history('unknown')).status).toBe(400)
+    for (const id of [a.id, b.id]) {
+      expect((await history(id)).status).toBe(200)
+      expect(
+        (
+          await reopened.request('/sandbox/send?agentId=' + id, {
+            headers,
+            method: 'POST',
+            body: JSON.stringify({ text: 'hello' }),
+          })
+        ).status,
+      ).toBe(200)
+    }
+    expect(calls[0]).not.toBe(calls[2])
+    expect(calls[0]).toBe(calls[1])
+    expect(calls[2]).toBe(calls[3])
+    const renamed = await reopened.request('/projects/temp/agents/' + a.id, {
+      headers,
+      method: 'PATCH',
+      body: JSON.stringify({ name: '更新' }),
+    })
+    expect(renamed.status).toBe(200)
+    const list = await (await reopened.request('/projects', { headers })).json()
+    expect(list.at(-1).agents).toMatchObject([{ ...a, name: '更新' }, b])
+  } finally {
+    projects.pop()
+  }
 })

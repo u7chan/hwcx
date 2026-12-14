@@ -4,9 +4,13 @@ export type Worktree = {
   id: string
   path: string
   branch: string
+  available?: boolean
 }
 
+export type Provider = 'codex' | 'claude' | 'agy'
+
 export type Agent = {
+  provider?: Provider
   id: string
   name: string
   terminal?: boolean
