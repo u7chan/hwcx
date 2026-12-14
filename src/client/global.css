@@ -31,6 +31,16 @@ textarea {
   font-family: inherit;
 }
 
+@media (prefers-reduced-motion: no-preference) {
+  :where(button, a, li, .sidebar-resizer) {
+    transition:
+      background-color 160ms,
+      color 160ms,
+      border-color 160ms,
+      border-width 160ms;
+  }
+}
+
 code,
 pre {
   font-family: var(--font-mono);
