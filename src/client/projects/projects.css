@@ -294,6 +294,7 @@
   & .agent-controls > [role='group'] {
     position: relative;
     isolation: isolate;
+    overflow: hidden;
     background: #f1f5f9;
     border-radius: 12px;
 
@@ -302,7 +303,6 @@
       position: absolute;
       inset: 0 50% 0 0;
       z-index: -1;
-      border-radius: inherit;
       background: var(--color-primary);
     }
 
@@ -332,6 +332,7 @@
     border-radius: 12px;
     background: transparent;
     color: #475569;
+    -webkit-tap-highlight-color: transparent;
     cursor: pointer;
 
     &:disabled {
@@ -339,8 +340,15 @@
       cursor: default;
     }
 
-    &:enabled:not([aria-pressed]):hover {
-      background: var(--color-hover);
+    &[aria-pressed] {
+      border-radius: 0;
+      outline-offset: -3px;
+    }
+
+    @media (hover: hover) and (pointer: fine) {
+      &:enabled:not([aria-pressed]):hover {
+        background: var(--color-hover);
+      }
     }
 
     &[aria-pressed='true'] {
