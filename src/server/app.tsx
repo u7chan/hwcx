@@ -97,6 +97,7 @@ export function createServer(dir: string) {
     websocket: websocket(sockets),
     async fetch(req: Request, server: Bun.Server<TerminalSession>) {
       const path = new URL(req.url).pathname
+      if (path === '/api/projects/clone') server.timeout(req, 150)
       if (path === '/api/sandbox/events') server.timeout(req, 30)
       if (path === '/api/sandbox/send') server.timeout(req, 75)
       const env: AuthBindings = { disconnect }

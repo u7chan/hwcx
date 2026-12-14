@@ -1,3 +1,4 @@
+import { remoteName } from '../src/server/projects/clone'
 import { browse } from '../src/server/projects/directories'
 import { symlinkSync } from 'node:fs'
 import { createApi } from '../src/server/api'
@@ -110,4 +111,25 @@ test('directory picker marks repositories and blocks traversal outside home', as
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }
+})
+
+test('remote URLs accept HTTPS and SSH and reject credentials, options and traversal', () => {
+  for (const url of [
+    'https://example.org/team/demo.git',
+    'git@example.org:team/demo.git',
+    'ssh://git@example.org:2222/team/demo',
+  ])
+    expect(remoteName(url)).toBe('demo')
+  for (const url of [
+    'file:///tmp/repo',
+    '--upload-pack=x',
+    'https://user:pass@example.org/demo',
+    'https://host/../repo',
+    'git@host:..',
+    'https://host/.git',
+    'https://host/..git',
+    'https://host/a?key=1',
+    'ext::cmd',
+  ])
+    expect(remoteName(url)).toBeUndefined()
 })

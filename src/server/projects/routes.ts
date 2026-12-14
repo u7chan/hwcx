@@ -1,3 +1,4 @@
+import { cloneProject } from './clone'
 import { browse } from './directories'
 import { writeSettings } from './settings'
 import { registerProject } from './registry'
@@ -34,6 +35,20 @@ export function projectRoutes(dir: string, closing: Set<string>, close = closeTe
       },
     )
     .get('/projects', (c) => c.json(projectList(dir)))
+    .post(
+      '/projects/clone',
+      validator('json', (body: { url: string; path: string }, c) => {
+        if (typeof body?.url !== 'string' || typeof body.path !== 'string' || !body.path)
+          return c.json({ error: 'URL とクローン先を指定してください' }, 400)
+        return { url: body.url.trim(), path: body.path }
+      }),
+      async (c) => {
+        const { url, path } = c.req.valid('json')
+        const error = await cloneProject(dir, url, path)
+        if (error) return c.json({ error }, 400)
+        return c.json(projectList(dir), 201)
+      },
+    )
     .post(
       '/projects',
       validator('json', (body: { path: string }, c) => {
