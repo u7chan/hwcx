@@ -45,17 +45,15 @@ export function TerminalView({ cli }: { cli: string }) {
   return (
     <>
       <div class="terminal-host" ref={host} />
-      {cli === 'claude' && (
-        <div class="terminal-keys">
-          {Object.entries({ Esc: '\x1b', '↑': '\x1b[A', '↓': '\x1b[B', Enter: '\r' }).map(
-            ([label, key]) => (
-              <button type="button" key={label} onClick={() => term.current?.input(key)}>
-                {label}
-              </button>
-            ),
-          )}
-        </div>
-      )}
+      <div class="terminal-keys">
+        {Object.entries({ Esc: '\x1b', '↑': '\x1b[A', '↓': '\x1b[B', Enter: '\r' }).map(
+          ([label, key]) => (
+            <button type="button" key={label} onClick={() => term.current?.input(key)}>
+              {label}
+            </button>
+          ),
+        )}
+      </div>
     </>
   )
 }
