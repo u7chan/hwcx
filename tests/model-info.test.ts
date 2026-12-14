@@ -25,3 +25,7 @@ test('ignores earlier messages and unknown footer formats', () => {
   expect(parseModelInfo('codex', 'GPT-6-Luna high · example\n>\n---\nmenu')).toBeNull()
   expect(parseModelInfo('claude', 'unknown model high')).toBeNull()
 })
+
+test('reads the Fable footer', () => {
+  expect(parseModelInfo('claude', 'Fable 5.2 xhigh │ 1%')?.id).toBe('claude-fable-5-2')
+})

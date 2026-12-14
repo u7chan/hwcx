@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test'
-import { agyModels, codexModels } from '../src/server/models'
+import { agyModels, claudeModels, codexModels } from '../src/server/models'
 import { launchCommand } from '../src/server/terminal'
 
 const target = { id: 'test', cwd: '/tmp', name: 'test' }
@@ -43,4 +43,29 @@ test('Claude keeps legacy flags unless configured', () => {
     '--effort',
     'high',
   ])
+})
+
+test('Claude initialization preserves model order and Fable levels without duplicating default', () => {
+  const models = claudeModels(
+    JSON.stringify({
+      type: 'control_response',
+      response: {
+        request_id: 'models',
+        response: {
+          models: [
+            { value: 'default' },
+            { value: 'fable', displayName: 'Fable 5.2', supportedEffortLevels: ['high', 'max'] },
+            { value: 'haiku', displayName: 'Haiku' },
+          ],
+        },
+      },
+    }),
+  )
+  expect(models.map((m) => m.id)).toEqual(['fable', 'haiku'])
+  expect(models[0]).toMatchObject({
+    name: 'Fable 5.2',
+    efforts: ['high', 'max'],
+    defaultEffort: 'high',
+  })
+  expect(models[1]?.efforts).toEqual([])
 })

@@ -29,3 +29,5 @@ export type Project = {
 
 export type Model = { id: string; name: string; efforts: string[]; defaultEffort?: string }
 export type Catalog = Record<Provider, Model[]>
+
+export const defaultModels = { codex: 'gpt-6-luna', agy: 'gemini-4-hydrogen', claude: 'haiku' }

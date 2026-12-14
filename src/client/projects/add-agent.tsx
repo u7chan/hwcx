@@ -1,7 +1,7 @@
 import { PlusIcon } from './plus-icon'
 import { StatusIcon } from './status-icon'
 import { useRef, useState } from 'hono/jsx'
-import type { Project, Provider } from '../../shared/project'
+import { defaultModels, type Project, type Provider } from '../../shared/project'
 import { ProviderIcon } from './provider-icons'
 import { createAgent, catalog, loadModels } from './projects-store'
 
@@ -13,7 +13,7 @@ export function AddAgent({ project }: { project: Project }) {
   const [modelId, setModelId] = useState('')
   const [level, setLevel] = useState('')
   const models = catalog.value?.[provider]
-  const model = models?.find((m) => m.id === modelId) ?? models?.[0]
+  const model = models?.find((m) => m.id === (modelId || defaultModels[provider])) ?? models?.[0]
   const efforts = model?.efforts ?? []
   const effort = efforts.includes(level) ? level : (model?.defaultEffort ?? efforts[0])
   const index = effort ? efforts.indexOf(effort) : 0

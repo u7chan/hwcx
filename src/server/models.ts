@@ -1,6 +1,6 @@
 import { promisify } from 'node:util'
 import { execFile } from 'node:child_process'
-import type { Catalog, Model } from '../shared/project'
+import { defaultModels, type Catalog, type Model } from '../shared/project'
 
 const run = promisify(execFile)
 const levels = ['low', 'medium', 'high', 'xhigh', 'max']
@@ -43,15 +43,42 @@ export function codexModels(output: string): Model[] {
     }))
 }
 
-async function discover(command: string[], parse: (output: string) => Model[], fallback: Model) {
+export function claudeModels(output: string): Model[] {
+  for (const line of output.trim().split('\n')) {
+    const message = JSON.parse(line)
+    if (message.type !== 'control_response' || message.response?.request_id !== 'models') continue
+    const models: { value: string; displayName: string; supportedEffortLevels?: string[] }[] =
+      message.response.response.models
+    return models
+      .filter((m) => m.value !== 'default')
+      .map((m) => {
+        const efforts = m.supportedEffortLevels ?? []
+        return {
+          id: m.value,
+          name: m.displayName,
+          efforts,
+          defaultEffort: efforts.includes('high') ? 'high' : efforts[0],
+        }
+      })
+  }
+  return []
+}
+
+async function discover(
+  command: string[],
+  parse: (output: string) => Model[],
+  fallback: Model,
+  input?: string,
+) {
   try {
-    const { stdout } = await run(command[0]!, command.slice(1), {
+    const process = run(command[0]!, command.slice(1), {
       timeout: 10000,
       maxBuffer: 8 * 1024 * 1024,
     })
+    process.child.stdin?.end(input)
+    const { stdout } = await process
     const models = parse(stdout)
-    if (models.length)
-      return models.sort((a, b) => Number(b.id === fallback.id) - Number(a.id === fallback.id))
+    if (models.length) return models
   } catch {
     // Keep the existing launch preset available when the CLI is offline.
   }
@@ -59,30 +86,44 @@ async function discover(command: string[], parse: (output: string) => Model[], f
 }
 
 async function loadCatalog(): Promise<Catalog> {
-  const [codex, agy] = await Promise.all([
+  const [codex, agy, claude] = await Promise.all([
     discover(['codex', 'debug', 'models'], codexModels, {
-      id: 'gpt-6-luna',
-      name: 'gpt-6-luna',
+      id: defaultModels.codex,
+      name: defaultModels.codex,
       efforts: ['medium'],
       defaultEffort: 'medium',
     }),
     discover(['agy', 'models'], agyModels, {
-      id: 'gemini-4-hydrogen',
+      id: defaultModels.agy,
       name: 'Gemini 4 Hydrogen',
       efforts: ['medium'],
       defaultEffort: 'medium',
     }),
+    // Request only the SDK initialization metadata, without starting a model turn.
+    discover(
+      [
+        'claude',
+        '-p',
+        '--verbose',
+        '--input-format',
+        'stream-json',
+        '--output-format',
+        'stream-json',
+        '--no-session-persistence',
+        '--tools',
+        '',
+        '--strict-mcp-config',
+      ],
+      claudeModels,
+      { id: defaultModels.claude, name: 'Haiku', efforts: [] },
+      JSON.stringify({
+        type: 'control_request',
+        request_id: 'models',
+        request: { subtype: 'initialize' },
+      }) + '\n',
+    ),
   ])
-  return {
-    codex,
-    agy,
-    claude: ['Haiku', 'Sonnet', 'Opus'].map((name) => ({
-      id: name.toLowerCase(),
-      name,
-      efforts: name === 'Haiku' ? levels.slice(0, 3) : levels,
-      defaultEffort: 'high',
-    })),
-  }
+  return { codex, agy, claude }
 }
 
 let catalog: Promise<Catalog> | undefined
