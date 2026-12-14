@@ -103,7 +103,9 @@ async function deliver(
   const target = await findTerminal(cli)
   if (target?.status === 'working' || target?.status === 'blocked') return target.status
   if (target?.status !== 'idle' && target?.status !== 'done') return 'unavailable'
-  if (cli !== 'codex' && !expected) return 'changed'
+  const switching = text === '/new' || text.startsWith('/resume ')
+  if (cli !== 'codex' && !expected && !(cli === 'agy' && switching && !target.threadPrefix))
+    return 'changed'
   if (expected && target.threadPrefix !== expected) return 'changed'
   const resumeId = text.startsWith('/resume ') ? text.slice('/resume '.length) : undefined
   if (resumeId && target.threadPrefix && resumeId.startsWith(target.threadPrefix)) return 'sent'
@@ -120,10 +122,9 @@ async function deliver(
     proc.stdin.write(JSON.stringify(request) + '\n')
     await proc.stdin.flush()
     const reply = readSendResult(proc)
-    if (text !== '/clear' && !resumeId) return await reply
+    if (text !== '/clear' && !switching) return await reply
     // Slash commands don't start a model turn, so hc otherwise waits five seconds.
-    if (cli === 'claude') {
-      // Claude updates the session file instead of putting the UUID in its title.
+    if (cli !== 'codex') {
       const result = await reply
       if (result !== 'sent') return result
       const next = await findTerminal(cli)

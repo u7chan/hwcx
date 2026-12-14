@@ -30,11 +30,42 @@ export async function agySession(pid: number) {
   }
   if (ids.size !== 1) return
   const [id] = ids
-  const history = Bun.file(root + '/history.jsonl')
-  if (!(await history.exists())) return
-  for (const row of records(await history.text())) {
-    if (row?.conversationId === id && row.workspace === sandbox) return id
+  // /new holds a lock before the first prompt creates a transcript.
+  if (!(await transcript(id).exists())) return id
+  if ((await sandboxThreads()).some((thread) => thread.id === id)) return id
+}
+
+export function parseAgyThreads(content: string) {
+  const threads = new Map<string, { id: string; title: string; updatedAt: number }>()
+  for (const row of records(content)) {
+    const id = row?.conversationId
+    if (
+      row?.workspace !== sandbox ||
+      !uuid.test(id) ||
+      row.type === 'slash_command' ||
+      typeof row.display !== 'string' ||
+      !row.display.trim() ||
+      !Number.isFinite(row.timestamp)
+    )
+      continue
+    const title = threads.get(id)?.title ?? row.display.trim().slice(0, 160)
+    threads.set(id, { id, title, updatedAt: row.timestamp / 1000 })
   }
+  return [...threads.values()].sort((a, b) => b.updatedAt - a.updatedAt)
+}
+
+async function sandboxThreads() {
+  const history = Bun.file(root + '/history.jsonl')
+  return (await history.exists()) ? parseAgyThreads(await history.text()) : []
+}
+
+export async function listAgyThreads() {
+  const threads = []
+  for (const thread of await sandboxThreads()) {
+    if (await transcript(thread.id).exists()) threads.push(thread)
+    if (threads.length === 20) break
+  }
+  return threads
 }
 
 export function parseAgyMessages(content: string) {
@@ -52,8 +83,12 @@ export function parseAgyMessages(content: string) {
   return messages
 }
 
-export async function readAgyHistory(id: string) {
+function transcript(id: string) {
   if (!uuid.test(id)) throw new Error('Invalid session')
-  const file = Bun.file(root + '/brain/' + id + '/.system_generated/logs/transcript.jsonl')
+  return Bun.file(root + '/brain/' + id + '/.system_generated/logs/transcript.jsonl')
+}
+
+export async function readAgyHistory(id: string) {
+  const file = transcript(id)
   return (await file.exists()) ? parseAgyMessages(await file.text()) : []
 }

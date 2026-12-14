@@ -1,4 +1,4 @@
-import { readAgyHistory } from './agy'
+import { listAgyThreads, readAgyHistory } from './agy'
 import { listClaudeThreads, readClaudeHistory } from './claude'
 import type { Cli } from './terminal'
 import { HistoryEvents } from './events'
@@ -48,7 +48,8 @@ export function createApi(
   getHistory = readConversation,
   send = sendMessage,
   events = new HistoryEvents(),
-  getThreads = (cli: Cli) => (cli === 'claude' ? listClaudeThreads() : listThreads()),
+  getThreads = (cli: Cli) =>
+    cli === 'agy' ? listAgyThreads() : cli === 'claude' ? listClaudeThreads() : listThreads(),
 ) {
   return createAuth(dir, (id) => events.disconnect(id))
     .get('/terminal', (c) => {
@@ -60,7 +61,6 @@ export function createApi(
     .get('/projects', (c) => c.json(projects))
     .get('/sandbox/threads', selectCli, async (c) => {
       try {
-        if (c.req.valid('query') === 'agy') return c.json({ threads: [] }, 200)
         return c.json({ threads: await getThreads(c.req.valid('query')) }, 200)
       } catch {
         return c.json({ error: '履歴一覧を取得できません' }, 503)
@@ -82,23 +82,20 @@ export function createApi(
       async (c) => {
         try {
           const input = c.req.valid('json')
+          const cli = c.req.valid('query')
           let text = input.text
-          if (c.req.valid('query') === 'agy' && text.trimStart().startsWith('/'))
-            return c.json({ error: 'AntigravityのコマンドはTUIで実行してください' }, 400)
           if (/^\/resume(?:\s|$)/.test(text.trim())) {
             const id = text.trim().slice('/resume'.length).trim()
             if (!/^[0-9a-f-]{36}$/.test(id)) return c.json({ error: '会話を選択してください' }, 400)
-            if (!(await getThreads(c.req.valid('query'))).some((thread) => thread.id === id))
+            if (!(await getThreads(cli)).some((thread) => thread.id === id))
               return c.json({ error: '選択した会話が見つかりません' }, 404)
             text = '/resume ' + id
+          } else if (text.trim() === '/new') {
+            text = cli === 'agy' ? '/new' : '/clear'
+          } else if (cli === 'agy' && text.trimStart().startsWith('/')) {
+            return c.json({ error: 'このコマンドはTUIで実行してください' }, 400)
           }
-          // Codex /clear starts a fresh conversation in the current worktree.
-          const result = await send(
-            text.trim() === '/new' ? '/clear' : text,
-            events,
-            input.threadPrefix,
-            c.req.valid('query'),
-          )
+          const result = await send(text, events, input.threadPrefix, cli)
           if (result === 'sent') {
             events.changed()
             return c.json({ ok: true }, 200)

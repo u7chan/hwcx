@@ -236,7 +236,17 @@ test('only listed sandbox threads can be resumed by authenticated clients', asyn
   expect((await resume('bad')).status).toBe(400)
   expect((await resume(crypto.randomUUID())).status).toBe(404)
   expect((await resume(id)).status).toBe(200)
-  expect(sent).toEqual(['/resume ' + id])
+  const agy = (text: string) =>
+    app.request('/sandbox/send?cli=agy', {
+      method: 'POST',
+      headers: { cookie, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ text }),
+    })
+  expect((await agy('/new')).status).toBe(200)
+  expect((await agy('/resume ' + id)).status).toBe(200)
+  expect((await agy('/resume ' + crypto.randomUUID())).status).toBe(404)
+  expect((await agy('/clear')).status).toBe(400)
+  expect(sent).toEqual(['/resume ' + id, '/new', '/resume ' + id])
 })
 
 test('thread list hides Codex errors', async () => {

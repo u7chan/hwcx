@@ -90,7 +90,7 @@ function History({ name }: { name: string }) {
 export function Conversation({ agent }: { agent: Agent }) {
   const dialog = useRef<HTMLDialogElement>(null)
   function submit(text: string) {
-    if (agent.id === 'agy' || text.trim() !== '/resume') return sendMessage(text)
+    if (text.trim() !== '/resume') return sendMessage(text)
     dialog.current?.showModal()
     void loadThreads()
     return true
@@ -108,7 +108,7 @@ export function Conversation({ agent }: { agent: Agent }) {
         <h2>{agent.name}</h2>
         {agent.terminal && (
           <>
-            {mode === 'GUI' && agent.id !== 'agy' && (
+            {mode === 'GUI' && (
               <div class="conversation-actions" role="group" aria-label="会話操作">
                 {actions.map(({ command, label, path }) => (
                   <button
@@ -151,7 +151,7 @@ export function Conversation({ agent }: { agent: Agent }) {
           </>
         )}
       </header>
-      {agent.terminal && agent.id !== 'agy' && (
+      {agent.terminal && (
         <dialog class="thread-dialog" aria-label="会話履歴" ref={dialog}>
           <ThreadList close={() => dialog.current?.close()} />
         </dialog>
