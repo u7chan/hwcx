@@ -157,7 +157,7 @@ export function projectRoutes(dir: string, closing: Set<string>, close = closeTe
     )
     .post(
       '/agents/:id/close',
-      validator('json', (body: { confirmed?: string }, c) => {
+      validator('json', (body: { confirmed?: string; deleteWorktree?: string }, c) => {
         if (!body || typeof body !== 'object')
           return c.json({ error: '操作を確認してください' }, 400)
         return body
@@ -166,12 +166,64 @@ export function projectRoutes(dir: string, closing: Set<string>, close = closeTe
         const id = c.req.param('id')
         const agent = targets(dir).find((item) => item.id === id)
         if (!agent) return c.json({ error: 'エージェントが見つかりません' }, 404)
-        const { confirmed } = c.req.valid('json')
+        const { confirmed, deleteWorktree } = c.req.valid('json')
+        const root = () =>
+          projectList(dir).find(
+            (project) =>
+              project.agents.some((a) => a.id === id && a.worktreeId === agent.cwd) &&
+              project.worktrees.some(
+                (tree) => tree.id !== 'main' && tree.path === agent.cwd && tree.available,
+              ) &&
+              !project.agents.some((a) => a.id !== id && a.worktreeId === agent.cwd),
+          )?.worktrees[0]?.path
+        if (deleteWorktree !== undefined) {
+          if (deleteWorktree !== agent.cwd || !root())
+            return c.json(
+              { error: 'メインの作業先や他のエージェントが使用中のワークツリーは削除できません' },
+              409,
+            )
+          const status = Bun.spawnSync(
+            [
+              'git',
+              '-C',
+              agent.cwd,
+              'status',
+              '--porcelain',
+              '--untracked-files=normal',
+              '--ignore-submodules=none',
+            ],
+            { stderr: 'ignore' },
+          )
+          if (!status.success || status.stdout.length)
+            return c.json(
+              {
+                error:
+                  '作業先の状態を確認してください。未コミットの変更や未追跡ファイルがある場合は削除できません',
+              },
+              409,
+            )
+        }
         if (closing.has(id)) return c.json({ error: '処理中です' }, 409)
         closing.add(id)
         try {
           const result = await close(agent, confirmed ?? '')
           if (result.warning) return c.json({ warning: result.warning }, 409)
+          if (deleteWorktree !== undefined) {
+            const path = root()
+            if (
+              !path ||
+              !Bun.spawnSync(['git', '-C', path, 'worktree', 'remove', '--', agent.cwd], {
+                stderr: 'ignore',
+              }).success
+            )
+              return c.json(
+                {
+                  error:
+                    'ワークツリーを削除できませんでした。使用状況やロック、変更内容を確認してください',
+                },
+                409,
+              )
+          }
           removeAgent(dir, id)
           return c.json({ projects: projectList(dir) }, 200)
         } catch {

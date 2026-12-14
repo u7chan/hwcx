@@ -1095,7 +1095,11 @@
   margin: 0;
   inset: auto;
   padding: 4px;
-  width: 156px;
+  width: 188px;
+
+  & button.danger {
+    color: #b91c1c;
+  }
 
   @media (prefers-reduced-motion: no-preference) {
     transform-origin: calc(100% - 22px) top;

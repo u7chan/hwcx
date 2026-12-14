@@ -97,11 +97,16 @@ export function watchAgentStatuses(sidebar: Element) {
   document.addEventListener('visibilitychange', refresh)
 }
 
-export async function closeAgent(projectId: string, id: string, confirmed?: string) {
+export async function closeAgent(
+  projectId: string,
+  id: string,
+  confirmed?: string,
+  deleteWorktree?: string,
+) {
   try {
     const response = await api.agents[':id'].close.$post({
       param: { id },
-      json: { confirmed },
+      json: { confirmed, deleteWorktree },
     })
     const data = await response.json()
     if ('warning' in data) return { warning: data.warning, error: '' }

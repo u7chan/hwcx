@@ -108,6 +108,7 @@ const AgentRow = memo(({ agent, projectId }: { agent: Agent; projectId: string }
       </a>
       {agent.terminal && (
         <AgentMenu
+          worktreeId={agent.worktreeId}
           projectId={projectId}
           agentId={agent.id}
           name={name}

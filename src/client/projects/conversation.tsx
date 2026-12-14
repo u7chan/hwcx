@@ -215,6 +215,7 @@ export function Conversation({ agent }: { agent: Agent & { projectId: string } }
             </div>
             <div class="agent-controls">
               <AgentMenu
+                worktreeId={agent.worktreeId}
                 projectId={agent.projectId}
                 agentId={agent.id}
                 name={agent.name}

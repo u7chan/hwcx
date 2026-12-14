@@ -218,3 +218,68 @@ test('new agents get separate branches from the default ref and run in their own
     rmSync(dir, { recursive: true, force: true })
   }
 })
+
+test('worktree deletion protects main, shared and dirty trees and keeps the branch', async () => {
+  const dir = mkdtempSync(tmpdir() + '/hwcx-remove-tree-')
+  try {
+    const root = dir + '/repo'
+    const linked = dir + '/work tree'
+    await Bun.$`git init -q -b main ${root}`
+    await Bun.$`git -C ${root} -c user.name=test -c user.email=test@example.org commit -qm init --allow-empty`
+    await Bun.$`git -C ${root} worktree add -q -b topic ${linked}`
+    registerProject(dir, root)
+    const closed: string[] = []
+    const app = createApi(
+      dir,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      async (agent) => {
+        closed.push(agent.id)
+        return {}
+      },
+    )
+    const cookie = (await submit(app, 'register')).headers.get('set-cookie')!.split(';')[0]!
+    const project = registeredProjects(dir)[0]!
+    const post = (path: string, body: object) =>
+      app.request(path, {
+        method: 'POST',
+        headers: { cookie, 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      })
+    const add = async (worktreeId: string) =>
+      (
+        await (
+          await post('/projects/' + project.id + '/agents', {
+            name: 'Codex',
+            provider: 'codex',
+            worktreeId,
+          })
+        ).json()
+      ).id
+    const close = (id: string, deleteWorktree?: string) =>
+      post('/agents/' + id + '/close', { deleteWorktree })
+    expect((await close(await add('main'), root)).status).toBe(409)
+    const id = await add(linked)
+    expect((await close(id, root)).status).toBe(409)
+    await Bun.write(linked + '/draft', 'draft')
+    expect((await close(id, linked)).status).toBe(409)
+    expect(await Bun.file(linked + '/draft').text()).toBe('draft')
+    rmSync(linked + '/draft')
+    const other = await add(linked)
+    expect((await close(id, linked)).status).toBe(409)
+    expect(closed).toEqual([])
+    expect((await close(other)).status).toBe(200)
+    expect(worktrees(root)).toHaveLength(2)
+    expect((await close(id, linked)).status).toBe(200)
+    expect(closed).toEqual([other, id])
+    expect(worktrees(root)).toHaveLength(1)
+    expect(targets(dir).map((agent) => agent.cwd)).toEqual([root])
+    await Bun.$`git -C ${root} show-ref --verify --quiet refs/heads/topic`
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
