@@ -37,6 +37,13 @@ export function parseClaudeMessages(content: string, id: string) {
     )
       continue
     const body = row.message.content
+    // Claude records /clear as the first user row of the new session.
+    if (
+      role === 'user' &&
+      typeof body === 'string' &&
+      body.startsWith('<command-name>/clear</command-name>')
+    )
+      continue
     const text =
       typeof body === 'string'
         ? body

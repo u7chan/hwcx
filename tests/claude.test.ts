@@ -36,3 +36,21 @@ test('Claude history only includes visible text from the selected sandbox sessio
     { role: 'assistant', text: 'hi', timestampMs },
   ])
 })
+
+test('Claude /clear leaves the new conversation empty until the first message', () => {
+  const user = (content: string) =>
+    JSON.stringify({
+      type: 'user',
+      cwd: sandbox,
+      sessionId: 'new',
+      message: { role: 'user', content },
+    })
+  const clear = user(
+    '<command-name>/clear</command-name>\n    <command-message>clear</command-message>\n    <command-args></command-args>',
+  )
+  expect(parseClaudeMessages(clear, 'new')).toEqual([])
+  const text = '/clear の使い方を教えて'
+  expect(parseClaudeMessages(clear + '\n' + user(text), 'new')).toEqual([
+    { role: 'user', text, timestampMs: null },
+  ])
+})
