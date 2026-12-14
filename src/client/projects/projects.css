@@ -187,17 +187,23 @@
   gap: 8px;
   margin: 8px;
   padding: 4px 8px 8px 16px;
-  background: #f0f4f9;
-  border: 1px solid #e2e8f0;
+  background: #f3f5f8;
   border-radius: 22px;
   color: #475569;
   font-family: system-ui, sans-serif;
 
-  &:focus-within {
-    border-color: #93b4ed;
+  &:has(textarea:focus) {
+    background: #edf3fc;
   }
 
   & textarea {
+    caret-color: var(--color-primary);
+
+    &::placeholder {
+      color: #606c80;
+      opacity: 1;
+    }
+
     field-sizing: content;
     resize: none;
     min-width: 0;
@@ -246,7 +252,8 @@
     color: white;
 
     &:disabled {
-      background: #a4afbf;
+      background: #dce2eb;
+      color: #64748b;
       cursor: default;
     }
 
@@ -260,8 +267,9 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 3px 16px;
-  font-size: 13px;
+  gap: 4px 18px;
+  color: #55647a;
+  font-size: 12px;
   line-height: 18px;
   font-variant-numeric: tabular-nums;
 
@@ -271,19 +279,42 @@
     gap: 6px;
   }
 
-  & .effort {
-    border: 1px solid #a5b4fc;
-    border-radius: 5px;
-    padding-inline: 5px;
-    color: #4338ca;
-    font-size: 12px;
+  & > span:first-child {
+    color: #384860;
+    font-size: 13px;
     font-weight: 500;
   }
 
+  & .effort {
+    border-radius: 6px;
+    background: #dce8ff;
+    padding-inline: 7px;
+    color: #2855ae;
+    font-size: 12px;
+  }
+
   & progress {
-    width: 50px;
+    appearance: none;
+    width: 56px;
     height: 6px;
-    accent-color: var(--color-primary);
+    border: none;
+    border-radius: 6px;
+    overflow: hidden;
+    background: #d5ddea;
+
+    &::-webkit-progress-bar {
+      background: transparent;
+    }
+
+    &::-webkit-progress-value {
+      background: #3976e8;
+      border-radius: inherit;
+    }
+
+    &::-moz-progress-bar {
+      background: #3976e8;
+      border-radius: inherit;
+    }
   }
 }
 
