@@ -31,6 +31,7 @@ test('conversation history requires a session and returns ordered messages', asy
       modelInfo: { model: 'GPT-6-Luna', id: 'gpt-6-luna', effort: 'medium' },
       threadPrefix: 'active',
       working: false,
+      blocked: false,
     }),
   })
   expect((await app.request('/conversation/history?agentId=codex')).status).toBe(401)
@@ -40,6 +41,26 @@ test('conversation history requires a session and returns ordered messages', asy
     modelInfo: { model: 'GPT-6-Luna', id: 'gpt-6-luna', effort: 'medium' },
     threadPrefix: 'active',
     working: false,
+    blocked: false,
+  })
+})
+
+test('conversation history reports a pending confirmation in the TUI', async () => {
+  const app = createApi(dir, {
+    getHistory: async () => ({
+      messages: [],
+      modelInfo: null,
+      threadPrefix: 'active',
+      working: false,
+      blocked: true,
+    }),
+  })
+  expect(await (await authorized(app, '/conversation/history?agentId=codex')).json()).toEqual({
+    modelInfo: null,
+    threadPrefix: 'active',
+    messages: [],
+    working: false,
+    blocked: true,
   })
 })
 
@@ -50,6 +71,7 @@ test('conversation history reports work in progress before the reply arrives', a
       modelInfo: null,
       threadPrefix: 'active',
       working: true,
+      blocked: false,
     }),
   })
   expect(await (await authorized(app, '/conversation/history?agentId=codex')).json()).toEqual({
@@ -57,6 +79,7 @@ test('conversation history reports work in progress before the reply arrives', a
     threadPrefix: 'active',
     messages: [],
     working: true,
+    blocked: false,
   })
 })
 
@@ -198,6 +221,7 @@ test('conversation events notify both logins and stop for a logged-out session',
       modelInfo: null,
       threadPrefix: 'active',
       working: false,
+      blocked: false,
     }),
     send: async () => 'sent' as const,
     events,
@@ -293,7 +317,13 @@ test('conversation routes history and delivery to the selected CLI', async () =>
   const app = createApi(dir, {
     getHistory: async ({ cli }) => {
       calls.push('history ' + cli)
-      return { messages: [], modelInfo: null, working: false, threadPrefix: 'active' }
+      return {
+        messages: [],
+        modelInfo: null,
+        working: false,
+        blocked: false,
+        threadPrefix: 'active',
+      }
     },
     send: async (_text, _events, _prefix, { cli }) => {
       calls.push('send ' + cli)
@@ -367,6 +397,7 @@ test('confirmed Antigravity stops survive reload and stay with the interrupted t
         modelInfo: null,
         threadPrefix,
         working: false,
+        blocked: false,
         messages: [
           { role: 'user' as const, text: 'first', timestampMs: start },
           { role: 'assistant' as const, text: 'partial', timestampMs: start + 100 },
@@ -455,6 +486,7 @@ test('all CLI histories expose authenticated image URLs above user text', async 
       modelInfo: null,
       threadPrefix: crypto.randomUUID(),
       working: false,
+      blocked: false,
     }),
   })
   expect((await app.request(url)).status).toBe(401)
@@ -609,6 +641,7 @@ test('agent events stream a snapshot, text deltas, replacements and thread reset
       threadPrefix,
       modelInfo: null,
       working: true,
+      blocked: false,
       messages: [
         { role: 'user', text: id, timestampMs: null },
         { role: 'assistant', text, timestampMs: null },

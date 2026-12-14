@@ -20,6 +20,7 @@ import {
   sendMessage,
   sendError,
   working,
+  blocked,
   workingSinceMs,
   stopping,
   stopMessage,
@@ -223,7 +224,7 @@ export function Conversation({ agent }: { agent: Agent & { projectId: string } }
   const needsTui = status === 'tui'
   const busy = !!loading || !!sending.value
   const canStop = working.value || stopping.value
-  const sendDisabled = busy || canStop || status !== 'ready'
+  const sendDisabled = busy || canStop || blocked.value || status !== 'ready'
   return (
     <section class="conversation" ref={section}>
       <header class="conversation-header">
@@ -297,11 +298,19 @@ export function Conversation({ agent }: { agent: Agent & { projectId: string } }
             {workingSinceMs.value != null && <Elapsed sinceMs={workingSinceMs.value} />}
           </div>
         )}
+        {!loading && blocked.value && (
+          <div class="live-status" role="status">
+            確認待ちです
+            <button type="button" class="open-tui" onClick={() => setConversationMode('TUI')}>
+              TUIで確認
+            </button>
+          </div>
+        )}
         {sendError.value && <p role="alert">{sendError.value}</p>}
         <Composer
           agent={agent}
           hidden={!!loading || needsTui}
-          busy={busy}
+          busy={busy || blocked.value}
           stop={canStop ? stopMessage : undefined}
           stopping={stopping.value}
           disabled={sendDisabled}

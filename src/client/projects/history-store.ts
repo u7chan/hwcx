@@ -8,6 +8,7 @@ import { conversationMode, selectedAgentId } from './projects-store'
 export const contextUsage = signal<ContextUsage | null>(null)
 export const modelInfo = signal<{ id: string; model: string; effort: string } | null>(null)
 export const working = signal(false)
+export const blocked = signal(false)
 export const historyState = signal<HistoryMessage[] | string | { tuiNotice: string } | null>(null)
 
 export const historyStatus = computed(() => {
@@ -52,6 +53,7 @@ export function watchHistory() {
   modelInfo.value = null
   currentThread.value = undefined
   working.value = false
+  blocked.value = false
   historyState.value = null
   sendError.value = ''
   const path = '/api' + api.conversation.events.$path({ query: query() })
@@ -66,6 +68,7 @@ export function watchHistory() {
     events.onerror = () => {
       if (events.readyState === EventSource.CLOSED) {
         working.value = false
+        blocked.value = false
         if (historyState.value === null)
           historyState.value = '接続できません。再読み込みしてください'
         else sendError.value = '接続できません。再読み込みしてください'
@@ -122,12 +125,14 @@ export type HistoryMessage = ReturnType<typeof toMessage>
 function applyHistory(data: HistoryUpdate) {
   if ('error' in data) {
     working.value = false
+    blocked.value = false
     historyState.value = data.error
     return
   }
   if ('tuiNotice' in data) {
     currentThread.value = undefined
     working.value = false
+    blocked.value = false
     contextUsage.value = null
     modelInfo.value = null
     historyState.value = data
@@ -141,6 +146,7 @@ function applyHistory(data: HistoryUpdate) {
     contextUsage.value = context ?? null
   currentThread.value = threadPrefix
   working.value = data.working
+  blocked.value = data.blocked
   const history = historyState.value
   const before = Array.isArray(history) ? history : []
   if (append) before[keep - 1].content.value += append

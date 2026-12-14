@@ -37,5 +37,6 @@ export async function readConversation(agent: Target) {
     modelInfo,
     threadPrefix,
     working: terminal.status === 'working',
+    blocked: terminal.status === 'blocked',
   }
 }
