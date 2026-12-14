@@ -133,3 +133,26 @@ test('remote URLs accept HTTPS and SSH and reject credentials, options and trave
   ])
     expect(remoteName(url)).toBeUndefined()
 })
+
+test('clone requires authentication and rejects invalid URLs and destinations before connecting', async () => {
+  const dir = mkdtempSync(tmpdir() + '/hwcx-clone-')
+  try {
+    const app = createApi(dir)
+    const headers = { 'Content-Type': 'application/json', cookie: '' }
+    const clone = (url: string, path: string) =>
+      app.request('/projects/clone', {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({ url, path }),
+      })
+    const url = 'https://example.org/team/demo.git'
+    expect((await clone(url, '/')).status).toBe(401)
+    headers.cookie = (await submit(app, 'register')).headers.get('set-cookie')!.split(';')[0]!
+    expect((await clone('file:///repo', dir)).status).toBe(400)
+    expect((await clone(url, dir + '/missing')).status).toBe(400)
+    expect((await clone(url, '')).status).toBe(400)
+    expect(await (await app.request('/projects', { headers })).json()).toEqual([])
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
