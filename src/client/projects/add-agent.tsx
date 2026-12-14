@@ -1,12 +1,10 @@
 import { ActionIcon } from './action-icon'
 import { StatusIcon } from './status-icon'
 import { useRef, useState } from 'hono/jsx'
-import type { Project, Provider } from '../../shared/project'
+import { providerLabels as providers, type Project, type Provider } from '../../shared/project'
 import { ProviderIcon } from './provider-icons'
 import { createAgent, catalog, loadModels } from './projects-store'
 import { readStorage, writeStorage } from '../storage'
-
-const providers = { codex: 'Codex', claude: 'Claude Code', agy: 'Antigravity' }
 
 export function AddAgent({ project }: { project: Project }) {
   const dialog = useRef<HTMLDialogElement>(null)

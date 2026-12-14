@@ -9,6 +9,7 @@ import type { HistoryEvents } from './events'
 import type { listThreads, readConversation } from './history'
 import type { sendMessage, stopMessage } from '../terminal/messages'
 import { uuidPattern } from '../uuid'
+import { providers } from '../providers/providers'
 
 export function conversationRoutes(
   dir: string,
@@ -29,11 +30,7 @@ export function conversationRoutes(
 ) {
   async function read(agent: Parameters<typeof getHistory>[0]) {
     const history = await getHistory(agent)
-    if (!history) {
-      if (agent.cli === 'agy') return { tuiNotice: 'TUIでAntigravityの会話を開始してください。' }
-      const name = agent.cli === 'claude' ? 'Claude Code' : 'Codex'
-      return { tuiNotice: `TUIで${name}を開き、確認を済ませてください。` }
-    }
+    if (!history) return { tuiNotice: providers[agent.cli].tuiNotice }
     if (agent.cli === 'agy') await applyAgyStops(dir, history.threadPrefix, history.messages)
     return { ...history, messages: history.messages.map((message) => messageImages(dir, message)) }
   }
@@ -133,8 +130,8 @@ export function conversationRoutes(
               return c.json({ error: '選択した会話が見つかりません' }, 404)
             text = '/resume ' + id
           } else if (text.trim() === '/new') {
-            text = cli === 'agy' ? '/new' : '/clear'
-          } else if (cli === 'agy' && text.trimStart().startsWith('/')) {
+            text = providers[cli].newCommand
+          } else if (!providers[cli].slashCommands && text.trimStart().startsWith('/')) {
             return c.json({ error: 'このコマンドはTUIで実行してください' }, 400)
           }
           const result = await withImages(dir, text, images, (message) =>

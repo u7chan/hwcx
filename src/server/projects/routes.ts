@@ -7,6 +7,7 @@ import { Hono } from 'hono'
 import type { AuthBindings } from '../auth/auth'
 import { validator } from 'hono/validator'
 import { getCatalog } from '../providers/models'
+import { providers } from '../providers/providers'
 import { agentStatuses, closeTerminal } from '../terminal/terminal'
 import type { Provider } from '../../shared/project'
 import { randomBytes } from 'node:crypto'
@@ -103,7 +104,7 @@ export function projectRoutes(dir: string, closing: Set<string>, close = closeTe
         ) => {
           const name = agentName(body?.name)
           if (!name) return c.json({ error: nameError }, 400)
-          if (!['codex', 'claude', 'agy'].includes(body.provider))
+          if (!Object.hasOwn(providers, body.provider))
             return c.json({ error: 'プロバイダーを選択してください' }, 400)
           const { provider, model, effort, worktreeId } = body
           if (model !== undefined || effort !== undefined) {

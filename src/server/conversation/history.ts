@@ -1,9 +1,7 @@
 import type { Target } from '../projects/agents'
 import { findTerminal } from '../terminal/terminal'
 import { readModelInfo } from '../providers/model-info'
-import { listAgyThreads, readAgyHistory } from '../providers/agy'
-import { listClaudeThreads, readClaudeHistory } from '../providers/claude'
-import { listCodexThreads, readCodexHistory } from '../providers/codex'
+import { providers } from '../providers/providers'
 
 export type Message = {
   images?: string[]
@@ -16,11 +14,7 @@ export type Message = {
 }
 
 export function listThreads({ cli, cwd }: Target) {
-  return cli === 'agy'
-    ? listAgyThreads(cwd)
-    : cli === 'claude'
-      ? listClaudeThreads(cwd)
-      : listCodexThreads(cwd)
+  return providers[cli].listThreads(cwd)
 }
 
 export async function readConversation(agent: Target) {
@@ -28,25 +22,16 @@ export async function readConversation(agent: Target) {
   const terminal = await findTerminal(agent)
   if (!terminal?.threadPrefix) return null
   const { threadPrefix } = terminal
+  const active = terminal.status === 'working' || terminal.status === 'blocked'
   const [history, modelInfo] = await Promise.all([
-    cli === 'agy'
-      ? readAgyHistory(threadPrefix)
-      : cli === 'claude'
-        ? readClaudeHistory(threadPrefix, cwd)
-        : readCodexHistory(
-            threadPrefix,
-            cwd,
-            terminal.status === 'working' || terminal.status === 'blocked',
-          ),
+    providers[cli].readHistory(threadPrefix, cwd, active),
     readModelInfo(cli, terminal.address),
   ])
   if (!history) return null
-  const context = Array.isArray(history) ? terminal.context : history.context
-  if (!Array.isArray(history) && modelInfo && history.modelId?.startsWith(modelInfo.id)) {
-    modelInfo.id = history.modelId
-  }
+  const context = history.context ?? terminal.context
+  if (modelInfo && history.modelId?.startsWith(modelInfo.id)) modelInfo.id = history.modelId
   return {
-    messages: Array.isArray(history) ? history : history.messages,
+    messages: history.messages,
     ...(context ? { context } : {}),
     modelInfo,
     threadPrefix,

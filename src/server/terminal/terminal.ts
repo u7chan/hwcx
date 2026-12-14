@@ -1,7 +1,5 @@
 import type { Target } from '../projects/agents'
-import { agySession, agyContext } from '../providers/agy'
-import { claudeSession } from '../providers/claude'
-import { threadPrefix } from '../providers/codex'
+import { providers } from '../providers/providers'
 import { matchesCommand, prepareCommand } from '../providers/commands'
 
 async function listTerminals() {
@@ -25,23 +23,13 @@ export async function findTerminal(agent: Target) {
     const info = await Bun.$`hc get --json ${current.address}`.quiet().json()
     if (info.cwd !== cwd || !matchesCommand(agent, info.argv))
       throw new Error('Unexpected terminal')
-    if (cli === 'agy') {
-      const threadPrefix = await agySession(info.pid, cwd)
-      return {
-        address: current.address,
-        threadPrefix,
-        context: threadPrefix ? agyContext(info.title, threadPrefix) : null,
-        status: info.status?.app === 'antigravity' ? String(info.status.state) : undefined,
-      }
-    }
+    const provider = providers[cli]
+    const threadPrefix = await provider.session(info, cwd)
     return {
       address: current.address,
-      threadPrefix:
-        cli === 'claude' ? await claudeSession(info.pid, cwd) : threadPrefix(info.title),
-      status:
-        info.status?.app === (cli === 'claude' ? 'claude-code' : 'codex')
-          ? String(info.status.state)
-          : undefined,
+      threadPrefix,
+      context: threadPrefix && provider.context ? provider.context(info.title, threadPrefix) : null,
+      status: info.status?.app === provider.app ? String(info.status.state) : undefined,
     }
   }
 }

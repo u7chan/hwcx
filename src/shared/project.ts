@@ -9,6 +9,12 @@ export type Worktree = {
 
 export type Provider = 'codex' | 'claude' | 'agy'
 
+export const providerLabels: Record<Provider, string> = {
+  codex: 'Codex',
+  claude: 'Claude Code',
+  agy: 'Antigravity',
+}
+
 export type Agent = {
   provider: Provider
   model?: string
