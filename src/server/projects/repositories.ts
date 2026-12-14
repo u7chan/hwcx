@@ -67,6 +67,21 @@ export function worktreeBase(path: string) {
   if (gitSync(path, 'rev-parse', '--verify', '--quiet', 'HEAD').success) return 'HEAD'
 }
 
+export function isClean(path: string) {
+  const status = gitSync(
+    path,
+    'status',
+    '--porcelain',
+    '--untracked-files=normal',
+    '--ignore-submodules=none',
+  )
+  return status.success && !status.stdout.length
+}
+
+export function removeWorktree(root: string, path: string) {
+  return gitSync(root, 'worktree', 'remove', '--', path).success
+}
+
 export async function createWorktree(path: string, base: string) {
   const name = 'hwcx-' + crypto.randomUUID().slice(0, 8)
   const target = path + '-' + name

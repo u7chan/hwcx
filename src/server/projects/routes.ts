@@ -1,4 +1,4 @@
-import { createWorktree, gitSync } from './repositories'
+import { createWorktree, isClean, removeWorktree } from './repositories'
 import { cloneProject } from './clone'
 import { browse } from './directories'
 import { writeSettings } from '../settings'
@@ -10,7 +10,21 @@ import { getCatalog } from '../providers/models'
 import { agentStatuses, closeTerminal } from '../terminal/terminal'
 import type { Provider } from '../../shared/project'
 import { randomBytes } from 'node:crypto'
-import { removeAgent, readNames, projectList, savedAgents, targets } from './agents'
+import {
+  removableWorktreeRoot,
+  removeAgent,
+  readNames,
+  projectList,
+  savedAgents,
+  targets,
+} from './agents'
+
+const nameError = '名前は1〜64文字で入力してください'
+
+function agentName(value: unknown) {
+  const name = typeof value === 'string' ? value.trim() : ''
+  if (name && name.length <= 64 && !/[\r\n]/.test(name)) return name
+}
 
 export function agentSelector(dir: string, closing: Set<string>) {
   return validator('query', (query: { agentId?: string; cli?: Provider }, c) => {
@@ -88,9 +102,8 @@ export function projectRoutes(dir: string, closing: Set<string>, close = closeTe
           },
           c,
         ) => {
-          const name = typeof body?.name === 'string' ? body.name.trim() : ''
-          if (!name || name.length > 64 || /[\r\n]/.test(name))
-            return c.json({ error: '名前は1〜64文字で入力してください' }, 400)
+          const name = agentName(body?.name)
+          if (!name) return c.json({ error: nameError }, 400)
           if (!['codex', 'claude', 'agy'].includes(body.provider))
             return c.json({ error: 'プロバイダーを選択してください' }, 400)
           const { provider, model, effort, worktreeId } = body
@@ -138,9 +151,8 @@ export function projectRoutes(dir: string, closing: Set<string>, close = closeTe
     .patch(
       '/projects/:projectId/agents/:agentId',
       validator('json', (body: { name: string }, c) => {
-        const name = typeof body?.name === 'string' ? body.name.trim() : ''
-        if (!name || name.length > 64 || /[\r\n]/.test(name))
-          return c.json({ error: '名前は1〜64文字で入力してください' }, 400)
+        const name = agentName(body?.name)
+        if (!name) return c.json({ error: nameError }, 400)
         return { name }
       }),
       (c) => {
@@ -167,29 +179,14 @@ export function projectRoutes(dir: string, closing: Set<string>, close = closeTe
         const agent = targets(dir).find((item) => item.id === id)
         if (!agent) return c.json({ error: 'エージェントが見つかりません' }, 404)
         const { confirmed, deleteWorktree } = c.req.valid('json')
-        const root = () =>
-          projectList(dir).find(
-            (project) =>
-              project.agents.some((a) => a.id === id && a.worktreeId === agent.cwd) &&
-              project.worktrees.some(
-                (tree) => tree.id !== 'main' && tree.path === agent.cwd && tree.available,
-              ) &&
-              !project.agents.some((a) => a.id !== id && a.worktreeId === agent.cwd),
-          )?.worktrees[0]?.path
+        const root = () => removableWorktreeRoot(dir, id, agent.cwd)
         if (deleteWorktree !== undefined) {
           if (deleteWorktree !== agent.cwd || !root())
             return c.json(
               { error: 'メインの作業先や他のエージェントが使用中のワークツリーは削除できません' },
               409,
             )
-          const status = gitSync(
-            agent.cwd,
-            'status',
-            '--porcelain',
-            '--untracked-files=normal',
-            '--ignore-submodules=none',
-          )
-          if (!status.success || status.stdout.length)
+          if (!isClean(agent.cwd))
             return c.json(
               {
                 error:
@@ -205,7 +202,7 @@ export function projectRoutes(dir: string, closing: Set<string>, close = closeTe
           if (result.warning) return c.json({ warning: result.warning }, 409)
           if (deleteWorktree !== undefined) {
             const path = root()
-            if (!path || !gitSync(path, 'worktree', 'remove', '--', agent.cwd).success)
+            if (!path || !removeWorktree(path, agent.cwd))
               return c.json(
                 {
                   error:

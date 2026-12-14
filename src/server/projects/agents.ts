@@ -48,6 +48,19 @@ export function projectList(dir: string) {
   }))
 }
 
+// Only a linked worktree used by this agent alone may be removed with it.
+export function removableWorktreeRoot(dir: string, agentId: string, path: string) {
+  const project = projectList(dir).find((item) =>
+    item.agents.some((agent) => agent.id === agentId && agent.worktreeId === path),
+  )
+  if (!project) return
+  const linked = project.worktrees.some(
+    (tree) => tree.id !== 'main' && tree.path === path && tree.available,
+  )
+  const shared = project.agents.some((agent) => agent.id !== agentId && agent.worktreeId === path)
+  if (linked && !shared) return project.worktrees[0]?.path
+}
+
 export function targets(dir: string): Target[] {
   return projectList(dir).flatMap((project) =>
     project.agents.flatMap((agent) => {
