@@ -31,6 +31,15 @@ export function TerminalView({ agentId }: { agentId: string }) {
       fit.fit()
       if (socket.readyState === WebSocket.OPEN) socket.send(`${terminal.cols},${terminal.rows}`)
     }
+    // Keep the terminal usable while the font downloads or if it fails.
+    void document.fonts.load('14px "JetBrainsMono Nerd Font Mono"').then(
+      (faces) => {
+        if (!faces.length || term.current !== terminal) return
+        terminal.options.fontFamily = '"JetBrainsMono Nerd Font Mono", monospace'
+        resize()
+      },
+      () => {},
+    )
     const observer = new ResizeObserver(resize)
     observer.observe(element)
     socket.onopen = resize

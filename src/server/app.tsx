@@ -30,6 +30,15 @@ export function createServer(dir: string) {
   app.route('/api', createApi(dir))
   app.get('/static/index.js', () => new Response(Bun.file('static/index.js')))
   app.get('/static/index.css', () => new Response(Bun.file('static/index.css')))
+  app.get('/static/:font', async (c) => {
+    const name = c.req.param('font')
+    if (!/^[a-zA-Z0-9_-]+\.woff2$/.test(name)) return c.notFound()
+    const file = Bun.file('static/' + name)
+    if (!(await file.exists())) return c.notFound()
+    return new Response(file, {
+      headers: { 'Cache-Control': 'public, max-age=31536000, immutable' },
+    })
+  })
   app.get('/', (c) =>
     c.html(
       <html lang="ja">

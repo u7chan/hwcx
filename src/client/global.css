@@ -1,3 +1,9 @@
+/* JetBrainsMonoNerdFontMono-Regular, Nerd Fonts v3.5.1 */
+@font-face {
+  font-family: 'JetBrainsMono Nerd Font Mono';
+  src: url('./fonts/jetbrains-mono-nerd.woff2') format('woff2');
+}
+
 :root {
   --color-surface: white;
   --color-text: #1e293b;
