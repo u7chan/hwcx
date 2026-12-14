@@ -131,20 +131,26 @@ function InfoHint({
 function ContextMeter() {
   const usage = contextUsage.value
   if (!usage) return null
-  const { tokens, window } = usage
-  const percent = Math.round((tokens / window) * 100)
+  const { tokens, window, compactPercent } = usage
+  const percent = Math.round(compactPercent ?? (tokens / window) * 100)
+  const label = compactPercent == null ? 'コンテキスト使用率' : '自動圧縮のしきい値に対する使用率'
   return (
     <InfoHint
       details={
         <>
           <strong>コンテキストウィンドウ</strong>
-          <progress aria-label="使用量" value={tokens} max={window} />
+          <progress aria-label={label} value={percent} max={100} />
+          {compactPercent != null && <strong>自動圧縮のしきい値の {percent}%</strong>}
           <span>使用中</span>
           <span>{tokens.toLocaleString('ja-JP')} tokens</span>
-          <span>上限</span>
+          <span>{compactPercent == null ? '上限' : 'モデル上限'}</span>
           <span>{window.toLocaleString('ja-JP')} tokens</span>
-          <span>残り</span>
-          <span>{Math.max(0, window - tokens).toLocaleString('ja-JP')} tokens</span>
+          {compactPercent == null && (
+            <>
+              <span>残り</span>
+              <span>{Math.max(0, window - tokens).toLocaleString('ja-JP')} tokens</span>
+            </>
+          )}
         </>
       }
     >
@@ -167,7 +173,7 @@ function ContextMeter() {
           transform="rotate(-90 10 10)"
         />
       </svg>
-      <span aria-label={`コンテキスト使用率 ${percent}%`}>{percent}%</span>
+      <span aria-label={`${label} ${percent}%`}>{percent}%</span>
     </InfoHint>
   )
 }

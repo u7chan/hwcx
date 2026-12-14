@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test'
 import { sandbox } from '../src/server/sample-projects'
-import { parseAgyMessages, parseAgyThreads } from '../src/server/agy'
+import { agyContext, parseAgyMessages, parseAgyThreads } from '../src/server/agy'
 
 test('Antigravity displays user requests and Markdown without metadata or tool output', () => {
   const created_at = '2026-01-01T12:00:00Z'
@@ -38,4 +38,23 @@ test('Antigravity lists sandbox threads by last prompt with the first prompt as 
     { id, title: 'first', updatedAt: 3 },
     { id: other, title: 'first', updatedAt: 2 },
   ])
+})
+
+test('Antigravity reports usage against auto-compaction separately from raw capacity', () => {
+  const id = crypto.randomUUID()
+  const title = `agy ${id} 17719 1048576 3.4607421875`
+  expect(agyContext(title, id)).toEqual({
+    tokens: 17719,
+    window: 1048576,
+    compactPercent: 3.4607421875,
+  })
+  expect(agyContext(title, crypto.randomUUID())).toBeNull()
+  expect(agyContext(`agy ${id} 0 0 0`, id)).toBeNull()
+  expect(agyContext(`agy ${id} 0 1048576 0`, id)).toEqual({
+    tokens: 0,
+    window: 1048576,
+    compactPercent: 0,
+  })
+  expect(agyContext(`agy ${id} 1 100 NaN`, id)).toBeNull()
+  expect(agyContext('Antigravity', id)).toBeNull()
 })

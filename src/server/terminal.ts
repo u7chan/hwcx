@@ -3,7 +3,7 @@ import type { Session } from './auth'
 import type { ServerWebSocket } from 'bun'
 import { sandbox } from './sample-projects'
 
-import { agySession } from './agy'
+import { agySession, agyOptions, agyContext } from './agy'
 import { mkdir } from 'node:fs/promises'
 import { claudeSession, contextDir } from './claude'
 
@@ -53,29 +53,31 @@ export async function findTerminal(cli: Cli = 'codex') {
   if (current) {
     const info = await Bun.$`hc get --json ${current.address}`.quiet().json()
     const args: string[] = info.argv
-    const extra = args.slice(command.length)
+    const options = cli === 'agy' ? agyOptions : cli === 'claude' ? claudeOptions : []
+    // Terminals launched before context support have only the base command.
+    const expected = args.length === command.length ? command : [...command, ...options]
+    const extra = args.slice(expected.length)
     const resume =
-      cli === 'codex' &&
       extra.length === 2 &&
-      extra[0] === 'resume' &&
+      ((cli === 'codex' && extra[0] === 'resume') ||
+        (cli === 'agy' && extra[0] === '--conversation')) &&
       /^[0-9a-f-]{36}$/.test(extra[1])
-    const contextPlugin =
-      cli === 'claude' &&
-      extra.length === claudeOptions.length &&
-      claudeOptions.every((arg, i) => extra[i] === arg)
     if (
       info.cwd !== sandbox ||
-      !command.every((arg, i) => args[i] === arg) ||
-      (extra.length && !resume && !contextPlugin)
+      !expected.every((arg, i) => args[i] === arg) ||
+      (extra.length && !resume)
     ) {
       throw new Error('Unexpected terminal')
     }
-    if (cli === 'agy')
+    if (cli === 'agy') {
+      const threadPrefix = await agySession(info.pid)
       return {
         address: current.address,
-        threadPrefix: await agySession(info.pid),
+        threadPrefix,
+        context: threadPrefix ? agyContext(info.title, threadPrefix) : null,
         status: info.status?.app === 'antigravity' ? String(info.status.state) : undefined,
       }
+    }
     return {
       address: current.address,
       threadPrefix: cli === 'claude' ? await claudeSession(info.pid) : threadPrefix(info.title),
@@ -200,6 +202,7 @@ async function findOrStart(cli: Cli) {
   let command = commands[cli]
   const current = await findTerminal(cli)
   if (current) return current.address
+  if (cli === 'agy') command = [...command, ...agyOptions]
   if (cli === 'claude') {
     await mkdir(contextDir, { recursive: true, mode: 0o700 })
     command = [...command, ...claudeOptions]

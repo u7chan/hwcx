@@ -37,12 +37,13 @@ async function readConversation(cli: Cli) {
     readModelInfo(cli, terminal.address),
   ])
   if (!history) return null
+  const context = Array.isArray(history) ? terminal.context : history.context
   if (!Array.isArray(history) && modelInfo && history.modelId?.startsWith(modelInfo.id)) {
     modelInfo.id = history.modelId
   }
   return {
     messages: Array.isArray(history) ? history : history.messages,
-    ...(!Array.isArray(history) && history.context ? { context: history.context } : {}),
+    ...(context ? { context } : {}),
     modelInfo,
     threadPrefix,
     working: terminal.status === 'working',

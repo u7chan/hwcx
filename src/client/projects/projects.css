@@ -447,7 +447,7 @@
       grid-column: 1 / -1;
     }
 
-    & span:nth-child(even) {
+    & span:nth-last-of-type(odd) {
       text-align: right;
     }
   }

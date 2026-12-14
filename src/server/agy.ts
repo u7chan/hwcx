@@ -1,10 +1,31 @@
 import { appendFile, readdir, readlink } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import type { Message } from './history'
+import { contextUsage } from './context'
 import { sandbox } from './sample-projects'
 
 const root = homedir() + '/.gemini/antigravity-cli'
 const uuid = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/
+
+// agy sends the same usage data to title and statusLine. Keep the built-in model footer.
+export const agyOptions = [
+  '--settings',
+  JSON.stringify({
+    title: {
+      type: 'command',
+      command: `bun -e 'const {conversation_id:id,context_window:c}=await Bun.stdin.json(); console.log("agy",id,c.total_input_tokens,c.context_window_size,c.used_percentage)'`,
+    },
+  }),
+]
+
+export function agyContext(title: string, id: string) {
+  const match = /^agy ([a-f0-9-]+) (\d+) (\d+) (\d+(?:\.\d+)?)$/.exec(title)
+  if (!match || match[1] !== id) return null
+  const usage = contextUsage(Number(match[2]), Number(match[3]))
+  const compactPercent = Number(match[4])
+  if (!usage || !Number.isFinite(compactPercent) || compactPercent > 100) return null
+  return { ...usage, compactPercent }
+}
 
 function* records(content: string) {
   for (const line of content.split('\n')) {
