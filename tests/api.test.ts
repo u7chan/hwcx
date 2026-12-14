@@ -490,7 +490,7 @@ test('all CLI histories expose authenticated image URLs above user text', async 
           role: 'user',
           text:
             cli === 'claude'
-              ? `\n<pasted_content id="6116">\n${text}\n</pasted_content id="6116">\n`
+              ? `\n<pasted_content id="5f09">\n${text}\n</pasted_content id="5f09">\n`
               : text,
           timestampMs: null,
         },

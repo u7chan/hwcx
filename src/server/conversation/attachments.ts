@@ -68,7 +68,9 @@ export function imageFile(dir: string, batch: string, name: string) {
 export function messageAttachments(dir: string, message: Message): Message {
   if (message.role !== 'user' || !message.text.includes('<attached_files>')) return message
   const raw = message.text.trim().replaceAll('\r\n', '\n')
-  const wrapped = /^<pasted_content id="(\d+)">\s*([\s\S]*)\n<\/pasted_content id="\1">$/.exec(raw)
+  const wrapped = /^<pasted_content id="([^"]+)">\s*([\s\S]*)\n<\/pasted_content id="\1">$/.exec(
+    raw,
+  )
   const content = wrapped?.[2]?.trim() ?? raw
   const start = content.lastIndexOf('<attached_files>\n')
   if (start < 0 || !content.endsWith('\n</attached_files>')) return message
