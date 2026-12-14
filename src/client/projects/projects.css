@@ -262,15 +262,30 @@
     }
   }
 
-  &[data-status='blocked'] {
+  &[data-status='blocked'],
+  &[data-status='confirm'] {
     background: light-dark(#fef3c7, #3d2e0a);
     color: light-dark(#a83d00, #fbbf24);
     padding: 3px 8px;
     border-radius: 5px;
-    &::before {
-      border: 2px solid;
-      border-radius: 50%;
-    }
+  }
+
+  &[data-status='blocked']::before,
+  &[data-status='confirm']::before {
+    display: none;
+  }
+
+  &[data-status='blocked'],
+  &[data-status='confirm'] {
+    flex: none;
+    line-height: 1;
+    gap: 6px;
+  }
+
+  &[data-status='blocked'] svg,
+  &[data-status='confirm'] svg {
+    display: block;
+    flex: none;
   }
 
   &[data-status='done'] {

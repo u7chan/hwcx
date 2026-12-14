@@ -4,7 +4,7 @@ import { computed, signal } from 'hono/jsx/signal'
 import type { Message, listThreads } from '../../server/conversation/history'
 import { api } from '../api'
 import { imageTypes } from '../../shared/attachments'
-import { conversationMode, selectedAgentId } from './projects-store'
+import { conversationMode, selectedAgentId, setTuiConfirmation } from './projects-store'
 
 export const contextUsage = signal<ContextUsage | null>(null)
 export const modelInfo = signal<{ id: string; model: string; effort: string } | null>(null)
@@ -49,7 +49,8 @@ export async function loadThreads() {
 }
 
 export function watchHistory() {
-  if (!selectedAgentId.value || conversationMode.value !== 'GUI') return
+  const agentId = selectedAgentId.value ?? ''
+  if (!agentId || conversationMode.value !== 'GUI') return
   contextUsage.value = null
   modelInfo.value = null
   currentThread.value = undefined
@@ -64,7 +65,7 @@ export function watchHistory() {
     events = new EventSource(path)
     events.onmessage = (event) => {
       const update: HistoryUpdate = JSON.parse(event.data)
-      applyHistory(update)
+      applyHistory(update, agentId)
     }
     events.onerror = () => {
       if (events.readyState === EventSource.CLOSED) {
@@ -123,7 +124,7 @@ function toMessage({ text, ...message }: Message) {
 }
 export type HistoryMessage = ReturnType<typeof toMessage>
 
-function applyHistory(data: HistoryUpdate) {
+function applyHistory(data: HistoryUpdate, agentId: string) {
   if ('error' in data) {
     working.value = false
     blocked.value = false
@@ -131,6 +132,7 @@ function applyHistory(data: HistoryUpdate) {
     return
   }
   if ('tuiNotice' in data) {
+    setTuiConfirmation(agentId, true)
     currentThread.value = undefined
     working.value = false
     blocked.value = false
@@ -139,6 +141,7 @@ function applyHistory(data: HistoryUpdate) {
     historyState.value = data
     return
   }
+  setTuiConfirmation(agentId, false)
   const { threadPrefix, modelInfo: info, context, keep, append, messages } = data
   const footerCovered = !info && threadPrefix === currentThread.value
   if (!footerCovered && JSON.stringify(info) !== JSON.stringify(modelInfo.value))

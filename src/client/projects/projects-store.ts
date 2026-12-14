@@ -113,16 +113,31 @@ function navigate(hash: string, mode: 'GUI' | 'TUI') {
 
 const fetchedAgentStatuses = signal<AgentStatuses>({})
 const seenDoneAgentIds = signal<ReadonlySet<string>>(new Set())
+const tuiConfirmationAgentIds = signal<ReadonlySet<string>>(new Set())
 
 export const agentStatuses = computed(() => {
   const seen = seenDoneAgentIds.value
+  const tuiConfirmationIds = tuiConfirmationAgentIds.value
   return Object.fromEntries(
-    Object.entries(fetchedAgentStatuses.value).map(([id, status]) => [
+    [...new Set([...Object.keys(fetchedAgentStatuses.value), ...tuiConfirmationIds])].map((id) => [
       id,
-      status.status === 'done' && seen.has(id) ? { ...status, status: 'idle' } : status,
+      tuiConfirmationIds.has(id)
+        ? { status: 'confirm' }
+        : fetchedAgentStatuses.value[id]?.status === 'done' && seen.has(id)
+          ? { ...fetchedAgentStatuses.value[id], status: 'idle' }
+          : fetchedAgentStatuses.value[id],
     ]),
   )
 })
+
+export function setTuiConfirmation(id: string, required: boolean) {
+  const current = tuiConfirmationAgentIds.value
+  if (current.has(id) === required) return
+  const next = new Set(current)
+  if (required) next.add(id)
+  else next.delete(id)
+  tuiConfirmationAgentIds.value = next
+}
 
 export function watchAgentStatuses(sidebar: Element) {
   effect(() => {

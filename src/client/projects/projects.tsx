@@ -11,6 +11,7 @@ import { InfoHint } from './info-hint'
 import { copyText } from './copy-button'
 import { githubRepositoryUrl } from '../../shared/remote'
 import { ProviderIcon } from './provider-icons'
+import { AttentionIcon } from './status-icon'
 import { AddAgent } from './add-agent'
 import './projects.css'
 import type { Project, Worktree, Agent } from '../../shared/project'
@@ -162,7 +163,7 @@ function GitPath({ value }: { value: string }) {
   )
 }
 
-const visibleStatuses = new Set(['working', 'blocked', 'done'])
+const visibleStatuses = new Set(['working', 'blocked', 'confirm', 'done'])
 
 function Location({ tree }: { tree: Worktree }) {
   const branch = Array.from(tree.branch)
@@ -227,7 +228,9 @@ const AgentRow = memo(({ agent, projectId }: { agent: Agent; projectId: string }
         <span class="agent-name">{name}</span>
         {status && visibleStatuses.has(status) && (
           <span class="agent-status" data-status={status}>
+            {(status === 'blocked' || status === 'confirm') && <AttentionIcon />}
             {status === 'blocked' && '入力待ち'}
+            {status === 'confirm' && 'TUI確認'}
           </span>
         )}
       </a>

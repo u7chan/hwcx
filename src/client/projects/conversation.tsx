@@ -9,6 +9,7 @@ import { useEffect, useRef, useState } from 'hono/jsx'
 import { TerminalView } from './terminal'
 import { StrokeIcon, fileIconPath } from './stroke-icon'
 import { CopyButton } from './copy-button'
+import { AttentionIcon } from './status-icon'
 import type { Agent } from '../../shared/project'
 import { conversationMode, setConversationMode } from './projects-store'
 import {
@@ -182,7 +183,15 @@ const History = memo(function History() {
             </>
           )}
         </svg>
-        <span>{Array.isArray(history) ? '会話履歴はありません。' : history.tuiNotice}</span>
+        <span role="status">
+          {Array.isArray(history) ? '会話履歴はありません。' : history.tuiNotice}
+        </span>
+        {!Array.isArray(history) && (
+          <button type="button" class="open-tui" onClick={() => setConversationMode('TUI')}>
+            <StrokeIcon path={modeIconPaths.TUI} size={18} />
+            TUIで確認
+          </button>
+        )}
       </div>
     )
 
@@ -313,6 +322,7 @@ export function Conversation({ agent }: { agent: Agent & { projectId: string } }
         {!loading && blocked.value && (
           <div class="live-status" role="status">
             <span class="agent-status" data-status="blocked">
+              <AttentionIcon />
               入力待ち
             </span>
             <button type="button" class="open-tui" onClick={() => setConversationMode('TUI')}>
