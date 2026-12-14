@@ -16,7 +16,7 @@
 
 .project-card {
   margin-bottom: 12px;
-  padding: 6px 14px 14px;
+  padding: 12px 14px 14px;
   background: var(--color-surface);
   border: 1px solid var(--color-divider);
   border-radius: 14px;
@@ -26,7 +26,12 @@
     margin: 0;
   }
 
+  & .project-title {
+    min-width: 0;
+  }
+
   & .project-action {
+    flex: none;
     margin-right: -8px;
   }
 }
@@ -1421,9 +1426,11 @@
 }
 
 .conversation-header .agent-options,
-.agents .agent-options {
+.agents .agent-options,
+.project-heading .agent-options {
   border: 0;
   min-width: 44px;
+  color: var(--color-text-muted);
   font-size: 24px;
 }
 
@@ -1457,7 +1464,7 @@
   margin: 0;
   inset: auto;
   padding: 4px;
-  width: 188px;
+  width: 212px;
 
   & button.danger {
     color: var(--color-danger);
@@ -1489,6 +1496,9 @@
   }
 
   & button {
+    display: flex;
+    align-items: center;
+    gap: 10px;
     width: 100%;
     text-align: left;
   }
@@ -1497,12 +1507,6 @@
 .attach-menu {
   width: auto;
   transform-origin: 22px bottom;
-
-  & button {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-  }
 }
 
 .agent-dialog {
@@ -1741,11 +1745,6 @@
     height: 6px;
     border-radius: 50%;
   }
-}
-
-.unregister-project {
-  flex: none;
-  color: light-dark(#c62828, #f87171);
 }
 
 .mode-switch {

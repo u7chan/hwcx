@@ -1,4 +1,6 @@
-import { useId, useRef, useState } from 'hono/jsx'
+import { useRef, useState } from 'hono/jsx'
+import { OptionsMenu } from './options-menu'
+import { StrokeIcon } from './stroke-icon'
 import { closeAgent, renameAgent } from './projects-store'
 
 export function AgentMenu({
@@ -14,7 +16,6 @@ export function AgentMenu({
   name: string
   busy: boolean
 }) {
-  const id = useId()
   const [error, setError] = useState('')
   const [deleting, setDeleting] = useState(false)
   const linked = worktreeId !== 'main'
@@ -35,36 +36,21 @@ export function AgentMenu({
 
   return (
     <>
-      <button
-        type="button"
-        class="agent-options"
-        popovertarget={id}
-        onClick={(event) => {
-          const rect = (event.currentTarget as HTMLButtonElement).getBoundingClientRect()
-          if (menu.current) {
-            const above =
-              innerHeight - rect.bottom < (linked ? 156 : 112) &&
-              rect.top > innerHeight - rect.bottom
-            menu.current.style.top = above ? 'auto' : rect.bottom + 'px'
-            menu.current.style.bottom = above ? innerHeight - rect.top + 'px' : 'auto'
-            menu.current.style.right = Math.min(innerWidth - rect.right, innerWidth - 200) + 'px'
-          }
-        }}
-      >
-        ⋯
-      </button>
-      <div id={id} class="agent-menu" popover="auto" ref={menu}>
+      <OptionsMenu triggerClass="agent-options" menuHeight={linked ? 156 : 112} menuRef={menu}>
         <button type="button" onClick={() => open(rename.current)}>
+          <StrokeIcon path="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z" />
           名前を変更
         </button>
         <button
           type="button"
+          class="danger"
           onClick={() => {
             setDeleting(false)
             open(close.current)
           }}
         >
-          閉じる
+          <StrokeIcon path="M12 2v10M18.36 6.64a9 9 0 1 1-12.73 0" />
+          エージェントを終了
         </button>
         {linked && (
           <button
@@ -75,10 +61,11 @@ export function AgentMenu({
               open(close.current)
             }}
           >
+            <StrokeIcon path="M3 6h18M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6M10 11v6M14 11v6" />
             ワークツリーを削除
           </button>
         )}
-      </div>
+      </OptionsMenu>
       <dialog class="agent-dialog" ref={rename}>
         <form
           onSubmit={async (event) => {
@@ -127,10 +114,10 @@ export function AgentMenu({
             setError(result.error)
           }}
         >
-          <strong>{deleting ? 'ワークツリーを削除' : 'エージェントを閉じる'}</strong>
+          <strong>{deleting ? 'ワークツリーを削除' : 'エージェントを終了'}</strong>
           {deleting ? (
             <>
-              <span>「{name}」を閉じて、次のワークツリーを削除しますか？</span>
+              <span>「{name}」を終了して、次のワークツリーを削除しますか？</span>
               <code>{worktreeId}</code>
               <small>
                 ブランチと会話履歴は残ります。Git
@@ -139,7 +126,7 @@ export function AgentMenu({
             </>
           ) : (
             <>
-              <span>「{name}」を閉じますか？</span>
+              <span>「{name}」を終了しますか？</span>
               <small>端末を終了し、一覧から削除します。会話履歴は残ります。</small>
             </>
           )}
@@ -156,7 +143,7 @@ export function AgentMenu({
               キャンセル
             </button>
             <button class="danger" disabled={saving}>
-              {deleting ? (saving ? '削除中…' : '削除') : saving ? '終了中…' : '閉じる'}
+              {deleting ? (saving ? '削除中…' : '削除') : saving ? '終了中…' : '終了'}
             </button>
           </footer>
         </form>

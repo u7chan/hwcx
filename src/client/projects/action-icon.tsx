@@ -1,4 +1,4 @@
-export function ActionIcon({ minus = false }: { minus?: boolean }) {
+export function ActionIcon() {
   return (
     <svg
       width="22"
@@ -9,7 +9,7 @@ export function ActionIcon({ minus = false }: { minus?: boolean }) {
       stroke-linecap="round"
       aria-hidden="true"
     >
-      <path d={minus ? 'M5 12h14' : 'M5 12h14M12 5v14'} />
+      <path d="M5 12h14M12 5v14" />
     </svg>
   )
 }
