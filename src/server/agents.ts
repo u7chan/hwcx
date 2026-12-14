@@ -2,7 +2,7 @@ import { existsSync, readFileSync, renameSync, statSync, writeFileSync } from 'n
 import type { Agent, Provider } from '../shared/project'
 import { projects } from './sample-projects'
 
-export type Target = {
+export type Target = Pick<Agent, 'model' | 'effort'> & {
   id: string
   cli: Provider
   cwd: string
@@ -91,6 +91,8 @@ export function targets(dir: string): Target[] {
         {
           id: agent.id,
           cli,
+          model: agent.model,
+          effort: agent.effort,
           cwd: tree.path,
           name,
         },

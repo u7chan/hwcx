@@ -3,13 +3,24 @@ import { StatusIcon } from './status-icon'
 import { useRef, useState } from 'hono/jsx'
 import type { Project, Provider } from '../../shared/project'
 import { ProviderIcon } from './provider-icons'
-import { createAgent } from './projects-store'
+import { createAgent, catalog, loadModels } from './projects-store'
 
 const providers = { codex: 'Codex', claude: 'Claude Code', agy: 'Antigravity' }
 
 export function AddAgent({ project }: { project: Project }) {
   const dialog = useRef<HTMLDialogElement>(null)
   const [provider, setProvider] = useState<Provider>('codex')
+  const [modelId, setModelId] = useState('')
+  const [level, setLevel] = useState('')
+  const models = catalog.value?.[provider]
+  const model = models?.find((m) => m.id === modelId) ?? models?.[0]
+  const efforts = model?.efforts ?? []
+  const effort = efforts.includes(level) ? level : (model?.defaultEffort ?? efforts[0])
+  const index = effort ? efforts.indexOf(effort) : 0
+  function resetModel(id = '') {
+    setModelId(id)
+    setLevel('')
+  }
   const [name, setName] = useState(providers.codex)
   const [error, setError] = useState('')
   const [saving, setSaving] = useState(false)
@@ -22,6 +33,7 @@ export function AddAgent({ project }: { project: Project }) {
         class="add-agent"
         aria-label={project.name + ' にエージェントを追加'}
         onClick={() => {
+          resetModel()
           setProvider('codex')
           setName(providers.codex)
           setError('')
@@ -43,12 +55,14 @@ export function AddAgent({ project }: { project: Project }) {
         <form
           onSubmit={async (event) => {
             event.preventDefault()
-            if (saving || !tree.current || !available) return
+            if (!model || saving || !tree.current || !available) return
             if (!name.trim()) return setError('名前を入力してください')
             setSaving(true)
             const message = await createAgent(project.id, {
               name: name.trim(),
               provider,
+              model: model.id,
+              effort,
               worktreeId: tree.current.value,
             })
             setSaving(false)
@@ -68,6 +82,7 @@ export function AddAgent({ project }: { project: Project }) {
                   disabled={saving}
                   onClick={() => {
                     if (name === providers[provider] || !name.trim()) setName(providers[id])
+                    if (provider !== id) resetModel()
                     setProvider(id)
                   }}
                 >
@@ -78,6 +93,61 @@ export function AddAgent({ project }: { project: Project }) {
               ))}
             </div>
           </div>
+          {model ? (
+            <label>
+              モデル
+              <select
+                disabled={saving}
+                value={model.id}
+                onChange={(e) => resetModel((e.target as HTMLSelectElement).value)}
+              >
+                {models?.map((m) => (
+                  <option key={m.id} value={m.id}>
+                    {m.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+          ) : catalog.value === null ? (
+            <button type="button" onClick={loadModels}>
+              モデルを再取得
+            </button>
+          ) : (
+            <small>モデルを取得中…</small>
+          )}
+          {effort && (
+            <div class="effort-control">
+              <div>
+                エフォート <strong>{effort}</strong>
+              </div>
+              {efforts.length > 1 && (
+                <div class="effort-slider">
+                  <div class="effort-track" aria-hidden="true">
+                    <div
+                      data-max={index === efforts.length - 1 ? 'true' : 'false'}
+                      style={{ width: (index * 100) / (efforts.length - 1) + '%' }}
+                    />
+                    {efforts.map((e, i) => (
+                      <i key={e} style={{ left: (i * 100) / (efforts.length - 1) + '%' }} />
+                    ))}
+                  </div>
+                  <input
+                    type="range"
+                    aria-label="エフォート"
+                    aria-valuetext={effort}
+                    min={0}
+                    max={efforts.length - 1}
+                    step={1}
+                    value={index}
+                    disabled={saving}
+                    onInput={(e) =>
+                      setLevel(efforts[(e.target as HTMLInputElement).valueAsNumber]!)
+                    }
+                  />
+                </div>
+              )}
+            </div>
+          )}
           <label>
             エージェント名
             <input
@@ -105,7 +175,7 @@ export function AddAgent({ project }: { project: Project }) {
             <button type="button" disabled={saving} onClick={() => dialog.current?.close()}>
               キャンセル
             </button>
-            <button disabled={saving || !available}>{saving ? '作成中…' : '作成'}</button>
+            <button disabled={saving || !available || !model}>{saving ? '作成中…' : '作成'}</button>
           </footer>
         </form>
       </dialog>

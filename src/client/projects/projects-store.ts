@@ -1,5 +1,5 @@
 import { signal } from 'hono/jsx/signal'
-import type { Project, Provider } from '../../shared/project'
+import type { Project, Provider, Catalog } from '../../shared/project'
 import { api } from '../api'
 
 type ProjectsState =
@@ -124,7 +124,13 @@ export async function closeAgent(projectId: string, id: string, confirmed?: stri
 
 export async function createAgent(
   projectId: string,
-  input: { name: string; provider: Provider; worktreeId: string },
+  input: {
+    model: string
+    effort: string | undefined
+    name: string
+    provider: Provider
+    worktreeId: string
+  },
 ) {
   try {
     const response = await api.projects[':projectId'].agents.$post({
@@ -148,5 +154,17 @@ export async function createAgent(
     return ''
   } catch {
     return 'エージェントを作成できませんでした'
+  }
+}
+
+export const catalog = signal<Catalog | null | undefined>(undefined)
+export async function loadModels() {
+  catalog.value = undefined
+  try {
+    const response = await api.models.$get()
+    if (!response.ok) throw new Error()
+    catalog.value = await response.json()
+  } catch {
+    catalog.value = null
   }
 }

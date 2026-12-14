@@ -15,19 +15,25 @@ const claudeOptions = [
   import.meta.dir + '/../../claude-mod',
 ]
 const resumeFlags = { codex: 'resume', agy: '--conversation', claude: '--resume' }
-const commands = {
-  agy: ['agy', '--model', 'gemini-4-hydrogen-medium'],
-  claude: ['claude', '--model', 'haiku'],
-  codex: [
+export function launchCommand({ cli, model, effort }: Target) {
+  if (cli === 'agy')
+    return [
+      'agy',
+      '--model',
+      model ? model + (effort ? '-' + effort : '') : 'gemini-4-hydrogen-medium',
+    ]
+  if (cli === 'claude')
+    return ['claude', '--model', model ?? 'haiku', ...(effort ? ['--effort', effort] : [])]
+  const level = model ? effort : 'medium'
+  return [
     'codex',
     '--no-daemon',
     '-m',
-    'gpt-6-luna',
-    '-c',
-    'model_reasoning_effort="medium"',
+    model ?? 'gpt-6-luna',
+    ...(level ? ['-c', `model_reasoning_effort="${level}"`] : []),
     '-c',
     'tui.terminal_title=["thread-id"]',
-  ],
+  ]
 }
 
 async function listTerminals() {
@@ -51,7 +57,7 @@ function threadPrefix(title: string) {
 
 export async function findTerminal(agent: Target) {
   const { cli, cwd } = agent
-  const command = commands[cli]
+  const command = launchCommand(agent)
   const current = (await listTerminals()).find((t) => t.name === agent.name)
   if (current) {
     const info = await Bun.$`hc get --json ${current.address}`.quiet().json()
@@ -201,7 +207,7 @@ async function readSendResult(proc: ReturnType<typeof connect>): Promise<SendRes
 
 async function findOrStart(agent: Target) {
   const { name, cli, cwd } = agent
-  let command = commands[cli]
+  let command = launchCommand(agent)
   const current = await findTerminal(agent)
   if (current) return current.address
   if (cli === 'agy') command = [...command, ...agyOptions]

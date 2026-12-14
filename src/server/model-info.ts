@@ -3,7 +3,8 @@ import type { Cli } from './terminal'
 // Only read the CLI footer. Never forward terminal lines to the client.
 const patterns = {
   claude: /^((?:Haiku|Sonnet|Opus) [\d.]+) (low|medium|high|xhigh|max)\s*(?:│|\||$)/i,
-  codex: /^((?:gpt|codex|o\d)[\w.-]*) (none|minimal|low|medium|high|xhigh|max)\s*(?:·|$)/i,
+  codex:
+    /^((?:gpt|codex|o\d)[\w.-]*) (none|minimal|low|medium|high|xhigh|max|ultra|persistent)\s*(?:·|$)/i,
   agy: /(?:^|·\s+)((?:Gemini|Claude|GPT)[\w. -]{1,48}?)\s+·\s+(low|medium|high|xhigh|max)$/i,
 }
 

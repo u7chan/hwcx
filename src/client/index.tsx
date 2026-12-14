@@ -13,6 +13,7 @@ import {
   displayName,
   getSelectedAgent,
   loadProjects,
+  loadModels,
   watchAgentStatuses,
 } from './projects/projects-store'
 
@@ -57,5 +58,6 @@ void checkSession().then((ok) => {
   void loadCoreStatus()
   effect(watchHistory)
   void loadProjects()
+  void loadModels()
   watchAgentStatuses(document.querySelector('.sidebar')!)
 })

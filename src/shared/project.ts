@@ -11,6 +11,8 @@ export type Provider = 'codex' | 'claude' | 'agy'
 
 export type Agent = {
   provider?: Provider
+  model?: string
+  effort?: string
   id: string
   name: string
   terminal?: boolean
@@ -24,3 +26,6 @@ export type Project = {
   worktrees: Worktree[]
   agents: Agent[]
 }
+
+export type Model = { id: string; name: string; efforts: string[]; defaultEffort?: string }
+export type Catalog = Record<Provider, Model[]>

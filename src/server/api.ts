@@ -1,3 +1,4 @@
+import { getCatalog } from './models'
 import { randomBytes } from 'node:crypto'
 import { decodeImages, imageFile, messageImages, withImages } from './images'
 import { readModelInfo } from './model-info'
@@ -80,17 +81,41 @@ export function createApi(
         return c.json({ error: 'forbidden' }, 403)
       return c.body(null, 204)
     })
+    .get('/models', async (c) => c.json(await getCatalog()))
     .get('/projects', (c) => c.json(projectList(dir)))
     .post(
       '/projects/:projectId/agents',
-      validator('json', (body: { provider: Provider; name: string; worktreeId: string }, c) => {
-        const name = typeof body?.name === 'string' ? body.name.trim() : ''
-        if (!name || name.length > 64 || /[\r\n]/.test(name))
-          return c.json({ error: '名前は1〜64文字で入力してください' }, 400)
-        if (!['codex', 'claude', 'agy'].includes(body.provider))
-          return c.json({ error: 'プロバイダーを選択してください' }, 400)
-        return { name, provider: body.provider, worktreeId: body.worktreeId }
-      }),
+      validator(
+        'json',
+        async (
+          body: {
+            model?: string
+            effort?: string
+            provider: Provider
+            name: string
+            worktreeId: string
+          },
+          c,
+        ) => {
+          const name = typeof body?.name === 'string' ? body.name.trim() : ''
+          if (!name || name.length > 64 || /[\r\n]/.test(name))
+            return c.json({ error: '名前は1〜64文字で入力してください' }, 400)
+          if (!['codex', 'claude', 'agy'].includes(body.provider))
+            return c.json({ error: 'プロバイダーを選択してください' }, 400)
+          const { provider, model, effort, worktreeId } = body
+          if (model !== undefined || effort !== undefined) {
+            const selected = (await getCatalog())[provider].find((m) => m.id === model)
+            if (
+              !selected ||
+              (selected.efforts.length
+                ? !effort || !selected.efforts.includes(effort)
+                : effort !== undefined)
+            )
+              return c.json({ error: 'モデルとエフォートを選び直してください' }, 400)
+          }
+          return { name, provider, worktreeId, model, effort }
+        },
+      ),
       (c) => {
         const projectId = c.req.param('projectId')
         const project = projectList(dir).find((item) => item.id === projectId)
