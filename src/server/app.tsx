@@ -59,7 +59,7 @@ export function createServer(dir: string) {
           <meta name="viewport" content="width=device-width, initial-scale=1" />
           <meta name="theme-color" content="#ffffff" />
           <meta name="apple-mobile-web-app-status-bar-style" content="default" />
-          <title>hwcx</title>
+          <title>HWCX</title>
           <link rel="stylesheet" href={noto + '/index.css'} />
           <link rel="stylesheet" href="/static/index.css" />
           <script type="module" src="/static/index.js"></script>
