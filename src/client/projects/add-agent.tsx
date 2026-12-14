@@ -1,3 +1,4 @@
+import { StatusIcon } from './status-icon'
 import { useRef, useState } from 'hono/jsx'
 import type { Project, Provider } from '../../shared/project'
 import { ProviderIcon } from './provider-icons'
@@ -61,7 +62,7 @@ export function AddAgent({ project }: { project: Project }) {
                 <button
                   key={id}
                   type="button"
-                  aria-pressed={provider === id}
+                  aria-pressed={provider === id ? 'true' : 'false'}
                   disabled={saving}
                   onClick={() => {
                     if (name === providers[provider] || !name.trim()) setName(providers[id])
@@ -70,6 +71,7 @@ export function AddAgent({ project }: { project: Project }) {
                 >
                   <ProviderIcon id={id} />
                   {providers[id]}
+                  {provider === id && <StatusIcon status="done" decorative />}
                 </button>
               ))}
             </div>

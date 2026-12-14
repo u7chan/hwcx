@@ -270,18 +270,20 @@ export function Conversation({ agent }: { agent: Agent }) {
                 ))}
               </div>
             )}
-            <AgentMenu name={agent.name} busy={canStop} />
-            <div role="group" aria-label="表示モード">
-              {(['GUI', 'TUI'] as const).map((option) => (
-                <button
-                  key={option}
-                  type="button"
-                  aria-pressed={mode === option ? 'true' : 'false'}
-                  onClick={() => setConversationMode(option)}
-                >
-                  {option}
-                </button>
-              ))}
+            <div class="agent-controls">
+              <AgentMenu name={agent.name} busy={canStop} />
+              <div role="group" aria-label="表示モード">
+                {(['GUI', 'TUI'] as const).map((option) => (
+                  <button
+                    key={option}
+                    type="button"
+                    aria-pressed={mode === option ? 'true' : 'false'}
+                    onClick={() => setConversationMode(option)}
+                  >
+                    {option}
+                  </button>
+                ))}
+              </div>
             </div>
           </>
         )}

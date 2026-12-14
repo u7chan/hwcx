@@ -64,10 +64,11 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
+  justify-content: flex-end;
   gap: var(--space-md);
 
   & h2 {
+    margin-right: auto;
     overflow-wrap: anywhere;
     min-width: 0;
   }
@@ -81,9 +82,14 @@
     cursor: pointer;
   }
 
+  & .agent-controls {
+    display: flex;
+    align-items: center;
+    gap: var(--space-md);
+  }
+
   & .conversation-actions {
     display: flex;
-    margin-left: auto;
 
     & button {
       display: grid;
@@ -924,6 +930,27 @@
   }
 
   @media (prefers-reduced-motion: no-preference) {
+    &:not([open]) {
+      opacity: 0;
+      transform: scale(0.94);
+      transition:
+        opacity 160ms ease-in,
+        transform 160ms ease-in,
+        display 160ms allow-discrete,
+        overlay 160ms allow-discrete;
+    }
+
+    &::backdrop {
+      transition:
+        opacity 160ms ease-in,
+        display 160ms allow-discrete,
+        overlay 160ms allow-discrete;
+    }
+
+    &:not([open])::backdrop {
+      opacity: 0;
+    }
+
     &[open] {
       animation: agent-bounce 280ms ease-out;
     }
@@ -984,6 +1011,10 @@
     background: white;
     color: inherit;
     border: 1px solid var(--color-border);
+  }
+
+  & button > svg + svg {
+    margin-left: auto;
   }
 
   & button[aria-pressed='true'] {
