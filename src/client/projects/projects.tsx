@@ -170,7 +170,7 @@ const ProjectView = memo(function ProjectView({ project }: { project: Project })
                 <ul class="agents">
                   {group.map((agent) => (
                     <AgentRow key={agent.id} agent={agent} projectId={project.id} />
-                  ))}{' '}
+                  ))}
                 </ul>
               </div>
             )
