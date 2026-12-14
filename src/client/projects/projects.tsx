@@ -1,3 +1,4 @@
+import { showMessage } from '../dialog-store'
 import { AgentMenu } from './agent-menu'
 import { InfoHint } from './info-hint'
 import { ProviderIcon } from './provider-icons'
@@ -175,7 +176,7 @@ export function Projects() {
           type="button"
           class="add-project"
           aria-label="プロジェクトを追加"
-          onClick={() => alert('プロジェクト追加は準備中です。')}
+          onClick={() => showMessage('プロジェクト追加は準備中です。')}
         >
           <PlusIcon />
         </button>

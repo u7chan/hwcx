@@ -1,4 +1,5 @@
 import './global.css'
+import { MessageDialog } from './message-dialog'
 import { AuthGate } from './auth/auth-gate'
 import { checkSession, logout } from './auth/auth-store'
 import { effect } from 'hono/jsx/signal'
@@ -22,6 +23,7 @@ function App() {
 
   return (
     <div class="workspace">
+      <MessageDialog />
       <aside class="sidebar">
         <header class="app-header">
           <h1>

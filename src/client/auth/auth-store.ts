@@ -1,3 +1,4 @@
+import { showMessage } from '../dialog-store'
 import { signal } from 'hono/jsx/signal'
 import { api } from '../api'
 
@@ -41,5 +42,5 @@ export async function logout() {
   } catch {
     // Keep the current session visible if logout failed.
   }
-  alert('ログアウトできませんでした')
+  showMessage('ログアウトできませんでした')
 }
