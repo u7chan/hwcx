@@ -123,13 +123,18 @@
 }
 
 .chat {
-  width: min(100%, 768px);
-  margin-inline: auto;
+  --chat-gutter: max(0px, (100% - 768px) / 2);
   container-type: size;
+
+  & > .working,
+  & > p {
+    margin-inline: var(--chat-gutter);
+  }
 }
 
 .messages {
   flex: 1;
+  padding-inline: var(--chat-gutter);
   overflow-y: auto;
 }
 
@@ -209,7 +214,7 @@
   grid-template-rows: auto minmax(44px, auto);
   align-items: center;
   gap: 8px;
-  margin: 8px;
+  margin: 8px calc(var(--chat-gutter) + 8px);
   padding: 4px 8px 8px 16px;
   background: #f3f5f8;
   border-radius: 22px;
