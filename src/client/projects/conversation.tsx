@@ -187,7 +187,7 @@ const History = memo(function History() {
         {!Array.isArray(history) && (
           <button type="button" class="open-tui" onClick={() => setConversationMode('TUI')}>
             <StrokeIcon path={modeIconPaths.TUI} size={18} />
-            TUIで確認
+            確認
           </button>
         )}
       </div>
@@ -325,7 +325,7 @@ export function Conversation({ agent }: { agent: Agent & { projectId: string } }
             </span>
             <button type="button" class="open-tui" onClick={() => setConversationMode('TUI')}>
               <StrokeIcon path={modeIconPaths.TUI} size={18} />
-              TUIで確認
+              確認
             </button>
           </div>
         )}
