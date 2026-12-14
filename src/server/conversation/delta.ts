@@ -1,6 +1,6 @@
 import type { readConversation } from './history'
 
-type History = NonNullable<Awaited<ReturnType<typeof readConversation>>>
+export type History = Exclude<Awaited<ReturnType<typeof readConversation>>, 'stopped' | null>
 
 export function historyDelta(previous: History | undefined, next: History) {
   const { messages, ...state } = next
@@ -28,4 +28,4 @@ export function historyDelta(previous: History | undefined, next: History) {
 }
 
 export type HistoryUpdate =
-  ReturnType<typeof historyDelta> | { tuiNotice: string } | { error: string }
+  ReturnType<typeof historyDelta> | { tuiNotice: string; stopped: boolean } | { error: string }

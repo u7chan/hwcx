@@ -187,7 +187,7 @@ const History = memo(function History() {
         {!Array.isArray(history) && (
           <button type="button" class="open-tui" onClick={() => setConversationMode('TUI')}>
             <StrokeIcon path={modeIconPaths.TUI} size={18} />
-            確認
+            {history.stopped ? '起動' : '確認'}
           </button>
         )}
       </div>

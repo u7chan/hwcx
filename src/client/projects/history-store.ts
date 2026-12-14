@@ -10,7 +10,9 @@ export const contextUsage = signal<ContextUsage | null>(null)
 export const modelInfo = signal<{ id: string; model: string; effort: string } | null>(null)
 export const working = signal(false)
 export const blocked = signal(false)
-export const historyState = signal<HistoryMessage[] | string | { tuiNotice: string } | null>(null)
+export const historyState = signal<
+  HistoryMessage[] | string | { tuiNotice: string; stopped: boolean } | null
+>(null)
 
 export const historyStatus = computed(() => {
   const history = historyState.value

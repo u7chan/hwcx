@@ -1,4 +1,4 @@
-import { historyDelta } from './delta'
+import { historyDelta, type History } from './delta'
 import { Hono } from 'hono'
 import type { AuthBindings } from '../auth/auth'
 import { validator } from 'hono/validator'
@@ -10,6 +10,7 @@ import type { listThreads, readConversation } from './history'
 import type { sendMessage, stopMessage } from '../terminal/messages'
 import { uuidPattern } from '../uuid'
 import { providers } from '../providers/providers'
+import { providerLabels } from '../../shared/project'
 
 export function conversationRoutes(
   dir: string,
@@ -30,7 +31,9 @@ export function conversationRoutes(
 ) {
   async function read(agent: Parameters<typeof getHistory>[0]) {
     const history = await getHistory(agent)
-    if (!history) return { tuiNotice: providers[agent.cli].tuiNotice }
+    if (history === 'stopped')
+      return { tuiNotice: `TUIで${providerLabels[agent.cli]}を起動してください。`, stopped: true }
+    if (!history) return { tuiNotice: providers[agent.cli].tuiNotice, stopped: false }
     if (agent.cli === 'agy') await applyAgyStops(dir, history.threadPrefix, history.messages)
     return {
       ...history,
@@ -48,7 +51,7 @@ export function conversationRoutes(
     })
     .get('/conversation/events', selectAgent, (c) => {
       const { session, target } = c.env
-      let previous: Awaited<ReturnType<typeof getHistory>>
+      let previous: History | null = null
       return events.subscribe(session!, c.req.raw.signal, async () => {
         try {
           const next = await read(target!)

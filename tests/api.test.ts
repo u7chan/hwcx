@@ -93,6 +93,16 @@ for (const [cli, name] of [
     expect(response.status).toBe(200)
     expect(await response.json()).toEqual({
       tuiNotice: `TUIで${name}を開き、確認を済ませてください。`,
+      stopped: false,
+    })
+  })
+
+  test(`${name} asks the user to start it from TUI when its terminal is not running`, async () => {
+    const app = createApi(dir, { getHistory: async () => 'stopped' as const })
+    const response = await authorized(app, '/conversation/history?agentId=' + cli)
+    expect(await response.json()).toEqual({
+      tuiNotice: `TUIで${name}を起動してください。`,
+      stopped: true,
     })
   })
 }
