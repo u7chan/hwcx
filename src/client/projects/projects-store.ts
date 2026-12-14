@@ -219,11 +219,13 @@ export async function loadDirectory(path: string) {
   }
 }
 
-export async function registerProject(path: string, url?: string) {
+export async function registerProject(path: string, url?: string, initialize = false) {
   try {
     const response = url
       ? await api.projects.clone.$post({ json: { path, url } })
-      : await api.projects.$post({ json: { path } })
+      : initialize
+        ? await api.projects.init.$post({ json: { path } })
+        : await api.projects.$post({ json: { path } })
     if (!response.ok) return (await response.json()).error
     projectsState.value = { status: 'ready', projects: await response.json() }
     return ''

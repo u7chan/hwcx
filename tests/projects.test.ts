@@ -3,7 +3,12 @@ import { browse } from '../src/server/projects/directories'
 import { createApi } from '../src/server/api'
 import { submit } from './helpers'
 
-import { registeredProjects, registerProject } from '../src/server/projects/registry'
+import {
+  registeredPaths,
+  registeredProjects,
+  registerProject,
+} from '../src/server/projects/registry'
+import { initializeProject } from '../src/server/projects/initialize'
 import { findTarget, savedAgents } from '../src/server/projects/agents'
 import { expect, test } from 'bun:test'
 import { mkdirSync, mkdtempSync, rmSync, symlinkSync } from 'node:fs'
@@ -98,6 +103,35 @@ test('directory picker marks repositories and blocks traversal outside home', as
     expect(browse(dir, dir + '/..', dir)).toBeUndefined()
     expect(browse(dir, dir + '/outside', dir)).toBeUndefined()
     expect((await createApi(dir).request('/directories')).status).toBe(401)
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('plain folders can be initialized and registered except the home root and folders inside a repository', async () => {
+  const dir = mkdtempSync(tmpdir() + '/hwcx-init-')
+  try {
+    const repo = dir + '/repo'
+    await Bun.$`git init -q -b main ${repo}`
+    mkdirSync(repo + '/nested')
+    mkdirSync(dir + '/fresh')
+    expect(browse(dir, '', dir)?.initializable).toBe(false)
+    expect(browse(dir, repo, dir)?.initializable).toBe(false)
+    expect(browse(dir, repo + '/nested', dir)?.initializable).toBe(false)
+    expect(browse(dir, dir + '/fresh', dir)?.initializable).toBe(true)
+    expect(initializeProject(dir, dir, dir)).not.toBe('')
+    expect(initializeProject(dir, repo + '/nested', dir)).not.toBe('')
+    expect(initializeProject(dir, dir + '/fresh', dir)).toBe('')
+    expect(registeredPaths(dir)).toEqual([dir + '/fresh'])
+    expect(browse(dir, dir + '/fresh', dir)?.status).toBe('registered')
+    const app = createApi(dir)
+    const init = () =>
+      app.request('/projects/init', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ path: dir + '/fresh' }),
+      })
+    expect((await init()).status).toBe(401)
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }

@@ -2,7 +2,7 @@ import { existsSync, readdirSync, realpathSync, statSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join, sep } from 'node:path'
 import { registeredPaths } from './registry'
-import { originUrl, repositoryRoot } from './repositories'
+import { gitSync, originUrl, repositoryRoot } from './repositories'
 
 export function homeDirectory(input: string, home = homedir()) {
   try {
@@ -13,6 +13,10 @@ export function homeDirectory(input: string, home = homedir()) {
   } catch {
     return
   }
+}
+
+export function isInitializable(path: string, root: string) {
+  return path !== root && !gitSync(path, 'rev-parse', '--git-dir').success
 }
 
 export function browse(dir: string, input: string, home = homedir()) {
@@ -36,7 +40,14 @@ export function browse(dir: string, input: string, home = homedir()) {
           Number(b.name.startsWith('.')) - Number(a.name.startsWith('.')) ||
           a.name.localeCompare(b.name, 'ja'),
       )
-    return { root, path, status: status(path), entries }
+    const current = status(path)
+    return {
+      root,
+      path,
+      status: current,
+      initializable: current === 'folder' && isInitializable(path, root),
+      entries,
+    }
   } catch {
     return
   }

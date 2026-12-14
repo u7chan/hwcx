@@ -26,7 +26,15 @@ export function AddProject() {
   const busy = loading || saving
   const name = remoteName(url.trim())
   const parts = folder ? folder.path.slice(folder.root.length).split('/') : []
-  const ready = folder && (remote ? !!name : folder.status === 'git' || folder.status === 'remote')
+  const initialize = !remote && !!folder?.initializable
+  const submitLabel = remote
+    ? { idle: 'クローン', saving: 'クローン中…' }
+    : initialize
+      ? { idle: 'Git を初期化して登録', saving: '初期化中…' }
+      : { idle: '登録', saving: '登録中…' }
+  const ready =
+    folder &&
+    (remote ? !!name : initialize || folder.status === 'git' || folder.status === 'remote')
   async function browse(path: string) {
     setError('')
     setLoading(true)
@@ -63,7 +71,11 @@ export function AddProject() {
             event.preventDefault()
             if (!ready || busy || !folder) return
             setSaving(true)
-            const message = await registerProject(folder.path, remote ? url.trim() : undefined)
+            const message = await registerProject(
+              folder.path,
+              remote ? url.trim() : undefined,
+              initialize,
+            )
             setSaving(false)
             setError(message)
             if (!message) dialog.current?.close()
@@ -169,7 +181,7 @@ export function AddProject() {
               キャンセル
             </button>
             <button disabled={!ready || busy}>
-              {remote ? (saving ? 'クローン中…' : 'クローン') : saving ? '登録中…' : '登録'}
+              {saving ? submitLabel.saving : submitLabel.idle}
             </button>
           </footer>
         </form>

@@ -1,5 +1,6 @@
 import { createWorktree, isClean, removeWorktree } from './repositories'
 import { cloneProject } from './clone'
+import { initializeProject } from './initialize'
 import { browse } from './directories'
 import { writeSettings } from '../settings'
 import { registerProject, unregisterProject } from './registry'
@@ -67,6 +68,19 @@ export function projectRoutes(dir: string, closing: Set<string>, close = closeTe
       async (c) => {
         const { url, path } = c.req.valid('json')
         const error = await cloneProject(dir, url, path)
+        if (error) return c.json({ error }, 400)
+        return c.json(projectList(dir), 201)
+      },
+    )
+    .post(
+      '/projects/init',
+      validator('json', (body: { path: string }, c) => {
+        if (typeof body?.path !== 'string' || !body.path)
+          return c.json({ error: '初期化するフォルダーを指定してください' }, 400)
+        return { path: body.path }
+      }),
+      (c) => {
+        const error = initializeProject(dir, c.req.valid('json').path)
         if (error) return c.json({ error }, 400)
         return c.json(projectList(dir), 201)
       },
