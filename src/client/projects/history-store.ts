@@ -30,7 +30,7 @@ export async function loadThreads() {
   const view = refreshHistory
   threads.value = '読み込み中…'
   try {
-    const response = await api.sandbox.threads.$get({ query: query() })
+    const response = await api.conversation.threads.$get({ query: query() })
     const data = await response.json()
     if (view !== refreshHistory) return
     threads.value = 'threads' in data ? data.threads : data.error
@@ -48,7 +48,7 @@ export function watchHistory() {
   working.value = false
   historyState.value = null
   sendError.value = ''
-  const path = '/api' + api.sandbox.events.$path({ query: query() })
+  const path = '/api' + api.conversation.events.$path({ query: query() })
   let events: EventSource
   let controller: AbortController | undefined
   function connect() {
@@ -75,7 +75,10 @@ export function watchHistory() {
       // A switch can return before the terminal reports its new thread.
       if (matches) {
         for (let attempt = 0; attempt < 6; attempt++) {
-          const response = await api.sandbox.history.$get({ query: query() }, { init: { signal } })
+          const response = await api.conversation.history.$get(
+            { query: query() },
+            { init: { signal } },
+          )
           const data = await response.json()
           if (signal.aborted) return
           if ('error' in data) {
@@ -166,7 +169,7 @@ export async function stopMessage() {
   stopping.value = true
   sendError.value = ''
   try {
-    const response = await api.sandbox.stop.$post({ query: query(), json: { threadPrefix } })
+    const response = await api.conversation.stop.$post({ query: query(), json: { threadPrefix } })
     const data = await readJson(response)
     if (view !== refreshHistory) return
     if ('error' in data) sendError.value = data.error
@@ -199,7 +202,7 @@ export async function sendMessage(text: string, files: File[] = []) {
   try {
     const images = await Promise.all(files.map(readImage))
     if (view !== refreshHistory) return false
-    const response = await api.sandbox.send.$post({
+    const response = await api.conversation.send.$post({
       query: query(),
       json: { images, text: command ? text.trim() : text, threadPrefix: previous },
     })

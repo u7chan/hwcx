@@ -219,7 +219,7 @@ export function projectRoutes(dir: string, closing: Set<string>, close = closeTe
         }
       },
     )
-    .get('/sandbox/statuses', async (c) => {
+    .get('/agents/statuses', async (c) => {
       try {
         return c.json(await agentStatuses(savedAgents(dir)), 200)
       } catch {

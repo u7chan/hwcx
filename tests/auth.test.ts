@@ -80,7 +80,7 @@ test('terminal access requires both a signed session and a matching origin', asy
     expect(response.status).toBe(400)
   }
   expect(
-    (await app.request(origin + '/sandbox/history?agentId=unknown', { headers: { cookie } }))
+    (await app.request(origin + '/conversation/history?agentId=unknown', { headers: { cookie } }))
       .status,
   ).toBe(400)
 })

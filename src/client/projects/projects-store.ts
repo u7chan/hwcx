@@ -113,7 +113,7 @@ export function watchAgentStatuses(sidebar: Element) {
     if (!visible || document.hidden || loading) return
     loading = true
     try {
-      const response = await api.sandbox.statuses.$get()
+      const response = await api.agents.statuses.$get()
       agentStatuses.value = response.ok ? await response.json() : {}
     } catch {
       agentStatuses.value = {}

@@ -39,14 +39,14 @@ export function conversationRoutes(
   }
 
   return new Hono<{ Bindings: AuthBindings }>()
-    .get('/sandbox/threads', selectAgent, async (c) => {
+    .get('/conversation/threads', selectAgent, async (c) => {
       try {
         return c.json({ threads: await getThreads(c.env.target!) }, 200)
       } catch {
         return c.json({ error: '履歴一覧を取得できません' }, 503)
       }
     })
-    .get('/sandbox/events', selectAgent, (c) => {
+    .get('/conversation/events', selectAgent, (c) => {
       const { session, target } = c.env
       let previous: Awaited<ReturnType<typeof getHistory>>
       return events.subscribe(session!, c.req.raw.signal, async () => {
@@ -67,7 +67,7 @@ export function conversationRoutes(
       })
     })
     .post(
-      '/sandbox/stop',
+      '/conversation/stop',
       selectAgent,
       validator('json', (body: { threadPrefix: string }, c) => {
         if (typeof body?.threadPrefix !== 'string' || !body.threadPrefix.trim())
@@ -105,7 +105,7 @@ export function conversationRoutes(
       },
     )
     .post(
-      '/sandbox/send',
+      '/conversation/send',
       selectAgent,
       validator('json', (body: { text: string; images?: string[]; threadPrefix?: string }, c) => {
         if (
@@ -156,7 +156,7 @@ export function conversationRoutes(
         }
       },
     )
-    .get('/sandbox/images/:batch/:name', async (c) => {
+    .get('/conversation/images/:batch/:name', async (c) => {
       const { batch, name } = c.req.param()
       const file = imageFile(dir, batch, name)
       if (!file || !(await file.exists())) return c.notFound()
@@ -164,7 +164,7 @@ export function conversationRoutes(
         headers: { 'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff' },
       })
     })
-    .get('/sandbox/history', selectAgent, async (c) => {
+    .get('/conversation/history', selectAgent, async (c) => {
       try {
         const agent = c.env.target!
         return c.json(await read(agent), 200)

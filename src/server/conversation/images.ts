@@ -85,7 +85,7 @@ export function messageImages(dir: string, message: Message): Message {
     const parts = line.slice(prefix.length).split('/')
     const [batch, name] = parts
     if (parts.length !== 2 || !batch || !name || !imageFile(dir, batch, name)) return message
-    images.push(`/api/sandbox/images/${batch}/${name}`)
+    images.push(`/api/conversation/images/${batch}/${name}`)
   }
   return { ...message, text: content.slice(0, start).trimEnd(), images }
 }
