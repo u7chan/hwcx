@@ -31,7 +31,7 @@ export function browse(dir: string, input: string, home = homedir()) {
       .map(({ name }) => ({ name, status: status(join(path, name)) }))
       .sort(
         (a, b) =>
-          Number(a.name.startsWith('.')) - Number(b.name.startsWith('.')) ||
+          Number(b.name.startsWith('.')) - Number(a.name.startsWith('.')) ||
           a.name.localeCompare(b.name, 'ja'),
       )
     return { root, path, status: status(path), entries }

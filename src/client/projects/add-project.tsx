@@ -130,7 +130,7 @@ export function AddProject() {
                   <button
                     type="button"
                     key={i}
-                    aria-label={i ? part : 'ホーム'}
+                    aria-label={i ? part : parts.length === 1 ? 'ホーム ' + folder.root : 'ホーム'}
                     disabled={busy || i === parts.length - 1}
                     onClick={() => browse(folder.root + parts.slice(0, i + 1).join('/'))}
                   >
@@ -140,7 +140,10 @@ export function AddProject() {
                         {part}
                       </>
                     ) : (
-                      <Icon name="home" />
+                      <>
+                        <Icon name="home" />
+                        {parts.length === 1 && <span>{folder.root}</span>}
+                      </>
                     )}
                   </button>
                 ))}

@@ -1,13 +1,12 @@
 import { remoteName } from '../src/shared/remote'
 import { browse } from '../src/server/projects/directories'
-import { symlinkSync } from 'node:fs'
 import { createApi } from '../src/server/api'
 import { submit } from './helpers'
 
 import { registerProject } from '../src/server/projects/registry'
 import { targets } from '../src/server/projects/agents'
 import { expect, test } from 'bun:test'
-import { mkdtempSync, rmSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, rmSync, symlinkSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { repositoryRoot, worktrees } from '../src/server/projects/repositories'
 
@@ -102,7 +101,13 @@ test('directory picker marks repositories and blocks traversal outside home', as
     const root = dir + '/demo'
     await Bun.$`git init -q -b main ${root}`
     symlinkSync(tmpdir(), dir + '/outside')
-    expect(browse(dir, '', dir)?.entries).toEqual([{ name: 'demo', status: 'git' }])
+    for (const name of ['.config', 'apps', '.agents']) mkdirSync(dir + '/' + name)
+    expect(browse(dir, '', dir)?.entries).toEqual([
+      { name: '.agents', status: 'folder' },
+      { name: '.config', status: 'folder' },
+      { name: 'apps', status: 'folder' },
+      { name: 'demo', status: 'git' },
+    ])
     registerProject(dir, root)
     expect(browse(dir, root, dir)?.status).toBe('registered')
     expect(browse(dir, dir + '/..', dir)).toBeUndefined()
