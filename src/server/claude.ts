@@ -1,8 +1,10 @@
+import { contextUsage } from './context'
 import { homedir } from 'node:os'
 import { readdir } from 'node:fs/promises'
 import type { Message } from './history'
 import { sandbox } from './sample-projects'
 
+export const contextDir = homedir() + '/.local/share/hwcx/claude-context'
 const root = process.env.CLAUDE_CONFIG_DIR || homedir() + '/.claude'
 const directory = root + '/projects/' + sandbox.replace(/[^a-zA-Z0-9]/g, '-')
 const uuid = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/
@@ -17,6 +19,7 @@ export async function claudeSession(pid: number) {
 
 export function parseClaudeHistory(content: string, id: string) {
   const messages: Message[] = []
+  let compactedAt = 0
   let modelId: string | null = null
   for (const line of content.split('\n')) {
     if (!line) continue
@@ -27,6 +30,13 @@ export function parseClaudeHistory(content: string, id: string) {
       // A notification can arrive while the last record is being written.
       continue
     }
+    if (
+      row.type === 'system' &&
+      row.subtype === 'compact_boundary' &&
+      row.sessionId === id &&
+      !row.isSidechain
+    )
+      compactedAt = Date.parse(row.timestamp)
     const role = row.type
     if (
       (role !== 'user' && role !== 'assistant') ||
@@ -63,15 +73,18 @@ export function parseClaudeHistory(content: string, id: string) {
     }
     if (text) messages.push({ role, text, timestampMs: Date.parse(row.timestamp) || null })
   }
-  return { messages, modelId }
+  return { messages, modelId, compactedAt }
 }
 
 export async function readClaudeHistory(id: string) {
   if (!uuid.test(id)) throw new Error('Invalid session')
   const file = Bun.file(directory + '/' + id + '.jsonl')
-  return (await file.exists())
-    ? parseClaudeHistory(await file.text(), id)
-    : { messages: [], modelId: null }
+  const history = parseClaudeHistory((await file.exists()) ? await file.text() : '', id)
+  const usage = await Bun.file(contextDir + '/' + id + '.json')
+    .json()
+    .catch(() => null)
+  const context = usage?.at > history.compactedAt ? contextUsage(usage.tokens, usage.window) : null
+  return { ...history, context }
 }
 
 export async function listClaudeThreads() {
@@ -83,7 +96,7 @@ export async function listClaudeThreads() {
   for (const file of files) {
     const id = file.slice(0, -6)
     if (!file.endsWith('.jsonl') || !uuid.test(id)) continue
-    const { messages } = await readClaudeHistory(id)
+    const { messages } = parseClaudeHistory(await Bun.file(directory + '/' + file).text(), id)
     const first = messages.find((message) => message.role === 'user')
     if (first)
       threads.push({

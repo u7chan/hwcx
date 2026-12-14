@@ -1,7 +1,15 @@
+import { readCodexContext } from './context'
 import { sandbox } from './sample-projects'
 
 type Page<T> = { data: T[]; nextCursor: string | null }
-type Thread = { id: string; cwd: string; name: string | null; preview: string; updatedAt: number }
+type Thread = {
+  path?: string | null
+  id: string
+  cwd: string
+  name: string | null
+  preview: string
+  updatedAt: number
+}
 type Turn = {
   status: 'completed' | 'interrupted' | 'failed' | 'inProgress'
   startedAt: number | null
@@ -120,7 +128,7 @@ export function listThreads() {
   })
 }
 
-export function readHistory(threadPrefix?: string): Promise<Message[] | null> {
+export function readHistory(threadPrefix?: string) {
   return withCodex(async (call) => {
     let thread: Thread | undefined
     let next: string | null = null
@@ -138,7 +146,7 @@ export function readHistory(threadPrefix?: string): Promise<Message[] | null> {
       next = page.nextCursor
     } while (next)
     // A fresh /new thread isn't persisted until its first message.
-    if (!thread) return []
+    if (!thread) return { messages: [] as Message[], context: null, modelId: null }
 
     const turns: Turn[] = []
     let cursor: string | null = null
@@ -153,6 +161,10 @@ export function readHistory(threadPrefix?: string): Promise<Message[] | null> {
       turns.push(...page.data)
       cursor = page.nextCursor
     } while (cursor)
-    return turns.reverse().flatMap(codexMessages)
+    return {
+      messages: turns.reverse().flatMap(codexMessages),
+      context: await readCodexContext(thread.path),
+      modelId: null,
+    }
   })
 }

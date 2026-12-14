@@ -1,15 +1,17 @@
 import { useEffect, useRef, useState } from 'hono/jsx'
 import type { Child } from 'hono/jsx'
 import type { Agent } from '../../shared/project'
-import { modelInfo } from './history-store'
+import { contextUsage, modelInfo } from './history-store'
 import { AntigravityIcon, ClaudeIcon, CodexIcon } from './provider-icons'
 
-function ModelHint({
+function InfoHint({
   info,
   children,
+  details,
 }: {
-  info: NonNullable<typeof modelInfo.value>
+  info?: NonNullable<typeof modelInfo.value>
   children: Child
+  details?: Child
 }) {
   const root = useRef<HTMLSpanElement>(null)
   const [open, setOpen] = useState<'hover' | 'tap' | null>(null)
@@ -40,6 +42,7 @@ function ModelHint({
     }
   }, [open])
   async function copy() {
+    if (!info) return
     try {
       await navigator.clipboard.writeText(info.id)
       setCopied(true)
@@ -57,7 +60,7 @@ function ModelHint({
   }
   return (
     <span
-      class="model-hint"
+      class={info ? 'model-hint' : 'model-hint context-hint'}
       ref={root}
       onPointerEnter={(event) => {
         if (event.pointerType === 'mouse' && !open) {
@@ -83,39 +86,89 @@ function ModelHint({
       <span
         class="model-panel"
         role="group"
-        aria-label="モデル識別子"
+        aria-label={info ? 'モデル識別子' : 'コンテキストウィンドウ'}
         aria-hidden={!open}
         data-open={String(!!open)}
       >
-        <code>{info.id}</code>
-        <button
-          type="button"
-          tabIndex={open ? 0 : -1}
-          data-copied={String(copied)}
-          aria-label={copied ? 'コピーしました' : 'モデル識別子をコピー'}
-          onClick={copy}
-        >
-          <svg
-            width="20"
-            height="20"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="2"
-            stroke-linecap="round"
-            stroke-linejoin="round"
-            aria-hidden="true"
-          >
-            <path class="copy-back" d="M15 5V4Q15 3 14 3H4Q3 3 3 4V14Q3 15 4 15H5" />
-            <path
-              class="copy-front"
-              d="M8 10 Q8 8 10 8 L19 8 Q21 8 21 10 L21 19 Q21 21 19 21 L10 21 Q8 21 8 19 L8 10"
-            />
-            <path class="copy-check" d="M4 12 9 17 20 6" />
-          </svg>
-        </button>
+        {info ? (
+          <>
+            <code>{info.id}</code>
+            <button
+              type="button"
+              tabIndex={open ? 0 : -1}
+              data-copied={String(copied)}
+              aria-label={copied ? 'コピーしました' : 'モデル識別子をコピー'}
+              onClick={copy}
+            >
+              <svg
+                width="20"
+                height="20"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+              >
+                <path class="copy-back" d="M15 5V4Q15 3 14 3H4Q3 3 3 4V14Q3 15 4 15H5" />
+                <path
+                  class="copy-front"
+                  d="M8 10 Q8 8 10 8 L19 8 Q21 8 21 10 L21 19 Q21 21 19 21 L10 21 Q8 21 8 19 L8 10"
+                />
+                <path class="copy-check" d="M4 12 9 17 20 6" />
+              </svg>
+            </button>
+          </>
+        ) : (
+          details
+        )}
       </span>
     </span>
+  )
+}
+
+function ContextMeter() {
+  const usage = contextUsage.value
+  if (!usage) return null
+  const { tokens, window } = usage
+  const percent = Math.round((tokens / window) * 100)
+  return (
+    <InfoHint
+      details={
+        <>
+          <strong>コンテキストウィンドウ</strong>
+          <progress aria-label="使用量" value={tokens} max={window} />
+          <span>使用中</span>
+          <span>{tokens.toLocaleString('ja-JP')} tokens</span>
+          <span>上限</span>
+          <span>{window.toLocaleString('ja-JP')} tokens</span>
+          <span>残り</span>
+          <span>{Math.max(0, window - tokens).toLocaleString('ja-JP')} tokens</span>
+        </>
+      }
+    >
+      <svg
+        width="18"
+        height="18"
+        viewBox="0 0 20 20"
+        fill="none"
+        stroke-width="3"
+        aria-hidden="true"
+      >
+        <circle cx="10" cy="10" r="8" stroke="#d5ddea" />
+        <circle
+          cx="10"
+          cy="10"
+          r="8"
+          stroke="#3976e8"
+          pathLength="100"
+          stroke-dasharray={Math.min(100, percent) + ' 100'}
+          transform="rotate(-90 10 10)"
+        />
+      </svg>
+      <span aria-label={`コンテキスト使用率 ${percent}%`}>{percent}%</span>
+    </InfoHint>
   )
 }
 
@@ -125,23 +178,20 @@ function ModelInfo({ agent }: { agent: Agent }) {
   return (
     <div class="model-info">
       {info ? (
-        <ModelHint key={info.id} info={info}>
+        <InfoHint key={info.id} info={info}>
           <>
             <Icon />
             {info.model}
             <span class="effort">{info.effort}</span>
           </>
-        </ModelHint>
+        </InfoHint>
       ) : (
         <span>
           <Icon />
           {agent.name}
         </span>
       )}
-      <span>
-        <progress aria-label="Context" value={12} max={100} />
-        12% (118k / 1M)
-      </span>
+      {agent.terminal && <ContextMeter />}
     </div>
   )
 }

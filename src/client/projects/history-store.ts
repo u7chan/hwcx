@@ -1,8 +1,10 @@
+import type { ContextUsage } from '../../server/context'
 import { signal } from 'hono/jsx/signal'
 import type { Message, listThreads } from '../../server/history'
 import { api } from '../api'
 import { conversationMode, getSelectedAgent } from './projects-store'
 
+export const contextUsage = signal<ContextUsage | null>(null)
 export const modelInfo = signal<{ id: string; model: string; effort: string } | null>(null)
 export const working = signal(false)
 export const historyState = signal<Message[] | string | { tuiNotice: string } | null>(null)
@@ -33,6 +35,7 @@ export async function loadThreads() {
 
 export function watchHistory() {
   if (!getSelectedAgent()?.terminal || conversationMode.value !== 'GUI') return
+  contextUsage.value = null
   modelInfo.value = null
   currentThread.value = undefined
   working.value = false
@@ -88,6 +91,7 @@ async function loadHistory(signal: AbortSignal, matches?: MatchesThread) {
       const info = 'modelInfo' in data ? data.modelInfo : null
       // Menus and transient notices can cover the footer.
       if (info || prefix !== currentThread.value) modelInfo.value = info
+      contextUsage.value = 'messages' in data ? (data.context ?? null) : null
       currentThread.value = prefix
       working.value = 'working' in data && data.working
       historyState.value = 'messages' in data ? data.messages : data

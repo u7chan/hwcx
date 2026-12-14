@@ -429,9 +429,32 @@
     font-size: 12px;
   }
 
+  & .context-hint {
+    margin-left: auto;
+  }
+
+  & .context-hint .model-panel {
+    left: auto;
+    right: 0;
+    transform-origin: right bottom;
+    display: grid;
+    grid-template-columns: auto 1fr;
+    padding: 14px;
+    font-size: 13px;
+
+    & strong,
+    & progress {
+      grid-column: 1 / -1;
+    }
+
+    & span:nth-child(even) {
+      text-align: right;
+    }
+  }
+
   & progress {
     appearance: none;
-    width: 56px;
+    width: 100%;
     height: 6px;
     border: none;
     border-radius: 6px;

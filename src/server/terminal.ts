@@ -4,7 +4,8 @@ import type { ServerWebSocket } from 'bun'
 import { sandbox } from './sample-projects'
 
 import { agySession } from './agy'
-import { claudeSession } from './claude'
+import { mkdir } from 'node:fs/promises'
+import { claudeSession, contextDir } from './claude'
 
 export type Cli = 'codex' | 'claude' | 'agy'
 
@@ -14,6 +15,12 @@ export function terminalCli(url: string) {
 }
 
 const names = { agy: 'hwcx-sandbox-agy', codex: 'hwcx-sandbox', claude: 'hwcx-sandbox-claude' }
+const claudeOptions = [
+  '--settings',
+  JSON.stringify({ env: { HWCX_CONTEXT_DIR: contextDir } }),
+  '--plugin-dir',
+  import.meta.dir + '/../../claude-mod',
+]
 const commands = {
   agy: ['agy', '--model', 'gemini-4-hydrogen-medium'],
   claude: ['claude', '--model', 'haiku'],
@@ -52,10 +59,14 @@ export async function findTerminal(cli: Cli = 'codex') {
       extra.length === 2 &&
       extra[0] === 'resume' &&
       /^[0-9a-f-]{36}$/.test(extra[1])
+    const contextPlugin =
+      cli === 'claude' &&
+      extra.length === claudeOptions.length &&
+      claudeOptions.every((arg, i) => extra[i] === arg)
     if (
       info.cwd !== sandbox ||
       !command.every((arg, i) => args[i] === arg) ||
-      (extra.length && !resume)
+      (extra.length && !resume && !contextPlugin)
     ) {
       throw new Error('Unexpected terminal')
     }
@@ -185,10 +196,14 @@ async function readSendResult(proc: ReturnType<typeof connect>): Promise<SendRes
 }
 
 async function findOrStart(cli: Cli) {
-  const name = names[cli],
-    command = commands[cli]
+  const name = names[cli]
+  let command = commands[cli]
   const current = await findTerminal(cli)
   if (current) return current.address
+  if (cli === 'claude') {
+    await mkdir(contextDir, { recursive: true, mode: 0o700 })
+    command = [...command, ...claudeOptions]
+  }
   const result =
     await Bun.$`hc run --json --bg --no-parent --name ${name} --label app=hwcx --cwd ${sandbox} -- ${command}`
       .quiet()

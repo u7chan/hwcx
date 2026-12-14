@@ -1,0 +1,6 @@
+{
+  "name": "hwcx-context",
+  "version": "0.1.0",
+  "description": "Show Claude Code context usage in hwcx",
+  "author": { "name": "hwcx" }
+}

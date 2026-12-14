@@ -42,6 +42,7 @@ async function readConversation(cli: Cli) {
   }
   return {
     messages: Array.isArray(history) ? history : history.messages,
+    ...(!Array.isArray(history) && history.context ? { context: history.context } : {}),
     modelInfo,
     threadPrefix,
     working: terminal.status === 'working',
