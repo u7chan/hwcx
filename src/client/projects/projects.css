@@ -798,6 +798,8 @@
     border-radius: 50%;
     background: #ffffff30;
     color: white;
-    font: 28px/44px system-ui;
+    height: 44px;
+    display: grid;
+    place-items: center;
   }
 }

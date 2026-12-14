@@ -35,7 +35,14 @@ export function ImagePreview({
           aria-label="プレビューを閉じる"
           onClick={() => viewer.current?.close()}
         >
-          ×
+          <svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true">
+            <path
+              d="M6 6L18 18M18 6L6 18"
+              stroke="currentColor"
+              stroke-width="2.2"
+              stroke-linecap="round"
+            />
+          </svg>
         </button>
         <img loading="lazy" src={src} alt="添付画像" />
       </dialog>
