@@ -4,6 +4,25 @@ import { FitAddon } from '@xterm/addon-fit'
 import { WebglAddon } from '@xterm/addon-webgl'
 import { useEffect, useRef } from 'hono/jsx'
 
+const nerdFont = '"JetBrainsMono Nerd Font Mono"'
+
+function tryWebglRenderer(terminal: Terminal) {
+  try {
+    const webgl = new WebglAddon()
+    webgl.onContextLoss(() => webgl.dispose())
+    terminal.loadAddon(webgl)
+  } catch {}
+}
+
+function whenNerdFontLoaded(apply: () => void) {
+  void document.fonts.load('14px ' + nerdFont).then(
+    (faces) => {
+      if (faces.length) apply()
+    },
+    () => {},
+  )
+}
+
 export function TerminalView({ agentId }: { agentId: string }) {
   const host = useRef<HTMLDivElement>(null)
 
@@ -15,13 +34,7 @@ export function TerminalView({ agentId }: { agentId: string }) {
     const fit = new FitAddon()
     terminal.loadAddon(fit)
     terminal.open(element)
-    try {
-      const webgl = new WebglAddon()
-      webgl.onContextLoss(() => webgl.dispose())
-      terminal.loadAddon(webgl)
-    } catch {
-      // WebGL2 が使えない場合は標準の DOM 描画を続ける。
-    }
+    tryWebglRenderer(terminal)
     const url = new URL('/api/terminal', location.href)
     url.searchParams.set('agentId', agentId)
     url.protocol = location.protocol === 'https:' ? 'wss:' : 'ws:'
@@ -31,15 +44,11 @@ export function TerminalView({ agentId }: { agentId: string }) {
       fit.fit()
       if (socket.readyState === WebSocket.OPEN) socket.send(`${terminal.cols},${terminal.rows}`)
     }
-    // Keep the terminal usable while the font downloads or if it fails.
-    void document.fonts.load('14px "JetBrainsMono Nerd Font Mono"').then(
-      (faces) => {
-        if (!faces.length || term.current !== terminal) return
-        terminal.options.fontFamily = '"JetBrainsMono Nerd Font Mono", monospace'
-        resize()
-      },
-      () => {},
-    )
+    whenNerdFontLoaded(() => {
+      if (term.current !== terminal) return
+      terminal.options.fontFamily = nerdFont + ', monospace'
+      resize()
+    })
     const observer = new ResizeObserver(resize)
     observer.observe(element)
     socket.onopen = resize

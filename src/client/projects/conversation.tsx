@@ -130,22 +130,25 @@ const History = memo(function History({ name }: { name: string }) {
   )
 })
 
-export function Conversation({ agent }: { agent: Agent & { projectId: string } }) {
-  const [showThreads, setShowThreads] = useState(false)
-  const dialog = useRef<HTMLDialogElement>(null)
-  const section = useRef<HTMLElement>(null)
-  // ソフトキーボードが 100dvh に重なる端末でも送信ボタンを表示する。
+function useKeepAboveSoftKeyboard(section: { current: HTMLElement | null }) {
   useEffect(() => {
     const viewport = window.visualViewport
     const element = section.current
     if (!viewport || !element) return
-    const resize = () => {
+    const fitVisibleHeight = () => {
       element.style.maxHeight = viewport.scale === 1 ? `${viewport.height}px` : ''
     }
-    resize()
-    viewport.addEventListener('resize', resize)
-    return () => viewport.removeEventListener('resize', resize)
+    fitVisibleHeight()
+    viewport.addEventListener('resize', fitVisibleHeight)
+    return () => viewport.removeEventListener('resize', fitVisibleHeight)
   }, [])
+}
+
+export function Conversation({ agent }: { agent: Agent & { projectId: string } }) {
+  const [showThreads, setShowThreads] = useState(false)
+  const dialog = useRef<HTMLDialogElement>(null)
+  const section = useRef<HTMLElement>(null)
+  useKeepAboveSoftKeyboard(section)
   function submit(text: string, files: File[] = []) {
     if (files.length || text.trim() !== '/resume') return sendMessage(text, files)
     setShowThreads(true)

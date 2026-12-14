@@ -1,6 +1,15 @@
 import { useEffect, useRef, useState } from 'hono/jsx'
 import type { Child } from 'hono/jsx'
 
+function copyWithoutClipboardApi(element: Element | null | undefined) {
+  const selection = window.getSelection()
+  if (!element || !selection) return false
+  selection.selectAllChildren(element)
+  if (!document.execCommand('copy')) return false
+  selection.removeAllRanges()
+  return true
+}
+
 export function InfoHint({
   copyValue,
   label,
@@ -48,15 +57,7 @@ export function InfoHint({
       await navigator.clipboard.writeText(copyValue)
       setCopied(true)
     } catch {
-      // HTTP origins may not expose the Clipboard API.
-      const code = root.current?.querySelector('code')
-      const selection = window.getSelection()
-      if (!code || !selection) return
-      selection.selectAllChildren(code)
-      if (document.execCommand('copy')) {
-        selection.removeAllRanges()
-        setCopied(true)
-      }
+      if (copyWithoutClipboardApi(root.current?.querySelector('code'))) setCopied(true)
     }
   }
   return (

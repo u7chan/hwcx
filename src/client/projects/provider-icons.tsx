@@ -16,10 +16,9 @@ export function CodexIcon() {
   )
 }
 
-// 本家の press kit の Full Color。ぼかした楕円を、マークの形で切り抜いて重ねている。
-// 1 色に潰さず、その構成のまま描く。180 四方の余白は、マークの外接に合わせて切り詰めている。
-// 各行は x, y, width, height, ぼかしの標準偏差。
-const ANTIGRAVITY_BLUR: [number, number, number, number, number][] = [
+type BlurFilter = [x: number, y: number, width: number, height: number, stdDeviation: number]
+
+const ANTIGRAVITY_BLUR_FILTERS: BlurFilter[] = [
   [4.09591, -44.1761, 111.037, 98.4416, 6.25234],
   [46.2974, -53.0009, 217.731, 215.86, 30.2268],
   [-100.018, -36.7558, 229.238, 204.397, 25.6957],
@@ -130,14 +129,12 @@ const ANTIGRAVITY_SHAPE =
   'M144.248 149.062C151.748 154.688 162.998 150.938 152.685 140.625C121.748 110.625 128.31 28.125 89.8727 28.125C51.4352 28.125 57.9977 110.625 27.0602 140.625C15.8102 151.875 27.9977 154.688 35.4977 149.062C64.5602 129.375 62.6852 94.6875 89.8727 94.6875C117.06 94.6875 115.185 129.375 144.248 149.062Z'
 
 export function AntigravityIcon() {
-  // 並べたときに mask と filter の id が重複すると、先頭の要素が display:none の中にあるとき
-  // 残りが描けなくなる。id はインスタンスごとに作る。
-  const id = useId()
+  const instanceId = useId()
   return (
     <svg width="16" height="16" viewBox="12 24 156 136" fill="none" aria-hidden="true">
       <path d={ANTIGRAVITY_SHAPE} fill="#3186FF" />
       <mask
-        id={`${id}-mask`}
+        id={`${instanceId}-mask`}
         mask-type="alpha"
         maskUnits="userSpaceOnUse"
         x="22"
@@ -147,9 +144,9 @@ export function AntigravityIcon() {
       >
         <path d={ANTIGRAVITY_SHAPE} fill="white" />
       </mask>
-      <g mask={`url(#${id}-mask)`}>
+      <g mask={`url(#${instanceId}-mask)`}>
         {ANTIGRAVITY_BLOBS.map((blob, index) => (
-          <g key={index} filter={`url(#${id}-blur${index})`}>
+          <g key={index} filter={`url(#${instanceId}-blur${index})`}>
             {blob.d === undefined ? (
               <ellipse
                 cx={blob.cx}
@@ -166,10 +163,10 @@ export function AntigravityIcon() {
         ))}
       </g>
       <defs>
-        {ANTIGRAVITY_BLUR.map(([x, y, width, height, deviation], index) => (
+        {ANTIGRAVITY_BLUR_FILTERS.map(([x, y, width, height, stdDeviation], index) => (
           <filter
             key={index}
-            id={`${id}-blur${index}`}
+            id={`${instanceId}-blur${index}`}
             x={x}
             y={y}
             width={width}
@@ -177,7 +174,7 @@ export function AntigravityIcon() {
             filterUnits="userSpaceOnUse"
             color-interpolation-filters="sRGB"
           >
-            <feGaussianBlur stdDeviation={deviation} />
+            <feGaussianBlur stdDeviation={stdDeviation} />
           </filter>
         ))}
       </defs>

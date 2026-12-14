@@ -66,34 +66,31 @@ export function watchHistory() {
       }
     }
   }
+  async function waitForSwitchedThread(matches: MatchesThread, signal: AbortSignal) {
+    for (let attempt = 0; attempt < 6; attempt++) {
+      const response = await api.conversation.history.$get({ query: query() }, { init: { signal } })
+      const data = await response.json()
+      if (signal.aborted) return
+      if ('error' in data) {
+        sendError.value = data.error
+        return
+      }
+      if ('messages' in data && matches(data.threadPrefix)) {
+        historyState.value = null
+        return
+      }
+      if (attempt < 5) await new Promise((resolve) => setTimeout(resolve, 100 * (attempt + 1)))
+    }
+    if (!signal.aborted)
+      sendError.value = '切り替え先の会話を確認できません。もう一度お試しください'
+  }
   async function refresh(matches?: MatchesThread) {
     events.close()
     controller?.abort()
     controller = new AbortController()
     const { signal } = controller
     try {
-      // A switch can return before the terminal reports its new thread.
-      if (matches) {
-        for (let attempt = 0; attempt < 6; attempt++) {
-          const response = await api.conversation.history.$get(
-            { query: query() },
-            { init: { signal } },
-          )
-          const data = await response.json()
-          if (signal.aborted) return
-          if ('error' in data) {
-            sendError.value = data.error
-            return
-          }
-          if ('messages' in data && matches(data.threadPrefix)) {
-            historyState.value = null
-            return
-          }
-          if (attempt < 5) await new Promise((resolve) => setTimeout(resolve, 100 * (attempt + 1)))
-        }
-        if (!signal.aborted)
-          sendError.value = '切り替え先の会話を確認できません。もう一度お試しください'
-      }
+      if (matches) await waitForSwitchedThread(matches, signal)
     } catch {
       if (!signal.aborted) sendError.value = '会話履歴を取得できません'
     } finally {
@@ -131,11 +128,8 @@ function applyHistory(data: HistoryUpdate) {
     return
   }
   const { threadPrefix, modelInfo: info, context, keep, append, messages } = data
-  // Menus and transient notices can cover the footer.
-  if (
-    (info || threadPrefix !== currentThread.value) &&
-    JSON.stringify(info) !== JSON.stringify(modelInfo.value)
-  )
+  const footerCovered = !info && threadPrefix === currentThread.value
+  if (!footerCovered && JSON.stringify(info) !== JSON.stringify(modelInfo.value))
     modelInfo.value = info
   if (JSON.stringify(context ?? null) !== JSON.stringify(contextUsage.value))
     contextUsage.value = context ?? null
