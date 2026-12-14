@@ -10,8 +10,8 @@ function InfoHint({
   details,
 }: {
   info?: NonNullable<typeof modelInfo.value>
-  children: Child
-  details?: Child
+  children: () => Child
+  details?: () => Child
 }) {
   const root = useRef<HTMLSpanElement>(null)
   const [open, setOpen] = useState<'hover' | 'tap' | null>(null)
@@ -75,19 +75,19 @@ function InfoHint({
       <button
         type="button"
         class="model-trigger"
-        aria-expanded={!!open}
+        aria-expanded={String(!!open)}
         onClick={() => {
           setCopied(false)
           setOpen(open === 'tap' ? null : 'tap')
         }}
       >
-        {children}
+        {children()}
       </button>
       <span
         class="model-panel"
         role="group"
         aria-label={info ? 'モデル識別子' : 'コンテキストウィンドウ'}
-        aria-hidden={!open}
+        aria-hidden={String(!open)}
         data-open={String(!!open)}
       >
         {info ? (
@@ -121,7 +121,7 @@ function InfoHint({
             </button>
           </>
         ) : (
-          details
+          details?.()
         )}
       </span>
     </span>
@@ -136,7 +136,7 @@ function ContextMeter() {
   const label = compactPercent == null ? 'コンテキスト使用率' : '自動圧縮のしきい値に対する使用率'
   return (
     <InfoHint
-      details={
+      details={() => (
         <>
           <strong>コンテキストウィンドウ</strong>
           <progress aria-label={label} value={percent} max={100} />
@@ -152,28 +152,32 @@ function ContextMeter() {
             </>
           )}
         </>
-      }
+      )}
     >
-      <svg
-        width="18"
-        height="18"
-        viewBox="0 0 20 20"
-        fill="none"
-        stroke-width="3"
-        aria-hidden="true"
-      >
-        <circle cx="10" cy="10" r="8" stroke="#d5ddea" />
-        <circle
-          cx="10"
-          cy="10"
-          r="8"
-          stroke="#3976e8"
-          pathLength="100"
-          stroke-dasharray={Math.min(100, percent) + ' 100'}
-          transform="rotate(-90 10 10)"
-        />
-      </svg>
-      <span aria-label={`${label} ${percent}%`}>{percent}%</span>
+      {() => (
+        <>
+          <svg
+            width="18"
+            height="18"
+            viewBox="0 0 20 20"
+            fill="none"
+            stroke-width="3"
+            aria-hidden="true"
+          >
+            <circle cx="10" cy="10" r="8" stroke="#d5ddea" />
+            <circle
+              cx="10"
+              cy="10"
+              r="8"
+              stroke="#3976e8"
+              pathLength="100"
+              stroke-dasharray={Math.min(100, percent) + ' 100'}
+              transform="rotate(-90 10 10)"
+            />
+          </svg>
+          <span aria-label={`${label} ${percent}%`}>{percent}%</span>
+        </>
+      )}
     </InfoHint>
   )
 }
@@ -185,11 +189,13 @@ function ModelInfo({ agent }: { agent: Agent }) {
     <div class="model-info">
       {info ? (
         <InfoHint key={info.id} info={info}>
-          <>
-            <Icon />
-            {info.model}
-            <span class="effort">{info.effort}</span>
-          </>
+          {() => (
+            <>
+              <Icon />
+              {info.model}
+              <span class="effort">{info.effort}</span>
+            </>
+          )}
         </InfoHint>
       ) : (
         <span>
