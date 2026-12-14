@@ -321,6 +321,8 @@
   overflow-y: auto;
 
   &:has(> .empty-history) {
+    display: grid;
+    place-items: center;
     min-height: 0;
     overflow: clip;
     touch-action: pinch-zoom;
@@ -375,7 +377,10 @@
 }
 
 .history-notice {
-  min-height: 100%;
+  &:not(.empty-history) {
+    min-height: 100%;
+  }
+
   display: flex;
   flex-direction: column;
   align-items: center;
