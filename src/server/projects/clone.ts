@@ -2,8 +2,8 @@ import { lstatSync } from 'node:fs'
 import { join } from 'node:path'
 import { homeDirectory } from './directories'
 import { registeredPaths, registerProject } from './registry'
-
 import { remoteName } from '../../shared/remote'
+
 async function git(args: string[], cwd: string, timeout: number) {
   const proc = Bun.spawn(['git', ...args], {
     cwd,
