@@ -1,3 +1,4 @@
+import { browse } from './directories'
 import { writeSettings } from './settings'
 import { registerProject } from './registry'
 import { Hono } from 'hono'
@@ -23,6 +24,15 @@ export function agentSelector(dir: string, closing: Set<string>) {
 export function projectRoutes(dir: string, closing: Set<string>, close = closeTerminal) {
   return new Hono<{ Bindings: AuthBindings }>()
     .get('/models', async (c) => c.json(await getCatalog()))
+    .get(
+      '/directories',
+      validator('query', (query: { path?: string }) => query),
+      (c) => {
+        const listing = browse(dir, c.req.valid('query').path ?? '')
+        if (!listing) return c.json({ error: 'フォルダーを開けませんでした' }, 400)
+        return c.json(listing, 200)
+      },
+    )
     .get('/projects', (c) => c.json(projectList(dir)))
     .post(
       '/projects',

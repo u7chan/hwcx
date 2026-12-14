@@ -1,0 +1,41 @@
+import { existsSync, readdirSync, realpathSync, statSync } from 'node:fs'
+import { homedir } from 'node:os'
+import { join, sep } from 'node:path'
+import { registeredPaths } from './registry'
+import { repositoryRoot } from './repositories'
+
+export function homeDirectory(input: string, home = homedir()) {
+  try {
+    const root = realpathSync(home)
+    const path = realpathSync(input || root)
+    if ((path === root || path.startsWith(root + sep)) && statSync(path).isDirectory())
+      return { path, root }
+  } catch {
+    return
+  }
+}
+
+export function browse(dir: string, input: string, home = homedir()) {
+  const current = homeDirectory(input, home)
+  if (!current) return
+  const { path, root } = current
+  const registered = new Set(registeredPaths(dir))
+  function status(path: string) {
+    if (!existsSync(join(path, '.git'))) return 'folder'
+    const repo = repositoryRoot(path)
+    return !repo ? 'folder' : registered.has(repo) ? 'registered' : 'git'
+  }
+  try {
+    const entries = readdirSync(path, { withFileTypes: true })
+      .filter((item) => item.isDirectory() && item.name !== '.git')
+      .map(({ name }) => ({ name, status: status(join(path, name)) }))
+      .sort(
+        (a, b) =>
+          Number(a.name.startsWith('.')) - Number(b.name.startsWith('.')) ||
+          a.name.localeCompare(b.name, 'ja'),
+      )
+    return { root, path, status: status(path), entries }
+  } catch {
+    return
+  }
+}

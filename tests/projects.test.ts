@@ -1,3 +1,5 @@
+import { browse } from '../src/server/projects/directories'
+import { symlinkSync } from 'node:fs'
 import { createApi } from '../src/server/api'
 import { submit } from './helpers'
 
@@ -88,6 +90,23 @@ test('saved agents reconnect only when their original repository is registered',
     expect(targets(dir)).toEqual([])
     registerProject(dir, root, dir)
     expect(targets(dir)).toMatchObject([{ id: 'example', cwd: root + '-dev' }])
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('directory picker marks repositories and blocks traversal outside home', async () => {
+  const dir = mkdtempSync(tmpdir() + '/hwcx-picker-')
+  try {
+    const root = dir + '/demo'
+    await Bun.$`git init -q -b main ${root}`
+    symlinkSync(tmpdir(), dir + '/outside')
+    expect(browse(dir, '', dir)?.entries).toEqual([{ name: 'demo', status: 'git' }])
+    registerProject(dir, root)
+    expect(browse(dir, root, dir)?.status).toBe('registered')
+    expect(browse(dir, dir + '/..', dir)).toBeUndefined()
+    expect(browse(dir, dir + '/outside', dir)).toBeUndefined()
+    expect((await createApi(dir).request('/directories')).status).toBe(401)
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }

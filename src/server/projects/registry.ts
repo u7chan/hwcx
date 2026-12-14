@@ -44,3 +44,7 @@ export function registeredProjects(dir: string): Project[] {
     }
   })
 }
+
+export function registeredPaths(dir: string) {
+  return registrations(dir).map((item) => item.path)
+}
