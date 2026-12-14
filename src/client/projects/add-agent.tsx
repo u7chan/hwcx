@@ -1,3 +1,4 @@
+import { PlusIcon } from './plus-icon'
 import { StatusIcon } from './status-icon'
 import { useRef, useState } from 'hono/jsx'
 import type { Project, Provider } from '../../shared/project'
@@ -29,7 +30,7 @@ export function AddAgent({ project }: { project: Project }) {
           dialog.current?.showModal()
         }}
       >
-        ＋
+        <PlusIcon />
       </button>
       <dialog
         class="agent-dialog create-agent"

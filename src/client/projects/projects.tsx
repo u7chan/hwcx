@@ -1,3 +1,4 @@
+import { PlusIcon } from './plus-icon'
 import { StatusIcon } from './status-icon'
 import { AddAgent } from './add-agent'
 import './projects.css'
@@ -120,7 +121,7 @@ export function Projects() {
           aria-label="プロジェクトを追加"
           onClick={() => alert('プロジェクト追加は準備中です。')}
         >
-          ＋
+          <PlusIcon />
         </button>
       </h2>
       <ProjectList />
