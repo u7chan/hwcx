@@ -279,6 +279,13 @@
     }
   }
 
+  &[data-status='stopped'] {
+    color: light-dark(#586779, #94a3b8);
+    &::before {
+      display: none;
+    }
+  }
+
   &[data-status='done'] {
     color: light-dark(#08783d, #4ade80);
     &::before {

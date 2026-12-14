@@ -12,7 +12,7 @@ async function terminalStatus(
   terminal: Awaited<ReturnType<typeof listTerminals>>[number] | undefined,
   provider: Provider,
 ) {
-  if (!terminal) return 'confirm'
+  if (!terminal) return 'stopped'
   const status = terminal.status ?? null
   if (status && status !== 'idle') return status
   try {

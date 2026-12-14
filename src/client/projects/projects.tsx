@@ -163,7 +163,7 @@ function GitPath({ value }: { value: string }) {
   )
 }
 
-const visibleStatuses = new Set(['working', 'blocked', 'confirm', 'done'])
+const visibleStatuses = new Set(['working', 'blocked', 'confirm', 'stopped', 'done'])
 
 function Location({ tree }: { tree: Worktree }) {
   const branch = Array.from(tree.branch)
@@ -231,6 +231,7 @@ const AgentRow = memo(({ agent, projectId }: { agent: Agent; projectId: string }
             {(status === 'blocked' || status === 'confirm') && <AttentionIcon />}
             {status === 'blocked' && '入力待ち'}
             {status === 'confirm' && 'TUI確認'}
+            {status === 'stopped' && '未起動'}
           </span>
         )}
       </a>
