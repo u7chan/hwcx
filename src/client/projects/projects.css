@@ -255,64 +255,73 @@
   height: 100%;
 }
 
+@media (max-width: 767px) {
+  .back-to-projects {
+    display: grid;
+    place-items: center;
+    flex: 0 0 44px;
+    height: 44px;
+    color: inherit;
+    border-radius: var(--radius-md);
+  }
+}
+
 .conversation-header {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  justify-content: flex-end;
-  gap: var(--space-md);
+  padding: 6px clamp(6px, 2vw, 16px);
+  border-bottom: 1px solid #e2e8f0;
+  color: var(--color-text);
 
   & h2 {
-    margin-right: auto;
-    overflow-wrap: anywhere;
+    flex: 1;
     min-width: 0;
+    margin: 0;
+    font-size: 15px;
+    font-weight: 600;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
   }
 
-  & button {
-    min-width: 48px;
-    min-height: 44px;
-    border: 1px solid var(--color-border);
-    background: var(--color-surface);
-    color: var(--color-text);
-    cursor: pointer;
-  }
-
-  & .agent-controls {
+  & .conversation-actions,
+  & .agent-controls,
+  & .agent-controls > [role='group'] {
     display: flex;
     align-items: center;
-    gap: var(--space-md);
   }
 
-  & .conversation-actions {
-    display: flex;
+  & .agent-controls > [role='group'] {
+    background: #f1f5f9;
+    border-radius: 12px;
+  }
 
-    & button {
-      display: grid;
-      place-items: center;
-      min-width: 44px;
-      border: 0;
-      border-radius: var(--radius-md);
+  & .conversation-actions button,
+  & .agent-controls > button,
+  & button[aria-pressed] {
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    border: none;
+    border-radius: 12px;
+    background: transparent;
+    color: #475569;
+    cursor: pointer;
 
-      &:enabled:hover {
-        background: var(--color-hover);
-      }
-
-      &:enabled:active {
-        background: var(--color-active);
-      }
-
-      &:disabled {
-        opacity: 0.45;
-        cursor: default;
-      }
+    &:disabled {
+      opacity: 0.45;
+      cursor: default;
     }
-  }
 
-  & button[aria-pressed='true'] {
-    background: var(--color-primary);
-    border-color: var(--color-primary);
-    font-weight: bold;
-    color: var(--color-surface);
+    &:enabled:hover {
+      background: var(--color-hover);
+    }
+
+    &[aria-pressed='true'] {
+      background: var(--color-primary);
+      color: white;
+    }
   }
 }
 
@@ -329,6 +338,7 @@
 }
 
 .conversation {
+  --message-gutter: max(16px, var(--chat-gutter));
   --chat-gutter: max(0px, (100% - 768px) / 2);
 }
 
@@ -342,13 +352,13 @@
 
   & > .working,
   & > p {
-    margin-inline: var(--chat-gutter);
+    margin-inline: var(--message-gutter);
   }
 }
 
 .messages {
   flex: 1;
-  padding-inline: var(--chat-gutter);
+  padding-inline: var(--message-gutter);
   overflow-y: auto;
 
   &:has(> .empty-history) {
@@ -361,8 +371,15 @@
 }
 
 .message {
-  margin-block: 1rem;
   overflow-wrap: anywhere;
+  margin-block: 20px;
+  line-height: 1.6;
+  color: var(--color-text);
+
+  & > small {
+    font-size: 12px;
+    color: #64748b;
+  }
 
   & p {
     white-space: pre-wrap;
@@ -423,8 +440,7 @@
 }
 
 .conversation:has(.chat:not([hidden]) .composer.expanded:not([hidden])) {
-  & .conversation-header,
-  & .back-to-projects {
+  & .conversation-header {
     display: none;
   }
 
@@ -439,7 +455,7 @@
   grid-template-rows: auto minmax(44px, auto);
   align-items: center;
   gap: 8px;
-  margin: 8px calc(var(--chat-gutter) + 8px);
+  margin: 8px max(12px, var(--chat-gutter)) 12px;
   padding: 4px 8px 8px 16px;
   background: #f3f5f8;
   border-radius: 22px;

@@ -21,6 +21,24 @@ import {
   stopMessage,
 } from './history-store'
 
+function HeaderIcon({ path }: { path: string }) {
+  return (
+    <svg
+      width="20"
+      height="20"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      stroke-width="1.8"
+      stroke-linecap="round"
+      stroke-linejoin="round"
+      aria-hidden="true"
+    >
+      <path d={path} />
+    </svg>
+  )
+}
+
 const actions = [
   {
     command: '/new',
@@ -168,11 +186,11 @@ export function Conversation({ agent }: { agent: Agent & { projectId: string } }
   const sendDisabled = busy || canStop || (agent.terminal && status !== 'ready')
   return (
     <section class="conversation" ref={section}>
-      <a class="back-to-projects" href="#">
-        ← プロジェクト一覧
-      </a>
       <header class="conversation-header">
-        <h2>{agent.name}</h2>
+        <a class="back-to-projects" href="#" aria-label="プロジェクト一覧に戻る">
+          <HeaderIcon path="M20 12H4m7-7-7 7 7 7" />
+        </a>
+        <h2 title={agent.name}>{agent.name}</h2>
         {agent.terminal && (
           <>
             {mode === 'GUI' && (
@@ -186,19 +204,7 @@ export function Conversation({ agent }: { agent: Agent & { projectId: string } }
                     disabled={busy || canStop}
                     onClick={() => void submit(command)}
                   >
-                    <svg
-                      width="22"
-                      height="22"
-                      viewBox="0 0 24 24"
-                      fill="none"
-                      stroke="currentColor"
-                      stroke-width="1.8"
-                      stroke-linecap="round"
-                      stroke-linejoin="round"
-                      aria-hidden="true"
-                    >
-                      <path d={path} />
-                    </svg>
+                    <HeaderIcon path={path} />
                   </button>
                 ))}
               </div>
@@ -214,11 +220,19 @@ export function Conversation({ agent }: { agent: Agent & { projectId: string } }
                 {(['GUI', 'TUI'] as const).map((option) => (
                   <button
                     key={option}
+                    aria-label={option}
+                    title={option}
                     type="button"
                     aria-pressed={mode === option ? 'true' : 'false'}
                     onClick={() => setConversationMode(option)}
                   >
-                    {option}
+                    <HeaderIcon
+                      path={
+                        option === 'GUI'
+                          ? 'M5 4h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H9l-6 4V6a2 2 0 0 1 2-2Z M8 9h8 M8 13h5'
+                          : 'M5 4h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2Z M7 9l3 3-3 3 M13 15h4'
+                      }
+                    />
                   </button>
                 ))}
               </div>
