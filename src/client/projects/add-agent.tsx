@@ -169,14 +169,14 @@ export function AddAgent({ project }: { project: Project }) {
           <div class="worktree-picker">
             作業先
             <div class="project-modes mode-switch" role="group" aria-label="作業先">
-              {['既存', '新規作成'].map((label, i) => (
+              {['新規作成', '既存'].map((label, i) => (
                 <button
                   key={label}
                   type="button"
                   disabled={saving || !available}
-                  aria-pressed={newTree === (i === 1) ? 'true' : 'false'}
+                  aria-pressed={newTree === (i === 0) ? 'true' : 'false'}
                   onClick={() => {
-                    setNewTree(i === 1)
+                    setNewTree(i === 0)
                     setError('')
                   }}
                 >
