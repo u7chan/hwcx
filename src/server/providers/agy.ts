@@ -146,7 +146,7 @@ export function parseAgyUserShellCommands(content: string, id: string) {
         role: 'command',
         text: row.display,
         ranBy: 'user',
-        output: '',
+        outputUnrecorded: true,
         timestampMs: row.timestamp,
       })
   return commands

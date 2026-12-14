@@ -28,7 +28,7 @@
 - `/new` は、最初の発言で transcript が作られる前に lock を取る。transcript がない lock も、進行中の会話として扱う（`src/server/providers/agy.ts`）。
 - ツールのキャンセルは、ターンの中断を意味しない。そのため GUI から停止を確認した時刻を別ファイルに記録し、中断の表示に使う（`src/server/providers/agy.ts`）。
 - `run_command` の引数は、JSON 文字列としてもう一度エンコードされている。結果は ID を持たない `GENERIC` 行として、呼び出しと同じ順に続く（`src/server/providers/agy.ts`）。
-- `!` で実行したコマンドは transcript に残らず、`history.jsonl` に `type: "shell"` の行としてコマンドと時刻だけが残る。出力は取得できない（`src/server/providers/agy.ts`）。
+- `!` で実行したコマンドは transcript に残らず、`history.jsonl` に `type: "shell"` の行としてコマンドと時刻だけが残る。会話の DB やログにも出力は残らず、取得できない。そのため出力の代わりに、TUI で確認するよう案内する（`src/server/providers/agy.ts`）。
 - `agy models` には、Gemini 4 系のほかに Orchestrator（`gemini-pro-orchestrator…`）と Claude のモデルも並ぶ。選択肢には `gemini-` の後に数字が続くモデルだけを出す（`src/server/providers/models.ts`）。
 
 ## 認証

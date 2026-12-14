@@ -98,6 +98,9 @@ function CommandBody({ message }: { message: HistoryMessage }) {
         <StrokeIcon path="m9 6 6 6-6 6" size={14} strokeWidth={2.2} />$ {message.content.value}
       </summary>
       {message.output && <pre>{message.output}</pre>}
+      {message.outputUnrecorded && (
+        <p class="unrecorded-output">Antigravity は出力を記録しないため、TUI で確認してください</p>
+      )}
     </details>
   )
 }

@@ -9,6 +9,7 @@ export type Message = {
   text: string
   ranBy?: 'user' | 'agent'
   output?: string
+  outputUnrecorded?: boolean
   timestampMs: number | null
   durationMs?: number
   turnEndStatus?: 'working' | 'completed' | 'interrupted' | 'failed'

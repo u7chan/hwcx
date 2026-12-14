@@ -110,7 +110,13 @@ test('Antigravity shows run_command calls with output and user shell commands by
     .join('\n')
   const commands = parseAgyUserShellCommands(history, id)
   expect(commands).toEqual([
-    { role: 'command', text: 'ls -la', ranBy: 'user', output: '', timestampMs: timestampMs - 1 },
+    {
+      role: 'command',
+      text: 'ls -la',
+      ranBy: 'user',
+      outputUnrecorded: true,
+      timestampMs: timestampMs - 1,
+    },
   ])
   expect(insertByTime(messages, commands).map((message) => message.text)).toEqual([
     'ls -la',

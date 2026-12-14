@@ -553,6 +553,14 @@
     }
   }
 
+  & .unrecorded-output {
+    margin: 0;
+    padding: var(--space-md) var(--space-lg);
+    border-top: 1px solid var(--color-border);
+    color: #64748b;
+    font-size: 12px;
+  }
+
   & pre {
     max-height: 50vh;
     margin: 0;
