@@ -33,7 +33,6 @@ export async function seedProject(dir: string) {
         projectId: 'sandbox',
         provider: id,
         name: id === 'codex' ? 'Codex' : id,
-        terminal: true,
         worktreeId: 'main',
       })),
     ),

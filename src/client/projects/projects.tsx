@@ -89,7 +89,7 @@ function Location({ tree }: { tree: Worktree }) {
 const AgentRow = memo(({ agent, projectId }: { agent: Agent; projectId: string }) => {
   const href = agentHash(projectId, agent.id)
   const name = computed(() => displayName(href, agent.name)).value
-  const status = computed(() => agent.terminal && agentStatuses.value[agent.id]).value
+  const status = computed(() => agentStatuses.value[agent.id]).value
   const label = status && statusLabels.get(status)
   return (
     <li>
@@ -98,7 +98,7 @@ const AgentRow = memo(({ agent, projectId }: { agent: Agent; projectId: string }
         href={href}
         aria-current={computed(() => currentHash.value === href).value ? 'page' : undefined}
       >
-        {agent.terminal && <ProviderIcon id={agent.provider} />}
+        <ProviderIcon id={agent.provider} />
         <span class="agent-name">{name}</span>
         {label && (
           <span class="agent-status" data-status={status}>
@@ -106,15 +106,13 @@ const AgentRow = memo(({ agent, projectId }: { agent: Agent; projectId: string }
           </span>
         )}
       </a>
-      {agent.terminal && (
-        <AgentMenu
-          worktreeId={agent.worktreeId}
-          projectId={projectId}
-          agentId={agent.id}
-          name={name}
-          busy={status === 'working'}
-        />
-      )}
+      <AgentMenu
+        worktreeId={agent.worktreeId}
+        projectId={projectId}
+        agentId={agent.id}
+        name={name}
+        busy={status === 'working'}
+      />
     </li>
   )
 })

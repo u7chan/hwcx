@@ -10,12 +10,11 @@ export type Worktree = {
 export type Provider = 'codex' | 'claude' | 'agy'
 
 export type Agent = {
-  provider?: Provider
+  provider: Provider
   model?: string
   effort?: string
   id: string
   name: string
-  terminal?: boolean
   worktreeId: Worktree['id']
 }
 

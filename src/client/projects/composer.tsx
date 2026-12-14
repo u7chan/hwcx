@@ -65,7 +65,7 @@ function ContextMeter() {
 }
 
 function ModelInfo({ agent }: { agent: Agent }) {
-  const info = agent.terminal ? modelInfo.value : null
+  const info = modelInfo.value
   return (
     <div class="model-info">
       {info ? (
@@ -84,7 +84,7 @@ function ModelInfo({ agent }: { agent: Agent }) {
           {agent.name}
         </span>
       )}
-      {agent.terminal && <ContextMeter />}
+      <ContextMeter />
     </div>
   )
 }
@@ -254,7 +254,7 @@ function MessageForm({
         aria-label="メッセージ"
         placeholder="メッセージを入力"
         onPaste={(event) => {
-          if (busy || removing || !agent.terminal || !event.clipboardData) return
+          if (busy || removing || !event.clipboardData) return
           const files = clipboardImages(event.clipboardData)
           if (!files.length) return
           event.preventDefault()

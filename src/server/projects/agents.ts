@@ -8,7 +8,7 @@ export type Target = Pick<Agent, 'model' | 'effort'> & {
   cwd: string
   name: string
 }
-type SavedAgent = Agent & { projectId: string; provider: Provider }
+type SavedAgent = Agent & { projectId: string }
 
 export function savedAgents(dir: string): SavedAgent[] {
   return readSettings(dir + '/agents.json', [])
@@ -64,7 +64,7 @@ export function removableWorktreeRoot(dir: string, agentId: string, path: string
 // Resolve one agent without inspecting every registered repository.
 export function findTarget(dir: string, id: string): Target | undefined {
   const agent = savedAgents(dir).find((item) => item.id === id)
-  if (!agent?.provider) return
+  if (!agent) return
   const tree = registeredProject(dir, agent.projectId)?.worktrees.find(
     (item) => item.id === agent.worktreeId,
   )

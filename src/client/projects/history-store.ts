@@ -41,7 +41,7 @@ export async function loadThreads() {
 }
 
 export function watchHistory() {
-  if (!getSelectedAgent()?.terminal || conversationMode.value !== 'GUI') return
+  if (!getSelectedAgent() || conversationMode.value !== 'GUI') return
   contextUsage.value = null
   modelInfo.value = null
   currentThread.value = undefined

@@ -153,21 +153,20 @@ export function Conversation({ agent }: { agent: Agent & { projectId: string } }
     void loadThreads()
     return true
   }
-  const mode = agent.terminal ? conversationMode.value : 'GUI'
+  const mode = conversationMode.value
   const status = historyStatus.value
-  const loading = !agent.terminal
-    ? null
-    : sending.value === 'new'
+  const loading =
+    sending.value === 'new'
       ? '新しい会話を作成中…'
       : sending.value === 'resume'
         ? '会話を切り替え中…'
         : status === 'loading'
           ? '会話を読み込み中…'
           : null
-  const needsTui = !!agent.terminal && status === 'tui'
+  const needsTui = status === 'tui'
   const busy = !!loading || !!sending.value
-  const canStop = !!agent.terminal && (working.value || stopping.value)
-  const sendDisabled = busy || canStop || (agent.terminal && status !== 'ready')
+  const canStop = working.value || stopping.value
+  const sendDisabled = busy || canStop || status !== 'ready'
   return (
     <section class="conversation" ref={section}>
       <header class="conversation-header">
@@ -175,74 +174,66 @@ export function Conversation({ agent }: { agent: Agent & { projectId: string } }
           <StrokeIcon path="M20 12H4m7-7-7 7 7 7" />
         </a>
         <h2 title={agent.name}>{agent.name}</h2>
-        {agent.terminal && (
-          <>
-            <div
-              hidden={mode !== 'GUI'}
-              class="conversation-actions"
-              role="group"
-              aria-label="会話操作"
+        <div
+          hidden={mode !== 'GUI'}
+          class="conversation-actions"
+          role="group"
+          aria-label="会話操作"
+        >
+          {actions.map(({ command, label, path }) => (
+            <button
+              key={command}
+              type="button"
+              aria-label={label}
+              title={label}
+              disabled={busy || canStop}
+              onClick={() => void submit(command)}
             >
-              {actions.map(({ command, label, path }) => (
-                <button
-                  key={command}
-                  type="button"
-                  aria-label={label}
-                  title={label}
-                  disabled={busy || canStop}
-                  onClick={() => void submit(command)}
-                >
-                  <StrokeIcon path={path} />
-                </button>
-              ))}
-            </div>
-            <div class="agent-controls">
-              <AgentMenu
-                worktreeId={agent.worktreeId}
-                projectId={agent.projectId}
-                agentId={agent.id}
-                name={agent.name}
-                busy={canStop}
-              />
-              <div class="mode-switch" role="group" aria-label="表示モード">
-                {(['GUI', 'TUI'] as const).map((option) => (
-                  <button
-                    key={option}
-                    aria-label={option}
-                    title={option}
-                    type="button"
-                    aria-pressed={mode === option ? 'true' : 'false'}
-                    onClick={() => setConversationMode(option)}
-                  >
-                    <StrokeIcon
-                      path={
-                        option === 'GUI'
-                          ? 'M5 4h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H9l-6 4V6a2 2 0 0 1 2-2Z M8 9h8 M8 13h5'
-                          : 'M5 4h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2Z M7 9l3 3-3 3 M13 15h4'
-                      }
-                    />
-                  </button>
-                ))}
-              </div>
-            </div>
-          </>
-        )}
+              <StrokeIcon path={path} />
+            </button>
+          ))}
+        </div>
+        <div class="agent-controls">
+          <AgentMenu
+            worktreeId={agent.worktreeId}
+            projectId={agent.projectId}
+            agentId={agent.id}
+            name={agent.name}
+            busy={canStop}
+          />
+          <div class="mode-switch" role="group" aria-label="表示モード">
+            {(['GUI', 'TUI'] as const).map((option) => (
+              <button
+                key={option}
+                aria-label={option}
+                title={option}
+                type="button"
+                aria-pressed={mode === option ? 'true' : 'false'}
+                onClick={() => setConversationMode(option)}
+              >
+                <StrokeIcon
+                  path={
+                    option === 'GUI'
+                      ? 'M5 4h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H9l-6 4V6a2 2 0 0 1 2-2Z M8 9h8 M8 13h5'
+                      : 'M5 4h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2Z M7 9l3 3-3 3 M13 15h4'
+                  }
+                />
+              </button>
+            ))}
+          </div>
+        </div>
       </header>
-      {agent.terminal && (
-        <Dialog dialogRef={dialog} title="会話履歴" onClose={() => setShowThreads(false)}>
-          {showThreads && <ThreadList close={() => dialog.current?.close()} />}
-        </Dialog>
-      )}
+      <Dialog dialogRef={dialog} title="会話履歴" onClose={() => setShowThreads(false)}>
+        {showThreads && <ThreadList close={() => dialog.current?.close()} />}
+      </Dialog>
       <div class="chat" hidden={mode !== 'GUI'}>
         <div class="messages">
           {loading ? (
             <div class="working history-notice" role="status">
               {loading}
             </div>
-          ) : agent.terminal ? (
-            <History name={agent.name} />
           ) : (
-            <p>何をお手伝いしましょうか？</p>
+            <History name={agent.name} />
           )}
         </div>
         {!loading && canStop && (
@@ -250,15 +241,15 @@ export function Conversation({ agent }: { agent: Agent & { projectId: string } }
             {stopping.value ? '停止中…' : '処理中…'}
           </div>
         )}
-        {agent.terminal && sendError.value && <p role="alert">{sendError.value}</p>}
+        {sendError.value && <p role="alert">{sendError.value}</p>}
         <Composer
           agent={agent}
           hidden={!!loading || needsTui}
           busy={busy}
           stop={canStop ? stopMessage : undefined}
           stopping={stopping.value}
-          disabled={!!sendDisabled}
-          submit={(text, files) => !agent.terminal || submit(text, files)}
+          disabled={sendDisabled}
+          submit={submit}
         />
       </div>
       {mode === 'TUI' && <TerminalView key={agent.id} agentId={agent.id} />}

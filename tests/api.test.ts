@@ -495,7 +495,7 @@ test('agent rename requires authentication and persists only the selected displa
     expect.objectContaining({
       id: 'sandbox',
       agents: expect.arrayContaining([
-        expect.objectContaining({ id: 'claude', name: 'レビュー担当', terminal: true }),
+        expect.objectContaining({ id: 'claude', name: 'レビュー担当' }),
         expect.objectContaining({ id: 'codex', name: 'Codex' }),
       ]),
     }),
@@ -517,7 +517,7 @@ test('created agents persist and route requests to distinct terminals in the sel
     expect((await post(invalid)).status).toBe(400)
   const a = await (await post()).json()
   const b = await (await post()).json()
-  expect(a).toMatchObject({ provider: 'codex', terminal: true, name: '開発', worktreeId: 'main' })
+  expect(a).toMatchObject({ provider: 'codex', name: '開発', worktreeId: 'main' })
   expect(a.id).not.toBe(b.id)
   const calls: string[] = []
   const reopened = createApi(dir, {

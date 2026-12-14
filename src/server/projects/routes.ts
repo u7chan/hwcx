@@ -142,7 +142,7 @@ export function projectRoutes(dir: string, closing: Set<string>, close = closeTe
           !project.worktrees.some((tree) => tree.id === input.worktreeId && tree.available)
         )
           return c.json({ error: '作業先が見つかりません' }, 400)
-        const agent = { ...input, id: randomBytes(12).toString('hex'), terminal: true }
+        const agent = { ...input, id: randomBytes(12).toString('hex') }
         writeSettings(dir + '/agents.json', [...savedAgents(dir), { ...agent, projectId }])
         return c.json(agent, 201)
       },
