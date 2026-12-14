@@ -526,7 +526,8 @@
   align-items: flex-end;
 
   & details {
-    max-width: 85%;
+    box-sizing: border-box;
+    width: 85%;
   }
 }
 
