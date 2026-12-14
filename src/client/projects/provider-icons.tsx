@@ -184,3 +184,10 @@ export function AntigravityIcon() {
     </svg>
   )
 }
+
+export function ProviderIcon({ id }: { id: string }) {
+  if (id === 'claude') return <ClaudeIcon />
+  if (id === 'agy') return <AntigravityIcon />
+  if (id === 'codex') return <CodexIcon />
+  return null
+}

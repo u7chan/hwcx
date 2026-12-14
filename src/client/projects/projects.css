@@ -806,6 +806,18 @@
   }
 }
 
+.agent-name {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+
+  & svg {
+    flex: none;
+    width: 1em;
+    height: 1em;
+  }
+}
+
 .agent-info {
   flex: 1;
   min-width: 0;

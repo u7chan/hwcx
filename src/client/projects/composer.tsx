@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'hono/jsx'
 import type { Child } from 'hono/jsx'
 import type { Agent } from '../../shared/project'
 import { contextUsage, modelInfo } from './history-store'
-import { AntigravityIcon, ClaudeIcon, CodexIcon } from './provider-icons'
+import { ProviderIcon } from './provider-icons'
 
 function InfoHint({
   info,
@@ -186,14 +186,13 @@ function ContextMeter() {
 
 function ModelInfo({ agent }: { agent: Agent }) {
   const info = agent.terminal ? modelInfo.value : null
-  const Icon = agent.id === 'claude' ? ClaudeIcon : agent.id === 'agy' ? AntigravityIcon : CodexIcon
   return (
     <div class="model-info">
       {info ? (
         <InfoHint key={info.id} info={info}>
           {() => (
             <>
-              <Icon />
+              <ProviderIcon id={agent.id} />
               {info.model}
               <span class="effort">{info.effort}</span>
             </>
@@ -201,7 +200,7 @@ function ModelInfo({ agent }: { agent: Agent }) {
         </InfoHint>
       ) : (
         <span>
-          <Icon />
+          <ProviderIcon id={agent.id} />
           {agent.name}
         </span>
       )}

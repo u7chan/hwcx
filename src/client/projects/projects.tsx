@@ -1,4 +1,5 @@
 import './projects.css'
+import { ProviderIcon } from './provider-icons'
 import type { Project, Worktree } from '../../shared/project'
 import { agentStatuses, agentHash, currentHash, projectsState } from './projects-store'
 
@@ -118,7 +119,10 @@ function ProjectView({ project }: { project: Project }) {
               >
                 <span class="agent-info">
                   <strong>
-                    {agent.name}
+                    <span class="agent-name">
+                      {agent.terminal && <ProviderIcon id={agent.id} />}
+                      {agent.name}
+                    </span>
                     {agent.terminal && <AgentStatus id={agent.id} />}
                   </strong>
                   {tree ? <Location tree={tree} /> : '作業先が見つかりません'}
