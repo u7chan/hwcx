@@ -66,7 +66,15 @@ test('terminal access requires both a signed session and a matching origin', asy
   expect(
     (await app.request(path, { headers: { cookie, origin: 'http://other.test' } })).status,
   ).toBe(403)
-  expect((await app.request(path, { headers: { cookie, origin } })).status).toBe(204)
+  for (const query of ['', '?cli=agy']) {
+    expect((await app.request(path + query, { headers: { cookie, origin } })).status).toBe(204)
+  }
+  expect((await app.request(path + '?cli=unknown', { headers: { cookie, origin } })).status).toBe(
+    400,
+  )
+  expect(
+    (await app.request(origin + '/sandbox/history?cli=agy', { headers: { cookie } })).status,
+  ).toBe(400)
 })
 
 test('registration and login require exactly six ASCII digits as a string', async () => {

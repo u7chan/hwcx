@@ -29,7 +29,7 @@ export async function loadThreads() {
 }
 
 export function watchHistory() {
-  if (!getSelectedAgent()?.terminal || conversationMode.value !== 'GUI') return
+  if (getSelectedAgent()?.terminal !== true || conversationMode.value !== 'GUI') return
   currentThread.value = undefined
   working.value = false
   historyState.value = '読み込み中…'

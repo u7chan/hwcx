@@ -9,7 +9,7 @@ export type Worktree = {
 export type Agent = {
   id: string
   name: string
-  terminal?: boolean
+  terminal?: boolean | 'tui'
   worktreeId: Worktree['id']
 }
 

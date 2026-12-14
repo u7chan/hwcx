@@ -2,7 +2,7 @@ import { listClaudeThreads, readClaudeHistory } from './claude'
 import type { Cli } from './terminal'
 import { HistoryEvents } from './events'
 import { validator } from 'hono/validator'
-import { findTerminal, sendMessage } from './terminal'
+import { findTerminal, sendMessage, terminalCli } from './terminal'
 import { createAuth } from './auth'
 import { readHistory, listThreads } from './history'
 import { projects } from './sample-projects'
@@ -41,7 +41,8 @@ export function createApi(
   getThreads = (cli: Cli) => (cli === 'claude' ? listClaudeThreads() : listThreads()),
 ) {
   return createAuth(dir, (id) => events.disconnect(id))
-    .get('/terminal', selectCli, (c) => {
+    .get('/terminal', (c) => {
+      if (!terminalCli(c.req.url)) return c.json({ error: '不明なCLIです' }, 400)
       if (c.req.header('Origin') !== new URL(c.req.url).origin)
         return c.json({ error: 'forbidden' }, 403)
       return c.body(null, 204)

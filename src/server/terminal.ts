@@ -6,8 +6,16 @@ import { sandbox } from './sample-projects'
 import { claudeSession } from './claude'
 
 export type Cli = 'codex' | 'claude'
-const names = { codex: 'hwcx-sandbox', claude: 'hwcx-sandbox-claude' }
+type TerminalCli = Cli | 'agy'
+
+export function terminalCli(url: string) {
+  const cli = new URL(url).searchParams.get('cli') ?? 'codex'
+  return cli === 'codex' || cli === 'claude' || cli === 'agy' ? cli : undefined
+}
+
+const names = { agy: 'hwcx-sandbox-agy', codex: 'hwcx-sandbox', claude: 'hwcx-sandbox-claude' }
 const commands = {
+  agy: ['agy', '--model', 'gemini-4-hydrogen-medium'],
   claude: ['claude', '--model', 'haiku'],
   codex: [
     'codex',
@@ -32,7 +40,7 @@ function threadPrefix(title: string) {
   return /^([0-9a-f-]{18,36})(?:\.\.\.)?$/.exec(title)?.[1]
 }
 
-export async function findTerminal(cli: Cli = 'codex') {
+export async function findTerminal(cli: TerminalCli = 'codex') {
   const command = commands[cli]
   const current = await sandboxTerminal(names[cli])
   if (current) {
@@ -51,6 +59,7 @@ export async function findTerminal(cli: Cli = 'codex') {
     ) {
       throw new Error('Unexpected terminal')
     }
+    if (cli === 'agy') return { address: current.address }
     return {
       address: current.address,
       threadPrefix: cli === 'claude' ? await claudeSession(info.pid) : threadPrefix(info.title),
@@ -162,7 +171,7 @@ async function readSendResult(proc: ReturnType<typeof connect>): Promise<SendRes
   throw new Error('hc disconnected')
 }
 
-async function findOrStart(cli: Cli) {
+async function findOrStart(cli: TerminalCli) {
   const name = names[cli],
     command = commands[cli]
   const current = await findTerminal(cli)
@@ -174,7 +183,7 @@ async function findOrStart(cli: Cli) {
   return result.address as string
 }
 
-const pending: Partial<Record<Cli, Promise<string>>> = {}
+const pending: Partial<Record<TerminalCli, Promise<string>>> = {}
 
 // hc connect: channel (u32 LE), kind (u8), payload length (u32 LE), payload.
 const DATA = 0,
@@ -189,7 +198,7 @@ function connect() {
 export class TerminalSession {
   constructor(
     readonly session: Session,
-    readonly cli: Cli,
+    readonly cli: TerminalCli,
   ) {}
   private timer?: ReturnType<typeof setTimeout>
 

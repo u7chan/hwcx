@@ -95,7 +95,7 @@ export function Conversation({ agent }: { agent: Agent }) {
     void loadThreads()
     return true
   }
-  const mode = agent.terminal ? conversationMode.value : 'GUI'
+  const mode = agent.terminal === 'tui' ? 'TUI' : agent.terminal ? conversationMode.value : 'GUI'
   const history = historyState.value
   const needsTui = !!agent.terminal && typeof history === 'object' && !Array.isArray(history)
   const busy = agent.terminal && !!sending.value
@@ -106,7 +106,7 @@ export function Conversation({ agent }: { agent: Agent }) {
       </a>
       <header class="conversation-header">
         <h2>{agent.name}</h2>
-        {agent.terminal && (
+        {agent.terminal === true && (
           <>
             {mode === 'GUI' && (
               <div class="conversation-actions" role="group" aria-label="会話操作">
@@ -151,7 +151,7 @@ export function Conversation({ agent }: { agent: Agent }) {
           </>
         )}
       </header>
-      {agent.terminal && (
+      {agent.terminal === true && (
         <dialog class="thread-dialog" aria-label="会話履歴" ref={dialog}>
           <ThreadList close={() => dialog.current?.close()} />
         </dialog>
@@ -197,7 +197,7 @@ export function Conversation({ agent }: { agent: Agent }) {
           </button>
         </form>
       </div>
-      {mode === 'TUI' && <TerminalView cli={agent.id} />}
+      {mode === 'TUI' && <TerminalView key={agent.id} cli={agent.id} />}
     </section>
   )
 }
