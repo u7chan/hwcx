@@ -1,3 +1,4 @@
+import { Dialog } from './dialog'
 import { useEffect, useRef } from 'hono/jsx'
 import { clearMessage, dialogMessage } from './dialog-store'
 
@@ -13,27 +14,16 @@ export function MessageDialog() {
   }, [message])
 
   return (
-    <dialog
-      class="agent-dialog"
-      ref={dialog}
-      aria-labelledby="dialog-message"
+    <Dialog
+      dialogRef={dialog}
+      title={message?.message ?? ''}
+      confirmLabel={confirmation?.label}
       onClose={() => {
         clearMessage()
         if (dialog.current?.returnValue === 'confirm') confirmation?.onConfirm()
       }}
     >
-      <form method="dialog">
-        <strong id="dialog-message">{message?.message}</strong>
-        {confirmation && <small>{confirmation.description}</small>}
-        <footer>
-          <button>{confirmation ? 'キャンセル' : '閉じる'}</button>
-          {confirmation && (
-            <button class="danger" value="confirm">
-              {confirmation.label}
-            </button>
-          )}
-        </footer>
-      </form>
-    </dialog>
+      {confirmation && <small>{confirmation.description}</small>}
+    </Dialog>
   )
 }

@@ -1,3 +1,4 @@
+import { Dialog } from '../dialog'
 import { memo } from 'hono/jsx/dom'
 import { AgentMenu } from './agent-menu'
 import { ImagePreview } from './image-preview'
@@ -193,22 +194,25 @@ export function Conversation({ agent }: { agent: Agent & { projectId: string } }
         <h2 title={agent.name}>{agent.name}</h2>
         {agent.terminal && (
           <>
-            {mode === 'GUI' && (
-              <div class="conversation-actions" role="group" aria-label="会話操作">
-                {actions.map(({ command, label, path }) => (
-                  <button
-                    key={command}
-                    type="button"
-                    aria-label={label}
-                    title={label}
-                    disabled={busy || canStop}
-                    onClick={() => void submit(command)}
-                  >
-                    <HeaderIcon path={path} />
-                  </button>
-                ))}
-              </div>
-            )}
+            <div
+              hidden={mode !== 'GUI'}
+              class="conversation-actions"
+              role="group"
+              aria-label="会話操作"
+            >
+              {actions.map(({ command, label, path }) => (
+                <button
+                  key={command}
+                  type="button"
+                  aria-label={label}
+                  title={label}
+                  disabled={busy || canStop}
+                  onClick={() => void submit(command)}
+                >
+                  <HeaderIcon path={path} />
+                </button>
+              ))}
+            </div>
             <div class="agent-controls">
               <AgentMenu
                 projectId={agent.projectId}
@@ -241,14 +245,9 @@ export function Conversation({ agent }: { agent: Agent & { projectId: string } }
         )}
       </header>
       {agent.terminal && (
-        <dialog
-          class="thread-dialog"
-          aria-label="会話履歴"
-          ref={dialog}
-          onClose={() => setShowThreads(false)}
-        >
+        <Dialog dialogRef={dialog} title="会話履歴" onClose={() => setShowThreads(false)}>
           {showThreads && <ThreadList close={() => dialog.current?.close()} />}
-        </dialog>
+        </Dialog>
       )}
       <div class="chat" hidden={mode !== 'GUI'}>
         <div class="messages">

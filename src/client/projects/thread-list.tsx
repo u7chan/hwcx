@@ -12,13 +12,7 @@ export function ThreadList({ close }: { close: () => void }) {
   const list = threads.value
   const prefix = currentThread.value
   return (
-    <>
-      <header>
-        <strong>会話履歴</strong>
-        <button type="button" aria-label="閉じる" onClick={close}>
-          ×
-        </button>
-      </header>
+    <div class="thread-list">
       {typeof list === 'string' ? (
         <p role="status">{list}</p>
       ) : !list.length ? (
@@ -47,6 +41,6 @@ export function ThreadList({ close }: { close: () => void }) {
           )
         })
       )}
-    </>
+    </div>
   )
 }
