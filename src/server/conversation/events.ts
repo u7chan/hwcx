@@ -21,7 +21,7 @@ export class HistoryEvents {
   private watcher?: Pick<ReturnType<typeof startWatcher>, 'stdout' | 'kill'>
   private timer?: ReturnType<typeof setTimeout>
 
-  subscribe(session: Session, signal: AbortSignal, read?: () => Promise<unknown>) {
+  subscribe(session: Session, signal: AbortSignal, read: () => Promise<unknown>) {
     let cancel: () => void
     const body = new ReadableStream<Uint8Array>({
       start: (controller) => {
@@ -48,7 +48,6 @@ export class HistoryEvents {
         let reading = false
         let pending = false
         const refresh = async () => {
-          if (!read) return write('data: refresh\n\n')
           if (reading) {
             pending = true
             return
@@ -69,7 +68,7 @@ export class HistoryEvents {
         signal.addEventListener('abort', close, { once: true })
         if (signal.aborted) return close()
         write(': connected\n\n')
-        if (read) void refresh()
+        void refresh()
         if (this.listeners.size && !this.watcher) void this.watch()
       },
       cancel: () => cancel(),

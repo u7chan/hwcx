@@ -59,7 +59,7 @@ test('registration authenticates the browser and protects project and core data'
 test('terminal access requires both a signed session and a matching origin', async () => {
   const app = createApi(dir)
   const origin = 'http://localhost'
-  const path = origin + '/terminal'
+  const path = origin + '/terminal?agentId=codex'
   expect((await app.request(path, { headers: { origin } })).status).toBe(401)
   const response = await submit(app, 'register')
   const cookie = cookieOf(response)
@@ -67,14 +67,21 @@ test('terminal access requires both a signed session and a matching origin', asy
   expect(
     (await app.request(path, { headers: { cookie, origin: 'http://other.test' } })).status,
   ).toBe(403)
-  for (const query of ['', '?cli=agy']) {
-    expect((await app.request(path + query, { headers: { cookie, origin } })).status).toBe(204)
+  for (const id of ['codex', 'agy']) {
+    const response = await app.request(origin + '/terminal?agentId=' + id, {
+      headers: { cookie, origin },
+    })
+    expect(response.status).toBe(204)
   }
-  expect((await app.request(path + '?cli=unknown', { headers: { cookie, origin } })).status).toBe(
-    400,
-  )
+  for (const query of ['', '?agentId=unknown']) {
+    const response = await app.request(origin + '/terminal' + query, {
+      headers: { cookie, origin },
+    })
+    expect(response.status).toBe(400)
+  }
   expect(
-    (await app.request(origin + '/sandbox/history?cli=unknown', { headers: { cookie } })).status,
+    (await app.request(origin + '/sandbox/history?agentId=unknown', { headers: { cookie } }))
+      .status,
   ).toBe(400)
 })
 
@@ -204,7 +211,7 @@ async function signIn(origin: string, action: 'login' | 'register') {
 async function connect(origin: string, cookie: string) {
   const BunSocket = WebSocket as typeof WebSocket &
     (new (url: string, options: Bun.WebSocketOptions) => WebSocket)
-  const socket = new BunSocket(origin.replace('http:', 'ws:') + '/api/terminal', {
+  const socket = new BunSocket(origin.replace('http:', 'ws:') + '/api/terminal?agentId=codex', {
     headers: { origin, cookie },
   })
   const closed = new Promise<number>((resolve) => {

@@ -33,8 +33,8 @@ test('sandbox history requires a session and returns ordered messages', async ()
       working: false,
     }),
   })
-  expect((await app.request('/sandbox/history')).status).toBe(401)
-  const response = await authorized(app, '/sandbox/history')
+  expect((await app.request('/sandbox/history?agentId=codex')).status).toBe(401)
+  const response = await authorized(app, '/sandbox/history?agentId=codex')
   expect(await response.json()).toEqual({
     messages,
     modelInfo: { model: 'GPT-6-Luna', id: 'gpt-6-luna', effort: 'medium' },
@@ -52,7 +52,7 @@ test('sandbox history reports work in progress before the reply arrives', async 
       working: true,
     }),
   })
-  expect(await (await authorized(app, '/sandbox/history')).json()).toEqual({
+  expect(await (await authorized(app, '/sandbox/history?agentId=codex')).json()).toEqual({
     modelInfo: null,
     threadPrefix: 'active',
     messages: [],
@@ -66,7 +66,7 @@ for (const [cli, name] of [
 ]) {
   test(`${name} directs the user to TUI when no conversation is available`, async () => {
     const app = createApi(dir, { getHistory: async () => null })
-    const response = await authorized(app, '/sandbox/history?cli=' + cli)
+    const response = await authorized(app, '/sandbox/history?agentId=' + cli)
     expect(response.status).toBe(200)
     expect(await response.json()).toEqual({
       tuiNotice: `TUIで${name}を開き、確認を済ませてください。`,
@@ -80,7 +80,7 @@ test('sandbox history hides Codex errors', async () => {
       throw new Error('internal')
     },
   })
-  const response = await authorized(app, '/sandbox/history')
+  const response = await authorized(app, '/sandbox/history?agentId=codex')
   expect(response.status).toBe(503)
   expect(await response.json()).toEqual({ error: '会話履歴を取得できません' })
 })
@@ -138,7 +138,7 @@ test('sandbox send accepts only authenticated same-origin valid messages', async
   const register = await submit(app, 'register')
   const cookie = register.headers.get('set-cookie')!.split(';')[0]!
   const post = (text: unknown, session = cookie, origin = 'http://localhost') =>
-    app.request('/sandbox/send', {
+    app.request('/sandbox/send?agentId=codex', {
       method: 'POST',
       headers: { cookie: session, origin, 'Content-Type': 'application/json' },
       body: JSON.stringify({ text }),
@@ -163,7 +163,7 @@ test('sandbox send distinguishes busy terminals from delivery errors', async () 
   const register = await submit(app, 'register')
   const cookie = register.headers.get('set-cookie')!.split(';')[0]!
   const post = (text: string) =>
-    app.request('/sandbox/send', {
+    app.request('/sandbox/send?agentId=codex', {
       method: 'POST',
       headers: { cookie, 'Content-Type': 'application/json' },
       body: JSON.stringify({ text }),
@@ -191,8 +191,20 @@ test('sandbox events notify both logins and stop for a logged-out session', asyn
     }
     return proc
   })
-  const app = createApi(dir, { send: async () => 'sent' as const, events })
-  const path = '/sandbox/events'
+  let version = 0
+  const app = createApi(dir, {
+    getHistory: async () => ({
+      messages: [{ role: 'user', text: String(version++), timestampMs: null }],
+      modelInfo: null,
+      threadPrefix: 'active',
+      working: false,
+    }),
+    send: async () => 'sent' as const,
+    events,
+  })
+  const path = '/sandbox/events?agentId=codex'
+  const updated = async (reader: ReadableStreamDefaultReader<string>) =>
+    expect((await reader.read()).value).toStartWith('data: {')
   expect((await app.request(path)).status).toBe(401)
   async function open(action: 'register' | 'login') {
     const auth = await submit(app, action)
@@ -201,27 +213,26 @@ test('sandbox events notify both logins and stop for a logged-out session', asyn
     expect(response.headers.get('content-type')).toContain('text/event-stream')
     const reader = response.body!.pipeThrough(new TextDecoderStream()).getReader()
     expect((await reader.read()).value).toContain(': connected')
+    await updated(reader)
     return { reader, cookie }
   }
   const a = await open('register')
   const b = await open('login')
   try {
     expect(starts).toBe(1)
-    const sent = await app.request('/sandbox/send', {
+    const sent = await app.request('/sandbox/send?agentId=codex', {
       method: 'POST',
       headers: { cookie: a.cookie, 'Content-Type': 'application/json' },
       body: JSON.stringify({ text: 'test' }),
     })
     expect(sent.status).toBe(200)
-    for (const client of [a, b])
-      expect((await client.reader.read()).value).toBe('data: refresh\n\n')
+    for (const client of [a, b]) await updated(client.reader)
     emit('title')
-    for (const client of [a, b])
-      expect((await client.reader.read()).value).toBe('data: refresh\n\n')
+    for (const client of [a, b]) await updated(client.reader)
     await app.request('/auth/logout', { method: 'POST', headers: { cookie: a.cookie } })
     expect((await a.reader.read()).done).toBe(true)
     emit('turn')
-    expect((await b.reader.read()).value).toBe('data: refresh\n\n')
+    await updated(b.reader)
   } finally {
     await a.reader.cancel()
     await b.reader.cancel()
@@ -239,13 +250,13 @@ test('only listed sandbox threads can be resumed by authenticated clients', asyn
     },
     getThreads: async () => threads,
   })
-  const path = '/sandbox/threads'
+  const path = '/sandbox/threads?agentId=codex'
   expect((await app.request(path)).status).toBe(401)
   const auth = await submit(app, 'register')
   const cookie = auth.headers.get('set-cookie')!.split(';')[0]!
   expect(await (await app.request(path, { headers: { cookie } })).json()).toEqual({ threads })
   const resume = (target: string) =>
-    app.request('/sandbox/send', {
+    app.request('/sandbox/send?agentId=codex', {
       method: 'POST',
       headers: { cookie, 'Content-Type': 'application/json' },
       body: JSON.stringify({ text: '/resume ' + target }),
@@ -254,7 +265,7 @@ test('only listed sandbox threads can be resumed by authenticated clients', asyn
   expect((await resume(crypto.randomUUID())).status).toBe(404)
   expect((await resume(id)).status).toBe(200)
   const agy = (text: string) =>
-    app.request('/sandbox/send?cli=agy', {
+    app.request('/sandbox/send?agentId=agy', {
       method: 'POST',
       headers: { cookie, 'Content-Type': 'application/json' },
       body: JSON.stringify({ text }),
@@ -272,7 +283,7 @@ test('thread list hides Codex errors', async () => {
       throw new Error('internal')
     },
   })
-  const result = await authorized(app, '/sandbox/threads')
+  const result = await authorized(app, '/sandbox/threads?agentId=codex')
   expect(result.status).toBe(503)
   expect(await result.text()).not.toContain('internal')
 })
@@ -294,11 +305,16 @@ test('sandbox routes history and delivery to the selected CLI', async () => {
     },
   })
   const cookie = (await submit(app, 'register')).headers.get('set-cookie')!.split(';')[0]!
-  for (const path of ['history', 'history?cli=claude', 'history?cli=agy', 'threads?cli=claude']) {
+  for (const path of [
+    'history?agentId=codex',
+    'history?agentId=claude',
+    'history?agentId=agy',
+    'threads?agentId=claude',
+  ]) {
     expect((await app.request('/sandbox/' + path, { headers: { cookie } })).status).toBe(200)
   }
   const post = (cli: string) =>
-    app.request('/sandbox/send?cli=' + cli, {
+    app.request('/sandbox/send?agentId=' + cli, {
       method: 'POST',
       headers: { cookie, origin: 'http://localhost', 'Content-Type': 'application/json' },
       body: JSON.stringify({ text: 'hello', threadPrefix: 'active' }),
@@ -328,7 +344,7 @@ test('stop requires a session, same origin and the current thread', async () => 
   })
   const cookie = (await submit(app, 'register')).headers.get('set-cookie')!.split(';')[0]!
   const post = (threadPrefix: unknown, session = cookie, origin = 'http://localhost') =>
-    app.request('/sandbox/stop?cli=claude', {
+    app.request('/sandbox/stop?agentId=claude', {
       method: 'POST',
       headers: { cookie: session, origin, 'Content-Type': 'application/json' },
       body: JSON.stringify({ threadPrefix }),
@@ -361,7 +377,7 @@ test('confirmed Antigravity stops survive reload and stay with the interrupted t
     })
   const app = create()
   const cookie = (await submit(app, 'register')).headers.get('set-cookie')!.split(';')[0]!
-  const result = await app.request('/sandbox/stop?cli=agy', {
+  const result = await app.request('/sandbox/stop?agentId=agy', {
     method: 'POST',
     headers: { cookie, origin: 'http://localhost', 'Content-Type': 'application/json' },
     body: JSON.stringify({ threadPrefix }),
@@ -369,7 +385,7 @@ test('confirmed Antigravity stops survive reload and stay with the interrupted t
   expect(result.status).toBe(200)
   const reopened = create()
   const session = (await submit(reopened, 'login')).headers.get('set-cookie')!.split(';')[0]!
-  const history = await reopened.request('/sandbox/history?cli=agy', {
+  const history = await reopened.request('/sandbox/history?agentId=agy', {
     headers: { cookie: session },
   })
   expect((await history.json()).messages).toEqual([
@@ -391,7 +407,7 @@ test('sandbox send validates pasted images and keeps only delivered files', asyn
   const register = await submit(app, 'register')
   const cookie = register.headers.get('set-cookie')!.split(';')[0]!
   const post = (images: string[], text = '') =>
-    app.request('/sandbox/send', {
+    app.request('/sandbox/send?agentId=codex', {
       method: 'POST',
       headers: { cookie, 'Content-Type': 'application/json' },
       body: JSON.stringify({ text, images }),
@@ -445,7 +461,7 @@ test('all CLI histories expose authenticated image URLs above user text', async 
   const register = await submit(app, 'register')
   const headers = { cookie: register.headers.get('set-cookie')!.split(';')[0]! }
   for (const cli of ['codex', 'claude', 'agy']) {
-    const res = await app.request('/sandbox/history?cli=' + cli, { headers })
+    const res = await app.request('/sandbox/history?agentId=' + cli, { headers })
     expect(await res.json()).toMatchObject({
       messages: [
         { text: '説明して', images: ['/api' + url] },

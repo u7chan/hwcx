@@ -48,7 +48,6 @@ export function conversationRoutes(
     })
     .get('/sandbox/events', selectAgent, (c) => {
       const { session, target } = c.env
-      if (!c.req.query('agentId')) return events.subscribe(session!, c.req.raw.signal)
       let previous: Awaited<ReturnType<typeof getHistory>>
       return events.subscribe(session!, c.req.raw.signal, async () => {
         try {

@@ -27,11 +27,10 @@ function agentName(value: unknown) {
 }
 
 export function agentSelector(dir: string, closing: Set<string>) {
-  return validator('query', (query: { agentId?: string; cli?: Provider }, c) => {
-    const id = query.agentId ?? query.cli ?? 'codex'
+  return validator('query', (query: { agentId?: string }, c) => {
+    const id = query.agentId ?? ''
     const agent = findTarget(dir, id)
-    if (!agent || closing.has(id) || (query.cli && query.cli !== agent.cli))
-      return c.json({ error: '不明なエージェントです' }, 400)
+    if (!agent || closing.has(id)) return c.json({ error: '不明なエージェントです' }, 400)
     c.env.target = agent
     return { agentId: id }
   })
