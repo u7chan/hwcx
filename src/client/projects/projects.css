@@ -466,6 +466,7 @@
   flex: 1;
   padding-inline: var(--message-gutter);
   overflow-y: auto;
+  overscroll-behavior: contain;
 
   &:has(> .empty-history) {
     display: grid;
