@@ -42,7 +42,15 @@ export function agentSelector(dir: string, closing: Set<string>) {
 export function projectRoutes(
   dir: string,
   closing: Set<string>,
-  { close, events }: { close: typeof closeTerminal; events: HistoryEvents },
+  {
+    close,
+    events,
+    getAgentStatuses,
+  }: {
+    close: typeof closeTerminal
+    events: HistoryEvents
+    getAgentStatuses: typeof agentStatuses
+  },
 ) {
   return new Hono<{ Bindings: AuthBindings }>()
     .get('/models', async (c) => c.json(await getCatalog()))
@@ -259,7 +267,7 @@ export function projectRoutes(
       return events.subscribe(c.env.session!, c.req.raw.signal, async () => {
         let next: AgentStatuses = {}
         try {
-          next = await agentStatuses(savedAgents(dir))
+          next = await getAgentStatuses(savedAgents(dir))
         } catch {}
         if (Bun.deepEquals(previous, next)) return
         previous = next

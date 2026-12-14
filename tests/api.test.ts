@@ -263,6 +263,50 @@ test('conversation events notify both logins and stop for a logged-out session',
   }
 })
 
+test('agent status events send only changed statuses and clear them when reading fails', async () => {
+  let emit!: () => void
+  const events = new HistoryEvents(() => {
+    const proc = Bun.spawn(['cat'], { stdin: 'pipe', stdout: 'pipe', stderr: 'ignore' })
+    emit = () => {
+      proc.stdin.write(JSON.stringify({ method: 'event', params: { type: 'status' } }) + '\n')
+      proc.stdin.flush()
+    }
+    return proc
+  })
+  const statuses = [{ codex: 'idle' }, { codex: 'idle' }, undefined, { codex: 'working' }]
+  const readAgentIds: string[][] = []
+  let read = Promise.withResolvers<void>()
+  const app = createApi(dir, {
+    events,
+    getAgentStatuses: async (agents) => {
+      readAgentIds.push(agents.map(({ id }) => id))
+      const next = statuses.shift()
+      read.resolve()
+      if (!next) throw new Error('internal')
+      return next
+    },
+  })
+  expect((await app.request('/agents/statuses')).status).toBe(401)
+  const response = await authorized(app, '/agents/statuses')
+  expect(response.headers.get('content-type')).toContain('text/event-stream')
+  const reader = response.body!.pipeThrough(new TextDecoderStream()).getReader()
+  const received = async () => (await reader.read()).value
+  try {
+    expect(await received()).toContain(': connected')
+    expect(await received()).toBe('data: {"codex":"idle"}\n\n')
+    read = Promise.withResolvers()
+    emit()
+    await read.promise
+    emit()
+    expect(await received()).toBe('data: {}\n\n')
+    emit()
+    expect(await received()).toBe('data: {"codex":"working"}\n\n')
+    expect(readAgentIds).toEqual(Array(4).fill(['codex', 'claude', 'agy']))
+  } finally {
+    await reader.cancel()
+  }
+})
+
 test('only listed conversation threads can be resumed by authenticated clients', async () => {
   const id = crypto.randomUUID()
   const threads = [{ id, title: 'first', updatedAt: 1700000000, turns: 3, contextTokens: 84000 }]
