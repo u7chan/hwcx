@@ -3,8 +3,6 @@ import type { Agent, Provider } from '../shared/project'
 import { projects } from './sample-projects'
 
 export type Target = {
-  closedAt?: number
-  resumeId?: string
   id: string
   cli: Provider
   cwd: string
@@ -27,18 +25,38 @@ export function readNames(dir: string): Record<string, string> {
   return existsSync(path) ? JSON.parse(readFileSync(path, 'utf8')) : {}
 }
 
-type AgentState = { closedAt?: number; threadPrefix?: string; resumeId?: string }
-
-export function agentStates(dir: string): Record<string, AgentState> {
+function agentStates(dir: string): Record<string, { closedAt?: number }> {
   const path = dir + '/agent-states.json'
   return existsSync(path) ? JSON.parse(readFileSync(path, 'utf8')) : {}
 }
 
-export function setAgentState(dir: string, id: string, state: AgentState) {
-  writeSettings(dir + '/agent-states.json', { ...agentStates(dir), [id]: state })
+export function removeAgent(dir: string, id: string) {
+  const saved = savedAgents(dir)
+  const agent = saved.find((item) => item.id === id)
+  if (agent) {
+    writeSettings(
+      dir + '/agents.json',
+      saved.filter((item) => item.id !== id),
+    )
+  } else {
+    // Built-in agents would otherwise reappear after a restart.
+    writeSettings(dir + '/agent-states.json', {
+      ...agentStates(dir),
+      [id]: { closedAt: Date.now() },
+    })
+  }
+  const names = readNames(dir)
+  const projectId =
+    agent?.projectId ?? projects.find((project) => project.agents.some((a) => a.id === id))?.id
+  const key = projectId + '/' + id
+  if (key in names) {
+    delete names[key]
+    writeSettings(dir + '/agent-names.json', names)
+  }
 }
 
-export function projectList(dir: string, states = agentStates(dir)) {
+export function projectList(dir: string) {
+  const states = agentStates(dir)
   const saved = savedAgents(dir)
   const names = readNames(dir)
   return projects.map((project) => ({
@@ -47,13 +65,12 @@ export function projectList(dir: string, states = agentStates(dir)) {
       ...tree,
       available: !!statSync(tree.path, { throwIfNoEntry: false })?.isDirectory(),
     })),
-    agents: [...project.agents, ...saved.filter((a) => a.projectId === project.id)].map(
-      (agent) => ({
+    agents: [...project.agents, ...saved.filter((a) => a.projectId === project.id)]
+      .filter((agent) => !states[agent.id]?.closedAt)
+      .map((agent) => ({
         ...agent,
-        closedAt: states[agent.id]?.closedAt,
         name: names[project.id + '/' + agent.id] ?? agent.name,
-      }),
-    ),
+      })),
   }))
 }
 
@@ -64,8 +81,7 @@ const originalNames = {
 }
 
 export function targets(dir: string): Target[] {
-  const states = agentStates(dir)
-  return projectList(dir, states).flatMap((project) =>
+  return projectList(dir).flatMap((project) =>
     project.agents.flatMap((agent) => {
       const tree = project.worktrees.find((t) => t.id === agent.worktreeId)
       if (!agent.provider || !tree) return []
@@ -77,8 +93,6 @@ export function targets(dir: string): Target[] {
           cli,
           cwd: tree.path,
           name,
-          closedAt: agent.closedAt,
-          resumeId: states[agent.id]?.resumeId,
         },
       ]
     }),

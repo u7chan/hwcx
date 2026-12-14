@@ -1075,26 +1075,3 @@
     border-color: var(--color-primary);
   }
 }
-
-.reopen-agents {
-  margin-top: 16px;
-  padding-top: 16px;
-  border-top: 1px solid var(--color-border);
-  display: grid;
-  gap: 6px;
-
-  & button {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    background: white;
-    color: var(--color-primary);
-  }
-
-  & span {
-    flex: 1;
-    text-align: left;
-    overflow-wrap: anywhere;
-    color: var(--color-text);
-  }
-}

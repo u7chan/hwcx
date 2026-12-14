@@ -8,10 +8,9 @@ import { HistoryEvents } from './events'
 import { validator } from 'hono/validator'
 import { closeTerminal, agentStatuses, findTerminal, sendMessage, stopMessage } from './terminal'
 import { createAuth } from './auth'
-import { codexResumeId, readHistory, listThreads } from './history'
+import { readHistory, listThreads } from './history'
 import {
-  agentStates,
-  setAgentState,
+  removeAgent,
   readNames,
   projectList,
   savedAgents,
@@ -66,11 +65,11 @@ export function createApi(
   stop = stopMessage,
   close = closeTerminal,
 ) {
-  const changing = new Set<string>()
+  const closing = new Set<string>()
   const selectAgent = validator('query', (query: { agentId?: string; cli?: Provider }, c) => {
     const id = query.agentId ?? query.cli ?? 'codex'
     const agent = targets(dir).find((item) => item.id === id)
-    if (!agent || agent.closedAt || changing.has(id) || (query.cli && query.cli !== agent.cli))
+    if (!agent || closing.has(id) || (query.cli && query.cli !== agent.cli))
       return c.json({ error: '不明なエージェントです' }, 400)
     c.env.target = agent
     return { agentId: id }
@@ -125,9 +124,9 @@ export function createApi(
       },
     )
     .post(
-      '/agents/:id/state',
-      validator('json', (body: { action: 'close' | 'reopen'; confirmed?: string }, c) => {
-        if (body?.action !== 'close' && body?.action !== 'reopen')
+      '/agents/:id/close',
+      validator('json', (body: { confirmed?: string }, c) => {
+        if (!body || typeof body !== 'object')
           return c.json({ error: '操作を確認してください' }, 400)
         return body
       }),
@@ -135,39 +134,18 @@ export function createApi(
         const id = c.req.param('id')
         const agent = targets(dir).find((item) => item.id === id)
         if (!agent) return c.json({ error: 'エージェントが見つかりません' }, 404)
-        const { action, confirmed } = c.req.valid('json')
-        if (changing.has(id)) return c.json({ error: '処理中です' }, 409)
-        changing.add(id)
+        const { confirmed } = c.req.valid('json')
+        if (closing.has(id)) return c.json({ error: '処理中です' }, 409)
+        closing.add(id)
         try {
-          if (action === 'close' && !agent.closedAt) {
-            const result = await close(agent, confirmed ?? '')
-            if (result.warning) return c.json({ warning: result.warning }, 409)
-            setAgentState(dir, id, { closedAt: Date.now(), threadPrefix: result.threadPrefix })
-          } else if (action === 'reopen' && agent.closedAt) {
-            const prefix = agentStates(dir)[id]?.threadPrefix
-            let resumeId: string | undefined
-            if (prefix) {
-              if (agent.cli === 'codex') resumeId = await codexResumeId(prefix, agent.cwd)
-              else if (agent.cli === 'claude') {
-                const history = await readClaudeHistory(prefix, agent.cwd)
-                if (history.messages.length) resumeId = prefix
-              } else if ((await readAgyHistory(prefix)).length) resumeId = prefix
-            }
-            setAgentState(dir, id, { resumeId })
-          }
+          const result = await close(agent, confirmed ?? '')
+          if (result.warning) return c.json({ warning: result.warning }, 409)
+          removeAgent(dir, id)
           return c.json({ projects: projectList(dir) }, 200)
         } catch {
-          return c.json(
-            {
-              error:
-                action === 'close'
-                  ? 'エージェントを閉じられませんでした'
-                  : 'エージェントを再開できませんでした',
-            },
-            503,
-          )
+          return c.json({ error: 'エージェントを閉じられませんでした' }, 503)
         } finally {
-          changing.delete(id)
+          closing.delete(id)
         }
       },
     )

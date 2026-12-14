@@ -560,7 +560,7 @@ test('created agents persist and route requests to distinct terminals in the sel
   }
 })
 
-test('closing needs confirmation for active work, survives restart and allows reopening', async () => {
+test('closing needs confirmation for active work, removes the agent across restarts', async () => {
   const calls: string[] = []
   const app = createApi(
     dir,
@@ -577,27 +577,31 @@ test('closing needs confirmation for active work, survives restart and allows re
     },
   )
   const headers = { 'Content-Type': 'application/json', cookie: '' }
-  const change = (id: string, action: string, confirmed?: string) =>
-    app.request('/agents/' + id + '/state', {
+  const close = (id: string, confirmed?: string) =>
+    app.request('/agents/' + id + '/close', {
       method: 'POST',
       headers,
-      body: JSON.stringify({ action, confirmed }),
+      body: JSON.stringify({ confirmed }),
     })
-  expect((await change('codex', 'close')).status).toBe(401)
+  expect((await close('codex')).status).toBe(401)
   headers.cookie = (await submit(app, 'register')).headers.get('set-cookie')!.split(';')[0]!
-  expect((await change('unknown', 'close')).status).toBe(404)
-  expect((await change('codex', 'close')).status).toBe(409)
-  expect((await change('agy', 'close')).status).toBe(503)
+  expect((await close('unknown')).status).toBe(404)
+  expect((await close('codex')).status).toBe(409)
+  expect((await close('agy')).status).toBe(503)
   const terminal = (id: string) =>
     createApi(dir).request('/terminal?agentId=' + id, {
       headers: { ...headers, origin: 'http://localhost' },
     })
   expect((await terminal('agy')).status).toBe(204)
   expect((await terminal('codex')).status).toBe(204)
-  expect((await change('codex', 'close', 'working')).status).toBe(200)
+  expect((await close('codex', 'working')).status).toBe(200)
   expect((await terminal('codex')).status).toBe(400)
-  expect((await change('codex', 'close')).status).toBe(200)
-  expect((await change('codex', 'reopen')).status).toBe(200)
-  expect((await terminal('codex')).status).toBe(204)
+  expect((await close('codex')).status).toBe(404)
+  const list = await (await createApi(dir).request('/projects', { headers })).json()
+  expect(
+    list.flatMap((project: { agents: { id: string }[] }) =>
+      project.agents.map((agent) => agent.id),
+    ),
+  ).not.toContain('codex')
   expect(calls).toEqual(['codex', 'agy', 'codex'])
 })

@@ -7,7 +7,7 @@ import { TerminalView } from './terminal'
 import type { Agent } from '../../shared/project'
 import {
   getSelectedAgent,
-  changeAgentState,
+  closeAgent,
   renameAgent,
   conversationMode,
   setConversationMode,
@@ -202,10 +202,9 @@ function AgentMenu({ name, busy }: { name: string; busy: boolean }) {
             const agent = getSelectedAgent()
             if (!agent || saving) return
             setSaving(true)
-            const result = await changeAgentState(
+            const result = await closeAgent(
               agent.projectId,
               agent.id,
-              'close',
               warning || (busy ? 'working' : ''),
             )
             setSaving(false)
@@ -215,7 +214,7 @@ function AgentMenu({ name, busy }: { name: string; busy: boolean }) {
         >
           <strong id="close-title">エージェントを閉じる</strong>
           <span>「{name}」を閉じますか？</span>
-          <small>端末を終了します。会話履歴と設定は残り、「＋」から再開できます。</small>
+          <small>端末を終了し、一覧から削除します。会話履歴は残ります。</small>
           {warning === 'blocked' ? (
             <span role="alert">確認待ちの操作があります。回答せずに終了しますか？</span>
           ) : (

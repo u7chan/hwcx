@@ -10,7 +10,6 @@ export type Worktree = {
 export type Provider = 'codex' | 'claude' | 'agy'
 
 export type Agent = {
-  closedAt?: number
   provider?: Provider
   id: string
   name: string

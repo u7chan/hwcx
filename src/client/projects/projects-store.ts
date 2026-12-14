@@ -34,9 +34,7 @@ export function getSelectedAgent() {
   if (!hash.startsWith('#chat/') || state.status !== 'ready') return
 
   for (const project of state.projects) {
-    const agent = project.agents.find(
-      (item) => !item.closedAt && agentHash(project.id, item.id) === hash,
-    )
+    const agent = project.agents.find((item) => agentHash(project.id, item.id) === hash)
     if (agent) return { ...agent, projectId: project.id }
   }
 }
@@ -102,25 +100,20 @@ export function watchAgentStatuses(sidebar: Element) {
   document.addEventListener('visibilitychange', refresh)
 }
 
-export async function changeAgentState(
-  projectId: string,
-  id: string,
-  action: 'close' | 'reopen',
-  confirmed?: string,
-) {
+export async function closeAgent(projectId: string, id: string, confirmed?: string) {
   try {
-    const response = await api.agents[':id'].state.$post({
+    const response = await api.agents[':id'].close.$post({
       param: { id },
-      json: { action, confirmed },
+      json: { confirmed },
     })
     const data = await response.json()
     if ('warning' in data) return { warning: data.warning, error: '' }
     if ('error' in data) return { error: data.error }
     const hash = agentHash(projectId, id)
-    if (action === 'reopen' || currentHash.value === hash) {
-      location.hash = action === 'close' ? '' : hash
+    if (currentHash.value === hash) {
+      location.hash = ''
       currentHash.value = location.hash
-      conversationMode.value = action === 'close' ? 'GUI' : 'TUI'
+      conversationMode.value = 'GUI'
     }
     projectsState.value = { status: 'ready', projects: data.projects }
     return { error: '' }

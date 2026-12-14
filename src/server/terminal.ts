@@ -209,7 +209,6 @@ async function findOrStart(agent: Target) {
     await mkdir(contextDir, { recursive: true, mode: 0o700 })
     command = [...command, ...claudeOptions]
   }
-  if (agent.resumeId) command = [...command, resumeFlags[cli], agent.resumeId]
   const result =
     await Bun.$`hc run --json --bg --no-parent --name ${name} --label app=hwcx --cwd ${cwd} -- ${command}`
       .quiet()
@@ -221,12 +220,12 @@ export async function closeTerminal(agent: Target, confirmed: string) {
   await pending[agent.id]
   const terminal = await findTerminal(agent)
   if (!terminal) return {}
-  const { status, address, threadPrefix } = terminal
+  const { status, address } = terminal
   if ((status === 'working' || status === 'blocked') && confirmed !== status)
     return { warning: status }
   const result = await Bun.$`hc kill --json ${address}`.quiet().json()
   if (result.state !== 'finished') throw new Error('Terminal still running')
-  return { threadPrefix }
+  return {}
 }
 
 const pending: Partial<Record<string, Promise<string>>> = {}
