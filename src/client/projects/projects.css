@@ -864,7 +864,7 @@
   font-size: 24px;
 }
 
-:where(#agent-menu),
+[id='agent-menu'],
 .agent-dialog {
   border: 1px solid var(--color-border);
   border-radius: 12px;
