@@ -1,3 +1,4 @@
+import { showMessage } from '../dialog-store'
 import { useState } from 'hono/jsx'
 import { computed } from 'hono/jsx/signal'
 import { memo } from 'hono/jsx/dom'
@@ -127,17 +128,17 @@ const ProjectView = memo(function ProjectView({ project }: { project: Project })
           type="button"
           disabled={removing}
           aria-label={project.name + ' の登録を解除'}
-          onClick={async () => {
-            if (
-              !window.confirm(
-                `「${project.name}」の登録を解除しますか？\nリポジトリと作業ファイルは残ります。`,
-              )
-            )
-              return
-            setRemoving(true)
-            setError(await unregisterProject(project.id))
-            setRemoving(false)
-          }}
+          onClick={() =>
+            showMessage(`「${project.name}」の登録を解除しますか？`, {
+              description: 'リポジトリと作業ファイルは残ります。',
+              label: '解除する',
+              onConfirm: async () => {
+                setRemoving(true)
+                setError(await unregisterProject(project.id))
+                setRemoving(false)
+              },
+            })
+          }
         >
           {removing ? '解除中…' : '登録解除'}
         </button>

@@ -1333,8 +1333,9 @@
     min-height: 44px;
     padding-inline: 12px;
     border: none;
-    background: transparent;
-    color: #475569;
+    border-radius: var(--radius-md);
+    background: #c62828;
+    color: white;
     font-size: 14px;
   }
 }
