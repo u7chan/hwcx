@@ -73,7 +73,12 @@ function dragProject(handle: HTMLElement, pointerId: number, startY: number) {
       scrollBy(0, edgeScroll)
       list.closest('.sidebar')?.scrollBy(0, edgeScroll)
     }
-    shift = pointerY - grabOffset - (card.getBoundingClientRect().top - shift)
+    const bounds = list.getBoundingClientRect()
+    const top = Math.min(
+      Math.max(pointerY - grabOffset, bounds.top),
+      bounds.bottom - card.offsetHeight,
+    )
+    shift = top - (card.getBoundingClientRect().top - shift)
     card.style.transform = `translateY(${shift}px)`
     const center = pointerY - grabOffset + card.offsetHeight / 2
     target = others.filter((item) => {

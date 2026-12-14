@@ -120,6 +120,10 @@ pre code {
 }
 
 @media not all and (min-width: 768px) {
+  :root:not(:has(.conversation)) {
+    background-color: var(--color-canvas);
+  }
+
   .workspace:has(.conversation) .sidebar,
   .sidebar-resizer,
   .empty-chat {
