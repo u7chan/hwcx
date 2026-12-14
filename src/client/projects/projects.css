@@ -902,10 +902,35 @@
 
   & .effort {
     border-radius: 6px;
-    background: #dce8ff;
+    background: #e2e8f0;
     padding-inline: 7px;
-    color: #2855ae;
+    color: #475569;
     font-size: 12px;
+
+    &[data-effort='low'] {
+      background: #dcfce7;
+      color: #166534;
+    }
+
+    &[data-effort='medium'] {
+      background: #fef3c7;
+      color: #92400e;
+    }
+
+    &[data-effort='high'] {
+      background: #ffedd5;
+      color: #c2410c;
+    }
+
+    &[data-effort='xhigh'] {
+      background: #fee2e2;
+      color: #b91c1c;
+    }
+
+    &:is([data-effort='max'], [data-effort='ultra'], [data-effort='persistent']) {
+      background: #f3e8ff;
+      color: #7e22ce;
+    }
   }
 
   & .model-trigger {
