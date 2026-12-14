@@ -183,9 +183,7 @@ const History = memo(function History() {
             </>
           )}
         </svg>
-        <span role="status">
-          {Array.isArray(history) ? '会話履歴はありません。' : history.tuiNotice}
-        </span>
+        <span>{Array.isArray(history) ? '会話履歴はありません。' : history.tuiNotice}</span>
         {!Array.isArray(history) && (
           <button type="button" class="open-tui" onClick={() => setConversationMode('TUI')}>
             <StrokeIcon path={modeIconPaths.TUI} size={18} />
