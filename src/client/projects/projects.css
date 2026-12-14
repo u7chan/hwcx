@@ -439,7 +439,6 @@
       opacity: 0;
 
       &:hover {
-        background: var(--color-hover);
         color: var(--color-primary);
       }
     }
@@ -764,12 +763,8 @@
   & button {
     color: var(--color-primary);
     transition: color 180ms;
-    &:hover {
-      background: var(--color-hover);
-    }
     &[data-copied='true'] {
       color: #15803d;
-      background: #ecfdf5;
     }
   }
   @media (prefers-reduced-motion: reduce) {
@@ -782,6 +777,8 @@
 }
 
 .copy-button {
+  -webkit-tap-highlight-color: transparent;
+
   & svg {
     width: 16px;
     height: 16px;
