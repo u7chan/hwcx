@@ -208,6 +208,7 @@ export function Conversation({ agent }: { agent: Agent }) {
         )}
         {agent.terminal && sendError.value && <p role="alert">{sendError.value}</p>}
         <Composer
+          agent={agent}
           hidden={!!loading || needsTui}
           busy={busy}
           stop={canStop ? stopMessage : undefined}
