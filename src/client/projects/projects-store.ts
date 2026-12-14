@@ -1,4 +1,4 @@
-import { writeDraft } from './drafts'
+import { draftImages, writeDraft } from './drafts'
 import { signal } from 'hono/jsx/signal'
 import type { Project, Provider, Catalog } from '../../shared/project'
 import { api } from '../api'
@@ -27,6 +27,32 @@ window.addEventListener('hashchange', () => {
 
 export function agentHash(projectId: string, agentId: string) {
   return `#chat/${encodeURIComponent(projectId)}/${encodeURIComponent(agentId)}`
+}
+
+export const restoredImages = signal<{ hash: string; files: File[]; error?: string } | null>(null)
+
+export function watchDraftImages() {
+  const hash = currentHash.value
+  restoredImages.value = null
+  if (!hash.startsWith('#chat/')) return
+  let active = true
+  void draftImages(hash).then(
+    (files) => {
+      if (active) restoredImages.value = { hash, files }
+    },
+    () => {
+      if (active)
+        restoredImages.value = { hash, files: [], error: '添付画像を復元できませんでした' }
+    },
+  )
+  return () => {
+    active = false
+  }
+}
+
+export async function saveDraftImages(hash: string, files: File[]) {
+  if (currentHash.value === hash) restoredImages.value = { hash, files }
+  await draftImages(hash, files)
 }
 
 export function getSelectedAgent() {
@@ -114,6 +140,7 @@ export async function closeAgent(
     if ('error' in data) return { error: data.error }
     writeDraft(projectId, id, '')
     const hash = agentHash(projectId, id)
+    void draftImages(hash, []).catch(() => {})
     if (currentHash.value === hash) {
       location.hash = ''
       currentHash.value = location.hash

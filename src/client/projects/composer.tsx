@@ -1,3 +1,4 @@
+import { agentHash, restoredImages, saveDraftImages } from './projects-store'
 import { readDraft, writeDraft } from './drafts'
 import { ImagePreview } from './image-preview'
 import { imageTypes, maxImages, maxImageBytes } from '../../shared/images'
@@ -99,14 +100,43 @@ type Props = {
   submit: (text: string, files: File[]) => boolean | Promise<boolean>
 }
 
-export function Composer({ agent, hidden, busy, disabled, stop, stopping, submit }: Props) {
+export function Composer(props: Props) {
+  const draft = restoredImages.value
+  const hash = agentHash(props.agent.projectId, props.agent.id)
+  if (draft?.hash !== hash) return null
+  return <MessageForm {...props} hash={hash} files={draft.files} error={draft.error} />
+}
+
+function MessageForm({
+  agent,
+  hidden,
+  busy,
+  disabled,
+  stop,
+  stopping,
+  submit,
+  hash,
+  files,
+  error,
+}: Props & { hash: string; files: File[]; error?: string }) {
   const input = useRef<HTMLTextAreaElement>(null)
   const [expanded, setExpanded] = useState(false)
   const [initialDraft] = useState(() => readDraft(agent.projectId, agent.id))
   const [empty, setEmpty] = useState(!initialDraft.trim())
-  const [images, setImages] = useState<Preview[]>([])
-  const [notice, setNotice] = useState('')
   const urls = useRef(new Set<string>())
+  function preview(file: File) {
+    const url = URL.createObjectURL(file)
+    urls.current.add(url)
+    return { file, url }
+  }
+  const [images, setImages] = useState<Preview[]>(() => files.map(preview))
+  const [notice, setNotice] = useState(error ?? '')
+  function persist(list: Preview[]) {
+    void saveDraftImages(
+      hash,
+      list.map((item) => item.file),
+    ).catch(() => setNotice('添付画像の下書きを保存できませんでした'))
+  }
   useEffect(
     () => () => {
       for (const url of urls.current) URL.revokeObjectURL(url)
@@ -119,6 +149,7 @@ export function Composer({ agent, hidden, busy, disabled, stop, stopping, submit
   }
   async function remove(image: Preview, element: HTMLElement) {
     setNotice('')
+    persist(images.filter((item) => item.url !== image.url && !item.removing))
     if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
       setImages((list) =>
         list.map((item) => (item.url === image.url ? { ...item, removing: true } : item)),
@@ -156,6 +187,7 @@ export function Composer({ agent, hidden, busy, disabled, stop, stopping, submit
           images.forEach((image) => release(image.url))
           setImages([])
           setNotice('')
+          if (images.length) persist([])
           if (readDraft(agent.projectId, agent.id) === text)
             writeDraft(agent.projectId, agent.id, '')
           field.value = ''
@@ -195,7 +227,7 @@ export function Composer({ agent, hidden, busy, disabled, stop, stopping, submit
         aria-label="メッセージ"
         placeholder="メッセージを入力"
         onPaste={(event) => {
-          if (busy || !agent.terminal || !event.clipboardData) return
+          if (busy || removing || !agent.terminal || !event.clipboardData) return
           const files = Array.from(event.clipboardData.files).filter((file) =>
             file.type.startsWith('image/'),
           )
@@ -218,12 +250,14 @@ export function Composer({ agent, hidden, busy, disabled, stop, stopping, submit
               warning = 'PNG・JPEG・WebP・GIF（1枚10MBまで）を貼り付けてください'
               continue
             }
-            const url = URL.createObjectURL(file)
-            urls.current.add(url)
-            added.push({ url, file })
+            added.push(preview(file))
           }
           setNotice(warning)
-          setImages([...images, ...added])
+          if (added.length) {
+            const next = [...images, ...added]
+            setImages(next)
+            persist(next)
+          }
         }}
         onInput={(event) => {
           const text = (event.currentTarget as HTMLTextAreaElement).value
