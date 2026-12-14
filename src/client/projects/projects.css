@@ -1010,17 +1010,31 @@
 }
 
 .open-tui {
-  display: grid;
-  place-items: center;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
   flex-shrink: 0;
-  width: 44px;
-  height: 44px;
-  padding: 0;
+  min-height: 44px;
+  padding: 0 14px;
   border: 0;
   border-radius: var(--radius-md);
-  background: transparent;
-  color: #475569;
+  background: var(--color-primary);
+  color: white;
+  font: inherit;
+  font-weight: 600;
   cursor: pointer;
+  @media (prefers-reduced-motion: no-preference) {
+    animation: open-tui-pulse 1.2s ease-out 3;
+  }
+}
+
+@keyframes open-tui-pulse {
+  from {
+    box-shadow: 0 0 0 0 #1d4ed866;
+  }
+  to {
+    box-shadow: 0 0 0 10px #1d4ed800;
+  }
 }
 
 .elapsed {

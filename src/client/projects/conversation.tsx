@@ -305,13 +305,9 @@ export function Conversation({ agent }: { agent: Agent & { projectId: string } }
             <span class="agent-status" data-status="blocked">
               入力待ち
             </span>
-            <button
-              type="button"
-              class="open-tui"
-              title="TUIで確認"
-              onClick={() => setConversationMode('TUI')}
-            >
-              <StrokeIcon path={modeIconPaths.TUI} />
+            <button type="button" class="open-tui" onClick={() => setConversationMode('TUI')}>
+              <StrokeIcon path={modeIconPaths.TUI} size={18} />
+              TUIで確認
             </button>
           </div>
         )}
