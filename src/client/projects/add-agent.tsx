@@ -17,14 +17,33 @@ export function AddAgent({ project }: { project: Project }) {
   const efforts = model?.efforts ?? []
   const effort = efforts.includes(level) ? level : (model?.defaultEffort ?? efforts[0])
   const index = effort ? efforts.indexOf(effort) : 0
-  function resetModel(id = '') {
-    setModelId(id)
-    setLevel('')
+  function read(key: string) {
+    try {
+      return localStorage.getItem('hwcx:' + project.id + ':' + key) ?? ''
+    } catch {
+      return ''
+    }
   }
+  function save(key: string, value: string) {
+    try {
+      localStorage.setItem('hwcx:' + project.id + ':' + key, value)
+    } catch {
+      // Browser storage may be disabled.
+    }
+  }
+  function selectModel(id: Provider, value: string) {
+    setModelId(value)
+    setLevel(read('effort:' + id + ':' + value))
+  }
+  function selectProvider(id: Provider) {
+    setProvider(id)
+    selectModel(id, read('model:' + id))
+  }
+  const waitingForModel = !!modelId && catalog.value === undefined
   const [name, setName] = useState(providers.codex)
   const [error, setError] = useState('')
   const [saving, setSaving] = useState(false)
-  const [newTree, setNewTree] = useState(false)
+  const [newTree, setNewTree] = useState(true)
   const available = project.worktrees.find((t) => t.available)
   const canCreate = available && (!newTree || project.worktreeBase)
   const tree = useRef<HTMLSelectElement>(null)
@@ -35,10 +54,11 @@ export function AddAgent({ project }: { project: Project }) {
         class="project-action"
         aria-label={project.name + ' にエージェントを追加'}
         onClick={() => {
-          setNewTree(false)
-          resetModel()
-          setProvider('codex')
-          setName(providers.codex)
+          setNewTree(read('worktree-mode') !== 'existing')
+          const saved = read('provider')
+          const id = saved === 'claude' || saved === 'agy' ? saved : 'codex'
+          selectProvider(id)
+          setName(providers[id])
           setError('')
           if (tree.current) tree.current.value = available?.id ?? ''
           dialog.current?.showModal()
@@ -57,7 +77,7 @@ export function AddAgent({ project }: { project: Project }) {
         <form
           onSubmit={async (event) => {
             event.preventDefault()
-            if ((modelId && !model) || saving || !tree.current || !canCreate) return
+            if (waitingForModel || saving || !tree.current || !canCreate) return
             if (!name.trim()) return setError('名前を入力してください')
             setSaving(true)
             const message = await createAgent(project.id, {
@@ -84,8 +104,8 @@ export function AddAgent({ project }: { project: Project }) {
                   disabled={saving}
                   onClick={() => {
                     if (name === providers[provider] || !name.trim()) setName(providers[id])
-                    if (provider !== id) resetModel()
-                    setProvider(id)
+                    save('provider', id)
+                    selectProvider(id)
                   }}
                 >
                   <ProviderIcon id={id} />
@@ -100,8 +120,12 @@ export function AddAgent({ project }: { project: Project }) {
               モデル
               <select
                 disabled={saving}
-                value={modelId}
-                onChange={(e) => resetModel((e.target as HTMLSelectElement).value)}
+                value={model?.id ?? ''}
+                onChange={(e) => {
+                  const value = (e.target as HTMLSelectElement).value
+                  save('model:' + provider, value)
+                  selectModel(provider, value)
+                }}
               >
                 <option value="">CLI の設定を使う</option>
                 {models.map((m) => (
@@ -148,9 +172,11 @@ export function AddAgent({ project }: { project: Project }) {
                     step={1}
                     value={index}
                     disabled={saving}
-                    onInput={(e) =>
-                      setLevel(efforts[(e.target as HTMLInputElement).valueAsNumber]!)
-                    }
+                    onInput={(e) => {
+                      const value = efforts[(e.target as HTMLInputElement).valueAsNumber]!
+                      setLevel(value)
+                      save('effort:' + provider + ':' + modelId, value)
+                    }}
                   />
                 </div>
               )}
@@ -177,6 +203,7 @@ export function AddAgent({ project }: { project: Project }) {
                   aria-pressed={newTree === (i === 0) ? 'true' : 'false'}
                   onClick={() => {
                     setNewTree(i === 0)
+                    save('worktree-mode', i === 0 ? 'new' : 'existing')
                     setError('')
                   }}
                 >
@@ -211,7 +238,7 @@ export function AddAgent({ project }: { project: Project }) {
             <button type="button" disabled={saving} onClick={() => dialog.current?.close()}>
               キャンセル
             </button>
-            <button disabled={saving || !available || (!!modelId && !model)}>
+            <button disabled={saving || !canCreate || waitingForModel}>
               {saving ? '作成中…' : '作成'}
             </button>
           </footer>
