@@ -162,12 +162,19 @@ function useKeepAboveSoftKeyboard(section: { current: HTMLElement | null }) {
     const viewport = window.visualViewport
     const element = section.current
     if (!viewport || !element) return
-    const fitVisibleHeight = () => {
-      element.style.maxHeight = viewport.scale === 1 ? `${viewport.height}px` : ''
+    const followVisibleArea = () => {
+      const zoomed = viewport.scale !== 1
+      element.style.maxHeight = zoomed ? '' : `${viewport.height}px`
+      element.style.transform =
+        zoomed || !viewport.offsetTop ? '' : `translateY(${viewport.offsetTop}px)`
     }
-    fitVisibleHeight()
-    viewport.addEventListener('resize', fitVisibleHeight)
-    return () => viewport.removeEventListener('resize', fitVisibleHeight)
+    followVisibleArea()
+    viewport.addEventListener('resize', followVisibleArea)
+    viewport.addEventListener('scroll', followVisibleArea)
+    return () => {
+      viewport.removeEventListener('resize', followVisibleArea)
+      viewport.removeEventListener('scroll', followVisibleArea)
+    }
   }, [])
 }
 
