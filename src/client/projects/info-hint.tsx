@@ -15,7 +15,7 @@ export function InfoHint({
   details?: () => Child
 }) {
   const root = useRef<HTMLSpanElement>(null)
-  const [open, setOpen] = useState<'hover' | 'tap' | null>(null)
+  const [open, setOpen] = useState(false)
   const [copied, setCopied] = useState(false)
   useEffect(() => {
     if (!copied) return
@@ -25,13 +25,13 @@ export function InfoHint({
   useEffect(() => {
     if (!open) return
     function outside(event: Event) {
-      if (!root.current?.contains(event.target as Node)) setOpen(null)
+      if (!root.current?.contains(event.target as Node)) setOpen(false)
     }
     function escape(event: KeyboardEvent) {
       if (event.key !== 'Escape') return
       if (root.current?.contains(document.activeElement))
         root.current.querySelector('button')?.focus()
-      setOpen(null)
+      setOpen(false)
     }
     document.addEventListener('pointerdown', outside)
     document.addEventListener('focusin', outside)
@@ -60,27 +60,15 @@ export function InfoHint({
     }
   }
   return (
-    <span
-      class={copyValue ? 'model-hint' : 'model-hint context-hint'}
-      ref={root}
-      onPointerEnter={(event) => {
-        if (event.pointerType === 'mouse' && !open) {
-          setCopied(false)
-          setOpen('hover')
-        }
-      }}
-      onPointerLeave={() => {
-        if (open === 'hover') setOpen(null)
-      }}
-    >
+    <span class={copyValue ? 'model-hint' : 'model-hint context-hint'} ref={root}>
       <button
         type="button"
         class="model-trigger"
         aria-label={heading ? heading + ' の' + label + 'を表示' : undefined}
-        aria-expanded={String(!!open)}
+        aria-expanded={String(open)}
         onClick={() => {
           setCopied(false)
-          setOpen(open === 'tap' ? null : 'tap')
+          setOpen(!open)
         }}
       >
         {children()}
@@ -90,7 +78,7 @@ export function InfoHint({
         role="group"
         aria-label={label}
         aria-hidden={String(!open)}
-        data-open={String(!!open)}
+        data-open={String(open)}
       >
         {copyValue ? (
           <>
