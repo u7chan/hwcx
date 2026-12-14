@@ -151,6 +151,14 @@ export const sendError = signal('')
 
 export const stopping = signal(false)
 
+// Report an expired session instead of the endpoint's generic response.
+async function readJson<R extends { status: number; json(): Promise<unknown> }>(
+  response: R,
+): Promise<Awaited<ReturnType<R['json']>> | { error: string }> {
+  if (Number(response.status) === 401) return { error: '再ログインしてください' }
+  return (await response.json()) as Awaited<ReturnType<R['json']>>
+}
+
 export async function stopMessage() {
   const view = refreshHistory
   const threadPrefix = currentThread.value
@@ -159,14 +167,10 @@ export async function stopMessage() {
   sendError.value = ''
   try {
     const response = await api.sandbox.stop.$post({ query: query(), json: { threadPrefix } })
-    if (Number(response.status) === 401) {
-      if (view === refreshHistory) sendError.value = '再ログインしてください'
-      return
-    }
-    const data = await response.json()
+    const data = await readJson(response)
     if (view !== refreshHistory) return
     if ('error' in data) sendError.value = data.error
-    await view()
+    if (Number(response.status) !== 401) await view()
   } catch {
     if (view === refreshHistory) sendError.value = '停止を確認できません。TUIを確認してください'
   } finally {
@@ -199,12 +203,7 @@ export async function sendMessage(text: string, files: File[] = []) {
       query: query(),
       json: { images, text: command ? text.trim() : text, threadPrefix: previous },
     })
-    if (view !== refreshHistory) return response.ok
-    if (Number(response.status) === 401) {
-      sendError.value = '再ログインしてください'
-      return false
-    }
-    const data = await response.json()
+    const data = await readJson(response)
     if (view !== refreshHistory) return response.ok
     if ('error' in data) {
       sendError.value = data.error
@@ -229,8 +228,7 @@ export async function sendMessage(text: string, files: File[] = []) {
     }
     return true
   } catch {
-    if (view !== refreshHistory) return false
-    sendError.value = '送信結果を確認できません。TUIを確認してください'
+    if (view === refreshHistory) sendError.value = '送信結果を確認できません。TUIを確認してください'
     return false
   } finally {
     if (view === refreshHistory) sending.value = null
