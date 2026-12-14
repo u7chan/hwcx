@@ -91,6 +91,32 @@ function ModelInfo({ agent }: { agent: Agent }) {
 
 type Preview = { file: File; url: string; removing?: boolean }
 
+function clipboardImages(data: DataTransfer) {
+  const files = Array.from(data.files).filter((file) => file.type.startsWith('image/'))
+  if (files.length) return files
+  return Array.from(data.items).flatMap((item) => {
+    const file = item.getAsFile()
+    return file?.type.startsWith('image/') ? [file] : []
+  })
+}
+
+function acceptImages(files: File[], room: number) {
+  const accepted: File[] = []
+  let warning = ''
+  for (const file of files) {
+    if (accepted.length >= room) {
+      warning = `画像は最大${maxImages}枚までです`
+      break
+    }
+    if (!imageTypes.includes(file.type) || !file.size || file.size > maxImageBytes) {
+      warning = 'PNG・JPEG・WebP・GIF（1枚10MBまで）を貼り付けてください'
+      continue
+    }
+    accepted.push(file)
+  }
+  return { accepted, warning }
+}
+
 type Props = {
   agent: Agent & { projectId: string }
   hidden: boolean
@@ -229,33 +255,13 @@ function MessageForm({
         placeholder="メッセージを入力"
         onPaste={(event) => {
           if (busy || removing || !agent.terminal || !event.clipboardData) return
-          const files = Array.from(event.clipboardData.files).filter((file) =>
-            file.type.startsWith('image/'),
-          )
-          if (!files.length) {
-            for (const item of Array.from(event.clipboardData.items)) {
-              const file = item.getAsFile()
-              if (file?.type.startsWith('image/')) files.push(file)
-            }
-          }
+          const files = clipboardImages(event.clipboardData)
           if (!files.length) return
           event.preventDefault()
-          const added: Preview[] = []
-          let warning = ''
-          for (const file of files) {
-            if (images.length + added.length >= maxImages) {
-              warning = `画像は最大${maxImages}枚までです`
-              break
-            }
-            if (!imageTypes.includes(file.type) || !file.size || file.size > maxImageBytes) {
-              warning = 'PNG・JPEG・WebP・GIF（1枚10MBまで）を貼り付けてください'
-              continue
-            }
-            added.push(preview(file))
-          }
+          const { accepted, warning } = acceptImages(files, maxImages - images.length)
           setNotice(warning)
-          if (added.length) {
-            const next = [...images, ...added]
+          if (accepted.length) {
+            const next = [...images, ...accepted.map(preview)]
             setImages(next)
             persist(next)
           }
