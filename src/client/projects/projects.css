@@ -1,9 +1,6 @@
 .agent-panel {
   --line: 1px solid #dfe7f3;
-  margin: 8px;
-  padding: 16px;
-  border: var(--line);
-  border-radius: 10px;
+  margin: 16px 12px 24px;
   font-family: system-ui, sans-serif;
   color: #0f172a;
   overflow-wrap: anywhere;
