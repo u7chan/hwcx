@@ -8,7 +8,8 @@ export const historyState = signal<Message[] | string | { tuiNotice: string } | 
 
 export const currentThread = signal<string | undefined>(undefined)
 export const threads = signal<Awaited<ReturnType<typeof listThreads>> | string>('読み込み中…')
-let refreshHistory: (() => Promise<void>) | undefined
+type MatchesThread = (prefix: string) => boolean
+let refreshHistory: ((matches?: MatchesThread) => Promise<void>) | undefined
 
 function query(): { cli: 'claude' | 'codex' | 'agy' } {
   const id = getSelectedAgent()?.id
@@ -37,10 +38,10 @@ export function watchHistory() {
   sendError.value = ''
   const events = new EventSource('/api' + api.sandbox.events.$path())
   let controller: AbortController | undefined
-  function refresh() {
+  function refresh(matches?: MatchesThread) {
     controller?.abort()
     controller = new AbortController()
-    return loadHistory(controller.signal)
+    return loadHistory(controller.signal, matches)
   }
   refreshHistory = refresh
   function sync() {
@@ -63,19 +64,29 @@ export function watchHistory() {
   }
 }
 
-async function loadHistory(signal: AbortSignal) {
+async function loadHistory(signal: AbortSignal, matches?: MatchesThread) {
   function fail(message: string) {
     if (sending.value === 'new' || sending.value === 'resume') sendError.value = message
     else historyState.value = message
   }
   try {
-    const response = await api.sandbox.history.$get({ query: query() }, { init: { signal } })
-    const data = await response.json()
-    if (signal.aborted) return
-    if ('error' in data) return fail(data.error)
-    currentThread.value = 'messages' in data ? data.threadPrefix : undefined
-    working.value = 'working' in data && data.working
-    historyState.value = 'messages' in data ? data.messages : data
+    for (let attempt = 0; !signal.aborted; attempt++) {
+      const response = await api.sandbox.history.$get({ query: query() }, { init: { signal } })
+      const data = await response.json()
+      if (signal.aborted) return
+      if ('error' in data) return fail(data.error)
+      const prefix = 'messages' in data ? data.threadPrefix : undefined
+      // The first history read after a switch may still describe the previous thread.
+      if (matches && (!prefix || !matches(prefix))) {
+        if (attempt >= 5) return fail('切り替え先の会話を確認できません。もう一度お試しください')
+        await new Promise((resolve) => setTimeout(resolve, 100 * (attempt + 1)))
+        continue
+      }
+      currentThread.value = prefix
+      working.value = 'working' in data && data.working
+      historyState.value = 'messages' in data ? data.messages : data
+      return
+    }
   } catch {
     if (signal.aborted) return
     working.value = false
@@ -89,6 +100,7 @@ export const sendError = signal('')
 export async function sendMessage(text: string) {
   const view = refreshHistory
   const history = historyState.value
+  const previous = currentThread.value
   const command = text.trim() === '/new' ? 'new' : /^\/resume\s/.test(text.trim()) ? 'resume' : null
   if (sending.value || !text.trim() || (!command && !Array.isArray(history))) return false
   sending.value = command ?? 'message'
@@ -96,7 +108,7 @@ export async function sendMessage(text: string) {
   try {
     const response = await api.sandbox.send.$post({
       query: query(),
-      json: { text: command ? text.trim() : text, threadPrefix: currentThread.value },
+      json: { text: command ? text.trim() : text, threadPrefix: previous },
     })
     if (view !== refreshHistory) return response.ok
     if (Number(response.status) === 401) {
@@ -110,7 +122,10 @@ export async function sendMessage(text: string) {
       return false
     }
     if (command) {
-      await view?.()
+      const target = text.trim().slice('/resume'.length).trim()
+      await view?.((prefix) =>
+        command === 'resume' ? target.startsWith(prefix) : prefix !== previous,
+      )
     } else if (Array.isArray(history) && historyState.value === history) {
       working.value = true
       historyState.value = [...history, { role: 'user', text, timestampMs: Date.now() }]
