@@ -51,3 +51,11 @@ export function unregisterProject(dir: string, id: string) {
   writeSettings(dir + '/projects.json', remaining)
   return true
 }
+
+export function reorderProjects(dir: string, ids: string[]) {
+  const entries = registrations(dir)
+  const reordered = ids.flatMap((id) => entries.filter((item) => item.id === id))
+  if (reordered.length !== entries.length || new Set(ids).size !== ids.length) return false
+  writeSettings(dir + '/projects.json', reordered)
+  return true
+}

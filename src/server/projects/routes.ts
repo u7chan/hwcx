@@ -3,7 +3,7 @@ import { cloneProject } from './clone'
 import { initializeProject } from './initialize'
 import { browse } from './directories'
 import { writeSettings } from '../settings'
-import { registerProject, unregisterProject } from './registry'
+import { registerProject, reorderProjects, unregisterProject } from './registry'
 import { Hono } from 'hono'
 import type { AuthBindings } from '../auth/auth'
 import { validator } from 'hono/validator'
@@ -58,6 +58,21 @@ export function projectRoutes(dir: string, closing: Set<string>, close = closeTe
       if (!unregisterProject(dir, id)) return c.json({ error: 'プロジェクトが見つかりません' }, 404)
       return c.json(projectList(dir), 200)
     })
+    .put(
+      '/projects/order',
+      validator('json', (body: { ids: string[] }, c) => {
+        if (!Array.isArray(body?.ids)) return c.json({ error: '並び順を指定してください' }, 400)
+        return { ids: body.ids }
+      }),
+      (c) => {
+        if (!reorderProjects(dir, c.req.valid('json').ids))
+          return c.json(
+            { error: 'プロジェクトの一覧が変わっています。再読み込みしてからお試しください' },
+            409,
+          )
+        return c.json(projectList(dir), 200)
+      },
+    )
     .post(
       '/projects/clone',
       validator('json', (body: { url: string; path: string }, c) => {

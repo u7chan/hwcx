@@ -17,8 +17,80 @@ import {
   agentHash,
   currentHash,
   projectsState,
+  reorderProjects,
   unregisterProject,
 } from './projects-store'
+
+function slideCards(list: Element, tops: Map<string | undefined, number>, dropped?: string) {
+  const duration = matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 280
+  for (const card of list.children as HTMLCollectionOf<HTMLElement>) {
+    const shift = (tops.get(card.dataset.projectId) ?? 0) - card.getBoundingClientRect().top
+    const slide = card.animate(
+      [{ transform: `translateY(${shift}px)` }, { transform: 'translateY(0)' }],
+      { duration: shift ? duration : 0, easing: 'cubic-bezier(0.2, 0.9, 0.3, 1)' },
+    )
+    if (card.dataset.projectId === dropped)
+      void slide.finished.then(() => card.classList.remove('dragging'))
+  }
+}
+
+function dragProject(event: PointerEvent) {
+  if (event.button !== 0) return
+  event.preventDefault()
+  const handle = event.currentTarget as HTMLButtonElement
+  const card = handle.closest<HTMLElement>('.project-card')!
+  const list = card.parentElement!
+  const cards = [...list.children] as HTMLElement[]
+  const others = cards.filter((item) => item !== card)
+  const start = cards.indexOf(card)
+  const grabOffset = event.clientY - card.getBoundingClientRect().top
+  let pointerY = event.clientY
+  let shift = 0
+  let target = start
+  let frame = 0
+
+  const follow = () => {
+    const edgeScroll = pointerY < 64 ? -10 : pointerY > innerHeight - 64 ? 10 : 0
+    if (edgeScroll) {
+      scrollBy(0, edgeScroll)
+      list.closest('.sidebar')?.scrollBy(0, edgeScroll)
+    }
+    shift = pointerY - grabOffset - (card.getBoundingClientRect().top - shift)
+    card.style.transform = `translateY(${shift}px)`
+    const center = pointerY - grabOffset + card.offsetHeight / 2
+    target = others.filter((item) => {
+      const rect = item.getBoundingClientRect()
+      return rect.top + rect.height / 2 < center
+    }).length
+    const dropAt = target === start ? -1 : target
+    others.forEach((item, i) => {
+      item.dataset.drop =
+        i === dropAt ? 'before' : i === others.length - 1 && dropAt === others.length ? 'after' : ''
+    })
+    frame = requestAnimationFrame(follow)
+  }
+
+  handle.setPointerCapture(event.pointerId)
+  card.classList.add('dragging')
+  frame = requestAnimationFrame(follow)
+  handle.onpointermove = (move) => {
+    pointerY = move.clientY
+  }
+  handle.onlostpointercapture = () => {
+    cancelAnimationFrame(frame)
+    handle.onpointermove = null
+    handle.onlostpointercapture = null
+    const tops = new Map(
+      cards.map((item) => [item.dataset.projectId, item.getBoundingClientRect().top]),
+    )
+    for (const item of others) item.dataset.drop = ''
+    card.style.transform = ''
+    const ids = others.map((item) => item.dataset.projectId!)
+    ids.splice(target, 0, card.dataset.projectId!)
+    if (target !== start) void reorderProjects(ids)
+    requestAnimationFrame(() => slideCards(list, tops, card.dataset.projectId))
+  }
+}
 
 function GitPath({ value }: { value: string }) {
   return (
@@ -117,13 +189,19 @@ const AgentRow = memo(({ agent, projectId }: { agent: Agent; projectId: string }
   )
 })
 
-const ProjectView = memo(function ProjectView({ project }: { project: Project }) {
+const ProjectView = memo(function ProjectView({
+  project,
+  movable,
+}: {
+  project: Project
+  movable: boolean
+}) {
   const { repository, agents, worktrees } = project
   const [removing, setRemoving] = useState(false)
   const [error, setError] = useState('')
   const menu = useRef<HTMLDivElement>(null)
   return (
-    <article class="project-card">
+    <article class="project-card" data-project-id={project.id}>
       <div class="project-heading">
         <div class="project-title">
           <h3>{project.name}</h3>
@@ -139,28 +217,38 @@ const ProjectView = memo(function ProjectView({ project }: { project: Project })
             <GitPath value={repository.kind === 'remote' ? repository.url : repository.path} />
           </p>
         </div>
-        <OptionsMenu triggerClass="project-action agent-options" menuHeight={64} menuRef={menu}>
-          <button
-            type="button"
-            class="danger"
-            disabled={removing}
-            onClick={() => {
-              menu.current?.hidePopover()
-              showMessage(`「${project.name}」の登録を解除しますか？`, {
-                description: 'リポジトリと作業ファイルは残ります。',
-                label: '解除する',
-                onConfirm: async () => {
-                  setRemoving(true)
-                  setError(await unregisterProject(project.id))
-                  setRemoving(false)
-                },
-              })
-            }}
-          >
-            <StrokeIcon path="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2ZM9 14h6" />
-            登録を解除
-          </button>
-        </OptionsMenu>
+        <div class="project-actions">
+          {movable && (
+            <button type="button" class="project-action project-grip" onPointerDown={dragProject}>
+              <StrokeIcon
+                path="M9 5h.01M9 12h.01M9 19h.01M15 5h.01M15 12h.01M15 19h.01"
+                strokeWidth={3}
+              />
+            </button>
+          )}
+          <OptionsMenu triggerClass="project-action agent-options" menuHeight={64} menuRef={menu}>
+            <button
+              type="button"
+              class="danger"
+              disabled={removing}
+              onClick={() => {
+                menu.current?.hidePopover()
+                showMessage(`「${project.name}」の登録を解除しますか？`, {
+                  description: 'リポジトリと作業ファイルは残ります。',
+                  label: '解除する',
+                  onConfirm: async () => {
+                    setRemoving(true)
+                    setError(await unregisterProject(project.id))
+                    setRemoving(false)
+                  },
+                })
+              }}
+            >
+              <StrokeIcon path="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2ZM9 14h6" />
+              登録を解除
+            </button>
+          </OptionsMenu>
+        </div>
       </div>
       {error && <small role="alert">{error}</small>}
       <section class="agent-panel">
@@ -196,11 +284,11 @@ function ProjectList() {
   if (!state.projects.length) return <p>プロジェクトはありません</p>
 
   return (
-    <>
+    <div class="project-list">
       {state.projects.map((project) => (
-        <ProjectView key={project.id} project={project} />
+        <ProjectView key={project.id} project={project} movable={state.projects.length > 1} />
       ))}
-    </>
+    </div>
   )
 }
 

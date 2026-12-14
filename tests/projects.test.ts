@@ -10,6 +10,7 @@ import {
 } from '../src/server/projects/registry'
 import { initializeProject } from '../src/server/projects/initialize'
 import { findTarget, savedAgents } from '../src/server/projects/agents'
+import type { Project } from '../src/shared/project'
 import { expect, test } from 'bun:test'
 import { mkdirSync, mkdtempSync, rmSync, symlinkSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -36,6 +37,45 @@ test('registration resolves linked worktrees and tracks branch changes by path',
     expect(worktrees(root)[1]).toMatchObject({ id: linked, branch: 'detached HEAD' })
     rmSync(linked, { recursive: true })
     expect(worktrees(root)[1]?.available).toBe(false)
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('projects can be reordered and the order survives restart', async () => {
+  const dir = mkdtempSync(tmpdir() + '/hwcx-project-')
+  try {
+    const app = createApi(dir)
+    const headers = {
+      'Content-Type': 'application/json',
+      cookie: (await submit(app, 'register')).headers.get('set-cookie')!.split(';')[0]!,
+    }
+    for (const name of ['a', 'b', 'c']) {
+      await Bun.$`git init -q -b main ${dir}/${name}`
+      await app.request('/projects', {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({ path: `${dir}/${name}` }),
+      })
+    }
+    const list = async () =>
+      ((await (await createApi(dir).request('/projects', { headers })).json()) as Project[]).map(
+        (project) => project.name,
+      )
+    const ids = Object.fromEntries(
+      ((await (await app.request('/projects', { headers })).json()) as Project[]).map((project) => [
+        project.name,
+        project.id,
+      ]),
+    )
+    const reorder = (order: unknown) =>
+      app.request('/projects/order', { method: 'PUT', headers, body: JSON.stringify(order) })
+    expect((await reorder({ ids: [ids.c, ids.a, ids.b] })).status).toBe(200)
+    expect(await list()).toEqual(['c', 'a', 'b'])
+    for (const order of [{ ids: [ids.a, ids.b] }, { ids: [ids.a, ids.a, ids.b] }])
+      expect((await reorder(order)).status).toBe(409)
+    expect((await reorder({})).status).toBe(400)
+    expect(await list()).toEqual(['c', 'a', 'b'])
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }

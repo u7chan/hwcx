@@ -1,4 +1,5 @@
 import { draftFiles, writeDraft } from './drafts'
+import { showMessage } from '../dialog-store'
 import { computed, effect, signal, untracked } from 'hono/jsx/signal'
 import type { Project, Provider, Catalog } from '../../shared/project'
 import { api } from '../api'
@@ -266,4 +267,21 @@ export async function unregisterProject(projectId: string) {
   } catch {
     return 'プロジェクトの登録を解除できませんでした'
   }
+}
+
+export async function reorderProjects(ids: string[]) {
+  const state = projectsState.value
+  if (state.status !== 'ready') return
+  projectsState.value = {
+    status: 'ready',
+    projects: ids.flatMap((id) => state.projects.filter((project) => project.id === id)),
+  }
+  try {
+    const response = await api.projects.order.$put({ json: { ids } })
+    if (response.ok) return
+    showMessage((await response.json()).error)
+  } catch {
+    showMessage('並び順を保存できませんでした')
+  }
+  projectsState.value = state
 }

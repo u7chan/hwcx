@@ -30,9 +30,52 @@
     min-width: 0;
   }
 
-  & .project-action {
+  & .project-actions {
+    display: flex;
     flex: none;
     margin-right: -8px;
+  }
+}
+
+.project-list > .project-card {
+  position: relative;
+
+  &.dragging {
+    z-index: 1;
+    box-shadow: 0 12px 32px rgb(0 0 0 / 18%);
+  }
+
+  &[data-drop='before']::before,
+  &[data-drop='after']::after {
+    content: '';
+    position: absolute;
+    left: 8px;
+    right: 8px;
+    height: 3px;
+    border-radius: 2px;
+    background: var(--color-primary);
+  }
+
+  &[data-drop='before']::before {
+    top: -8px;
+  }
+
+  &[data-drop='after']::after {
+    bottom: -8px;
+  }
+}
+
+.project-grip {
+  color: var(--color-text-muted);
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+
+  .dragging & {
+    cursor: grabbing;
+    background-color: var(--color-active);
   }
 }
 
