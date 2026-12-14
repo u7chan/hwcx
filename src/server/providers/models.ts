@@ -43,6 +43,10 @@ export function codexModels(output: string): Model[] {
     }))
 }
 
+function isLatestAlias(value: string) {
+  return value !== 'default' && !value.startsWith('claude-')
+}
+
 export function claudeModels(output: string): Model[] {
   for (const line of output.trim().split('\n')) {
     const message = JSON.parse(line)
@@ -50,7 +54,7 @@ export function claudeModels(output: string): Model[] {
     const models: { value: string; displayName: string; supportedEffortLevels?: string[] }[] =
       message.response.response.models
     return models
-      .filter((m) => m.value !== 'default')
+      .filter((m) => isLatestAlias(m.value))
       .map((m) => {
         const efforts = m.supportedEffortLevels ?? []
         return {

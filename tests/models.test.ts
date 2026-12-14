@@ -63,7 +63,7 @@ test('Claude uses the selected model and effort', () => {
   ])
 })
 
-test('Claude initialization preserves model order and Fable levels without duplicating default', () => {
+test('Claude initialization keeps only the latest aliases in order without duplicating default', () => {
   const models = claudeModels(
     JSON.stringify({
       type: 'control_response',
@@ -74,6 +74,8 @@ test('Claude initialization preserves model order and Fable levels without dupli
             { value: 'default' },
             { value: 'fable', displayName: 'Fable 5.2', supportedEffortLevels: ['high', 'max'] },
             { value: 'haiku', displayName: 'Haiku' },
+            { value: 'claude-fable-5-1', displayName: 'Fable 5.1' },
+            { value: 'claude-opus-4-8', displayName: 'Opus 4.8' },
           ],
         },
       },
