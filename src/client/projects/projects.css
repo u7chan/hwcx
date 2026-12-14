@@ -845,6 +845,7 @@
 .model-info {
   display: flex;
   flex-wrap: wrap;
+  justify-content: flex-end;
   align-items: center;
   gap: 4px 18px;
   color: #55647a;
@@ -872,8 +873,10 @@
     font-size: 12px;
   }
 
-  & .context-hint {
-    margin-left: auto;
+  & .model-panel {
+    left: auto;
+    right: -10px;
+    transform-origin: 70% bottom;
   }
 
   & .context-hint .model-panel {
