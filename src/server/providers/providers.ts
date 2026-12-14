@@ -1,6 +1,7 @@
 import { providerLabels, type Provider } from '../../shared/project'
 import type { ContextUsage } from '../conversation/context'
 import type { Message } from '../conversation/history'
+import type { ThreadSummary } from '../conversation/threads'
 import { agyContext, agySession, listAgyThreads, readAgyHistory } from './agy'
 import { claudeSession, listClaudeThreads, readClaudeHistory } from './claude'
 import { listCodexThreads, readCodexHistory, threadPrefixFromTitle } from './codex'
@@ -15,7 +16,7 @@ type Definition = {
   allowsSlashCommandsFromGui: boolean
   session(info: TerminalInfo, cwd: string): Promise<string | undefined> | string | undefined
   context?(title: string, threadPrefix: string): ContextUsage | null
-  listThreads(cwd: string): Promise<{ id: string; title: string; updatedAt: number }[]>
+  listThreads(cwd: string): Promise<ThreadSummary[]>
   readHistory(threadPrefix: string, cwd: string, active: boolean): Promise<History | null>
 }
 

@@ -265,7 +265,7 @@ test('conversation events notify both logins and stop for a logged-out session',
 
 test('only listed conversation threads can be resumed by authenticated clients', async () => {
   const id = crypto.randomUUID()
-  const threads = [{ id, title: 'first', updatedAt: 1700000000 }]
+  const threads = [{ id, title: 'first', updatedAt: 1700000000, turns: 3, contextTokens: 84000 }]
   const sent: string[] = []
   const app = createApi(dir, {
     send: async (text) => {

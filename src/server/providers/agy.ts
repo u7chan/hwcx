@@ -3,7 +3,7 @@ import { homedir } from 'node:os'
 import type { Message } from '../conversation/history'
 import { contextUsage } from '../conversation/context'
 import { uuidPattern as uuid } from '../uuid'
-import { maxThreads, threadTitle } from '../conversation/threads'
+import { maxThreads, threadTitle, type ThreadSummary } from '../conversation/threads'
 import { completeRecords } from './records'
 
 const root = homedir() + '/.gemini/antigravity-cli'
@@ -73,12 +73,22 @@ async function workspaceThreads(cwd: string) {
 }
 
 export async function listAgyThreads(cwd: string) {
-  const threads = []
+  const threads: ThreadSummary[] = []
   for (const thread of await workspaceThreads(cwd)) {
-    if (await transcript(thread.id).exists()) threads.push(thread)
+    const file = transcript(thread.id)
+    if (await file.exists()) threads.push({ ...thread, ...agyThreadStats(await file.text()) })
     if (threads.length === maxThreads) break
   }
   return threads
+}
+
+export function agyThreadStats(content: string) {
+  let contextTokens: number | null = null
+  for (const row of completeRecords(content))
+    if (typeof row?.input_tokens === 'number')
+      contextTokens = row.input_tokens + (row.cache_read_tokens ?? 0)
+  const turns = parseAgyMessages(content).filter((message) => message.role === 'user').length
+  return { turns, contextTokens }
 }
 
 function agyCommandOutput(content: string) {

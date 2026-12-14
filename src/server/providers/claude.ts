@@ -4,7 +4,7 @@ import { readdir } from 'node:fs/promises'
 import type { Message } from '../conversation/history'
 import { completeRecords } from './records'
 import { uuidPattern as uuid } from '../uuid'
-import { maxThreads, threadTitle } from '../conversation/threads'
+import { maxThreads, threadTitle, type ThreadSummary } from '../conversation/threads'
 
 export const contextDir = homedir() + '/.local/share/hwcx/claude-context'
 const root = process.env.CLAUDE_CONFIG_DIR || homedir() + '/.claude'
@@ -40,14 +40,17 @@ export function parseClaudeHistory(content: string, id: string, cwd: string) {
   const agentCommands = new Map<string, Message>()
   let compactedAt = 0
   let modelId: string | null = null
+  let contextTokens: number | null = null
   for (const row of completeRecords(content)) {
     if (
       row.type === 'system' &&
       row.subtype === 'compact_boundary' &&
       row.sessionId === id &&
       !row.isSidechain
-    )
+    ) {
       compactedAt = Date.parse(row.timestamp)
+      contextTokens = null
+    }
     const role = row.type
     if (
       (role !== 'user' && role !== 'assistant') ||
@@ -60,6 +63,12 @@ export function parseClaudeHistory(content: string, id: string, cwd: string) {
       continue
     if (role === 'assistant' && /^claude-[a-z0-9.-]+$/.test(row.message.model))
       modelId = row.message.model
+    const usage = role === 'assistant' ? row.message.usage : null
+    if (usage)
+      contextTokens =
+        (usage.input_tokens ?? 0) +
+        (usage.cache_creation_input_tokens ?? 0) +
+        (usage.cache_read_input_tokens ?? 0)
     const body = row.message.content
     const timestampMs = Date.parse(row.timestamp) || null
     if (role === 'user' && isClearCommandOpeningSession(body)) continue
@@ -117,7 +126,7 @@ export function parseClaudeHistory(content: string, id: string, cwd: string) {
       if (command) command.output = toolOutput(part.content)
     }
   }
-  return { messages, modelId, compactedAt }
+  return { messages, modelId, compactedAt, contextTokens }
 }
 
 export async function readClaudeHistory(id: string, cwd: string) {
@@ -138,17 +147,23 @@ export async function listClaudeThreads(cwd: string) {
     if (error.code === 'ENOENT') return [] as string[]
     throw error
   })
-  const threads = []
+  const threads: ThreadSummary[] = []
   for (const file of files) {
     const id = file.slice(0, -6)
     if (!file.endsWith('.jsonl') || !uuid.test(id)) continue
-    const { messages } = parseClaudeHistory(await Bun.file(directory + '/' + file).text(), id, cwd)
-    const first = messages.find((message) => message.role === 'user')
-    if (first)
+    const { messages, contextTokens } = parseClaudeHistory(
+      await Bun.file(directory + '/' + file).text(),
+      id,
+      cwd,
+    )
+    const userMessages = messages.filter((message) => message.role === 'user')
+    if (userMessages[0])
       threads.push({
         id,
-        title: threadTitle(first.text),
+        title: threadTitle(userMessages[0].text),
         updatedAt: (messages.at(-1)?.timestampMs ?? 0) / 1000,
+        turns: userMessages.length,
+        contextTokens,
       })
   }
   return threads.sort((a, b) => b.updatedAt - a.updatedAt).slice(0, maxThreads)

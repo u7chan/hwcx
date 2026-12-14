@@ -8,6 +8,10 @@ const date = new Intl.DateTimeFormat('ja-JP', {
   hourCycle: 'h23',
 })
 
+function shortTokens(tokens: number) {
+  return tokens < 1000 ? String(tokens) : Math.round(tokens / 1000) + 'k'
+}
+
 export function ThreadList({ close }: { close: () => void }) {
   const list = threads.value
   const prefix = currentThread.value
@@ -37,6 +41,12 @@ export function ThreadList({ close }: { close: () => void }) {
                 {thread.title}
               </span>
               <small>{date.format(thread.updatedAt * 1000)}</small>
+              <span class="thread-stats">
+                <span>{thread.turns} ターン</span>
+                {thread.contextTokens !== null && (
+                  <span>{shortTokens(thread.contextTokens)} tokens</span>
+                )}
+              </span>
             </button>
           )
         })

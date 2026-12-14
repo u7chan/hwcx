@@ -1,6 +1,7 @@
 import type { Message } from '../conversation/history'
 import { contextUsage } from '../conversation/context'
 import { maxThreads, threadTitle } from '../conversation/threads'
+import { completeRecords } from './records'
 
 type Page<T> = { data: T[]; nextCursor: string | null }
 type Thread = {
@@ -157,14 +158,32 @@ export function listCodexThreads(cwd: string) {
       cwd,
       limit: maxThreads,
     })
-    return page.data
-      .filter((thread) => thread.cwd === cwd)
-      .map((thread) => ({
-        id: thread.id,
-        title: threadTitle(thread.name?.trim() || thread.preview?.trim() || '無題の会話'),
-        updatedAt: thread.updatedAt,
-      }))
+    return Promise.all(
+      page.data
+        .filter((thread) => thread.cwd === cwd)
+        .map(async (thread) => ({
+          id: thread.id,
+          title: threadTitle(thread.name?.trim() || thread.preview?.trim() || '無題の会話'),
+          updatedAt: thread.updatedAt,
+          ...codexThreadStats(await readRollout(thread.path)),
+        })),
+    )
   })
+}
+
+function readRollout(path?: string | null) {
+  return path
+    ? Bun.file(path)
+        .text()
+        .catch(() => '')
+    : Promise.resolve('')
+}
+
+export function codexThreadStats(content: string) {
+  let turns = 0
+  for (const row of completeRecords(content))
+    if (row.type === 'event_msg' && row.payload?.type === 'task_started') turns++
+  return { turns, contextTokens: codexContext(content)?.tokens ?? null }
 }
 
 export function codexHistoryMessages(turns: Turn[], active: boolean) {
