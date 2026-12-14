@@ -46,11 +46,8 @@ export function displayName(hash: string, fallback: string) {
   return renamed.value[hash] ?? fallback
 }
 
-export async function renameAgent(name: string) {
-  const agent = getSelectedAgent()
+export async function renameAgent(projectId: string, agentId: string, name: string) {
   const failure = '名前を保存できませんでした'
-  if (!agent) return failure
-  const { projectId, id: agentId } = agent
   try {
     const response = await api.projects[':projectId'].agents[':agentId'].$patch({
       param: { projectId, agentId },

@@ -1,3 +1,4 @@
+import { AgentMenu } from './agent-menu'
 import { InfoHint } from './info-hint'
 import { ProviderIcon } from './provider-icons'
 import { PlusIcon } from './plus-icon'
@@ -111,6 +112,7 @@ function ProjectView({ project }: { project: Project }) {
                 <ul class="agents">
                   {group.map((agent) => {
                     const href = agentHash(project.id, agent.id)
+                    const name = displayName(href, agent.name)
                     const status = agent.terminal && agentStatuses.value[agent.id]
                     const label = status && statusLabels.get(status)
                     return (
@@ -121,13 +123,21 @@ function ProjectView({ project }: { project: Project }) {
                           aria-current={currentHash.value === href ? 'page' : undefined}
                         >
                           {agent.terminal && <ProviderIcon id={agent.provider} />}
-                          <span class="agent-name">{displayName(href, agent.name)}</span>
+                          <span class="agent-name">{name}</span>
                           {label && (
                             <span class="agent-status" data-status={status}>
                               {label}
                             </span>
                           )}
                         </a>
+                        {agent.terminal && (
+                          <AgentMenu
+                            projectId={project.id}
+                            agentId={agent.id}
+                            name={name}
+                            busy={status === 'working'}
+                          />
+                        )}
                       </li>
                     )
                   })}

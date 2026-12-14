@@ -79,12 +79,28 @@
   border-radius: var(--radius-md);
   overflow: hidden;
 
+  & li {
+    display: flex;
+  }
+  & .agent-options {
+    background: transparent;
+    color: #475569;
+    cursor: pointer;
+    padding: 0;
+    outline-offset: -2px;
+    &:hover,
+    &:active {
+      background: var(--color-active);
+    }
+  }
   & li + li {
     border-top: var(--line);
   }
 }
 
 .agent {
+  flex: 1;
+  min-width: 0;
   display: flex;
   align-items: center;
   gap: 10px;
@@ -179,7 +195,7 @@
   }
 }
 
-.agent[aria-current='page'] {
+.agents li:has(> .agent[aria-current='page']) {
   background: #e8f0fe;
 
   & .agent-name {
@@ -991,13 +1007,14 @@
   }
 }
 
-.conversation-header .agent-options {
+.conversation-header .agent-options,
+.agents .agent-options {
   border: 0;
   min-width: 44px;
   font-size: 24px;
 }
 
-[id='agent-menu'],
+.agent-menu,
 .agent-dialog {
   border: 1px solid var(--color-border);
   border-radius: 12px;
@@ -1008,6 +1025,10 @@
     border: 0;
     border-radius: var(--radius-md);
     padding-inline: 14px;
+    min-height: 44px;
+    background: white;
+    color: inherit;
+    cursor: pointer;
     font-size: 16px;
 
     &:hover {
@@ -1016,7 +1037,7 @@
   }
 }
 
-#agent-menu {
+.agent-menu {
   margin: 0;
   inset: auto;
   padding: 4px;

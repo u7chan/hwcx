@@ -1,17 +1,12 @@
+import { AgentMenu } from './agent-menu'
 import { ImagePreview } from './image-preview'
 import { Composer } from './composer'
 import { ThreadList } from './thread-list'
 import { Markdown } from './markdown'
-import { useEffect, useRef, useState } from 'hono/jsx'
+import { useEffect, useRef } from 'hono/jsx'
 import { TerminalView } from './terminal'
 import type { Agent } from '../../shared/project'
-import {
-  getSelectedAgent,
-  closeAgent,
-  renameAgent,
-  conversationMode,
-  setConversationMode,
-} from './projects-store'
+import { conversationMode, setConversationMode } from './projects-store'
 import {
   loadThreads,
   historyState,
@@ -115,129 +110,7 @@ function History({ name }: { name: string }) {
   )
 }
 
-function AgentMenu({ name, busy }: { name: string; busy: boolean }) {
-  const [error, setError] = useState('')
-  const [warning, setWarning] = useState('')
-  const [saving, setSaving] = useState(false)
-  const input = useRef<HTMLInputElement>(null)
-  const menu = useRef<HTMLDivElement>(null)
-  const rename = useRef<HTMLDialogElement>(null)
-  const close = useRef<HTMLDialogElement>(null)
-
-  function open(dialog: HTMLDialogElement | null) {
-    menu.current?.hidePopover()
-    setWarning('')
-    setError('')
-    if (input.current) input.current.value = name
-    dialog?.showModal()
-  }
-
-  return (
-    <>
-      <button
-        type="button"
-        class="agent-options"
-        aria-label="エージェント操作"
-        popovertarget="agent-menu"
-        onClick={(event) => {
-          const rect = (event.currentTarget as HTMLButtonElement).getBoundingClientRect()
-          if (menu.current) {
-            menu.current.style.top = rect.bottom + 'px'
-            menu.current.style.right = Math.min(innerWidth - rect.right, innerWidth - 180) + 'px'
-          }
-        }}
-      >
-        ⋯
-      </button>
-      <div id="agent-menu" popover="auto" ref={menu}>
-        <button type="button" onClick={() => open(rename.current)}>
-          名前を変更
-        </button>
-        <button type="button" onClick={() => open(close.current)}>
-          閉じる
-        </button>
-      </div>
-      <dialog class="agent-dialog" ref={rename} aria-labelledby="rename-title">
-        <form
-          onSubmit={async (event) => {
-            event.preventDefault()
-            if (!input.current || saving) return
-            const value = input.current.value.trim()
-            if (!value) return setError('名前を入力してください')
-            setSaving(true)
-            const message = await renameAgent(value)
-            setSaving(false)
-            setError(message)
-            if (!message) rename.current?.close()
-          }}
-        >
-          <strong id="rename-title">エージェント名を変更</strong>
-          <input
-            aria-label="エージェント名"
-            ref={input}
-            maxLength={64}
-            required
-            disabled={saving}
-          />
-          {error && <small role="alert">{error}</small>}
-          <footer>
-            <button type="button" disabled={saving} onClick={() => rename.current?.close()}>
-              キャンセル
-            </button>
-            <button disabled={saving}>{saving ? '保存中…' : '保存'}</button>
-          </footer>
-        </form>
-      </dialog>
-      <dialog
-        class="agent-dialog"
-        ref={close}
-        aria-labelledby="close-title"
-        onCancel={(event: Event) => {
-          if (saving) event.preventDefault()
-        }}
-      >
-        <form
-          onSubmit={async (event) => {
-            event.preventDefault()
-            const agent = getSelectedAgent()
-            if (!agent || saving) return
-            setSaving(true)
-            const result = await closeAgent(
-              agent.projectId,
-              agent.id,
-              warning || (busy ? 'working' : ''),
-            )
-            setSaving(false)
-            setWarning(result.warning ?? '')
-            setError(result.error)
-          }}
-        >
-          <strong id="close-title">エージェントを閉じる</strong>
-          <span>「{name}」を閉じますか？</span>
-          <small>端末を終了し、一覧から削除します。会話履歴は残ります。</small>
-          {warning === 'blocked' ? (
-            <span role="alert">確認待ちの操作があります。回答せずに終了しますか？</span>
-          ) : (
-            (busy || warning === 'working') && (
-              <span role="alert">実行中の作業が中断されます。</span>
-            )
-          )}
-          {error && <small role="alert">{error}</small>}
-          <footer>
-            <button type="button" disabled={saving} onClick={() => close.current?.close()}>
-              キャンセル
-            </button>
-            <button class="danger" disabled={saving}>
-              {saving ? '終了中…' : '閉じる'}
-            </button>
-          </footer>
-        </form>
-      </dialog>
-    </>
-  )
-}
-
-export function Conversation({ agent }: { agent: Agent }) {
+export function Conversation({ agent }: { agent: Agent & { projectId: string } }) {
   const dialog = useRef<HTMLDialogElement>(null)
   const section = useRef<HTMLElement>(null)
   // ソフトキーボードが 100dvh に重なる端末でも送信ボタンを表示する。
@@ -312,7 +185,12 @@ export function Conversation({ agent }: { agent: Agent }) {
               </div>
             )}
             <div class="agent-controls">
-              <AgentMenu name={agent.name} busy={canStop} />
+              <AgentMenu
+                projectId={agent.projectId}
+                agentId={agent.id}
+                name={agent.name}
+                busy={canStop}
+              />
               <div role="group" aria-label="表示モード">
                 {(['GUI', 'TUI'] as const).map((option) => (
                   <button
