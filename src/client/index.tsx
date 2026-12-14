@@ -26,9 +26,7 @@ function App() {
       <MessageDialog />
       <aside class="sidebar">
         <header class="app-header">
-          <h1>
-            <small>hwcx</small>
-          </h1>
+          <h1>hwcx</h1>
           <CoreStatus />
           <button type="button" onClick={logout}>
             ログアウト

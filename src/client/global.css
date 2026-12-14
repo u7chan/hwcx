@@ -35,17 +35,44 @@ textarea {
   height: 100dvh;
 }
 
+.sidebar {
+  box-sizing: border-box;
+  min-height: 100%;
+  padding: 0 16px 24px;
+  background: #f6f8fb;
+  color: var(--color-text);
+}
+
 .app-header {
+  margin: 0 -16px;
+  padding: 8px 16px;
+  background: white;
+  border-bottom: 1px solid #e2e8f0;
+
+  & h1 {
+    margin: 0;
+    font-size: 23px;
+  }
+
   display: flex;
   align-items: center;
   gap: var(--space-lg);
 
   & > small {
+    font-size: 12px;
+    color: #64748b;
     overflow-wrap: anywhere;
   }
 
   & > button {
     margin-left: auto;
+    border: 0;
+    border-radius: var(--radius-md);
+    padding: 0 10px;
+    background: #f1f5f9;
+    color: #475569;
+    font-size: 13px;
+    cursor: pointer;
     flex-shrink: 0;
     min-height: 44px;
   }
@@ -69,7 +96,6 @@ textarea {
 
   .sidebar {
     overflow-y: auto;
-    padding-right: 16px;
   }
 
   .sidebar-resizer {

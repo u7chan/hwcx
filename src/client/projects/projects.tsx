@@ -122,7 +122,7 @@ const ProjectView = memo(function ProjectView({ project }: { project: Project })
   const [removing, setRemoving] = useState(false)
   const [error, setError] = useState('')
   return (
-    <article>
+    <article class="project-card">
       <div class="project-heading">
         <h3>{project.name}</h3>
         <button
@@ -169,7 +169,7 @@ const ProjectView = memo(function ProjectView({ project }: { project: Project })
         <h4>
           エージェント <AddAgent project={project} />
         </h4>
-        {agents.length === 0 && <p>なし</p>}
+        {agents.length === 0 && <p>エージェントはありません</p>}
         {Array.from(
           Map.groupBy(agents, (agent) => agent.worktreeId),
           ([id, group]) => {
@@ -209,8 +209,8 @@ function ProjectList() {
 export function Projects() {
   return (
     <>
-      <h2>
-        <small>プロジェクト</small> <AddProject />
+      <h2 class="projects-heading">
+        プロジェクト <AddProject />
       </h2>
       <ProjectList />
     </>
