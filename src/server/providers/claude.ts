@@ -3,6 +3,7 @@ import { homedir } from 'node:os'
 import { readdir } from 'node:fs/promises'
 import type { Message } from '../conversation/history'
 import { uuidPattern as uuid } from '../uuid'
+import { maxThreads, threadTitle } from '../conversation/threads'
 
 export const contextDir = homedir() + '/.local/share/hwcx/claude-context'
 const root = process.env.CLAUDE_CONFIG_DIR || homedir() + '/.claude'
@@ -102,9 +103,9 @@ export async function listClaudeThreads(cwd: string) {
     if (first)
       threads.push({
         id,
-        title: first.text.slice(0, 160),
+        title: threadTitle(first.text),
         updatedAt: (messages.at(-1)?.timestampMs ?? 0) / 1000,
       })
   }
-  return threads.sort((a, b) => b.updatedAt - a.updatedAt).slice(0, 20)
+  return threads.sort((a, b) => b.updatedAt - a.updatedAt).slice(0, maxThreads)
 }

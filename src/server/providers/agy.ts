@@ -3,6 +3,7 @@ import { homedir } from 'node:os'
 import type { Message } from '../conversation/history'
 import { contextUsage } from '../conversation/context'
 import { uuidPattern as uuid } from '../uuid'
+import { maxThreads, threadTitle } from '../conversation/threads'
 
 const root = homedir() + '/.gemini/antigravity-cli'
 
@@ -68,7 +69,7 @@ export function parseAgyThreads(content: string, cwd: string) {
       !Number.isFinite(row.timestamp)
     )
       continue
-    const title = threads.get(id)?.title ?? row.display.trim().slice(0, 160)
+    const title = threads.get(id)?.title ?? threadTitle(row.display.trim())
     threads.set(id, { id, title, updatedAt: row.timestamp / 1000 })
   }
   return [...threads.values()].sort((a, b) => b.updatedAt - a.updatedAt)
@@ -83,7 +84,7 @@ export async function listAgyThreads(cwd: string) {
   const threads = []
   for (const thread of await workspaceThreads(cwd)) {
     if (await transcript(thread.id).exists()) threads.push(thread)
-    if (threads.length === 20) break
+    if (threads.length === maxThreads) break
   }
   return threads
 }

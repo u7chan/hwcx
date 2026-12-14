@@ -1,5 +1,6 @@
 import type { Message } from '../conversation/history'
 import { contextUsage } from '../conversation/context'
+import { maxThreads, threadTitle } from '../conversation/threads'
 
 type Page<T> = { data: T[]; nextCursor: string | null }
 type Thread = {
@@ -107,12 +108,16 @@ const threadFilter = {
 
 export function listCodexThreads(cwd: string) {
   return withCodex(async (call) => {
-    const page = await call<Page<Thread>>('thread/list', { ...threadFilter, cwd, limit: 20 })
+    const page = await call<Page<Thread>>('thread/list', {
+      ...threadFilter,
+      cwd,
+      limit: maxThreads,
+    })
     return page.data
       .filter((thread) => thread.cwd === cwd)
       .map((thread) => ({
         id: thread.id,
-        title: (thread.name?.trim() || thread.preview?.trim() || '無題の会話').slice(0, 160),
+        title: threadTitle(thread.name?.trim() || thread.preview?.trim() || '無題の会話'),
         updatedAt: thread.updatedAt,
       }))
   })
