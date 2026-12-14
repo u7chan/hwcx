@@ -1176,6 +1176,12 @@
       text-overflow: ellipsis;
     }
 
+    & svg {
+      margin-right: 6px;
+      vertical-align: -4px;
+      color: light-dark(#08783d, #4ade80);
+    }
+
     & .thread-stats {
       grid-column: 1 / -1;
       display: flex;

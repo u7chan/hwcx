@@ -1,4 +1,5 @@
 import { currentThread, sendMessage, threads, working, sending } from './history-store'
+import { StrokeIcon } from './stroke-icon'
 
 const date = new Intl.DateTimeFormat('ja-JP', {
   month: 'numeric',
@@ -37,7 +38,12 @@ export function ThreadList({ close }: { close: () => void }) {
               }}
             >
               <span>
-                {current && '● '}
+                {current && (
+                  <StrokeIcon
+                    size={18}
+                    path="M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0ZM8 12.5l2.5 2.5L16 9.5"
+                  />
+                )}
                 {thread.title}
               </span>
               <small>{date.format(thread.updatedAt * 1000)}</small>

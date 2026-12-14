@@ -1,3 +1,5 @@
+import { unwrapPastedContent } from './pasted-content'
+
 export const maxThreads = 20
 
 export type ThreadSummary = {
@@ -9,5 +11,5 @@ export type ThreadSummary = {
 }
 
 export function threadTitle(text: string) {
-  return text.slice(0, 160)
+  return unwrapPastedContent(text).slice(0, 160)
 }

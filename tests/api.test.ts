@@ -496,6 +496,11 @@ test('all CLI histories expose authenticated image URLs above user text', async 
         },
         { role: 'user', text: block, timestampMs: null },
         { role: 'assistant', text: block, timestampMs: null },
+        {
+          role: 'user',
+          text: '\n\n<pasted_content id="ad33">\n長い文章\n</pasted_content id="ad33">\n',
+          timestampMs: null,
+        },
       ],
       modelInfo: null,
       threadPrefix: crypto.randomUUID(),
@@ -513,6 +518,7 @@ test('all CLI histories expose authenticated image URLs above user text', async 
         { text: '説明して', images: ['/api' + url], files: ['report.pdf'] },
         { text: '', images: ['/api' + url], files: ['report.pdf'] },
         { text: block },
+        { text: '長い文章' },
       ],
     })
   }

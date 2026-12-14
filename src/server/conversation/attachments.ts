@@ -3,6 +3,7 @@ import { mkdir, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { maxAttachmentBytes, maxAttachments } from '../../shared/attachments'
 import { uuidPattern } from '../uuid'
+import { unwrapPastedContent } from './pasted-content'
 
 export function attachmentFiles(values: unknown) {
   const files = [values ?? []].flat()
@@ -66,25 +67,22 @@ export function imageFile(dir: string, batch: string, name: string) {
 }
 
 export function messageAttachments(dir: string, message: Message): Message {
-  if (message.role !== 'user' || !message.text.includes('<attached_files>')) return message
-  const raw = message.text.trim().replaceAll('\r\n', '\n')
-  const wrapped = /^<pasted_content id="([^"]+)">\s*([\s\S]*)\n<\/pasted_content id="\1">$/.exec(
-    raw,
-  )
-  const content = wrapped?.[2]?.trim() ?? raw
+  if (message.role !== 'user') return message
+  const content = unwrapPastedContent(message.text)
+  const unwrapped = { ...message, text: content }
   const start = content.lastIndexOf('<attached_files>\n')
-  if (start < 0 || !content.endsWith('\n</attached_files>')) return message
+  if (start < 0 || !content.endsWith('\n</attached_files>')) return unwrapped
   const lines = content.slice(start).split('\n').slice(1, -1)
-  if (!lines.length || lines.length > maxAttachments) return message
+  if (!lines.length || lines.length > maxAttachments) return unwrapped
   const prefix = '- ' + join(dir, 'attachments') + '/'
   const images = []
   const files = []
   for (const line of lines) {
-    if (!line.startsWith(prefix)) return message
+    if (!line.startsWith(prefix)) return unwrapped
     const parts = line.slice(prefix.length).split('/')
     const [batch, name] = parts
     if (parts.length !== 2 || !batch || !name || !uuidPattern.test(batch) || !isStoredName(name))
-      return message
+      return unwrapped
     if (imageExtensionPattern.test(name)) images.push(`/api/conversation/images/${batch}/${name}`)
     else files.push(name.replace(/^[1-8]-/, ''))
   }
