@@ -134,7 +134,7 @@ export function projectRoutes(dir: string, closing: Set<string>, close = closeTe
     )
     .get('/sandbox/statuses', async (c) => {
       try {
-        return c.json(await agentStatuses(targets(dir)), 200)
+        return c.json(await agentStatuses(savedAgents(dir)), 200)
       } catch {
         return c.json({ error: 'エージェントの状態を取得できません' }, 503)
       }

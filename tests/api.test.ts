@@ -4,11 +4,12 @@ import { tmpdir } from 'node:os'
 import { afterEach, beforeEach, expect, test } from 'bun:test'
 import { createApi } from '../src/server/api'
 import { createServer } from '../src/server/app'
-import { authorized, submit } from './helpers'
+import { seedProject, authorized, submit } from './helpers'
 
 let dir: string
-beforeEach(() => {
+beforeEach(async () => {
   dir = mkdtempSync(tmpdir() + '/hwcx-test-')
+  await seedProject(dir)
 })
 afterEach(() => rmSync(dir, { recursive: true, force: true }))
 
@@ -83,21 +84,17 @@ test('GET /projects returns Git projects with agents and worktrees', async () =>
   const res = await authorized(app, '/projects')
   expect(res.status).toBe(200)
   const projects = await res.json()
-  const string = expect.any(String)
-  expect(projects).toContainEqual({
-    id: string,
-    name: string,
-    repository: { kind: 'remote', url: string },
-    agents: expect.arrayContaining([{ id: string, name: string, worktreeId: string }]),
-    worktrees: expect.arrayContaining([
-      { id: string, path: string, branch: string, available: expect.any(Boolean) },
-    ]),
-  })
-  expect(projects).toContainEqual(
-    expect.objectContaining({
-      repository: { kind: 'local', path: string },
-    }),
-  )
+  expect(projects).toMatchObject([
+    {
+      id: 'sandbox',
+      name: 'sandbox',
+      repository: { kind: 'local', path: dir + '/sandbox' },
+      agents: expect.arrayContaining([
+        expect.objectContaining({ id: 'codex', worktreeId: 'main' }),
+      ]),
+      worktrees: [{ id: 'main', path: dir + '/sandbox', branch: 'main', available: true }],
+    },
+  ])
 })
 
 test('GET /core returns only the core name and version', async () => {
@@ -488,76 +485,63 @@ test('agent rename requires authentication and persists only the selected displa
 })
 
 test('created agents persist and route requests to distinct terminals in the selected worktree', async () => {
-  const { projects } = await import('../src/server/projects/sample-projects')
-  const project = {
-    id: 'temp',
-    name: 'temp',
-    repository: { kind: 'local' as const, path: dir },
-    agents: [],
-    worktrees: [{ id: 'test', branch: 'test', path: dir }],
-  }
-  projects.push(project)
-  try {
-    const app = createApi(dir)
-    const headers = { 'Content-Type': 'application/json', cookie: '' }
-    const post = (input: object = {}) =>
-      app.request('/projects/temp/agents', {
-        method: 'POST',
-        headers,
-        body: JSON.stringify({ provider: 'codex', name: '  開発  ', worktreeId: 'test', ...input }),
-      })
-    expect((await post()).status).toBe(401)
-    headers.cookie = (await submit(app, 'register')).headers.get('set-cookie')!.split(';')[0]!
-    for (const invalid of [{ name: ' ' }, { worktreeId: '/tmp' }, { provider: 'other' }])
-      expect((await post(invalid)).status).toBe(400)
-    const a = await (await post()).json()
-    const b = await (await post()).json()
-    expect(a).toMatchObject({ provider: 'codex', terminal: true, name: '開発', worktreeId: 'test' })
-    expect(a.id).not.toBe(b.id)
-    const calls: string[] = []
-    const reopened = createApi(
-      dir,
-      undefined,
-      async (target) => {
-        expect(target.cwd).toBe(dir)
-        expect(target.cli).toBe('codex')
-        expect(target.name.length).toBeLessThanOrEqual(32)
-        calls.push(target.name)
-        return null
-      },
-      async (_text, _events, _prefix, target) => {
-        calls.push(target.name)
-        return 'sent'
-      },
-    )
-    const history = (id: string) => reopened.request('/sandbox/history?agentId=' + id, { headers })
-    expect((await history('unknown')).status).toBe(400)
-    for (const id of [a.id, b.id]) {
-      expect((await history(id)).status).toBe(200)
-      expect(
-        (
-          await reopened.request('/sandbox/send?agentId=' + id, {
-            headers,
-            method: 'POST',
-            body: JSON.stringify({ text: 'hello' }),
-          })
-        ).status,
-      ).toBe(200)
-    }
-    expect(calls[0]).not.toBe(calls[2])
-    expect(calls[0]).toBe(calls[1])
-    expect(calls[2]).toBe(calls[3])
-    const renamed = await reopened.request('/projects/temp/agents/' + a.id, {
+  const app = createApi(dir)
+  const headers = { 'Content-Type': 'application/json', cookie: '' }
+  const post = (input: object = {}) =>
+    app.request('/projects/sandbox/agents', {
+      method: 'POST',
       headers,
-      method: 'PATCH',
-      body: JSON.stringify({ name: '更新' }),
+      body: JSON.stringify({ provider: 'codex', name: '  開発  ', worktreeId: 'main', ...input }),
     })
-    expect(renamed.status).toBe(200)
-    const list = await (await reopened.request('/projects', { headers })).json()
-    expect(list.at(-1).agents).toMatchObject([{ ...a, name: '更新' }, b])
-  } finally {
-    projects.pop()
+  expect((await post()).status).toBe(401)
+  headers.cookie = (await submit(app, 'register')).headers.get('set-cookie')!.split(';')[0]!
+  for (const invalid of [{ name: ' ' }, { worktreeId: '/tmp' }, { provider: 'other' }])
+    expect((await post(invalid)).status).toBe(400)
+  const a = await (await post()).json()
+  const b = await (await post()).json()
+  expect(a).toMatchObject({ provider: 'codex', terminal: true, name: '開発', worktreeId: 'main' })
+  expect(a.id).not.toBe(b.id)
+  const calls: string[] = []
+  const reopened = createApi(
+    dir,
+    undefined,
+    async (target) => {
+      expect(target.cwd).toBe(dir + '/sandbox')
+      expect(target.cli).toBe('codex')
+      expect(target.name.length).toBeLessThanOrEqual(32)
+      calls.push(target.name)
+      return null
+    },
+    async (_text, _events, _prefix, target) => {
+      calls.push(target.name)
+      return 'sent'
+    },
+  )
+  const history = (id: string) => reopened.request('/sandbox/history?agentId=' + id, { headers })
+  expect((await history('unknown')).status).toBe(400)
+  for (const id of [a.id, b.id]) {
+    expect((await history(id)).status).toBe(200)
+    expect(
+      (
+        await reopened.request('/sandbox/send?agentId=' + id, {
+          headers,
+          method: 'POST',
+          body: JSON.stringify({ text: 'hello' }),
+        })
+      ).status,
+    ).toBe(200)
   }
+  expect(calls[0]).not.toBe(calls[2])
+  expect(calls[0]).toBe(calls[1])
+  expect(calls[2]).toBe(calls[3])
+  const renamed = await reopened.request('/projects/sandbox/agents/' + a.id, {
+    headers,
+    method: 'PATCH',
+    body: JSON.stringify({ name: '更新' }),
+  })
+  expect(renamed.status).toBe(200)
+  const list = await (await reopened.request('/projects', { headers })).json()
+  expect(list.at(-1).agents.slice(-2)).toMatchObject([{ ...a, name: '更新' }, b])
 })
 
 test('closing needs confirmation for active work, removes the agent across restarts', async () => {

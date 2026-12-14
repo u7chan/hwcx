@@ -20,3 +20,22 @@ export async function authorized(app: App, path: string) {
   const cookie = response.headers.get('set-cookie')!.split(';')[0]!
   return app.request(path, { headers: { cookie } })
 }
+
+export async function seedProject(dir: string) {
+  const path = dir + '/sandbox'
+  await Bun.$`git init -q -b main ${path}`
+  await Bun.write(dir + '/projects.json', JSON.stringify([{ id: 'sandbox', path }]))
+  await Bun.write(
+    dir + '/agents.json',
+    JSON.stringify(
+      ['codex', 'claude', 'agy'].map((id) => ({
+        id,
+        projectId: 'sandbox',
+        provider: id,
+        name: id === 'codex' ? 'Codex' : id,
+        terminal: true,
+        worktreeId: 'main',
+      })),
+    ),
+  )
+}

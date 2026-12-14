@@ -42,6 +42,7 @@ test('only authenticated users can register a repository and registrations survi
     headers.cookie = (await submit(app, 'register')).headers.get('set-cookie')!.split(';')[0]!
     for (const path of [null, dir, root + '/missing', 'relative'])
       expect((await add(path)).status).toBe(400)
+    expect(await (await app.request('/projects', { headers })).json()).toEqual([])
     const result = await add(root)
     expect(result.status).toBe(201)
     const project = (await result.json()).at(-1)

@@ -9,11 +9,11 @@ async function listTerminals() {
   return terminals as { name: string; address: string; status: string | null }[]
 }
 
-export async function agentStatuses(agents: Target[]) {
+export async function agentStatuses(agents: { id: string }[]) {
   const terminals = await listTerminals()
   const statuses: Record<string, string | null> = {}
-  for (const { id, name } of agents) {
-    statuses[id] = terminals.find((t) => t.name === name)?.status ?? null
+  for (const { id } of agents) {
+    statuses[id] = terminals.find((t) => t.name === 'hwcx-' + id)?.status ?? null
   }
   return statuses
 }

@@ -1,7 +1,7 @@
-import { existsSync, readFileSync, statSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import type { Agent, Provider } from '../../shared/project'
 import { registeredProjects } from './registry'
-import { projects } from './sample-projects'
+import { writeSettings } from './settings'
 
 export type Target = Pick<Agent, 'model' | 'effort'> & {
   id: string
@@ -11,7 +11,6 @@ export type Target = Pick<Agent, 'model' | 'effort'> & {
 }
 type SavedAgent = Agent & { projectId: string; provider: Provider }
 
-import { writeSettings } from './settings'
 export function savedAgents(dir: string): SavedAgent[] {
   const path = dir + '/agents.json'
   return existsSync(path) ? JSON.parse(readFileSync(path, 'utf8')) : []
@@ -22,30 +21,16 @@ export function readNames(dir: string): Record<string, string> {
   return existsSync(path) ? JSON.parse(readFileSync(path, 'utf8')) : {}
 }
 
-function agentStates(dir: string): Record<string, { closedAt?: number }> {
-  const path = dir + '/agent-states.json'
-  return existsSync(path) ? JSON.parse(readFileSync(path, 'utf8')) : {}
-}
-
 export function removeAgent(dir: string, id: string) {
   const saved = savedAgents(dir)
   const agent = saved.find((item) => item.id === id)
-  if (agent) {
-    writeSettings(
-      dir + '/agents.json',
-      saved.filter((item) => item.id !== id),
-    )
-  } else {
-    // Built-in agents would otherwise reappear after a restart.
-    writeSettings(dir + '/agent-states.json', {
-      ...agentStates(dir),
-      [id]: { closedAt: Date.now() },
-    })
-  }
+  if (!agent) return
+  writeSettings(
+    dir + '/agents.json',
+    saved.filter((item) => item.id !== id),
+  )
   const names = readNames(dir)
-  const projectId =
-    agent?.projectId ?? projects.find((project) => project.agents.some((a) => a.id === id))?.id
-  const key = projectId + '/' + id
+  const key = agent.projectId + '/' + id
   if (key in names) {
     delete names[key]
     writeSettings(dir + '/agent-names.json', names)
@@ -53,37 +38,26 @@ export function removeAgent(dir: string, id: string) {
 }
 
 export function projectList(dir: string) {
-  const states = agentStates(dir)
   const saved = savedAgents(dir)
   const names = readNames(dir)
-  return [...projects, ...registeredProjects(dir)].map((project) => ({
+  return registeredProjects(dir).map((project) => ({
     ...project,
-    worktrees: project.worktrees.map((tree) => ({
-      ...tree,
-      available: tree.available ?? !!statSync(tree.path, { throwIfNoEntry: false })?.isDirectory(),
-    })),
-    agents: [...project.agents, ...saved.filter((a) => a.projectId === project.id)]
-      .filter((agent) => !states[agent.id]?.closedAt)
-      .map((agent) => ({
+    agents: saved
+      .filter((a) => a.projectId === project.id)
+      .map(({ projectId, ...agent }) => ({
         ...agent,
-        name: names[project.id + '/' + agent.id] ?? agent.name,
+        name: names[projectId + '/' + agent.id] ?? agent.name,
       })),
   }))
-}
-
-const originalNames = {
-  agy: 'hwcx-sandbox-agy',
-  codex: 'hwcx-sandbox',
-  claude: 'hwcx-sandbox-claude',
 }
 
 export function targets(dir: string): Target[] {
   return projectList(dir).flatMap((project) =>
     project.agents.flatMap((agent) => {
       const tree = project.worktrees.find((t) => t.id === agent.worktreeId)
-      if (!agent.provider || !tree) return []
+      if (!agent.provider || !tree?.available) return []
       const cli = agent.provider
-      const name = agent.id === cli ? originalNames[cli] : 'hwcx-' + agent.id
+      const name = 'hwcx-' + agent.id
       return [
         {
           id: agent.id,
