@@ -78,9 +78,8 @@ export class TerminalSession {
   async attach(ws: ServerWebSocket<TerminalSession>) {
     const terminal = await openTerminal(this.agent)
     if (ws.readyState !== 1) return
-    const proc = connect()
+    const proc = connect({ framed: true })
     this.proc = proc
-    proc.stdin.write('{"jsonrpc":"2.0","id":1,"method":"hello","params":{"framed":true}}\n')
     proc.stdin.flush()
     let hello = true
     let buffer: Buffer = Buffer.alloc(0)

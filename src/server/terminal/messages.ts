@@ -53,7 +53,6 @@ async function deliver(
   }
   const proc = connect()
   try {
-    proc.stdin.write('{"jsonrpc":"2.0","id":1,"method":"hello","params":{}}\n')
     proc.stdin.write(JSON.stringify(request) + '\n')
     await proc.stdin.flush()
     const reply = readSendResult(proc)

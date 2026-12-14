@@ -78,6 +78,8 @@ export function openTerminal(agent: Target) {
   }))
 }
 
-export function connect() {
-  return Bun.spawn(['hc', 'connect'], { stdin: 'pipe', stdout: 'pipe', stderr: 'ignore' })
+export function connect(params: object = {}) {
+  const proc = Bun.spawn(['hc', 'connect'], { stdin: 'pipe', stdout: 'pipe', stderr: 'ignore' })
+  proc.stdin.write(JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'hello', params }) + '\n')
+  return proc
 }
