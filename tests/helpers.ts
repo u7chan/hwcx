@@ -15,6 +15,16 @@ export function submit(
   })
 }
 
+export function messageForm(fields: Record<string, unknown>) {
+  const body = new FormData()
+  for (const [key, value] of Object.entries(fields)) {
+    for (const item of [value].flat()) {
+      if (typeof item === 'string' || item instanceof File) body.append(key, item)
+    }
+  }
+  return body
+}
+
 export async function authorized(app: App, path: string) {
   const response = await submit(app, 'register')
   const cookie = response.headers.get('set-cookie')!.split(';')[0]!

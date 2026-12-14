@@ -3,6 +3,7 @@ import { streamSSE } from 'hono/streaming'
 import { TerminalSession, websocket } from './terminal/websocket'
 import { Hono } from 'hono'
 import { createApi } from './api'
+import { maxAttachmentBytes, maxAttachments } from '../shared/attachments'
 import type { AuthBindings } from './auth/auth'
 
 export function createServer(dir: string) {
@@ -95,6 +96,7 @@ export function createServer(dir: string) {
   return {
     hostname: '0.0.0.0',
     port: 3000,
+    maxRequestBodySize: maxAttachments * maxAttachmentBytes + 1024 * 1024,
     websocket: websocket(sockets),
     async fetch(req: Request, server: Bun.Server<TerminalSession>) {
       const path = new URL(req.url).pathname

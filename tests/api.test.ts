@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os'
 import { afterEach, beforeEach, expect, test } from 'bun:test'
 import { createApi } from '../src/server/api'
 import { createServer } from '../src/server/app'
-import { seedProject, authorized, submit } from './helpers'
+import { seedProject, authorized, messageForm, submit } from './helpers'
 
 let dir: string
 beforeEach(async () => {
@@ -163,8 +163,8 @@ test('conversation send accepts only authenticated same-origin valid messages', 
   const post = (text: unknown, session = cookie, origin = 'http://localhost') =>
     app.request('/conversation/send?agentId=codex', {
       method: 'POST',
-      headers: { cookie: session, origin, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ text }),
+      headers: { cookie: session, origin },
+      body: messageForm({ text }),
     })
   expect((await post('test', '')).status).toBe(401)
   expect((await post('test', cookie, 'https://example.com')).status).toBe(403)
@@ -188,8 +188,8 @@ test('conversation send distinguishes busy terminals from delivery errors', asyn
   const post = (text: string) =>
     app.request('/conversation/send?agentId=codex', {
       method: 'POST',
-      headers: { cookie, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ text }),
+      headers: { cookie },
+      body: messageForm({ text }),
     })
   const busy = await post('working')
   expect(busy.status).toBe(409)
@@ -246,8 +246,8 @@ test('conversation events notify both logins and stop for a logged-out session',
     expect(starts).toBe(1)
     const sent = await app.request('/conversation/send?agentId=codex', {
       method: 'POST',
-      headers: { cookie: a.cookie, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ text: 'test' }),
+      headers: { cookie: a.cookie },
+      body: messageForm({ text: 'test' }),
     })
     expect(sent.status).toBe(200)
     for (const client of [a, b]) await updated(client.reader)
@@ -282,8 +282,8 @@ test('only listed conversation threads can be resumed by authenticated clients',
   const resume = (target: string) =>
     app.request('/conversation/send?agentId=codex', {
       method: 'POST',
-      headers: { cookie, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ text: '/resume ' + target }),
+      headers: { cookie },
+      body: messageForm({ text: '/resume ' + target }),
     })
   expect((await resume('bad')).status).toBe(400)
   expect((await resume(crypto.randomUUID())).status).toBe(404)
@@ -291,8 +291,8 @@ test('only listed conversation threads can be resumed by authenticated clients',
   const agy = (text: string) =>
     app.request('/conversation/send?agentId=agy', {
       method: 'POST',
-      headers: { cookie, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ text }),
+      headers: { cookie },
+      body: messageForm({ text }),
     })
   expect((await agy('/new')).status).toBe(200)
   expect((await agy('/resume ' + id)).status).toBe(200)
@@ -346,8 +346,8 @@ test('conversation routes history and delivery to the selected CLI', async () =>
   const post = (cli: string) =>
     app.request('/conversation/send?agentId=' + cli, {
       method: 'POST',
-      headers: { cookie, origin: 'http://localhost', 'Content-Type': 'application/json' },
-      body: JSON.stringify({ text: 'hello', threadPrefix: 'active' }),
+      headers: { cookie, origin: 'http://localhost' },
+      body: messageForm({ text: 'hello', threadPrefix: 'active' }),
     })
   expect((await post('claude')).status).toBe(200)
   expect((await post('agy')).status).toBe(200)
@@ -426,8 +426,11 @@ test('confirmed Antigravity stops survive reload and stay with the interrupted t
   ])
 })
 
-test('conversation send validates pasted images and keeps only delivered files', async () => {
-  const image = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw=='
+test('conversation send accepts any file within limits and keeps only delivered files', async () => {
+  const gif = Buffer.from('R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw==', 'base64')
+  const image = new File([gif], 'image.gif', { type: 'image/gif' })
+  const report = new File(['%PDF-1.7'], 'report.pdf', { type: 'application/pdf' })
+  const escaping = new File(['note'], '../evil name.txt', { type: 'text/plain' })
   const received: string[] = []
   const app = createApi(dir, {
     send: async (text) => {
@@ -437,26 +440,35 @@ test('conversation send validates pasted images and keeps only delivered files',
   })
   const register = await submit(app, 'register')
   const cookie = register.headers.get('set-cookie')!.split(';')[0]!
-  const post = (images: string[], text = '') =>
+  const post = (files: File[], text = '') =>
     app.request('/conversation/send?agentId=codex', {
       method: 'POST',
-      headers: { cookie, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ text, images }),
+      headers: { cookie },
+      body: messageForm({ text, files }),
     })
-  expect((await post([image], '/new')).status).toBe(400)
-  expect((await post([image.replace('gif', 'png')])).status).toBe(400)
-  expect((await post(Array(5).fill(image))).status).toBe(400)
+  expect((await post([report], '/new')).status).toBe(400)
+  expect((await post(Array(9).fill(report))).status).toBe(400)
+  expect((await post([new File([], 'empty.txt')])).status).toBe(400)
+  expect((await post([new File([new Uint8Array(20 * 1024 * 1024 + 1)], 'big.bin')])).status).toBe(
+    400,
+  )
   expect(received).toHaveLength(0)
-  expect((await post(Array(4).fill(image))).status).toBe(200)
+  const files = [image, report, escaping, ...Array(5).fill(report)]
+  expect((await post(files)).status).toBe(200)
   const lines = received[0]!.split('\n')
   expect(lines.shift()).toBe('<attached_files>')
   expect(lines.pop()).toBe('</attached_files>')
-  expect(new Set(lines).size).toBe(4)
-  for (const line of lines) {
-    const file = Bun.file(line.slice(2))
-    expect((await file.bytes()).toBase64()).toBe(image.split(',')[1]!)
+  const names = lines.map((line) => line.split('/').at(-1))
+  expect(names.slice(0, 4)).toEqual([
+    '1-image.gif',
+    '2-report.pdf',
+    '3-_evil_name.txt',
+    '4-report.pdf',
+  ])
+  for (const [index, line] of lines.entries()) {
+    expect(await Bun.file(line.slice(2)).bytes()).toEqual(await files[index]!.bytes())
   }
-  expect((await post([image], 'busy')).status).toBe(409)
+  expect((await post([report], 'busy')).status).toBe(409)
   expect(received[1]).toStartWith('busy\n\n<attached_files>\n- ')
   expect(await Bun.file(received[1]!.split('\n')[3]!.slice(2)).exists()).toBe(false)
 })
@@ -466,7 +478,9 @@ test('all CLI histories expose authenticated image URLs above user text', async 
   const path = `${dir}/attachments/${batch}/image-1.gif`
   const bytes = Buffer.from('R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw==', 'base64')
   await Bun.write(path, bytes)
-  const block = `<attached_files>\n- ${path}\n</attached_files>`
+  const pdf = `${dir}/attachments/${batch}/2-report.pdf`
+  await Bun.write(pdf, '%PDF-1.7')
+  const block = `<attached_files>\n- ${path}\n- ${pdf}\n</attached_files>`
   const text = '説明して\n\n' + block
   const url = `/conversation/images/${batch}/image-1.gif`
   const app = createApi(dir, {
@@ -496,8 +510,8 @@ test('all CLI histories expose authenticated image URLs above user text', async 
     const res = await app.request('/conversation/history?agentId=' + cli, { headers })
     expect(await res.json()).toMatchObject({
       messages: [
-        { text: '説明して', images: ['/api' + url] },
-        { text: '', images: ['/api' + url] },
+        { text: '説明して', images: ['/api' + url], files: ['report.pdf'] },
+        { text: '', images: ['/api' + url], files: ['report.pdf'] },
         { text: block },
       ],
     })
@@ -506,6 +520,9 @@ test('all CLI histories expose authenticated image URLs above user text', async 
   expect(file.headers.get('content-type')).toContain('image/gif')
   expect(await file.bytes()).toEqual(new Uint8Array(bytes))
   expect((await app.request(url.replace('image-1.gif', 'auth.json'), { headers })).status).toBe(404)
+  expect((await app.request(url.replace('image-1.gif', '2-report.pdf'), { headers })).status).toBe(
+    404,
+  )
 })
 
 test('agent rename requires authentication and persists only the selected display name', async () => {
@@ -573,9 +590,9 @@ test('created agents persist and route requests to distinct terminals in the sel
     expect(
       (
         await reopened.request('/conversation/send?agentId=' + id, {
-          headers,
+          headers: { cookie: headers.cookie },
           method: 'POST',
-          body: JSON.stringify({ text: 'hello' }),
+          body: messageForm({ text: 'hello' }),
         })
       ).status,
     ).toBe(200)

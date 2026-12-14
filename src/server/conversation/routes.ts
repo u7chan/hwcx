@@ -2,7 +2,7 @@ import { historyDelta } from './delta'
 import { Hono } from 'hono'
 import type { AuthBindings } from '../auth/auth'
 import { validator } from 'hono/validator'
-import { decodeImages, imageFile, messageImages, withImages } from './images'
+import { attachmentFiles, imageFile, messageAttachments, withAttachments } from './attachments'
 import { applyAgyStops, recordAgyStop } from '../providers/agy'
 import type { agentSelector } from '../projects/routes'
 import type { HistoryEvents } from './events'
@@ -32,7 +32,10 @@ export function conversationRoutes(
     const history = await getHistory(agent)
     if (!history) return { tuiNotice: providers[agent.cli].tuiNotice }
     if (agent.cli === 'agy') await applyAgyStops(dir, history.threadPrefix, history.messages)
-    return { ...history, messages: history.messages.map((message) => messageImages(dir, message)) }
+    return {
+      ...history,
+      messages: history.messages.map((message) => messageAttachments(dir, message)),
+    }
   }
 
   return new Hono<{ Bindings: AuthBindings }>()
@@ -103,25 +106,30 @@ export function conversationRoutes(
     .post(
       '/conversation/send',
       selectAgent,
-      validator('json', (body: { text: string; images?: string[]; threadPrefix?: string }, c) => {
+      validator('form', ({ text, threadPrefix, files }, c) => {
+        const attachments = attachmentFiles(files)
         if (
-          typeof body?.text !== 'string' ||
-          (!body.text.trim() && !body.images?.length) ||
-          /[^\P{Cc}\t\n\r]/u.test(body.text)
+          typeof text !== 'string' ||
+          (threadPrefix !== undefined && typeof threadPrefix !== 'string') ||
+          (!text.trim() && !attachments?.length) ||
+          /[^\P{Cc}\t\n\r]/u.test(text)
         )
           return c.json({ error: 'メッセージを確認してください' }, 400)
-        return body
+        if (!attachments) return c.json({ error: 'ファイルのサイズ・個数を確認してください' }, 400)
+        return {
+          text: text.replaceAll('\r\n', '\n'),
+          threadPrefix: threadPrefix || undefined,
+          files: attachments,
+        }
       }),
       async (c) => {
         try {
-          const input = c.req.valid('json')
+          const input = c.req.valid('form')
           const agent = c.env.target!
           const { cli } = agent
-          const images = decodeImages(input.images === undefined ? [] : input.images)
-          if (!images) return c.json({ error: '画像の形式・サイズ・枚数を確認してください' }, 400)
           let text = input.text
-          if (images.length && text.trimStart().startsWith('/'))
-            return c.json({ error: 'コマンドには画像を添付できません' }, 400)
+          if (input.files.length && text.trimStart().startsWith('/'))
+            return c.json({ error: 'コマンドにはファイルを添付できません' }, 400)
           if (/^\/resume(?:\s|$)/.test(text.trim())) {
             const id = text.trim().slice('/resume'.length).trim()
             if (!uuidPattern.test(id)) return c.json({ error: '会話を選択してください' }, 400)
@@ -136,7 +144,7 @@ export function conversationRoutes(
           ) {
             return c.json({ error: 'このコマンドはTUIで実行してください' }, 400)
           }
-          const result = await withImages(dir, text, images, (message) =>
+          const result = await withAttachments(dir, text, input.files, (message) =>
             send(message, events, input.threadPrefix, agent),
           )
           if (result === 'sent') {

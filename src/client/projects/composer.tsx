@@ -1,13 +1,13 @@
-import { agentHash, restoredImages, saveDraftImages } from './projects-store'
+import { agentHash, restoredFiles, saveDraftFiles } from './projects-store'
 import { readDraft, writeDraft } from './drafts'
 import { ImagePreview } from './image-preview'
-import { imageTypes, maxImages, maxImageBytes } from '../../shared/images'
-import { useEffect, useRef, useState } from 'hono/jsx'
+import { imageTypes, maxAttachmentBytes, maxAttachments } from '../../shared/attachments'
+import { useEffect, useId, useRef, useState } from 'hono/jsx'
 import { InfoHint } from './info-hint'
 import type { Agent } from '../../shared/project'
 import { contextUsage, modelInfo } from './history-store'
 import { ProviderIcon } from './provider-icons'
-import { StrokeIcon } from './stroke-icon'
+import { StrokeIcon, fileIconPath } from './stroke-icon'
 
 function ContextMeter() {
   const usage = contextUsage.value
@@ -87,27 +87,32 @@ function ModelInfo({ agent }: { agent: Agent }) {
   )
 }
 
-type Preview = { file: File; url: string; removing?: boolean }
+type Attachment = { id: number; file: File; url?: string; removing?: boolean }
 
-function clipboardImages(data: DataTransfer) {
-  const files = Array.from(data.files).filter((file) => file.type.startsWith('image/'))
+let nextAttachmentId = 0
+
+const paperclipPath =
+  'm21.44 11.05-9.19 9.19a6 6 0 0 1-8.49-8.49l8.57-8.57A4 4 0 1 1 18 8.84l-8.59 8.57a2 2 0 0 1-2.83-2.83l8.49-8.48'
+
+function clipboardFiles(data: DataTransfer) {
+  const files = Array.from(data.files)
   if (files.length) return files
   return Array.from(data.items).flatMap((item) => {
-    const file = item.getAsFile()
-    return file?.type.startsWith('image/') ? [file] : []
+    const file = item.kind === 'file' ? item.getAsFile() : null
+    return file ? [file] : []
   })
 }
 
-function acceptImages(files: File[], room: number) {
+function acceptFiles(files: File[], room: number) {
   const accepted: File[] = []
   let warning = ''
   for (const file of files) {
     if (accepted.length >= room) {
-      warning = `画像は最大${maxImages}枚までです`
+      warning = `ファイルは最大${maxAttachments}個までです`
       break
     }
-    if (!imageTypes.includes(file.type) || !file.size || file.size > maxImageBytes) {
-      warning = 'PNG・JPEG・WebP・GIF（1枚10MBまで）を貼り付けてください'
+    if (!file.size || file.size > maxAttachmentBytes) {
+      warning = `空でない${maxAttachmentBytes / 1024 / 1024}MB以下のファイルを添付してください`
       continue
     }
     accepted.push(file)
@@ -126,7 +131,7 @@ type Props = {
 }
 
 export function Composer(props: Props) {
-  const draft = restoredImages.value
+  const draft = restoredFiles.value
   const hash = agentHash(props.agent.projectId, props.agent.id)
   if (draft?.hash !== hash) return null
   return <MessageForm {...props} hash={hash} files={draft.files} error={draft.error} />
@@ -145,22 +150,27 @@ function MessageForm({
   error,
 }: Props & { hash: string; files: File[]; error?: string }) {
   const input = useRef<HTMLTextAreaElement>(null)
+  const fileInput = useRef<HTMLInputElement>(null)
+  const attachMenu = useRef<HTMLDivElement>(null)
+  const attachMenuId = useId()
   const [expanded, setExpanded] = useState(false)
   const [initialDraft] = useState(() => readDraft(agent.projectId, agent.id))
   const [empty, setEmpty] = useState(!initialDraft.trim())
   const urls = useRef(new Set<string>())
-  function preview(file: File) {
+  function toAttachment(file: File): Attachment {
+    const id = nextAttachmentId++
+    if (!imageTypes.includes(file.type)) return { id, file }
     const url = URL.createObjectURL(file)
     urls.current.add(url)
-    return { file, url }
+    return { id, file, url }
   }
-  const [images, setImages] = useState<Preview[]>(() => files.map(preview))
+  const [attachments, setAttachments] = useState<Attachment[]>(() => files.map(toAttachment))
   const [notice, setNotice] = useState(error ?? '')
-  function persist(list: Preview[]) {
-    void saveDraftImages(
+  function persist(list: Attachment[]) {
+    void saveDraftFiles(
       hash,
       list.map((item) => item.file),
-    ).catch(() => setNotice('添付画像の下書きを保存できませんでした'))
+    ).catch(() => setNotice('添付ファイルの下書きを保存できませんでした'))
   }
   useEffect(
     () => () => {
@@ -168,16 +178,25 @@ function MessageForm({
     },
     [],
   )
-  function release(url: string) {
-    URL.revokeObjectURL(url)
-    urls.current.delete(url)
+  function release(attachment: Attachment) {
+    if (!attachment.url) return
+    URL.revokeObjectURL(attachment.url)
+    urls.current.delete(attachment.url)
   }
-  async function remove(image: Preview, element: HTMLElement) {
+  function addFiles(added: File[]) {
+    const { accepted, warning } = acceptFiles(added, maxAttachments - attachments.length)
+    setNotice(warning)
+    if (!accepted.length) return
+    const next = [...attachments, ...accepted.map(toAttachment)]
+    setAttachments(next)
+    persist(next)
+  }
+  async function remove(attachment: Attachment, element: HTMLElement) {
     setNotice('')
-    persist(images.filter((item) => item.url !== image.url && !item.removing))
+    persist(attachments.filter((item) => item.id !== attachment.id && !item.removing))
     if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
-      setImages((list) =>
-        list.map((item) => (item.url === image.url ? { ...item, removing: true } : item)),
+      setAttachments((list) =>
+        list.map((item) => (item.id === attachment.id ? { ...item, removing: true } : item)),
       )
       await element
         .animate(
@@ -189,10 +208,11 @@ function MessageForm({
         )
         .finished.catch(() => {})
     }
-    setImages((list) => list.filter((item) => item.url !== image.url))
-    release(image.url)
+    setAttachments((list) => list.filter((item) => item.id !== attachment.id))
+    release(attachment)
   }
-  const removing = images.some((image) => image.removing)
+  const removing = attachments.some((attachment) => attachment.removing)
+  const canAttach = !busy && !removing && attachments.length < maxAttachments
 
   return (
     <form
@@ -201,18 +221,18 @@ function MessageForm({
       onSubmit={async (event) => {
         event.preventDefault()
         const field = input.current
-        if (!field || disabled || removing || (!field.value.trim() && !images.length)) return
+        if (!field || disabled || removing || (!field.value.trim() && !attachments.length)) return
         const text = field.value
         if (
           await submit(
             text,
-            images.map((image) => image.file),
+            attachments.map((attachment) => attachment.file),
           )
         ) {
-          images.forEach((image) => release(image.url))
-          setImages([])
+          attachments.forEach(release)
+          setAttachments([])
           setNotice('')
-          if (images.length) persist([])
+          if (attachments.length) persist([])
           if (readDraft(agent.projectId, agent.id) === text)
             writeDraft(agent.projectId, agent.id, '')
           field.value = ''
@@ -221,18 +241,29 @@ function MessageForm({
         }
       }}
     >
-      {(images.length > 0 || notice) && (
+      {(attachments.length > 0 || notice) && (
         <div class="attachments">
-          {images.map((image, index) => (
-            <div class="attachment" key={image.url}>
-              <ImagePreview src={image.url} index={index} disabled={busy || image.removing} />
+          {attachments.map((attachment, index) => (
+            <div class={attachment.url ? 'attachment' : 'attachment file'} key={attachment.id}>
+              {attachment.url ? (
+                <ImagePreview
+                  src={attachment.url}
+                  index={index}
+                  disabled={busy || attachment.removing}
+                />
+              ) : (
+                <span class="file-chip">
+                  <StrokeIcon path={fileIconPath} size={18} />
+                  <span>{attachment.file.name}</span>
+                </span>
+              )}
               <button
                 type="button"
-                class="remove-image"
-                disabled={busy || image.removing}
+                class="remove-attachment"
+                disabled={busy || attachment.removing}
                 onPointerDown={(event) => event.preventDefault()}
                 onClick={(event) =>
-                  remove(image, (event.currentTarget as HTMLButtonElement).parentElement!)
+                  remove(attachment, (event.currentTarget as HTMLButtonElement).parentElement!)
                 }
               >
                 ×
@@ -251,16 +282,10 @@ function MessageForm({
         placeholder="メッセージを入力"
         onPaste={(event) => {
           if (busy || removing || !event.clipboardData) return
-          const files = clipboardImages(event.clipboardData)
-          if (!files.length) return
+          const pasted = clipboardFiles(event.clipboardData)
+          if (!pasted.length) return
           event.preventDefault()
-          const { accepted, warning } = acceptImages(files, maxImages - images.length)
-          setNotice(warning)
-          if (accepted.length) {
-            const next = [...images, ...accepted.map(preview)]
-            setImages(next)
-            persist(next)
-          }
+          addFiles(pasted)
         }}
         onInput={(event) => {
           const text = (event.currentTarget as HTMLTextAreaElement).value
@@ -300,6 +325,43 @@ function MessageForm({
           }
         />
       </button>
+      <button
+        type="button"
+        class="attach"
+        popovertarget={attachMenuId}
+        disabled={!canAttach}
+        onClick={(event) => {
+          const rect = (event.currentTarget as HTMLButtonElement).getBoundingClientRect()
+          if (!attachMenu.current) return
+          attachMenu.current.style.left = rect.left + 'px'
+          attachMenu.current.style.bottom = innerHeight - rect.top + 6 + 'px'
+        }}
+      >
+        <StrokeIcon size={22} strokeWidth={2.2} path="M12 5v14M5 12h14" />
+      </button>
+      <div id={attachMenuId} class="attach-menu" popover="auto" ref={attachMenu}>
+        <button
+          type="button"
+          onClick={() => {
+            attachMenu.current?.hidePopover()
+            fileInput.current?.click()
+          }}
+        >
+          <StrokeIcon path={paperclipPath} size={20} />
+          ファイルをアップロード
+        </button>
+      </div>
+      <input
+        ref={fileInput}
+        type="file"
+        multiple
+        hidden
+        onChange={(event) => {
+          const picker = event.currentTarget as HTMLInputElement
+          addFiles(Array.from(picker.files ?? []))
+          picker.value = ''
+        }}
+      />
       <ModelInfo agent={agent} />
       {stop ? (
         <button key="stop" type="button" class="send" disabled={stopping} onClick={stop}>
@@ -312,7 +374,7 @@ function MessageForm({
           key="send"
           type="submit"
           class="send"
-          disabled={disabled || removing || (empty && !images.length)}
+          disabled={disabled || removing || (empty && !attachments.length)}
         >
           <StrokeIcon size={24} strokeWidth={2.4} path="M12 21V3m-7 7 7-7 7 7" />
         </button>

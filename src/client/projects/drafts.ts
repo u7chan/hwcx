@@ -10,7 +10,7 @@ export function writeDraft(projectId: string, agentId: string, text: string) {
 
 let database: Promise<IDBDatabase> | undefined
 
-export async function draftImages(hash: string, files?: File[]): Promise<File[]> {
+export async function draftFiles(hash: string, files?: File[]): Promise<File[]> {
   database ??= new Promise<IDBDatabase>((resolve, reject) => {
     const request = indexedDB.open('hwcx-drafts', 1)
     request.onupgradeneeded = () => request.result.createObjectStore('images')

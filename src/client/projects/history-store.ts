@@ -3,6 +3,7 @@ import type { ContextUsage } from '../../server/conversation/context'
 import { computed, signal } from 'hono/jsx/signal'
 import type { Message, listThreads } from '../../server/conversation/history'
 import { api } from '../api'
+import { imageTypes } from '../../shared/attachments'
 import { conversationMode, selectedAgentId } from './projects-store'
 
 export const contextUsage = signal<ContextUsage | null>(null)
@@ -205,11 +206,13 @@ export async function sendMessage(text: string, files: File[] = []) {
   sending.value = command ?? 'message'
   sendError.value = ''
   try {
-    const images = await Promise.all(files.map(readImage))
+    const imageFiles = files.filter((file) => imageTypes.includes(file.type))
+    const otherFiles = files.filter((file) => !imageTypes.includes(file.type))
+    const images = await Promise.all(imageFiles.map(readImage))
     if (view !== refreshHistory) return false
     const response = await api.conversation.send.$post({
       query: query(),
-      json: { images, text: command ? text.trim() : text, threadPrefix: previous },
+      form: { text: command ? text.trim() : text, threadPrefix: previous ?? '', files },
     })
     const data = await readJson(response)
     if (view !== refreshHistory) return response.ok
@@ -229,7 +232,8 @@ export async function sendMessage(text: string, files: File[] = []) {
         toMessage({
           role: 'user',
           text,
-          images,
+          ...(images.length ? { images } : {}),
+          ...(otherFiles.length ? { files: otherFiles.map((file) => file.name) } : {}),
           timestampMs: Date.now(),
         }),
       ]

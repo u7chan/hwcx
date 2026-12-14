@@ -1,4 +1,4 @@
-import { draftImages, writeDraft } from './drafts'
+import { draftFiles, writeDraft } from './drafts'
 import { computed, effect, signal, untracked } from 'hono/jsx/signal'
 import type { Project, Provider, Catalog } from '../../shared/project'
 import { api } from '../api'
@@ -29,20 +29,20 @@ export function agentHash(projectId: string, agentId: string) {
   return `#chat/${encodeURIComponent(projectId)}/${encodeURIComponent(agentId)}`
 }
 
-export const restoredImages = signal<{ hash: string; files: File[]; error?: string } | null>(null)
+export const restoredFiles = signal<{ hash: string; files: File[]; error?: string } | null>(null)
 
-export function watchDraftImages() {
+export function watchDraftFiles() {
   const hash = currentHash.value
-  restoredImages.value = null
+  restoredFiles.value = null
   if (!hash.startsWith('#chat/')) return
   let active = true
-  void draftImages(hash).then(
+  void draftFiles(hash).then(
     (files) => {
-      if (active) restoredImages.value = { hash, files }
+      if (active) restoredFiles.value = { hash, files }
     },
     () => {
       if (active)
-        restoredImages.value = { hash, files: [], error: '添付画像を復元できませんでした' }
+        restoredFiles.value = { hash, files: [], error: '添付ファイルを復元できませんでした' }
     },
   )
   return () => {
@@ -50,9 +50,9 @@ export function watchDraftImages() {
   }
 }
 
-export async function saveDraftImages(hash: string, files: File[]) {
-  if (currentHash.value === hash) restoredImages.value = { hash, files }
-  await draftImages(hash, files)
+export async function saveDraftFiles(hash: string, files: File[]) {
+  if (currentHash.value === hash) restoredFiles.value = { hash, files }
+  await draftFiles(hash, files)
 }
 
 export function getSelectedAgent() {
@@ -176,7 +176,7 @@ export async function closeAgent(
     if ('error' in data) return { error: data.error }
     writeDraft(projectId, id, '')
     const hash = agentHash(projectId, id)
-    void draftImages(hash, []).catch(() => {})
+    void draftFiles(hash, []).catch(() => {})
     if (currentHash.value === hash) navigate('', 'GUI')
     projectsState.value = { status: 'ready', projects: data.projects }
     return { error: '' }

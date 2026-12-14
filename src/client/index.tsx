@@ -16,7 +16,7 @@ import {
   loadProjects,
   loadModels,
   watchAgentStatuses,
-  watchDraftImages,
+  watchDraftFiles,
 } from './projects/projects-store'
 
 function App() {
@@ -86,7 +86,7 @@ render(
 void checkSession().then((ok) => {
   if (!ok) return
   void loadCoreStatus()
-  effect(watchDraftImages)
+  effect(watchDraftFiles)
   effect(watchHistory)
   void loadProjects()
   void loadModels()

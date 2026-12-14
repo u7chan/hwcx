@@ -7,7 +7,7 @@ import { ThreadList } from './thread-list'
 import { Markdown } from './markdown'
 import { useEffect, useRef, useState } from 'hono/jsx'
 import { TerminalView } from './terminal'
-import { StrokeIcon } from './stroke-icon'
+import { StrokeIcon, fileIconPath } from './stroke-icon'
 import { CopyButton } from './copy-button'
 import type { Agent } from '../../shared/project'
 import { conversationMode, setConversationMode } from './projects-store'
@@ -117,6 +117,16 @@ const MessageItem = memo(({ message }: { message: HistoryMessage }) => (
               <ImagePreview key={index} src={src} index={index} />
             ))}
           </div>
+        )}
+        {!!message.files?.length && (
+          <ul class="message-files">
+            {message.files.map((name, index) => (
+              <li key={index} class="file-chip">
+                <StrokeIcon path={fileIconPath} size={18} />
+                <span>{name}</span>
+              </li>
+            ))}
+          </ul>
         )}
         {message.content.value.trim() && <p>{message.content.value}</p>}
       </>
