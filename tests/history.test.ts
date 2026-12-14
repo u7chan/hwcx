@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test'
-import { codexMessages } from '../src/server/providers/codex'
+import { codexHistoryMessages, codexMessages } from '../src/server/providers/codex'
 
 const turn = {
   startedAt: 1,
@@ -33,4 +33,16 @@ test('Codex distinguishes active, completed and failed turns without exposing pr
     expect(messages).toHaveLength(1)
     expect(messages[0]?.turnStatus).toBe(status === 'inProgress' ? 'working' : status)
   }
+})
+
+test('a live Codex turn does not show a stop while earlier interruptions remain visible', () => {
+  const interrupted = { ...turn, status: 'interrupted' as const }
+  const messages = codexHistoryMessages([interrupted, interrupted], true)
+  expect(messages.map((message) => [message.text, message.turnStatus])).toEqual([
+    ['question', undefined],
+    ['partial', 'interrupted'],
+    ['question', 'working'],
+  ])
+  expect(codexHistoryMessages([interrupted], false)).toEqual(codexMessages(interrupted))
+  expect(codexHistoryMessages([{ ...turn, status: 'failed' }], true)[0]?.turnStatus).toBe('failed')
 })

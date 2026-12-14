@@ -118,7 +118,16 @@ export function listCodexThreads(cwd: string) {
   })
 }
 
-export function readCodexHistory(threadPrefix: string, cwd: string) {
+export function codexHistoryMessages(turns: Turn[], active: boolean) {
+  return turns.flatMap((turn, index) => {
+    // A separate app-server can report the live CLI turn as interrupted.
+    if (active && index === turns.length - 1 && turn.status === 'interrupted')
+      return codexMessages({ ...turn, status: 'inProgress' })
+    return codexMessages(turn)
+  })
+}
+
+export function readCodexHistory(threadPrefix: string, cwd: string, active: boolean) {
   return withCodex(async (call) => {
     let thread: Thread | undefined
     let next: string | null = null
@@ -153,7 +162,7 @@ export function readCodexHistory(threadPrefix: string, cwd: string) {
       cursor = page.nextCursor
     } while (cursor)
     return {
-      messages: turns.reverse().flatMap(codexMessages),
+      messages: codexHistoryMessages(turns.reverse(), active),
       context: await readCodexContext(thread.path),
       modelId: null,
     }

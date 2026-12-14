@@ -33,7 +33,11 @@ export async function readConversation(agent: Target) {
       ? readAgyHistory(threadPrefix)
       : cli === 'claude'
         ? readClaudeHistory(threadPrefix, cwd)
-        : readCodexHistory(threadPrefix, cwd),
+        : readCodexHistory(
+            threadPrefix,
+            cwd,
+            terminal.status === 'working' || terminal.status === 'blocked',
+          ),
     readModelInfo(cli, terminal.address),
   ])
   if (!history) return null
