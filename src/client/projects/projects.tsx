@@ -1,3 +1,4 @@
+import { ProviderIcon } from './provider-icons'
 import { PlusIcon } from './plus-icon'
 import { AddAgent } from './add-agent'
 import './projects.css'
@@ -21,7 +22,6 @@ function GitPath({ value }: { value: string }) {
   )
 }
 
-const initials = { codex: 'Cx', claude: 'Cl', agy: 'Ag' }
 const statusLabels = new Map([
   ['working', '実行中'],
   ['blocked', '入力待ち'],
@@ -100,15 +100,7 @@ function ProjectView({ project }: { project: Project }) {
                           href={href}
                           aria-current={currentHash.value === href ? 'page' : undefined}
                         >
-                          {agent.provider && (
-                            <span
-                              class="agent-provider"
-                              data-provider={agent.provider}
-                              aria-hidden="true"
-                            >
-                              {initials[agent.provider]}
-                            </span>
-                          )}
+                          {agent.terminal && <ProviderIcon id={agent.provider} />}
                           <span class="agent-name">{displayName(href, agent.name)}</span>
                           {label && (
                             <span class="agent-status" data-status={status}>

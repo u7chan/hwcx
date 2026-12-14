@@ -70,26 +70,10 @@
   outline-offset: -2px;
 }
 
-.agent-provider {
-  display: grid;
-  place-items: center;
+.agent > svg {
   flex: none;
-  width: 26px;
-  height: 26px;
-  border-radius: 6px;
-  font-size: 12px;
-  font-weight: 600;
-  background: #e5e7eb;
-
-  &[data-provider='claude'] {
-    color: #9a3412;
-    background: #fce7db;
-  }
-
-  &[data-provider='agy'] {
-    color: #1d4ed8;
-    background: #dbeafe;
-  }
+  width: 1em;
+  height: 1em;
 }
 
 .agent-name {
