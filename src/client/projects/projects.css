@@ -265,6 +265,8 @@
   &[data-status='blocked'],
   &[data-status='confirm'] {
     flex: none;
+    justify-content: center;
+    min-width: calc(14px + 6px + 4em);
     line-height: 1;
     background: light-dark(#fef3c7, #3d2e0a);
     color: light-dark(#a83d00, #fbbf24);
