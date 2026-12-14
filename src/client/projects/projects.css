@@ -889,6 +889,31 @@
   padding: 4px;
   width: 156px;
 
+  @media (prefers-reduced-motion: no-preference) {
+    transform-origin: calc(100% - 22px) top;
+    transition:
+      transform 260ms cubic-bezier(0.2, 1.7, 0.4, 1),
+      opacity 120ms;
+
+    &:not(:popover-open) {
+      transform: scale(0.78);
+      opacity: 0;
+      pointer-events: none;
+      transition:
+        transform 180ms cubic-bezier(0.5, -0.7, 0.8, 0.4),
+        opacity 120ms 60ms,
+        display 180ms allow-discrete,
+        overlay 180ms allow-discrete;
+    }
+
+    @starting-style {
+      &:popover-open {
+        transform: scale(0.78);
+        opacity: 0;
+      }
+    }
+  }
+
   & button {
     width: 100%;
     text-align: left;
