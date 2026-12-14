@@ -150,6 +150,11 @@ export function watchAgentStatuses(sidebar: Element) {
     connection.onmessage = ({ data }) => {
       fetchedAgentStatuses.value = JSON.parse(data)
     }
+    connection.onerror = () => {
+      if (connection.readyState !== EventSource.CLOSED) return
+      stream = undefined
+      fetchedAgentStatuses.value = {}
+    }
   }
 
   new IntersectionObserver(([entry]) => {
