@@ -122,7 +122,7 @@ export async function closeAgent(projectId: string, id: string, confirmed?: stri
 export async function createAgent(
   projectId: string,
   input: {
-    model: string
+    model: string | undefined
     effort: string | undefined
     name: string
     provider: Provider

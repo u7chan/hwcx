@@ -1,7 +1,7 @@
 import { PlusIcon } from './plus-icon'
 import { StatusIcon } from './status-icon'
 import { useRef, useState } from 'hono/jsx'
-import { defaultModels, type Project, type Provider } from '../../shared/project'
+import type { Project, Provider } from '../../shared/project'
 import { ProviderIcon } from './provider-icons'
 import { createAgent, catalog, loadModels } from './projects-store'
 
@@ -13,7 +13,7 @@ export function AddAgent({ project }: { project: Project }) {
   const [modelId, setModelId] = useState('')
   const [level, setLevel] = useState('')
   const models = catalog.value?.[provider]
-  const model = models?.find((m) => m.id === (modelId || defaultModels[provider])) ?? models?.[0]
+  const model = models?.find((m) => m.id === modelId)
   const efforts = model?.efforts ?? []
   const effort = efforts.includes(level) ? level : (model?.defaultEffort ?? efforts[0])
   const index = effort ? efforts.indexOf(effort) : 0
@@ -55,13 +55,13 @@ export function AddAgent({ project }: { project: Project }) {
         <form
           onSubmit={async (event) => {
             event.preventDefault()
-            if (!model || saving || !tree.current || !available) return
+            if ((modelId && !model) || saving || !tree.current || !available) return
             if (!name.trim()) return setError('名前を入力してください')
             setSaving(true)
             const message = await createAgent(project.id, {
               name: name.trim(),
               provider,
-              model: model.id,
+              model: model?.id,
               effort,
               worktreeId: tree.current.value,
             })
@@ -93,27 +93,33 @@ export function AddAgent({ project }: { project: Project }) {
               ))}
             </div>
           </div>
-          {model ? (
+          {models?.length ? (
             <label>
               モデル
               <select
                 disabled={saving}
-                value={model.id}
+                value={modelId}
                 onChange={(e) => resetModel((e.target as HTMLSelectElement).value)}
               >
-                {models?.map((m) => (
+                <option value="">CLI の設定を使う</option>
+                {models.map((m) => (
                   <option key={m.id} value={m.id}>
                     {m.name}
                   </option>
                 ))}
               </select>
             </label>
-          ) : catalog.value === null ? (
-            <button type="button" onClick={loadModels}>
-              モデルを再取得
-            </button>
-          ) : (
+          ) : catalog.value === undefined ? (
             <small>モデルを取得中…</small>
+          ) : (
+            <>
+              <small>モデル一覧を取得できないため、CLI の設定を使います。</small>
+              {catalog.value === null && (
+                <button type="button" onClick={loadModels}>
+                  モデルを再取得
+                </button>
+              )}
+            </>
           )}
           {effort && (
             <div class="effort-control">
@@ -175,7 +181,9 @@ export function AddAgent({ project }: { project: Project }) {
             <button type="button" disabled={saving} onClick={() => dialog.current?.close()}>
               キャンセル
             </button>
-            <button disabled={saving || !available || !model}>{saving ? '作成中…' : '作成'}</button>
+            <button disabled={saving || !available || (!!modelId && !model)}>
+              {saving ? '作成中…' : '作成'}
+            </button>
           </footer>
         </form>
       </dialog>

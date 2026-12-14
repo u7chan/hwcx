@@ -1,6 +1,6 @@
 import { promisify } from 'node:util'
 import { execFile } from 'node:child_process'
-import { defaultModels, type Catalog, type Model } from '../../shared/project'
+import type { Catalog, Model } from '../../shared/project'
 
 const run = promisify(execFile)
 const levels = ['low', 'medium', 'high', 'xhigh', 'max']
@@ -64,12 +64,7 @@ export function claudeModels(output: string): Model[] {
   return []
 }
 
-async function discover(
-  command: string[],
-  parse: (output: string) => Model[],
-  fallback: Model,
-  input?: string,
-) {
+async function discover(command: string[], parse: (output: string) => Model[], input?: string) {
   try {
     const process = run(command[0]!, command.slice(1), {
       timeout: 10000,
@@ -77,28 +72,16 @@ async function discover(
     })
     process.child.stdin?.end(input)
     const { stdout } = await process
-    const models = parse(stdout)
-    if (models.length) return models
+    return parse(stdout)
   } catch {
-    // Keep the existing launch preset available when the CLI is offline.
+    return []
   }
-  return [fallback]
 }
 
 async function loadCatalog(): Promise<Catalog> {
   const [codex, agy, claude] = await Promise.all([
-    discover(['codex', 'debug', 'models'], codexModels, {
-      id: defaultModels.codex,
-      name: defaultModels.codex,
-      efforts: ['medium'],
-      defaultEffort: 'medium',
-    }),
-    discover(['agy', 'models'], agyModels, {
-      id: defaultModels.agy,
-      name: 'Gemini 4 Hydrogen',
-      efforts: ['medium'],
-      defaultEffort: 'medium',
-    }),
+    discover(['codex', 'debug', 'models'], codexModels),
+    discover(['agy', 'models'], agyModels),
     // Request only the SDK initialization metadata, without starting a model turn.
     discover(
       [
@@ -115,7 +98,6 @@ async function loadCatalog(): Promise<Catalog> {
         '--strict-mcp-config',
       ],
       claudeModels,
-      { id: defaultModels.claude, name: 'Haiku', efforts: [] },
       JSON.stringify({
         type: 'control_request',
         request_id: 'models',
