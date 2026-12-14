@@ -1,15 +1,13 @@
-import { existsSync, readFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { basename } from 'node:path'
 import type { Project } from '../../shared/project'
 import { originUrl, repositoryRoot, worktreeBase, worktrees } from './repositories'
-import { writeSettings } from './settings'
+import { readSettings, writeSettings } from '../settings'
 
 type Registration = { id: string; path: string }
 
 function registrations(dir: string): Registration[] {
-  const file = dir + '/projects.json'
-  return existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : []
+  return readSettings(dir + '/projects.json', [])
 }
 
 export function registerProject(dir: string, input: string, home = homedir()) {

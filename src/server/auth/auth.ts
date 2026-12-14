@@ -1,9 +1,9 @@
 import { timingSafeEqual } from 'node:crypto'
-import { existsSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { Hono, type Context } from 'hono'
 import { deleteCookie, getSignedCookie, setSignedCookie } from 'hono/cookie'
 import { validator } from 'hono/validator'
 import { loadCredentials, pinPattern, registerPin } from './credentials'
+import { readSettings, writeSettings } from '../settings'
 
 const cookie = 'hwcx_session'
 const maxAge = 30 * 24 * 60 * 60
@@ -18,9 +18,7 @@ export type AuthBindings = {
 export function createAuth(dir: string, onLogout: (id: string) => void) {
   let retryAt = 0
   const path = `${dir}/revoked.json`
-  const revoked = new Map<string, number>(
-    existsSync(path) ? JSON.parse(readFileSync(path, 'utf8')) : [],
-  )
+  const revoked = new Map<string, number>(readSettings(path, []))
 
   async function session(c: Context, secret: string): Promise<Session | null> {
     const value = await getSignedCookie(c, secret, cookie)
@@ -42,8 +40,7 @@ export function createAuth(dir: string, onLogout: (id: string) => void) {
     for (const [key, until] of revoked) {
       if (until <= Date.now()) revoked.delete(key)
     }
-    writeFileSync(path + '.tmp', JSON.stringify([...revoked]), { mode: 0o600 })
-    renameSync(path + '.tmp', path)
+    writeSettings(path, [...revoked])
   }
 
   const validatePin = validator('json', (body: { pin: string }, c) => {

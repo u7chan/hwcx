@@ -1,7 +1,7 @@
 import { createWorktree } from './repositories'
 import { cloneProject } from './clone'
 import { browse } from './directories'
-import { writeSettings } from './settings'
+import { writeSettings } from '../settings'
 import { registerProject, unregisterProject } from './registry'
 import { Hono } from 'hono'
 import type { AuthBindings } from '../auth/auth'

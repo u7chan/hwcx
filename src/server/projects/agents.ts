@@ -1,7 +1,6 @@
-import { existsSync, readFileSync } from 'node:fs'
 import type { Agent, Provider } from '../../shared/project'
 import { registeredProjects } from './registry'
-import { writeSettings } from './settings'
+import { readSettings, writeSettings } from '../settings'
 
 export type Target = Pick<Agent, 'model' | 'effort'> & {
   id: string
@@ -12,13 +11,11 @@ export type Target = Pick<Agent, 'model' | 'effort'> & {
 type SavedAgent = Agent & { projectId: string; provider: Provider }
 
 export function savedAgents(dir: string): SavedAgent[] {
-  const path = dir + '/agents.json'
-  return existsSync(path) ? JSON.parse(readFileSync(path, 'utf8')) : []
+  return readSettings(dir + '/agents.json', [])
 }
 
 export function readNames(dir: string): Record<string, string> {
-  const path = dir + '/agent-names.json'
-  return existsSync(path) ? JSON.parse(readFileSync(path, 'utf8')) : {}
+  return readSettings(dir + '/agent-names.json', {})
 }
 
 export function removeAgent(dir: string, id: string) {
