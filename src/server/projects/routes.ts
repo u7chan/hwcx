@@ -265,14 +265,13 @@ export function projectRoutes(
     .get('/agents/statuses', (c) => {
       let previous: AgentStatuses | undefined
       return events.subscribe(c.env.session!, c.req.raw.signal, async () => {
+        let next: AgentStatuses = {}
         try {
-          const next = await getAgentStatuses(savedAgents(dir))
-          if (Bun.deepEquals(previous, next)) return
-          previous = next
-          return next
-        } catch {
-          return { error: 'エージェントの状態を取得できません' }
-        }
+          next = await getAgentStatuses(savedAgents(dir))
+        } catch {}
+        if (Bun.deepEquals(previous, next)) return
+        previous = next
+        return next
       })
     })
 }

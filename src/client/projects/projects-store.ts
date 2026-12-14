@@ -148,12 +148,7 @@ export function watchAgentStatuses(sidebar: Element) {
     const connection = new EventSource('/api' + api.agents.statuses.$path())
     stream = connection
     connection.onmessage = ({ data }) => {
-      try {
-        const value: unknown = JSON.parse(data)
-        if (isAgentStatuses(value)) fetchedAgentStatuses.value = value
-      } catch {
-        return
-      }
+      fetchedAgentStatuses.value = JSON.parse(data)
     }
   }
 
@@ -162,21 +157,6 @@ export function watchAgentStatuses(sidebar: Element) {
     updateConnection()
   }).observe(sidebar)
   document.addEventListener('visibilitychange', updateConnection)
-}
-
-function isAgentStatuses(value: unknown): value is AgentStatuses {
-  return (
-    typeof value === 'object' &&
-    value !== null &&
-    !Array.isArray(value) &&
-    Object.values(value).every(
-      (entry) =>
-        typeof entry === 'object' &&
-        entry !== null &&
-        'status' in entry &&
-        (typeof entry.status === 'string' || entry.status === null),
-    )
-  )
 }
 
 export async function closeAgent(
