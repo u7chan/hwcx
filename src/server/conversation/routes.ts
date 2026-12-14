@@ -8,6 +8,7 @@ import type { agentSelector } from '../projects/routes'
 import type { HistoryEvents } from './events'
 import { listThreads, readConversation } from './history'
 import { sendMessage, stopMessage } from '../terminal/messages'
+import { uuidPattern } from '../uuid'
 
 export function conversationRoutes(
   dir: string,
@@ -120,7 +121,7 @@ export function conversationRoutes(
             return c.json({ error: 'コマンドには画像を添付できません' }, 400)
           if (/^\/resume(?:\s|$)/.test(text.trim())) {
             const id = text.trim().slice('/resume'.length).trim()
-            if (!/^[0-9a-f-]{36}$/.test(id)) return c.json({ error: '会話を選択してください' }, 400)
+            if (!uuidPattern.test(id)) return c.json({ error: '会話を選択してください' }, 400)
             if (!(await getThreads(agent)).some((thread) => thread.id === id))
               return c.json({ error: '選択した会話が見つかりません' }, 404)
             text = '/resume ' + id

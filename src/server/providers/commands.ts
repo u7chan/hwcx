@@ -3,6 +3,7 @@ import { dirname } from 'node:path'
 import { mkdir } from 'node:fs/promises'
 import { agyOptions } from './agy'
 import { contextDir } from './claude'
+import { uuidPattern } from '../uuid'
 
 const claudeOptions = [
   '--settings',
@@ -49,8 +50,7 @@ export function matchesCommand(agent: Target, args: string[]) {
     // Terminals launched before context support have only the base command.
     const expected = args.length === command.length ? command : [...command, ...options(cli)]
     const extra = args.slice(expected.length)
-    const resume =
-      extra.length === 2 && extra[0] === resumeFlags[cli] && /^[0-9a-f-]{36}$/.test(extra[1])
+    const resume = extra.length === 2 && extra[0] === resumeFlags[cli] && uuidPattern.test(extra[1])
     return expected.every((arg, i) => args[i] === arg) && (!extra.length || resume)
   }
   return (

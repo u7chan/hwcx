@@ -2,11 +2,11 @@ import { contextUsage } from '../conversation/context'
 import { homedir } from 'node:os'
 import { readdir } from 'node:fs/promises'
 import type { Message } from '../conversation/history'
+import { uuidPattern as uuid } from '../uuid'
 
 export const contextDir = homedir() + '/.local/share/hwcx/claude-context'
 const root = process.env.CLAUDE_CONFIG_DIR || homedir() + '/.claude'
 const projectDir = (cwd: string) => root + '/projects/' + cwd.replace(/[^a-zA-Z0-9]/g, '-')
-const uuid = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/
 
 export async function claudeSession(pid: number, cwd: string) {
   const file = Bun.file(root + '/sessions/' + pid + '.json')

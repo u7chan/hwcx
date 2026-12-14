@@ -2,6 +2,7 @@ import type { Message } from './history'
 import { mkdir, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { imageTypes, maxImageBytes, maxImages } from '../../shared/images'
+import { uuidPattern } from '../uuid'
 
 function decode(value: unknown) {
   if (typeof value !== 'string') return null
@@ -61,11 +62,10 @@ export async function withImages<T extends string>(
   }
 }
 
-const batchPattern = /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/
 const namePattern = /^image-[1-4]\.(?:png|jpeg|webp|gif)$/
 
 export function imageFile(dir: string, batch: string, name: string) {
-  if (!batchPattern.test(batch) || !namePattern.test(name)) return null
+  if (!uuidPattern.test(batch) || !namePattern.test(name)) return null
   return Bun.file(join(dir, 'attachments', batch, name))
 }
 

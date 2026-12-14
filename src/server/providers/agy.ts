@@ -2,9 +2,9 @@ import { appendFile, readdir, readlink } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import type { Message } from '../conversation/history'
 import { contextUsage } from '../conversation/context'
+import { uuidPattern as uuid } from '../uuid'
 
 const root = homedir() + '/.gemini/antigravity-cli'
-const uuid = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/
 
 // agy sends the same usage data to title and statusLine. Keep the built-in model footer.
 export const agyOptions = [
