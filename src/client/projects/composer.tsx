@@ -213,11 +213,28 @@ function MessageForm({
   }
   const removing = attachments.some((attachment) => attachment.removing)
   const canAttach = !busy && !removing && attachments.length < maxAttachments
+  const [draggingFiles, setDraggingFiles] = useState(false)
 
   return (
     <form
       hidden={hidden}
       class={expanded ? 'composer expanded' : 'composer'}
+      data-dragging-files={String(draggingFiles)}
+      onDragOver={(event: DragEvent) => {
+        if (busy || removing || !event.dataTransfer?.types.includes('Files')) return
+        event.preventDefault()
+        setDraggingFiles(true)
+      }}
+      onDragLeave={(event: DragEvent) => {
+        const form = event.currentTarget as HTMLFormElement
+        if (!form.contains(event.relatedTarget as Node | null)) setDraggingFiles(false)
+      }}
+      onDrop={(event: DragEvent) => {
+        setDraggingFiles(false)
+        if (busy || removing || !event.dataTransfer?.files.length) return
+        event.preventDefault()
+        addFiles(Array.from(event.dataTransfer.files))
+      }}
       onSubmit={async (event) => {
         event.preventDefault()
         const field = input.current

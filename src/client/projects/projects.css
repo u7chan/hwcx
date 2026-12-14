@@ -641,6 +641,12 @@
     background: #edf3fc;
   }
 
+  &[data-dragging-files='true'] {
+    background: #edf3fc;
+    outline: 2px dashed var(--color-primary);
+    outline-offset: -2px;
+  }
+
   & textarea {
     caret-color: var(--color-primary);
 
