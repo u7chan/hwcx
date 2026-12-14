@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test'
-import { parseClaudeMessages } from '../src/server/claude'
+import { parseClaudeHistory } from '../src/server/claude'
 import { sandbox } from '../src/server/sample-projects'
 
 test('Claude history only includes visible text from the selected sandbox session', () => {
@@ -21,6 +21,7 @@ test('Claude history only includes visible text from the selected sandbox sessio
       type: 'assistant',
       message: {
         role: 'assistant',
+        model: 'claude-haiku-5-5',
         content: [
           { type: 'thinking', text: 'hidden' },
           { type: 'text', text: 'hi' },
@@ -31,7 +32,9 @@ test('Claude history only includes visible text from the selected sandbox sessio
     .map((item) => JSON.stringify(item))
     .join('\n')
   const timestampMs = Date.parse(row.timestamp)
-  expect(parseClaudeMessages(content + '\n{', 'active')).toEqual([
+  const history = parseClaudeHistory(content + '\n{', 'active')
+  expect(history.modelId).toBe('claude-haiku-5-5')
+  expect(history.messages).toEqual([
     { role: 'user', text: 'hello', timestampMs },
     { role: 'assistant', text: 'hi', timestampMs },
   ])
@@ -48,9 +51,9 @@ test('Claude /clear leaves the new conversation empty until the first message', 
   const clear = user(
     '<command-name>/clear</command-name>\n    <command-message>clear</command-message>\n    <command-args></command-args>',
   )
-  expect(parseClaudeMessages(clear, 'new')).toEqual([])
+  expect(parseClaudeHistory(clear, 'new').messages).toEqual([])
   const text = '/clear の使い方を教えて'
-  expect(parseClaudeMessages(clear + '\n' + user(text), 'new')).toEqual([
+  expect(parseClaudeHistory(clear + '\n' + user(text), 'new').messages).toEqual([
     { role: 'user', text, timestampMs: null },
   ])
 })
@@ -67,7 +70,7 @@ test('Claude interruption markers belong to the previous turn and are not user p
     row('user', 'third'),
   ]
   expect(
-    parseClaudeMessages(history.join('\n'), 'active').map((m) => [m.text, m.turnStatus]),
+    parseClaudeHistory(history.join('\n'), 'active').messages.map((m) => [m.text, m.turnStatus]),
   ).toEqual([
     ['first', undefined],
     ['partial', 'interrupted'],

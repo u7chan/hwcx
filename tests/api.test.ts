@@ -26,7 +26,7 @@ test('sandbox history requires a session and returns ordered messages', async ()
   ] as const
   const app = createApi(dir, undefined, async () => ({
     messages: [...messages],
-    modelInfo: { model: 'GPT-6-Luna', effort: 'medium' },
+    modelInfo: { model: 'GPT-6-Luna', id: 'gpt-6-luna', effort: 'medium' },
     threadPrefix: 'active',
     working: false,
   }))
@@ -34,7 +34,7 @@ test('sandbox history requires a session and returns ordered messages', async ()
   const response = await authorized(app, '/sandbox/history')
   expect(await response.json()).toEqual({
     messages,
-    modelInfo: { model: 'GPT-6-Luna', effort: 'medium' },
+    modelInfo: { model: 'GPT-6-Luna', id: 'gpt-6-luna', effort: 'medium' },
     threadPrefix: 'active',
     working: false,
   })

@@ -204,7 +204,7 @@
 .composer:not([hidden]) {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 44px;
-  grid-template-rows: auto 44px;
+  grid-template-rows: auto minmax(44px, auto);
   align-items: center;
   gap: 8px;
   margin: 8px;
@@ -245,7 +245,7 @@
   &.expanded {
     min-height: 0;
     flex: 1;
-    grid-template-rows: minmax(0, 1fr) 44px;
+    grid-template-rows: minmax(0, 1fr) minmax(44px, auto);
 
     & textarea {
       align-self: stretch;
@@ -253,7 +253,7 @@
     }
   }
 
-  & button {
+  & > button {
     display: grid;
     place-items: center;
     width: 44px;
@@ -282,6 +282,68 @@
     &:enabled:active {
       background: #1e40af;
     }
+  }
+}
+
+.model-hint {
+  position: relative;
+  & button {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    border: none;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    padding: 0;
+    cursor: pointer;
+    min-height: 44px;
+    min-width: 44px;
+    border-radius: 8px;
+    &:hover {
+      color: var(--color-primary);
+    }
+  }
+}
+
+.model-panel {
+  position: absolute;
+  bottom: 100%;
+  left: -10px;
+  z-index: 2;
+  box-sizing: border-box;
+  width: max-content;
+  min-width: min(232px, 85cqw);
+  max-width: min(340px, 90cqw);
+  padding: 4px 12px 12px;
+  background: white;
+  border: 1px solid var(--color-border);
+  border-radius: 14px;
+  box-shadow: 0 4px 20px #0f172a24;
+
+  & > span {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+  }
+
+  & code {
+    user-select: all;
+    overflow-wrap: anywhere;
+    font-size: 14px;
+  }
+  & button {
+    color: var(--color-primary);
+    margin-right: -8px;
+  }
+  & button:hover {
+    background: var(--color-hover);
+  }
+  & [role='status']:not(:empty) {
+    margin-top: 8px;
+    color: var(--color-primary);
   }
 }
 

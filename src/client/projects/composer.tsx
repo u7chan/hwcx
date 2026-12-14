@@ -1,18 +1,120 @@
-import { useRef, useState } from 'hono/jsx'
+import { useEffect, useRef, useState } from 'hono/jsx'
+import type { Child } from 'hono/jsx'
 import type { Agent } from '../../shared/project'
 import { modelInfo } from './history-store'
 import { AntigravityIcon, ClaudeIcon, CodexIcon } from './provider-icons'
+
+function ModelHint({
+  info,
+  children,
+}: {
+  info: NonNullable<typeof modelInfo.value>
+  children: Child
+}) {
+  const root = useRef<HTMLSpanElement>(null)
+  const [open, setOpen] = useState<'hover' | 'tap' | null>(null)
+  const [status, setStatus] = useState('')
+  useEffect(() => {
+    if (!open) return
+    function outside(event: Event) {
+      if (!root.current?.contains(event.target as Node)) setOpen(null)
+    }
+    function escape(event: KeyboardEvent) {
+      if (event.key !== 'Escape') return
+      if (root.current?.contains(document.activeElement))
+        root.current.querySelector('button')?.focus()
+      setOpen(null)
+    }
+    document.addEventListener('pointerdown', outside)
+    document.addEventListener('focusin', outside)
+    document.addEventListener('keydown', escape)
+    return () => {
+      document.removeEventListener('pointerdown', outside)
+      document.removeEventListener('focusin', outside)
+      document.removeEventListener('keydown', escape)
+    }
+  }, [open])
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(info.id)
+      setStatus('コピーしました')
+    } catch {
+      setStatus('識別子を選択してコピーしてください')
+    }
+  }
+  return (
+    <span
+      class="model-hint"
+      ref={root}
+      onPointerEnter={(event) => {
+        if (event.pointerType === 'mouse' && !open) {
+          setStatus('')
+          setOpen('hover')
+        }
+      }}
+      onPointerLeave={() => {
+        if (open === 'hover') setOpen(null)
+      }}
+    >
+      <button
+        type="button"
+        class="model-trigger"
+        aria-expanded={!!open}
+        onClick={() => {
+          setStatus('')
+          setOpen(open === 'tap' ? null : 'tap')
+        }}
+      >
+        {children}
+      </button>
+      {open && (
+        <span class="model-panel" role="group" aria-label="モデルとエフォート">
+          <span>
+            <code>{info.id}</code>
+            <button type="button" aria-label="モデル識別子をコピー" onClick={copy}>
+              <svg
+                width="18"
+                height="18"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                aria-hidden="true"
+              >
+                <rect x="8" y="8" width="13" height="13" rx="2" />
+                <path d="M15 5V4a1 1 0 0 0-1-1H4a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h1" />
+              </svg>
+            </button>
+          </span>
+          <span>
+            エフォート <strong>{info.effort}</strong>
+          </span>
+          <span role="status">{status}</span>
+        </span>
+      )}
+    </span>
+  )
+}
 
 function ModelInfo({ agent }: { agent: Agent }) {
   const info = agent.terminal ? modelInfo.value : null
   const Icon = agent.id === 'claude' ? ClaudeIcon : agent.id === 'agy' ? AntigravityIcon : CodexIcon
   return (
     <div class="model-info">
-      <span>
-        <Icon />
-        {info?.model ?? agent.name}
-        {info && <span class="effort">{info.effort}</span>}
-      </span>
+      {info ? (
+        <ModelHint key={info.id} info={info}>
+          <>
+            <Icon />
+            {info.model}
+            <span class="effort">{info.effort}</span>
+          </>
+        </ModelHint>
+      ) : (
+        <span>
+          <Icon />
+          {agent.name}
+        </span>
+      )}
       <span>
         <progress aria-label="Context" value={12} max={100} />
         12% (118k / 1M)

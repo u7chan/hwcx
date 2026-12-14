@@ -3,7 +3,7 @@ import type { Message, listThreads } from '../../server/history'
 import { api } from '../api'
 import { conversationMode, getSelectedAgent } from './projects-store'
 
-export const modelInfo = signal<{ model: string; effort: string } | null>(null)
+export const modelInfo = signal<{ id: string; model: string; effort: string } | null>(null)
 export const working = signal(false)
 export const historyState = signal<Message[] | string | { tuiNotice: string } | null>(null)
 

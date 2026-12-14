@@ -15,8 +15,9 @@ export async function claudeSession(pid: number) {
     return String(data.sessionId)
 }
 
-export function parseClaudeMessages(content: string, id: string) {
+export function parseClaudeHistory(content: string, id: string) {
   const messages: Message[] = []
+  let modelId: string | null = null
   for (const line of content.split('\n')) {
     if (!line) continue
     let row
@@ -36,6 +37,8 @@ export function parseClaudeMessages(content: string, id: string) {
       row.message?.role !== role
     )
       continue
+    if (role === 'assistant' && /^claude-[a-z0-9.-]+$/.test(row.message.model))
+      modelId = row.message.model
     const body = row.message.content
     // Claude records /clear as the first user row of the new session.
     if (
@@ -60,13 +63,15 @@ export function parseClaudeMessages(content: string, id: string) {
     }
     if (text) messages.push({ role, text, timestampMs: Date.parse(row.timestamp) || null })
   }
-  return messages
+  return { messages, modelId }
 }
 
 export async function readClaudeHistory(id: string) {
   if (!uuid.test(id)) throw new Error('Invalid session')
   const file = Bun.file(directory + '/' + id + '.jsonl')
-  return (await file.exists()) ? parseClaudeMessages(await file.text(), id) : []
+  return (await file.exists())
+    ? parseClaudeHistory(await file.text(), id)
+    : { messages: [], modelId: null }
 }
 
 export async function listClaudeThreads() {
@@ -78,7 +83,7 @@ export async function listClaudeThreads() {
   for (const file of files) {
     const id = file.slice(0, -6)
     if (!file.endsWith('.jsonl') || !uuid.test(id)) continue
-    const messages = await readClaudeHistory(id)
+    const { messages } = await readClaudeHistory(id)
     const first = messages.find((message) => message.role === 'user')
     if (first)
       threads.push({

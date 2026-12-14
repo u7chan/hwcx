@@ -10,7 +10,11 @@ const patterns = {
 export function parseModelInfo(cli: Cli, screen: string) {
   for (const line of screen.trimEnd().split('\n').slice(-3).reverse()) {
     const match = patterns[cli].exec(line.trim())
-    if (match) return { model: match[1], effort: match[2].toLowerCase() }
+    if (!match) continue
+    const model = match[1]
+    const slug = model.toLowerCase().replace(/ +/g, '-')
+    const id = cli === 'claude' ? 'claude-' + slug.replaceAll('.', '-') : slug
+    return { model, id, effort: match[2].toLowerCase() }
   }
   return null
 }

@@ -28,7 +28,7 @@ async function readConversation(cli: Cli) {
   const terminal = await findTerminal(cli)
   if (!terminal?.threadPrefix) return null
   const { threadPrefix } = terminal
-  const [messages, modelInfo] = await Promise.all([
+  const [history, modelInfo] = await Promise.all([
     cli === 'agy'
       ? readAgyHistory(threadPrefix)
       : cli === 'claude'
@@ -36,14 +36,16 @@ async function readConversation(cli: Cli) {
         : readHistory(threadPrefix),
     readModelInfo(cli, terminal.address),
   ])
-  return (
-    messages && {
-      messages,
-      modelInfo,
-      threadPrefix,
-      working: terminal.status === 'working',
-    }
-  )
+  if (!history) return null
+  if (!Array.isArray(history) && modelInfo && history.modelId?.startsWith(modelInfo.id)) {
+    modelInfo.id = history.modelId
+  }
+  return {
+    messages: Array.isArray(history) ? history : history.messages,
+    modelInfo,
+    threadPrefix,
+    working: terminal.status === 'working',
+  }
 }
 
 export function createApi(
