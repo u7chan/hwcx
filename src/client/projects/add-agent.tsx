@@ -4,6 +4,7 @@ import { useRef, useState } from 'hono/jsx'
 import type { Project, Provider } from '../../shared/project'
 import { ProviderIcon } from './provider-icons'
 import { createAgent, catalog, loadModels } from './projects-store'
+import { readStorage, writeStorage } from '../storage'
 
 const providers = { codex: 'Codex', claude: 'Claude Code', agy: 'Antigravity' }
 
@@ -17,20 +18,8 @@ export function AddAgent({ project }: { project: Project }) {
   const efforts = model?.efforts ?? []
   const effort = efforts.includes(level) ? level : (model?.defaultEffort ?? efforts[0])
   const index = effort ? efforts.indexOf(effort) : 0
-  function read(key: string) {
-    try {
-      return localStorage.getItem('hwcx:' + project.id + ':' + key) ?? ''
-    } catch {
-      return ''
-    }
-  }
-  function save(key: string, value: string) {
-    try {
-      localStorage.setItem('hwcx:' + project.id + ':' + key, value)
-    } catch {
-      // Browser storage may be disabled.
-    }
-  }
+  const read = (key: string) => readStorage(project.id + ':' + key)
+  const save = (key: string, value: string) => writeStorage(project.id + ':' + key, value)
   function selectModel(id: Provider, value: string) {
     setModelId(value)
     setLevel(read('effort:' + id + ':' + value))
