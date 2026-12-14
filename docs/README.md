@@ -34,13 +34,13 @@ bun run dev
 
 PIN を知っている人は同じ端末の表示と操作を共有します。作業ディレクトリは権限の隔離を保証しません。
 
-`sandbox` でエージェントを選び、`TUI` を開くと専用の端末に接続します。端末がなければ、初期登録のエージェントは次の設定で起動します。
+`sandbox` でエージェントを選び、`TUI` を開くと専用の端末に接続します。端末がなければ新しく起動します。初期登録のエージェントでは、モデルと推論強度は各 CLI の設定に従います。
 
-| エージェント | CLI      | モデル・推論強度           | 端末名                |
-| ------------ | -------- | -------------------------- | --------------------- |
-| Codex        | `codex`  | `gpt-6-luna` / `medium`    | `hwcx-sandbox`        |
-| Claude Code  | `claude` | `haiku`                    | `hwcx-sandbox-claude` |
-| Antigravity  | `agy`    | `gemini-4-hydrogen-medium` | `hwcx-sandbox-agy`    |
+| エージェント | CLI      | 端末名                |
+| ------------ | -------- | --------------------- |
+| Codex        | `codex`  | `hwcx-sandbox`        |
+| Claude Code  | `claude` | `hwcx-sandbox-claude` |
+| Antigravity  | `agy`    | `hwcx-sandbox-agy`    |
 
 初回に作業フォルダーの確認が表示されたら、信頼できる場合に限り承認します。GUI に切り替えたりブラウザを閉じたりしても、端末は残ります。
 

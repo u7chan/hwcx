@@ -17,20 +17,14 @@ const claudeOptions = [
 const resumeFlags = { codex: 'resume', agy: '--conversation', claude: '--resume' }
 export function launchCommand({ cli, model, effort }: Target) {
   if (cli === 'agy')
-    return [
-      'agy',
-      '--model',
-      model ? model + (effort ? '-' + effort : '') : 'gemini-4-hydrogen-medium',
-    ]
+    return model ? ['agy', '--model', model + (effort ? '-' + effort : '')] : ['agy']
   if (cli === 'claude')
-    return ['claude', '--model', model ?? 'haiku', ...(effort ? ['--effort', effort] : [])]
-  const level = model ? effort : 'medium'
+    return ['claude', ...(model ? ['--model', model] : []), ...(effort ? ['--effort', effort] : [])]
   return [
     'codex',
     '--no-daemon',
-    '-m',
-    model ?? 'gpt-6-luna',
-    ...(level ? ['-c', `model_reasoning_effort="${level}"`] : []),
+    ...(model ? ['-m', model] : []),
+    ...(effort ? ['-c', `model_reasoning_effort="${effort}"`] : []),
     '-c',
     'tui.terminal_title=["thread-id"]',
   ]
@@ -55,26 +49,39 @@ function threadPrefix(title: string) {
   return /^([0-9a-f-]{18,36})(?:\.\.\.)?$/.exec(title)?.[1]
 }
 
-export async function findTerminal(agent: Target) {
-  const { cli, cwd } = agent
-  const command = launchCommand(agent)
-  const current = (await listTerminals()).find((t) => t.name === agent.name)
-  if (current) {
-    const info = await Bun.$`hc get --json ${current.address}`.quiet().json()
-    const args: string[] = info.argv
-    const options = cli === 'agy' ? agyOptions : cli === 'claude' ? claudeOptions : []
+// Only for reconnecting to built-in terminals started before CLI defaults were used.
+const legacySettings = {
+  codex: { model: 'gpt-6-luna', effort: 'medium' },
+  claude: { model: 'haiku' },
+  agy: { model: 'gemini-4-hydrogen', effort: 'medium' },
+}
+
+export function matchesCommand(agent: Target, args: string[]) {
+  const { cli } = agent
+  const options = cli === 'agy' ? agyOptions : cli === 'claude' ? claudeOptions : []
+  function matches(command: string[]) {
     // Terminals launched before context support have only the base command.
     const expected = args.length === command.length ? command : [...command, ...options]
     const extra = args.slice(expected.length)
     const resume =
       extra.length === 2 && extra[0] === resumeFlags[cli] && /^[0-9a-f-]{36}$/.test(extra[1])
-    if (
-      info.cwd !== cwd ||
-      !expected.every((arg, i) => args[i] === arg) ||
-      (extra.length && !resume)
-    ) {
+    return expected.every((arg, i) => args[i] === arg) && (!extra.length || resume)
+  }
+  return (
+    matches(launchCommand(agent)) ||
+    (agent.id === cli &&
+      !agent.model &&
+      matches(launchCommand({ ...agent, ...legacySettings[cli] })))
+  )
+}
+
+export async function findTerminal(agent: Target) {
+  const { cli, cwd } = agent
+  const current = (await listTerminals()).find((t) => t.name === agent.name)
+  if (current) {
+    const info = await Bun.$`hc get --json ${current.address}`.quiet().json()
+    if (info.cwd !== cwd || !matchesCommand(agent, info.argv))
       throw new Error('Unexpected terminal')
-    }
     if (cli === 'agy') {
       const threadPrefix = await agySession(info.pid, cwd)
       return {

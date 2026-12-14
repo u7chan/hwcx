@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test'
 import { agyModels, claudeModels, codexModels } from '../src/server/models'
-import { launchCommand } from '../src/server/terminal'
+import { launchCommand, matchesCommand } from '../src/server/terminal'
 
 const target = { id: 'test', cwd: '/tmp', name: 'test' }
 
@@ -34,8 +34,27 @@ test('Codex preserves catalog order of levels and uses the chosen level', () => 
     'model_reasoning_effort="ultra"',
   )
 })
-test('Claude keeps legacy flags unless configured', () => {
-  expect(launchCommand({ ...target, cli: 'claude' })).toEqual(['claude', '--model', 'haiku'])
+test('built-in agents leave model and effort to each CLI', () => {
+  expect(launchCommand({ ...target, cli: 'claude' })).toEqual(['claude'])
+  expect(launchCommand({ ...target, cli: 'agy' })).toEqual(['agy'])
+  expect(launchCommand({ ...target, cli: 'codex' })).toEqual([
+    'codex',
+    '--no-daemon',
+    '-c',
+    'tui.terminal_title=["thread-id"]',
+  ])
+})
+
+test('only built-in agents accept their previous launch settings on reconnect', () => {
+  const agent = { ...target, cli: 'claude' as const, id: 'claude' }
+  const previous = ['claude', '--model', 'haiku']
+  expect(matchesCommand(agent, previous)).toBe(true)
+  expect(matchesCommand(agent, ['claude'])).toBe(true)
+  expect(matchesCommand(agent, ['claude', '--model', 'other'])).toBe(false)
+  expect(matchesCommand({ ...agent, id: 'custom', model: 'opus' }, previous)).toBe(false)
+})
+
+test('Claude uses the selected model and effort', () => {
   expect(launchCommand({ ...target, cli: 'claude', model: 'opus', effort: 'high' })).toEqual([
     'claude',
     '--model',
