@@ -95,6 +95,12 @@ export function setConversationMode(mode: 'GUI' | 'TUI') {
   conversationMode.value = mode
 }
 
+function navigate(hash: string, mode: 'GUI' | 'TUI') {
+  location.hash = hash
+  currentHash.value = location.hash
+  conversationMode.value = mode
+}
+
 export const agentStatuses = signal<Record<string, string | null>>({})
 
 export function watchAgentStatuses(sidebar: Element) {
@@ -141,11 +147,7 @@ export async function closeAgent(
     writeDraft(projectId, id, '')
     const hash = agentHash(projectId, id)
     void draftImages(hash, []).catch(() => {})
-    if (currentHash.value === hash) {
-      location.hash = ''
-      currentHash.value = location.hash
-      conversationMode.value = 'GUI'
-    }
+    if (currentHash.value === hash) navigate('', 'GUI')
     projectsState.value = { status: 'ready', projects: data.projects }
     return { error: '' }
   } catch {
@@ -180,9 +182,7 @@ export async function createAgent(
         ),
       }
     }
-    location.hash = agentHash(projectId, agent.id)
-    currentHash.value = location.hash
-    conversationMode.value = 'TUI'
+    navigate(agentHash(projectId, agent.id), 'TUI')
     return ''
   } catch {
     return 'エージェントを作成できませんでした'
@@ -228,11 +228,7 @@ export async function unregisterProject(projectId: string) {
     const response = await api.projects[':projectId'].$delete({ param: { projectId } })
     if (!response.ok) return (await response.json()).error
     const projects = await response.json()
-    if (currentHash.value.startsWith(agentHash(projectId, ''))) {
-      location.hash = ''
-      currentHash.value = location.hash
-      conversationMode.value = 'GUI'
-    }
+    if (currentHash.value.startsWith(agentHash(projectId, ''))) navigate('', 'GUI')
     projectsState.value = { status: 'ready', projects }
     return ''
   } catch {
