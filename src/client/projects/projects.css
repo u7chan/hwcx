@@ -298,8 +298,16 @@
   min-width: 0;
 }
 
-.chat {
+.conversation {
   --chat-gutter: max(0px, (100% - 768px) / 2);
+}
+
+.terminal-host,
+.terminal-keys {
+  margin-inline: var(--chat-gutter);
+}
+
+.chat {
   container-type: size;
 
   & > .working,
