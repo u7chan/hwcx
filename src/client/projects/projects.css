@@ -10,15 +10,6 @@
     justify-content: space-between;
     margin: 0;
   }
-
-  & .add-agent {
-    display: flex;
-    gap: 4px;
-    width: auto;
-    padding-inline: 10px;
-    border: var(--line);
-    font-size: 14px;
-  }
 }
 
 .agent-location {
@@ -166,8 +157,7 @@
   }
 }
 
-.add-project,
-.add-agent {
+.project-action {
   display: inline-grid;
   place-items: center;
   vertical-align: middle;
@@ -180,8 +170,7 @@
 }
 
 .agent,
-.add-project,
-.add-agent {
+.project-action {
   cursor: pointer;
 
   @media (hover: hover) {
@@ -1327,15 +1316,9 @@
   justify-content: space-between;
   gap: 8px;
   overflow-wrap: anywhere;
+}
 
-  & button {
-    flex: none;
-    min-height: 44px;
-    padding-inline: 12px;
-    border: none;
-    border-radius: var(--radius-md);
-    background: #c62828;
-    color: white;
-    font-size: 14px;
-  }
+.unregister-project {
+  flex: none;
+  color: #c62828;
 }

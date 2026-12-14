@@ -1,4 +1,4 @@
-import { PlusIcon } from './plus-icon'
+import { ActionIcon } from './action-icon'
 import { StatusIcon } from './status-icon'
 import { useRef, useState } from 'hono/jsx'
 import type { Project, Provider } from '../../shared/project'
@@ -30,7 +30,7 @@ export function AddAgent({ project }: { project: Project }) {
     <>
       <button
         type="button"
-        class="add-agent"
+        class="project-action"
         aria-label={project.name + ' にエージェントを追加'}
         onClick={() => {
           resetModel()
@@ -41,8 +41,7 @@ export function AddAgent({ project }: { project: Project }) {
           dialog.current?.showModal()
         }}
       >
-        <PlusIcon />
-        追加
+        <ActionIcon />
       </button>
       <dialog
         class="agent-dialog create-agent"

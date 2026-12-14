@@ -1,6 +1,6 @@
 import { useRef, useState } from 'hono/jsx'
 import { remoteName } from '../../shared/remote'
-import { PlusIcon } from './plus-icon'
+import { ActionIcon } from './action-icon'
 import { loadDirectory, registerProject } from './projects-store'
 import './add-project.css'
 
@@ -54,7 +54,7 @@ export function AddProject() {
     <>
       <button
         type="button"
-        class="add-project"
+        class="project-action"
         disabled={loading}
         aria-label="プロジェクトを追加"
         onClick={() => {
@@ -65,7 +65,7 @@ export function AddProject() {
           void browse('')
         }}
       >
-        <PlusIcon />
+        <ActionIcon />
       </button>
       <dialog
         class="agent-dialog create-agent project-picker"

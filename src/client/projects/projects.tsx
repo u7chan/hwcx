@@ -1,3 +1,4 @@
+import { ActionIcon } from './action-icon'
 import { showMessage } from '../dialog-store'
 import { useState } from 'hono/jsx'
 import { computed } from 'hono/jsx/signal'
@@ -126,6 +127,7 @@ const ProjectView = memo(function ProjectView({ project }: { project: Project })
         <h3>{project.name}</h3>
         <button
           type="button"
+          class="project-action unregister-project"
           disabled={removing}
           aria-label={project.name + ' の登録を解除'}
           onClick={() =>
@@ -140,7 +142,7 @@ const ProjectView = memo(function ProjectView({ project }: { project: Project })
             })
           }
         >
-          {removing ? '解除中…' : '登録解除'}
+          <ActionIcon minus />
         </button>
       </div>
       {error && <small role="alert">{error}</small>}
