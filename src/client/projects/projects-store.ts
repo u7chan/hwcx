@@ -1,5 +1,5 @@
 import { draftImages, writeDraft } from './drafts'
-import { computed, signal } from 'hono/jsx/signal'
+import { computed, effect, signal, untracked } from 'hono/jsx/signal'
 import type { Project, Provider, Catalog } from '../../shared/project'
 import { api } from '../api'
 
@@ -110,9 +110,30 @@ function navigate(hash: string, mode: 'GUI' | 'TUI') {
   conversationMode.value = mode
 }
 
-export const agentStatuses = signal<Record<string, string | null>>({})
+const fetchedAgentStatuses = signal<Record<string, string | null>>({})
+const seenDoneAgentIds = signal<ReadonlySet<string>>(new Set())
+
+export const agentStatuses = computed(() => {
+  const seen = seenDoneAgentIds.value
+  return Object.fromEntries(
+    Object.entries(fetchedAgentStatuses.value).map(([id, status]) => [
+      id,
+      status === 'done' && seen.has(id) ? 'idle' : status,
+    ]),
+  )
+})
 
 export function watchAgentStatuses(sidebar: Element) {
+  effect(() => {
+    const statuses = fetchedAgentStatuses.value
+    const openedId = selectedAgentId.value
+    const seenIds = [...untracked(() => seenDoneAgentIds.value)].filter(
+      (id) => statuses[id] === 'done',
+    )
+    if (openedId && statuses[openedId] === 'done') seenIds.push(openedId)
+    seenDoneAgentIds.value = new Set(seenIds)
+  })
+
   let visible = false
   let timer: number | undefined
   let loading = false
@@ -123,9 +144,9 @@ export function watchAgentStatuses(sidebar: Element) {
     loading = true
     try {
       const response = await api.agents.statuses.$get()
-      agentStatuses.value = response.ok ? await response.json() : {}
+      fetchedAgentStatuses.value = response.ok ? await response.json() : {}
     } catch {
-      agentStatuses.value = {}
+      fetchedAgentStatuses.value = {}
     } finally {
       loading = false
       if (visible && !document.hidden) timer = window.setTimeout(refresh, 3000)
