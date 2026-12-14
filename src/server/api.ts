@@ -1,3 +1,4 @@
+import { decodeImages, withImages } from './images'
 import { readModelInfo } from './model-info'
 import { applyAgyStops, listAgyThreads, readAgyHistory, recordAgyStop } from './agy'
 import { listClaudeThreads, readClaudeHistory } from './claude'
@@ -116,10 +117,10 @@ export function createApi(
     .post(
       '/sandbox/send',
       selectCli,
-      validator('json', (body: { text: string; threadPrefix?: string }, c) => {
+      validator('json', (body: { text: string; images?: string[]; threadPrefix?: string }, c) => {
         if (
           typeof body?.text !== 'string' ||
-          !body.text.trim() ||
+          (!body.text.trim() && !body.images?.length) ||
           /[^\P{Cc}\t\n\r]/u.test(body.text)
         )
           return c.json({ error: 'メッセージを確認してください' }, 400)
@@ -129,7 +130,11 @@ export function createApi(
         try {
           const input = c.req.valid('json')
           const cli = c.req.valid('query')
+          const images = decodeImages(input.images === undefined ? [] : input.images)
+          if (!images) return c.json({ error: '画像の形式・サイズ・枚数を確認してください' }, 400)
           let text = input.text
+          if (images.length && text.trimStart().startsWith('/'))
+            return c.json({ error: 'コマンドには画像を添付できません' }, 400)
           if (/^\/resume(?:\s|$)/.test(text.trim())) {
             const id = text.trim().slice('/resume'.length).trim()
             if (!/^[0-9a-f-]{36}$/.test(id)) return c.json({ error: '会話を選択してください' }, 400)
@@ -141,7 +146,9 @@ export function createApi(
           } else if (cli === 'agy' && text.trimStart().startsWith('/')) {
             return c.json({ error: 'このコマンドはTUIで実行してください' }, 400)
           }
-          const result = await send(text, events, input.threadPrefix, cli)
+          const result = await withImages(dir, text, images, (message) =>
+            send(message, events, input.threadPrefix, cli),
+          )
           if (result === 'sent') {
             events.changed()
             return c.json({ ok: true }, 200)

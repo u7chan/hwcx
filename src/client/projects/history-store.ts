@@ -132,18 +132,30 @@ export async function stopMessage() {
   }
 }
 
-export async function sendMessage(text: string) {
+function readImage(file: File) {
+  return new Promise<string>((resolve, reject) => {
+    const reader = new FileReader()
+    reader.onload = () => resolve(String(reader.result))
+    reader.onerror = () => reject(reader.error)
+    reader.readAsDataURL(file)
+  })
+}
+
+export async function sendMessage(text: string, files: File[] = []) {
   const view = refreshHistory
   const history = historyState.value
   const previous = currentThread.value
   const command = text.trim() === '/new' ? 'new' : /^\/resume\s/.test(text.trim()) ? 'resume' : null
-  if (sending.value || !text.trim() || (!command && !Array.isArray(history))) return false
+  if (sending.value || (!text.trim() && !files.length) || (!command && !Array.isArray(history)))
+    return false
   sending.value = command ?? 'message'
   sendError.value = ''
   try {
+    const images = await Promise.all(files.map(readImage))
+    if (view !== refreshHistory) return false
     const response = await api.sandbox.send.$post({
       query: query(),
-      json: { text: command ? text.trim() : text, threadPrefix: previous },
+      json: { images, text: command ? text.trim() : text, threadPrefix: previous },
     })
     if (view !== refreshHistory) return response.ok
     if (Number(response.status) === 401) {
@@ -163,7 +175,16 @@ export async function sendMessage(text: string) {
       )
     } else if (Array.isArray(history) && historyState.value === history) {
       working.value = true
-      historyState.value = [...history, { role: 'user', text, timestampMs: Date.now() }]
+      historyState.value = [
+        ...history,
+        {
+          role: 'user',
+          text: files.length
+            ? [text, '画像 ' + files.length + '枚'].filter(Boolean).join('\n')
+            : text,
+          timestampMs: Date.now(),
+        },
+      ]
     }
     return true
   } catch {

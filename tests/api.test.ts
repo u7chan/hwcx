@@ -381,3 +381,36 @@ test('confirmed Antigravity stops survive reload and stay with the interrupted t
     { role: 'user', text: 'next', timestampMs: expect.any(Number) },
   ])
 })
+
+test('sandbox send validates pasted images and keeps only delivered files', async () => {
+  const image = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw=='
+  const received: string[] = []
+  const app = createApi(dir, undefined, undefined, async (text) => {
+    received.push(text)
+    return text.startsWith('busy') ? ('working' as const) : ('sent' as const)
+  })
+  const register = await submit(app, 'register')
+  const cookie = register.headers.get('set-cookie')!.split(';')[0]!
+  const post = (images: string[], text = '') =>
+    app.request('/sandbox/send', {
+      method: 'POST',
+      headers: { cookie, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ text, images }),
+    })
+  expect((await post([image], '/new')).status).toBe(400)
+  expect((await post([image.replace('gif', 'png')])).status).toBe(400)
+  expect((await post(Array(5).fill(image))).status).toBe(400)
+  expect(received).toHaveLength(0)
+  expect((await post(Array(4).fill(image))).status).toBe(200)
+  const lines = received[0]!.split('\n')
+  expect(lines.shift()).toBe('<attached_files>')
+  expect(lines.pop()).toBe('</attached_files>')
+  expect(new Set(lines).size).toBe(4)
+  for (const line of lines) {
+    const file = Bun.file(line.slice(2))
+    expect((await file.bytes()).toBase64()).toBe(image.split(',')[1]!)
+  }
+  expect((await post([image], 'busy')).status).toBe(409)
+  expect(received[1]).toStartWith('busy\n\n<attached_files>\n- ')
+  expect(await Bun.file(received[1]!.split('\n')[3]!.slice(2)).exists()).toBe(false)
+})

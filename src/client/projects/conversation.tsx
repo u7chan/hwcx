@@ -110,8 +110,8 @@ export function Conversation({ agent }: { agent: Agent }) {
     viewport.addEventListener('resize', resize)
     return () => viewport.removeEventListener('resize', resize)
   }, [])
-  function submit(text: string) {
-    if (text.trim() !== '/resume') return sendMessage(text)
+  function submit(text: string, files: File[] = []) {
+    if (files.length || text.trim() !== '/resume') return sendMessage(text, files)
     dialog.current?.showModal()
     void loadThreads()
     return true
@@ -214,7 +214,7 @@ export function Conversation({ agent }: { agent: Agent }) {
           stop={canStop ? stopMessage : undefined}
           stopping={stopping.value}
           disabled={!!sendDisabled}
-          submit={(text) => !agent.terminal || submit(text)}
+          submit={(text, files) => !agent.terminal || submit(text, files)}
         />
       </div>
       {mode === 'TUI' && <TerminalView key={agent.id} cli={agent.id} />}

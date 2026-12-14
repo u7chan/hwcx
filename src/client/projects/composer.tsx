@@ -1,3 +1,4 @@
+import { imageTypes, maxImages, maxImageBytes } from '../../shared/images'
 import { useEffect, useRef, useState } from 'hono/jsx'
 import type { Child } from 'hono/jsx'
 import type { Agent } from '../../shared/project'
@@ -208,6 +209,8 @@ function ModelInfo({ agent }: { agent: Agent }) {
   )
 }
 
+type Preview = { file: File; url: string; removing?: boolean }
+
 type Props = {
   agent: Agent
   hidden: boolean
@@ -215,13 +218,46 @@ type Props = {
   stop?: () => void
   stopping: boolean
   disabled: boolean
-  submit: (text: string) => boolean | Promise<boolean>
+  submit: (text: string, files: File[]) => boolean | Promise<boolean>
 }
 
 export function Composer({ agent, hidden, busy, disabled, stop, stopping, submit }: Props) {
   const input = useRef<HTMLTextAreaElement>(null)
   const [expanded, setExpanded] = useState(false)
   const [empty, setEmpty] = useState(true)
+  const [images, setImages] = useState<Preview[]>([])
+  const [notice, setNotice] = useState('')
+  const urls = useRef(new Set<string>())
+  useEffect(
+    () => () => {
+      for (const url of urls.current) URL.revokeObjectURL(url)
+    },
+    [],
+  )
+  function release(url: string) {
+    URL.revokeObjectURL(url)
+    urls.current.delete(url)
+  }
+  async function remove(image: Preview, element: HTMLElement) {
+    setNotice('')
+    if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      setImages((list) =>
+        list.map((item) => (item.url === image.url ? { ...item, removing: true } : item)),
+      )
+      await element
+        .animate(
+          [
+            { transform: 'scale(1)', opacity: 1 },
+            { transform: 'scale(.55)', opacity: 0 },
+          ],
+          { duration: 170, easing: 'ease-in', fill: 'forwards' },
+        )
+        .finished.catch(() => {})
+    }
+    setImages((list) => list.filter((item) => item.url !== image.url))
+    release(image.url)
+  }
+  const removing = images.some((image) => image.removing)
 
   return (
     <form
@@ -230,14 +266,40 @@ export function Composer({ agent, hidden, busy, disabled, stop, stopping, submit
       onSubmit={async (event) => {
         event.preventDefault()
         const field = input.current
-        if (!field || disabled || !field.value.trim()) return
-        if (await submit(field.value)) {
+        if (!field || disabled || removing || (!field.value.trim() && !images.length)) return
+        if (
+          await submit(
+            field.value,
+            images.map((image) => image.file),
+          )
+        ) {
+          images.forEach((image) => release(image.url))
+          setImages([])
+          setNotice('')
           field.value = ''
           setEmpty(true)
           setExpanded(false)
         }
       }}
     >
+      {(images.length > 0 || notice) && (
+        <div class="attachments">
+          {images.map((image, index) => (
+            <button
+              key={image.url}
+              type="button"
+              disabled={busy || image.removing}
+              aria-label={`画像${index + 1}を削除`}
+              onPointerDown={(event) => event.preventDefault()}
+              onClick={(event) => remove(image, event.currentTarget as HTMLButtonElement)}
+            >
+              <img src={image.url} alt="" />
+              <span aria-hidden="true">×</span>
+            </button>
+          ))}
+          {notice && <small role="alert">{notice}</small>}
+        </div>
+      )}
       <textarea
         ref={input}
         name="text"
@@ -245,6 +307,37 @@ export function Composer({ agent, hidden, busy, disabled, stop, stopping, submit
         readOnly={busy}
         aria-label="メッセージ"
         placeholder="メッセージを入力"
+        onPaste={(event) => {
+          if (busy || !agent.terminal || !event.clipboardData) return
+          const files = Array.from(event.clipboardData.files).filter((file) =>
+            file.type.startsWith('image/'),
+          )
+          if (!files.length) {
+            for (const item of Array.from(event.clipboardData.items)) {
+              const file = item.getAsFile()
+              if (file?.type.startsWith('image/')) files.push(file)
+            }
+          }
+          if (!files.length) return
+          event.preventDefault()
+          const added: Preview[] = []
+          let warning = ''
+          for (const file of files) {
+            if (images.length + added.length >= maxImages) {
+              warning = `画像は最大${maxImages}枚までです`
+              break
+            }
+            if (!imageTypes.includes(file.type) || !file.size || file.size > maxImageBytes) {
+              warning = 'PNG・JPEG・WebP・GIF（1枚10MBまで）を貼り付けてください'
+              continue
+            }
+            const url = URL.createObjectURL(file)
+            urls.current.add(url)
+            added.push({ url, file })
+          }
+          setNotice(warning)
+          setImages([...images, ...added])
+        }}
         onInput={() => setEmpty(!input.current?.value.trim())}
         onKeyDown={(event) => {
           if (
@@ -310,7 +403,7 @@ export function Composer({ agent, hidden, busy, disabled, stop, stopping, submit
           type="submit"
           class="send"
           aria-label={busy ? '送信中' : '送信'}
-          disabled={disabled || empty}
+          disabled={disabled || removing || (empty && !images.length)}
         >
           <svg
             width="24"
