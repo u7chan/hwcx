@@ -13,13 +13,14 @@
 
 - 別に起動した app-server からは、CLI で進行中のターンが「中断」と報告されることがある。端末が作業中なら、最後のターンを進行中として扱う（`src/server/providers/codex.ts`）。
 - `/new` 直後のスレッドは、最初の発言まで保存されない。スレッドが見つからなければ、空の履歴として扱う（`src/server/providers/codex.ts`）。
+- `codex debug models` は、`gpt-6.3-astra` のように「バージョン-系統」の ID を持つモデルを新しい順（`priority` 順）に返す。同じ系統の旧バージョンも並ぶため、選択肢には系統ごとに最初の1件だけを出す（`src/server/providers/models.ts`）。
 - シェルコマンドは `/bin/bash -lc '…'` のようにログインシェルで包んだ形で記録される。`commandActions` は分割のされ方が一定しないため使わず、包んでいる引数のクォートを外して表示する（`src/server/providers/codex.ts`）。
 
 ## Claude Code
 
 - プラグインディレクトリの引数は、既存の端末と照合するため `src/server` から見た相対表記のまま渡す。表記を変えると、起動済みの端末を同じエージェントの端末と判定できなくなる（`src/server/providers/commands.ts`）。
 - `!` で実行したコマンドは、`<bash-input>` と、続く `<bash-stdout>`・`<bash-stderr>` で囲まれたユーザー発言として記録される（`src/server/providers/claude.ts`）。
-- 初期化応答のモデル一覧では、最新版を指す別名（`opus`・`sonnet`・`fable`・`haiku`）の後ろに、旧バージョンが `claude-` で始まる ID で並ぶ。選択肢には `claude-` で始まらない別名だけを出す（`src/server/providers/models.ts`）。
+- 初期化応答のモデル一覧では、最新版を指す別名（`opus`・`sonnet`・`fable`・`haiku`）の後ろに、旧バージョンが `claude-` で始まる ID で並ぶ。選択肢には `claude-` で始まらない別名だけを出す。別名の並びはグレード順ではないため、カタログの説明（Fable が最難関向け、Haiku が最速）に沿って Fable・Opus・Sonnet・Haiku の順に並べ替える（`src/server/providers/models.ts`）。
 
 ## Antigravity（agy）
 

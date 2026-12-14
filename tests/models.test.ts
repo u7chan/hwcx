@@ -32,6 +32,7 @@ test('Codex preserves catalog order of levels and uses the chosen level', () => 
       models: [
         {
           slug: 'test',
+          display_name: 'Test',
           visibility: 'list',
           default_reasoning_level: 'low',
           supported_reasoning_levels: [{ effort: 'low' }, { effort: 'ultra' }],
@@ -45,6 +46,28 @@ test('Codex preserves catalog order of levels and uses the chosen level', () => 
     'model_reasoning_effort="ultra"',
   )
 })
+test('Codex offers the newest model of each family by display name in catalog order', () => {
+  const model = (slug: string, display_name: string) => ({
+    slug,
+    display_name,
+    visibility: 'list',
+    default_reasoning_level: 'low',
+    supported_reasoning_levels: [],
+  })
+  const models = codexModels(
+    JSON.stringify({
+      models: [
+        model('gpt-6.3-astra', 'GPT-6.3-Astra'),
+        model('gpt-6.2-sol', 'GPT-6.2-Sol'),
+        model('gpt-6.2-astra', 'GPT-6.2-Astra'),
+        model('gpt-6-luna', 'GPT-6-Luna'),
+        model('gpt-5.6-luna', 'GPT-5.6-Luna'),
+      ],
+    }),
+  )
+  expect(models.map((m) => m.name)).toEqual(['GPT-6.3-Astra', 'GPT-6.2-Sol', 'GPT-6-Luna'])
+})
+
 test('built-in agents leave model and effort to each CLI', () => {
   expect(launchCommand({ ...target, cli: 'claude' })).toEqual(['claude'])
   expect(launchCommand({ ...target, cli: 'agy' })).toEqual(['agy'])
@@ -72,7 +95,7 @@ test('Claude uses the selected model and effort', () => {
   ])
 })
 
-test('Claude initialization keeps only the latest aliases in order without duplicating default', () => {
+test('Claude initialization keeps only the latest aliases in grade order without duplicating default', () => {
   const models = claudeModels(
     JSON.stringify({
       type: 'control_response',
@@ -81,8 +104,8 @@ test('Claude initialization keeps only the latest aliases in order without dupli
         response: {
           models: [
             { value: 'default' },
-            { value: 'fable', displayName: 'Fable 5.2', supportedEffortLevels: ['high', 'max'] },
             { value: 'haiku', displayName: 'Haiku' },
+            { value: 'fable', displayName: 'Fable 5.2', supportedEffortLevels: ['high', 'max'] },
             { value: 'claude-fable-5-1', displayName: 'Fable 5.1' },
             { value: 'claude-opus-4-8', displayName: 'Opus 4.8' },
           ],

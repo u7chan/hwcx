@@ -24,20 +24,28 @@ export function agyModels(output: string) {
   }))
 }
 
+function codexFamily(slug: string) {
+  return slug.replace(/^gpt-[\d.]+-/, '')
+}
+
 export function codexModels(output: string): Model[] {
   const { models } = JSON.parse(output) as {
     models: {
       slug: string
+      display_name: string
       visibility: string
       default_reasoning_level: string
       supported_reasoning_levels: { effort: string }[]
     }[]
   }
-  return models
-    .filter((m) => m.visibility === 'list')
+  const listed = models.filter((m) => m.visibility === 'list')
+  return listed
+    .filter(
+      (m, index) => listed.findIndex((n) => codexFamily(n.slug) === codexFamily(m.slug)) === index,
+    )
     .map((m) => ({
       id: m.slug,
-      name: m.slug,
+      name: m.display_name,
       efforts: m.supported_reasoning_levels.map((e) => e.effort),
       defaultEffort: m.default_reasoning_level,
     }))
@@ -45,6 +53,13 @@ export function codexModels(output: string): Model[] {
 
 function isLatestAlias(value: string) {
   return value !== 'default' && !value.startsWith('claude-')
+}
+
+const claudeGrades = ['fable', 'opus', 'sonnet', 'haiku']
+
+function claudeGrade(alias: string) {
+  const grade = claudeGrades.indexOf(alias)
+  return grade === -1 ? claudeGrades.length : grade
 }
 
 export function claudeModels(output: string): Model[] {
@@ -55,6 +70,7 @@ export function claudeModels(output: string): Model[] {
       message.response.response.models
     return models
       .filter((m) => isLatestAlias(m.value))
+      .sort((a, b) => claudeGrade(a.value) - claudeGrade(b.value))
       .map((m) => {
         const efforts = m.supportedEffortLevels ?? []
         return {
