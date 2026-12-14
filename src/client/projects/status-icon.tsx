@@ -3,7 +3,7 @@ const icons = new Map([
   [
     'blocked',
     {
-      label: '確認待ち',
+      label: '入力待ち',
       color: '#c45100',
       path: 'M5 3h14a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2h-9l-5 4v-4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Z M12 7v4m0 3v.1',
     },

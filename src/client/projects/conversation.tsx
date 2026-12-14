@@ -39,6 +39,11 @@ const actions = [
   },
 ]
 
+const modeIconPaths = {
+  GUI: 'M5 4h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H9l-6 4V6a2 2 0 0 1 2-2Z M8 9h8 M8 13h5',
+  TUI: 'M5 4h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2Z M7 9l3 3-3 3 M13 15h4',
+}
+
 const clock = new Intl.DateTimeFormat('ja-JP', {
   hour: '2-digit',
   minute: '2-digit',
@@ -262,13 +267,7 @@ export function Conversation({ agent }: { agent: Agent & { projectId: string } }
                 aria-pressed={mode === option ? 'true' : 'false'}
                 onClick={() => setConversationMode(option)}
               >
-                <StrokeIcon
-                  path={
-                    option === 'GUI'
-                      ? 'M5 4h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H9l-6 4V6a2 2 0 0 1 2-2Z M8 9h8 M8 13h5'
-                      : 'M5 4h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2Z M7 9l3 3-3 3 M13 15h4'
-                  }
-                />
+                <StrokeIcon path={modeIconPaths[option]} />
               </button>
             ))}
           </div>
@@ -300,9 +299,16 @@ export function Conversation({ agent }: { agent: Agent & { projectId: string } }
         )}
         {!loading && blocked.value && (
           <div class="live-status" role="status">
-            確認待ちです
-            <button type="button" class="open-tui" onClick={() => setConversationMode('TUI')}>
-              TUIで確認
+            <span class="agent-status" data-status="blocked">
+              入力待ち
+            </span>
+            <button
+              type="button"
+              class="open-tui"
+              title="TUIで確認"
+              onClick={() => setConversationMode('TUI')}
+            >
+              <StrokeIcon path={modeIconPaths.TUI} />
             </button>
           </div>
         )}

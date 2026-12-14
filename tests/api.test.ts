@@ -196,7 +196,7 @@ test('conversation send distinguishes busy terminals from delivery errors', asyn
   expect(await busy.text()).toContain('処理中')
   const blocked = await post('blocked')
   expect(blocked.status).toBe(409)
-  expect(await blocked.text()).toContain('確認待ち')
+  expect(await blocked.text()).toContain('入力待ち')
   const response = await post('error')
   expect(response.status).toBe(503)
   expect(await response.text()).not.toContain('internal')

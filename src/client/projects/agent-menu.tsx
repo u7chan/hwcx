@@ -144,7 +144,7 @@ export function AgentMenu({
             </>
           )}
           {warning === 'blocked' ? (
-            <span role="alert">確認待ちの操作があります。回答せずに終了しますか？</span>
+            <span role="alert">入力待ちです。回答せずに終了しますか？</span>
           ) : (
             (busy || warning === 'working') && (
               <span role="alert">実行中の作業が中断されます。</span>

@@ -145,7 +145,7 @@ export function conversationRoutes(
           }
           const errors = {
             working: '処理中です。完了後にもう一度送信してください',
-            blocked: '確認待ちです。TUIで内容を確認してください',
+            blocked: '入力待ちです。TUIで内容を確認してください',
             unavailable: 'CLIが送信を受け付けられません。TUIで状態を確認してください',
             changed: '送信前に状態が変わりました。もう一度送信してください',
           }

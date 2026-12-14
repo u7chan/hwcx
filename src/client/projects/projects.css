@@ -993,15 +993,16 @@
 }
 
 .open-tui {
-  margin-left: auto;
+  display: grid;
+  place-items: center;
   flex-shrink: 0;
-  min-height: 44px;
-  padding: 0 12px;
+  width: 44px;
+  height: 44px;
+  padding: 0;
   border: 0;
   border-radius: var(--radius-md);
-  background: #f1f5f9;
+  background: transparent;
   color: #475569;
-  font-size: 13px;
   cursor: pointer;
 }
 
