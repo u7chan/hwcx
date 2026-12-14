@@ -1,6 +1,18 @@
 import { realpathSync, statSync } from 'node:fs'
 import { isAbsolute } from 'node:path'
+import { remoteName } from '../../shared/remote'
 import type { Worktree } from '../../shared/project'
+
+export function originUrl(path: string) {
+  const git = Bun.spawnSync(
+    ['git', '-C', path, 'config', '--local', '--get', 'remote.origin.url'],
+    {
+      stderr: 'ignore',
+    },
+  )
+  const url = git.stdout.toString().trim()
+  if (git.success && remoteName(url)) return url
+}
 
 export function worktrees(path: string): Worktree[] {
   const git = Bun.spawnSync(['git', '-C', path, 'worktree', 'list', '--porcelain', '-z'], {

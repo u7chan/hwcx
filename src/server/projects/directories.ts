@@ -2,7 +2,7 @@ import { existsSync, readdirSync, realpathSync, statSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join, sep } from 'node:path'
 import { registeredPaths } from './registry'
-import { repositoryRoot } from './repositories'
+import { originUrl, repositoryRoot } from './repositories'
 
 export function homeDirectory(input: string, home = homedir()) {
   try {
@@ -20,10 +20,12 @@ export function browse(dir: string, input: string, home = homedir()) {
   if (!current) return
   const { path, root } = current
   const registered = new Set(registeredPaths(dir))
-  function status(path: string): 'folder' | 'git' | 'registered' {
+  function status(path: string): 'folder' | 'remote' | 'git' | 'registered' {
     if (!existsSync(join(path, '.git'))) return 'folder'
     const repo = repositoryRoot(path)
-    return !repo ? 'folder' : registered.has(repo) ? 'registered' : 'git'
+    if (!repo) return 'folder'
+    if (registered.has(repo)) return 'registered'
+    return originUrl(repo) ? 'remote' : 'git'
   }
   try {
     const entries = readdirSync(path, { withFileTypes: true })

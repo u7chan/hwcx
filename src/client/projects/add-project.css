@@ -37,11 +37,21 @@
       background: transparent;
       color: #475569;
     }
-    & [aria-pressed='true'] {
+    position: relative;
+    isolation: isolate;
+
+    &::before {
+      content: '';
+      position: absolute;
+      inset: 3px 50% 3px 3px;
+      z-index: -1;
+      border-radius: 8px;
       background: white;
+      box-shadow: 0 1px 4px #0f172a22;
+    }
+    & [aria-pressed='true'] {
       color: var(--color-primary);
       font-weight: 600;
-      box-shadow: 0 1px 4px #0f172a22;
     }
   }
   & .picker-body {

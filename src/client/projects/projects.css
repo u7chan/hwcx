@@ -305,20 +305,6 @@
       z-index: -1;
       background: var(--color-primary);
     }
-
-    &:has(> button:last-child[aria-pressed='true'])::before {
-      transform: translateX(100%);
-    }
-
-    @media (prefers-reduced-motion: no-preference) {
-      &::before {
-        transition: transform 180ms ease-in-out;
-      }
-
-      & button {
-        transition: color 180ms ease-in-out;
-      }
-    }
   }
 
   & .conversation-actions button,
@@ -1381,4 +1367,20 @@
 .unregister-project {
   flex: none;
   color: #c62828;
+}
+
+.mode-switch {
+  &:has(> button:last-child[aria-pressed='true'])::before {
+    transform: translateX(100%);
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    &::before {
+      transition: transform 180ms ease-in-out;
+    }
+
+    & button {
+      transition: color 180ms ease-in-out;
+    }
+  }
 }

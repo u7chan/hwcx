@@ -2,7 +2,7 @@ import { existsSync, readFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { basename } from 'node:path'
 import type { Project } from '../../shared/project'
-import { repositoryRoot, worktrees } from './repositories'
+import { originUrl, repositoryRoot, worktrees } from './repositories'
 import { writeSettings } from './settings'
 
 type Registration = { id: string; path: string }
@@ -35,10 +35,11 @@ export function registeredProjects(dir: string): Project[] {
       const dev = trees.find((tree) => tree.path === path + '-dev')
       if (dev) dev.id = 'dev'
     }
+    const url = trees[0]?.path === path && originUrl(path)
     return {
       id,
       name: basename(path),
-      repository: { kind: 'local', path },
+      repository: url ? { kind: 'remote', url } : { kind: 'local', path },
       worktrees: trees[0]?.path === path ? trees : [],
       agents: [],
     }

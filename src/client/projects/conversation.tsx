@@ -220,7 +220,7 @@ export function Conversation({ agent }: { agent: Agent & { projectId: string } }
                 name={agent.name}
                 busy={canStop}
               />
-              <div role="group" aria-label="表示モード">
+              <div class="mode-switch" role="group" aria-label="表示モード">
                 {(['GUI', 'TUI'] as const).map((option) => (
                   <button
                     key={option}

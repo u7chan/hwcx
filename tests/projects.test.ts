@@ -3,7 +3,7 @@ import { browse } from '../src/server/projects/directories'
 import { createApi } from '../src/server/api'
 import { submit } from './helpers'
 
-import { registerProject } from '../src/server/projects/registry'
+import { registeredProjects, registerProject } from '../src/server/projects/registry'
 import { targets } from '../src/server/projects/agents'
 import { expect, test } from 'bun:test'
 import { mkdirSync, mkdtempSync, rmSync, symlinkSync } from 'node:fs'
@@ -120,7 +120,12 @@ test('directory picker marks repositories and blocks traversal outside home', as
       { name: 'apps', status: 'folder' },
       { name: 'demo', status: 'git' },
     ])
+    const url = 'git@github.com:team/demo.git'
+    await Bun.$`git -C ${root} remote add origin ${url}`
+    expect(browse(dir, '', dir)?.entries).toContainEqual({ name: 'demo', status: 'remote' })
+    expect(browse(dir, root, dir)?.status).toBe('remote')
     registerProject(dir, root)
+    expect(registeredProjects(dir)[0]?.repository).toEqual({ kind: 'remote', url })
     expect(browse(dir, root, dir)?.status).toBe('registered')
     expect(browse(dir, dir + '/..', dir)).toBeUndefined()
     expect(browse(dir, dir + '/outside', dir)).toBeUndefined()

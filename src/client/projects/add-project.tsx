@@ -1,5 +1,6 @@
 import { useRef, useState } from 'hono/jsx'
 import { remoteName } from '../../shared/remote'
+import { GitHubIcon } from './github-icon'
 import { ActionIcon } from './action-icon'
 import { loadDirectory, registerProject } from './projects-store'
 import './add-project.css'
@@ -41,7 +42,7 @@ export function AddProject() {
   const busy = loading || saving
   const name = remoteName(url.trim())
   const parts = folder ? folder.path.slice(folder.root.length).split('/') : []
-  const ready = folder && (remote ? !!name : folder.status === 'git')
+  const ready = folder && (remote ? !!name : folder.status === 'git' || folder.status === 'remote')
   async function browse(path: string) {
     setError('')
     setLoading(true)
@@ -87,7 +88,7 @@ export function AddProject() {
           }}
         >
           <strong>プロジェクトを追加</strong>
-          <div class="project-modes" role="group" aria-label="登録方法">
+          <div class="project-modes mode-switch" role="group" aria-label="登録方法">
             {['ローカル', 'リモート'].map((label, i) => (
               <button
                 key={label}
@@ -156,10 +157,10 @@ export function AddProject() {
                     disabled={busy}
                     onClick={() => browse(folder.path + '/' + entry.name)}
                   >
-                    <Icon name={entry.status} />
+                    {entry.status === 'remote' ? <GitHubIcon /> : <Icon name={entry.status} />}
                     <span>{entry.name}</span>
                     {entry.status !== 'folder' && (
-                      <small>{entry.status === 'git' ? 'Git' : '登録済み'}</small>
+                      <small>{entry.status === 'registered' ? '登録済み' : 'Git'}</small>
                     )}
                     <Icon name="next" />
                   </button>
