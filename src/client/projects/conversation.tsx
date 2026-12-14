@@ -1,3 +1,4 @@
+import { Composer } from './composer'
 import { ThreadList } from './thread-list'
 import { Markdown } from './markdown'
 import { useEffect, useRef } from 'hono/jsx'
@@ -90,6 +91,19 @@ function History({ name }: { name: string }) {
 
 export function Conversation({ agent }: { agent: Agent }) {
   const dialog = useRef<HTMLDialogElement>(null)
+  const section = useRef<HTMLElement>(null)
+  // ソフトキーボードが 100dvh に重なる端末でも送信ボタンを表示する。
+  useEffect(() => {
+    const viewport = window.visualViewport
+    const element = section.current
+    if (!viewport || !element) return
+    const resize = () => {
+      element.style.maxHeight = viewport.scale === 1 ? `${viewport.height}px` : ''
+    }
+    resize()
+    viewport.addEventListener('resize', resize)
+    return () => viewport.removeEventListener('resize', resize)
+  }, [])
   function submit(text: string) {
     if (text.trim() !== '/resume') return sendMessage(text)
     dialog.current?.showModal()
@@ -112,7 +126,7 @@ export function Conversation({ agent }: { agent: Agent }) {
   const busy = !!loading || !!sending.value
   const sendDisabled = busy || (agent.terminal && !Array.isArray(historyState.value))
   return (
-    <section class="conversation">
+    <section class="conversation" ref={section}>
       <a class="back-to-projects" href="#">
         ← プロジェクト一覧
       </a>
@@ -186,43 +200,12 @@ export function Conversation({ agent }: { agent: Agent }) {
           </div>
         )}
         {agent.terminal && sendError.value && <p role="alert">{sendError.value}</p>}
-        <form
-          key={agent.id}
+        <Composer
           hidden={!!loading || needsTui}
-          class="composer"
-          onSubmit={async (event) => {
-            event.preventDefault()
-            const form = event.currentTarget as HTMLFormElement
-            const text = new FormData(form).get('text') as string
-            if (!agent.terminal || (await submit(text))) form.reset()
-          }}
-        >
-          <textarea
-            name="text"
-            rows={2}
-            readOnly={busy}
-            onKeyDown={(event) => {
-              if (
-                event.key !== 'Enter' ||
-                event.shiftKey ||
-                event.isComposing ||
-                event.keyCode === 229 ||
-                window.matchMedia('(pointer: coarse)').matches
-              )
-                return
-
-              event.preventDefault()
-              if (!sendDisabled && !event.repeat) {
-                ;(event.currentTarget as HTMLTextAreaElement).form?.requestSubmit()
-              }
-            }}
-            aria-label="メッセージ"
-            placeholder="メッセージを入力"
-          />
-          <button type="submit" disabled={sendDisabled}>
-            {busy && sending.value === 'message' ? '送信中…' : '送信'}
-          </button>
-        </form>
+          busy={busy}
+          disabled={!!sendDisabled}
+          submit={(text) => !agent.terminal || submit(text)}
+        />
       </div>
       {mode === 'TUI' && <TerminalView key={agent.id} cli={agent.id} />}
     </section>

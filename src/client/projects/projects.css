@@ -122,6 +122,10 @@
   min-width: 0;
 }
 
+.chat {
+  container-type: size;
+}
+
 .messages {
   flex: 1;
   overflow-y: auto;
@@ -164,19 +168,126 @@
   line-height: 1.6;
 }
 
+.conversation:has(.chat:not([hidden]) .composer.expanded:not([hidden])) {
+  & .conversation-header,
+  & .back-to-projects {
+    display: none;
+  }
+
+  & .messages {
+    flex: 0;
+  }
+}
+
 .composer:not([hidden]) {
-  display: flex;
-  gap: var(--space-md);
-  min-height: 44px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 44px;
+  grid-template-rows: auto 44px;
+  align-items: center;
+  gap: 8px;
+  margin: 8px;
+  padding: 4px 8px 8px 16px;
+  background: #f0f4f9;
+  border: 1px solid #e2e8f0;
+  border-radius: 22px;
+  color: #475569;
+  font-family: system-ui, sans-serif;
+
+  &:focus-within {
+    border-color: #93b4ed;
+  }
 
   & textarea {
-    font-family: inherit;
-    resize: vertical;
-    box-sizing: content-box;
-    min-height: 2lh;
-    font-size: 16px;
-    flex: 1;
+    field-sizing: content;
+    resize: none;
     min-width: 0;
+    min-height: 1lh;
+    max-height: min(6lh, max(1lh, 100cqh - 104px));
+    padding: 0;
+    margin-block: 10px;
+    border: none;
+    outline: none;
+    background: transparent;
+    color: var(--color-text);
+    font:
+      16px/1.5 system-ui,
+      sans-serif;
+  }
+
+  &.expanded {
+    min-height: 0;
+    flex: 1;
+    grid-template-rows: minmax(0, 1fr) 44px;
+
+    & textarea {
+      align-self: stretch;
+      max-height: none;
+    }
+  }
+
+  & button {
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    border: none;
+    border-radius: 50%;
+    cursor: pointer;
+  }
+
+  & .expand {
+    align-self: start;
+    background: transparent;
+    color: inherit;
+
+    &:hover {
+      background: #e2e8f0;
+    }
+  }
+
+  & .send {
+    background: var(--color-primary);
+    color: white;
+
+    &:disabled {
+      background: #a4afbf;
+      cursor: default;
+    }
+
+    &:enabled:active {
+      background: #1e40af;
+    }
+  }
+}
+
+.model-info {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 3px 16px;
+  font-size: 13px;
+  line-height: 18px;
+  font-variant-numeric: tabular-nums;
+
+  & > span {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  & .effort {
+    border: 1px solid #a5b4fc;
+    border-radius: 5px;
+    padding-inline: 5px;
+    color: #4338ca;
+    font-size: 12px;
+    font-weight: 500;
+  }
+
+  & progress {
+    width: 50px;
+    height: 6px;
+    accent-color: var(--color-primary);
   }
 }
 
