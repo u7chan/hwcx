@@ -1,4 +1,4 @@
-import type { Agent, AgentStatuses } from '../../shared/project'
+import type { Agent, AgentStatuses, Provider } from '../../shared/project'
 import type { Target } from '../projects/agents'
 import { providers } from '../providers/providers'
 import { matchesCommand, prepareCommand } from '../providers/commands'
@@ -8,22 +8,33 @@ async function listTerminals() {
   return terminals as { name: string; address: string; status?: string | null }[]
 }
 
+async function terminalStatus(
+  terminal: Awaited<ReturnType<typeof listTerminals>>[number] | undefined,
+  provider: Provider,
+) {
+  if (!terminal) return 'confirm'
+  const status = terminal.status ?? null
+  if (status && status !== 'idle') return status
+  try {
+    const info = await Bun.$`hc get --json ${terminal.address}`.quiet().json()
+    if (!(await providers[provider].session(info, info.cwd))) return 'confirm'
+  } catch {}
+  return status
+}
+
 export async function agentStatuses(agents: Agent[]): Promise<AgentStatuses> {
   const terminals = await listTerminals()
-  const statuses: AgentStatuses = {}
-  for (const { id, provider } of agents) {
-    const terminal = terminals.find((t) => t.name === 'hwcx-' + id)
-    let status = terminal?.status ?? null
-    if (!terminal) status = 'confirm'
-    else if (!status || status === 'idle') {
-      try {
-        const info = await Bun.$`hc get --json ${terminal.address}`.quiet().json()
-        if (!(await providers[provider].session(info, info.cwd))) status = 'confirm'
-      } catch {}
-    }
-    statuses[id] = status
-  }
-  return statuses
+  return Object.fromEntries(
+    await Promise.all(
+      agents.map(async ({ id, provider }) => [
+        id,
+        await terminalStatus(
+          terminals.find((t) => t.name === 'hwcx-' + id),
+          provider,
+        ),
+      ]),
+    ),
+  )
 }
 
 export async function findTerminal(agent: Target) {
