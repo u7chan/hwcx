@@ -26,21 +26,29 @@ test('sandbox history requires a session and returns ordered messages', async ()
   ] as const
   const app = createApi(dir, undefined, async () => ({
     messages: [...messages],
+    modelInfo: { model: 'GPT-6-Luna', effort: 'medium' },
     threadPrefix: 'active',
     working: false,
   }))
   expect((await app.request('/sandbox/history')).status).toBe(401)
   const response = await authorized(app, '/sandbox/history')
-  expect(await response.json()).toEqual({ messages, threadPrefix: 'active', working: false })
+  expect(await response.json()).toEqual({
+    messages,
+    modelInfo: { model: 'GPT-6-Luna', effort: 'medium' },
+    threadPrefix: 'active',
+    working: false,
+  })
 })
 
 test('sandbox history reports work in progress before the reply arrives', async () => {
   const app = createApi(dir, undefined, async () => ({
     messages: [],
+    modelInfo: null,
     threadPrefix: 'active',
     working: true,
   }))
   expect(await (await authorized(app, '/sandbox/history')).json()).toEqual({
+    modelInfo: null,
     threadPrefix: 'active',
     messages: [],
     working: true,
@@ -265,7 +273,7 @@ test('sandbox routes history and delivery to the selected CLI', async () => {
     undefined,
     async (cli) => {
       calls.push('history ' + cli)
-      return { messages: [], working: false, threadPrefix: 'active' }
+      return { messages: [], modelInfo: null, working: false, threadPrefix: 'active' }
     },
     async (_text, _events, _prefix, cli) => {
       calls.push('send ' + cli)
@@ -340,6 +348,7 @@ test('confirmed Antigravity stops survive reload and stay with the interrupted t
       dir,
       undefined,
       async () => ({
+        modelInfo: null,
         threadPrefix,
         working: false,
         messages: [

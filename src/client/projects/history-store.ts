@@ -3,6 +3,7 @@ import type { Message, listThreads } from '../../server/history'
 import { api } from '../api'
 import { conversationMode, getSelectedAgent } from './projects-store'
 
+export const modelInfo = signal<{ model: string; effort: string } | null>(null)
 export const working = signal(false)
 export const historyState = signal<Message[] | string | { tuiNotice: string } | null>(null)
 
@@ -32,6 +33,7 @@ export async function loadThreads() {
 
 export function watchHistory() {
   if (!getSelectedAgent()?.terminal || conversationMode.value !== 'GUI') return
+  modelInfo.value = null
   currentThread.value = undefined
   working.value = false
   historyState.value = null
@@ -83,6 +85,9 @@ async function loadHistory(signal: AbortSignal, matches?: MatchesThread) {
         await new Promise((resolve) => setTimeout(resolve, 100 * (attempt + 1)))
         continue
       }
+      const info = 'modelInfo' in data ? data.modelInfo : null
+      // Menus and transient notices can cover the footer.
+      if (info || prefix !== currentThread.value) modelInfo.value = info
       currentThread.value = prefix
       working.value = 'working' in data && data.working
       historyState.value = 'messages' in data ? data.messages : data

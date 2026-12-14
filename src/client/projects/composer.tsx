@@ -1,28 +1,17 @@
 import { useRef, useState } from 'hono/jsx'
-
 import type { Agent } from '../../shared/project'
+import { modelInfo } from './history-store'
 import { AntigravityIcon, ClaudeIcon, CodexIcon } from './provider-icons'
 
-function MockModelInfo({ agent }: { agent: Agent }) {
+function ModelInfo({ agent }: { agent: Agent }) {
+  const info = agent.terminal ? modelInfo.value : null
+  const Icon = agent.id === 'claude' ? ClaudeIcon : agent.id === 'agy' ? AntigravityIcon : CodexIcon
   return (
     <div class="model-info">
       <span>
-        {agent.id === 'claude' ? (
-          <>
-            <ClaudeIcon />
-            {agent.name}
-          </>
-        ) : agent.id === 'agy' ? (
-          <>
-            <AntigravityIcon />
-            {agent.name}
-          </>
-        ) : (
-          <>
-            <CodexIcon />
-            gpt-6.3-astra <span class="effort">low</span>
-          </>
-        )}
+        <Icon />
+        {info?.model ?? agent.name}
+        {info && <span class="effort">{info.effort}</span>}
       </span>
       <span>
         <progress aria-label="Context" value={12} max={100} />
@@ -114,7 +103,7 @@ export function Composer({ agent, hidden, busy, disabled, stop, stopping, submit
           />
         </svg>
       </button>
-      <MockModelInfo agent={agent} />
+      <ModelInfo agent={agent} />
       {stop ? (
         <button
           key="stop"

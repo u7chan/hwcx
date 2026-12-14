@@ -1,3 +1,4 @@
+import { readModelInfo } from './model-info'
 import { applyAgyStops, listAgyThreads, readAgyHistory, recordAgyStop } from './agy'
 import { listClaudeThreads, readClaudeHistory } from './claude'
 import type { Cli } from './terminal'
@@ -27,15 +28,18 @@ async function readConversation(cli: Cli) {
   const terminal = await findTerminal(cli)
   if (!terminal?.threadPrefix) return null
   const { threadPrefix } = terminal
-  const messages =
+  const [messages, modelInfo] = await Promise.all([
     cli === 'agy'
-      ? await readAgyHistory(threadPrefix)
+      ? readAgyHistory(threadPrefix)
       : cli === 'claude'
-        ? await readClaudeHistory(threadPrefix)
-        : await readHistory(threadPrefix)
+        ? readClaudeHistory(threadPrefix)
+        : readHistory(threadPrefix),
+    readModelInfo(cli, terminal.address),
+  ])
   return (
     messages && {
       messages,
+      modelInfo,
       threadPrefix,
       working: terminal.status === 'working',
     }
