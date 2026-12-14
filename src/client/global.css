@@ -16,6 +16,7 @@
   --space-md: 8px;
   --space-lg: 10px;
   --radius-md: 8px;
+  --font-mono: 'JetBrainsMono Nerd Font Mono', 'Noto Sans JP Variable', monospace;
 }
 
 body {
@@ -28,6 +29,16 @@ input,
 select,
 textarea {
   font-family: inherit;
+}
+
+code,
+pre {
+  font-family: var(--font-mono);
+  font-size: 0.8125em;
+}
+
+pre code {
+  font-size: inherit;
 }
 
 .workspace {
