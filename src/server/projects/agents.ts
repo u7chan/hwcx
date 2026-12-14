@@ -48,7 +48,6 @@ export function projectList(dir: string) {
   }))
 }
 
-// Only a linked worktree used by this agent alone may be removed with it.
 export function removableWorktreeRoot(dir: string, agentId: string, path: string) {
   const project = projectList(dir).find((item) =>
     item.agents.some((agent) => agent.id === agentId && agent.worktreeId === path),
@@ -61,7 +60,6 @@ export function removableWorktreeRoot(dir: string, agentId: string, path: string
   if (linked && !shared) return project.worktrees[0]?.path
 }
 
-// Resolve one agent without inspecting every registered repository.
 export function findTarget(dir: string, id: string): Target | undefined {
   const agent = savedAgents(dir).find((item) => item.id === id)
   if (!agent) return

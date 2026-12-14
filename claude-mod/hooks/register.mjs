@@ -11,9 +11,7 @@ async function update($, event, next) {
           JSON.stringify({ at, tokens: context?.tokens, window: context?.window }),
         )
       }
-    } catch {
-      // Usage is optional and must never interrupt a turn.
-    }
+    } catch {}
   }
   return next(event)
 }

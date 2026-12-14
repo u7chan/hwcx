@@ -66,7 +66,6 @@ export function getSelectedAgent() {
   }
 }
 
-// Changes only when another agent is selected, not on every project list update.
 export const selectedAgentId = computed(() => getSelectedAgent()?.id)
 
 export async function renameAgent(projectId: string, agentId: string, name: string) {

@@ -154,7 +154,6 @@ export const sendError = signal('')
 
 export const stopping = signal(false)
 
-// Report an expired session instead of the endpoint's generic response.
 async function readJson<R extends { status: number; json(): Promise<unknown> }>(
   response: R,
 ): Promise<Awaited<ReturnType<R['json']>> | { error: string }> {

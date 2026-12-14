@@ -31,7 +31,6 @@ export function createServer(dir: string) {
   app.route('/api', createApi(dir))
   app.get('/static/index.js', () => new Response(Bun.file('static/index.js')))
   app.get('/static/index.css', () => new Response(Bun.file('static/index.css')))
-  // Keep the unicode-range subsets separate instead of inlining them in the app CSS.
   const noto = '/static/noto-' + notoVersion
   const notoDir = 'node_modules/@fontsource-variable/noto-sans-jp'
   const fontHeaders = { 'Cache-Control': 'public, max-age=31536000, immutable' }

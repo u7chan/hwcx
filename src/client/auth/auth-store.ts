@@ -39,8 +39,6 @@ export async function logout() {
   try {
     const response = await api.auth.logout.$post()
     if (response.ok) return location.reload()
-  } catch {
-    // Keep the current session visible if logout failed.
-  }
+  } catch {}
   showMessage('ログアウトできませんでした')
 }

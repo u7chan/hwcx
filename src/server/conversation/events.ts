@@ -118,9 +118,7 @@ export class HistoryEvents {
           this.changed()
       }
       if (this.watcher !== proc) return
-    } catch {
-      // Closing the stream lets EventSource reconnect and resync.
-    }
+    } catch {}
     for (const listener of this.listeners) listener.close()
   }
 }

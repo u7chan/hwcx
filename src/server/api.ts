@@ -20,7 +20,6 @@ type Dependencies = {
   close: typeof closeTerminal
 }
 
-// Tests replace the CLI-backed dependencies.
 export function createApi(dir: string, overrides: Partial<Dependencies> = {}) {
   const {
     getStatus = readCoreStatus,

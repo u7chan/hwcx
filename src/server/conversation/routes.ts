@@ -94,7 +94,6 @@ export function conversationRoutes(
             return c.json({ ok: true }, 200)
           }
         } catch {
-          // The CLI may have stopped even if its response was lost.
         } finally {
           events.changed()
         }
