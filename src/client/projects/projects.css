@@ -51,16 +51,26 @@
 }
 
 .agent-location {
+  position: relative;
+  display: flex;
+  gap: 12px;
   margin: 6px 4px 0;
   font-size: 14px;
   color: #475569;
 
   & .model-hint {
-    display: block;
+    position: static;
+    display: flex;
+    min-width: 0;
+  }
+
+  & .model-hint:has(.branch-name) {
+    flex: none;
+    max-width: 48%;
   }
 
   & .model-trigger {
-    width: 100%;
+    max-width: 100%;
     justify-content: flex-start;
     white-space: nowrap;
   }
@@ -73,10 +83,9 @@
 
   & .branch-name {
     display: flex;
-    max-width: 48%;
+    min-width: 0;
     color: #0f172a;
     font-weight: 600;
-    margin-right: 6px;
   }
 
   & .branch-name span,
@@ -88,12 +97,6 @@
   & .model-panel {
     left: 0;
     max-width: 100%;
-
-    & strong {
-      display: block;
-      margin-bottom: 1px;
-      font-family: var(--font-mono);
-    }
   }
 }
 

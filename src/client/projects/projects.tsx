@@ -48,7 +48,7 @@ function Location({ tree }: { tree: Worktree }) {
   const folder = tree.path.split('/').filter(Boolean).at(-1) ?? '/'
   return (
     <div class="agent-location">
-      <InfoHint copyValue={tree.path} heading={tree.branch}>
+      <InfoHint copyValue={tree.branch}>
         {() => (
           <>
             <svg
@@ -67,6 +67,12 @@ function Location({ tree }: { tree: Worktree }) {
               <span>{branch.slice(0, -5).join('')}</span>
               {branch.slice(-5).join('')}
             </code>
+          </>
+        )}
+      </InfoHint>
+      <InfoHint copyValue={tree.path}>
+        {() => (
+          <>
             <svg
               aria-hidden="true"
               viewBox="0 0 16 16"
