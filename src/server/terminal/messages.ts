@@ -44,7 +44,6 @@ async function deliver(
   if (expected && target.threadPrefix !== expected) return 'changed'
   const resumeId = text.startsWith('/resume ') ? text.slice('/resume '.length) : undefined
   if (resumeId && target.threadPrefix && resumeId.startsWith(target.threadPrefix)) return 'sent'
-  // hc only supports idle/working as conditions. It still rejects blocked dialogs without force.
   const request = {
     jsonrpc: '2.0',
     id: 2,
@@ -57,7 +56,6 @@ async function deliver(
     await proc.stdin.flush()
     const reply = readSendResult(proc)
     if (text !== '/clear' && !switching) return await reply
-    // Slash commands don't start a model turn, so hc otherwise waits five seconds.
     if (cli !== 'codex') {
       const result = await reply
       if (result !== 'sent') return result

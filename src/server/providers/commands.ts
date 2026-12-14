@@ -5,12 +5,12 @@ import { agyContextInTitleOptions } from './agy'
 import { contextDir } from './claude'
 import { uuidPattern } from '../uuid'
 
+const pluginDirAsLaunchedFromSrcServer = dirname(import.meta.dir) + '/../../claude-mod'
 const claudeOptions = [
   '--settings',
   JSON.stringify({ env: { HWCX_CONTEXT_DIR: contextDir } }),
   '--plugin-dir',
-  // Keep the exact argv used by existing terminals launched from src/server.
-  dirname(import.meta.dir) + '/../../claude-mod',
+  pluginDirAsLaunchedFromSrcServer,
 ]
 const resumeFlags = { codex: 'resume', agy: '--conversation', claude: '--resume' }
 export function launchCommand({ cli, model, effort }: Target) {

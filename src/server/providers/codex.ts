@@ -125,7 +125,6 @@ export function listCodexThreads(cwd: string) {
 
 export function codexHistoryMessages(turns: Turn[], active: boolean) {
   return turns.flatMap((turn, index) => {
-    // A separate app-server can report the live CLI turn as interrupted.
     if (active && index === turns.length - 1 && turn.status === 'interrupted')
       return codexMessages({ ...turn, status: 'inProgress' })
     return codexMessages(turn)
@@ -150,7 +149,6 @@ export function readCodexHistory(threadPrefix: string, cwd: string, active: bool
       }
       next = page.nextCursor
     } while (next)
-    // A fresh /new thread isn't persisted until its first message.
     if (!thread) return { messages: [] as Message[], context: null, modelId: null }
 
     const turns: Turn[] = []

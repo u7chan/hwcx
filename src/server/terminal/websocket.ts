@@ -3,7 +3,6 @@ import type { Session } from '../auth/auth'
 import type { ServerWebSocket } from 'bun'
 import { connect, openTerminal } from './terminal'
 
-// hc connect: channel (u32 LE), kind (u8), payload length (u32 LE), payload.
 const DATA = 0,
   CREDIT = 1,
   CLOSE = 2,

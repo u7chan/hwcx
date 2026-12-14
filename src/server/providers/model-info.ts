@@ -1,6 +1,5 @@
 import type { Provider } from '../../shared/project'
 
-// Only read the CLI footer. Never forward terminal lines to the client.
 const patterns = {
   claude: /^((?:Haiku|Sonnet|Opus|Fable) [\d.]+) (low|medium|high|xhigh|max)\s*(?:│|\||$)/i,
   codex:

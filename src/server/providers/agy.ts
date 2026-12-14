@@ -28,7 +28,6 @@ export function agyContext(title: string, id: string) {
 }
 
 async function openPresenceLockIds(pid: number) {
-  // agy holds the active conversation's presence lock open on Linux.
   const dir = '/proc/' + pid + '/fd'
   const prefix = root + '/presence/'
   const ids = new Set<string>()
@@ -45,7 +44,6 @@ export async function agySession(pid: number, cwd: string) {
   const ids = await openPresenceLockIds(pid)
   if (ids.size !== 1) return
   const [id] = ids
-  // /new holds a lock before the first prompt creates a transcript.
   if (!(await transcript(id).exists())) return id
   if ((await workspaceThreads(cwd)).some((thread) => thread.id === id)) return id
 }
@@ -108,7 +106,6 @@ export async function readAgyHistory(id: string) {
   return (await file.exists()) ? parseAgyMessages(await file.text()) : []
 }
 
-// A canceled tool is not necessarily an interrupted turn. Track confirmed GUI stops separately.
 function stopsPath(dir: string, id: string) {
   if (!uuid.test(id)) throw new Error('Invalid session')
   return dir + '/agy-' + id + '.stops'

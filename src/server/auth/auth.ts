@@ -23,7 +23,6 @@ export function createAuth(dir: string, onLogout: (id: string) => void) {
   async function session(c: Context, secret: string): Promise<Session | null> {
     const value = await getSignedCookie(c, secret, cookie)
     if (!value || revoked.has(value)) return null
-    // Older signed cookies contained only the expiry.
     const expires = Number(value.split(':')[0])
     if (expires <= Date.now() || !Number.isSafeInteger(expires)) return null
     return {
