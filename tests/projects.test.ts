@@ -57,8 +57,16 @@ test('only authenticated users can register a repository and registrations survi
     expect((await add(root + '/.')).status).toBe(409)
     const list = async () => (await createApi(dir).request('/projects', { headers })).json()
     expect(await list()).toContainEqual(project)
+    const url = '/projects/' + project.id
+    const remove = () => app.request(url, { method: 'DELETE', headers })
+    expect((await app.request(url, { method: 'DELETE' })).status).toBe(401)
+    expect(await (await remove()).json()).toEqual([])
+    expect(await list()).toEqual([])
+    expect((await remove()).status).toBe(404)
+    expect(repositoryRoot(root)).toBe(root)
+    const restored = (await (await add(root)).json()).at(-1)
     rmSync(root, { recursive: true })
-    expect(await list()).toContainEqual({ ...project, worktrees: [] })
+    expect(await list()).toContainEqual({ ...restored, worktrees: [] })
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }
@@ -89,6 +97,10 @@ test('saved agents reconnect only when their original repository is registered',
     registerProject(dir, other, dir)
     expect(targets(dir)).toEqual([])
     registerProject(dir, root, dir)
+    const app = createApi(dir)
+    const cookie = (await submit(app, 'register')).headers.get('set-cookie')!.split(';')[0]!
+    const response = await app.request('/projects/hwcx', { method: 'DELETE', headers: { cookie } })
+    expect(response.status).toBe(409)
     expect(targets(dir)).toMatchObject([{ id: 'example', cwd: root + '-dev' }])
   } finally {
     rmSync(dir, { recursive: true, force: true })

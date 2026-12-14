@@ -1,7 +1,7 @@
 import { cloneProject } from './clone'
 import { browse } from './directories'
 import { writeSettings } from './settings'
-import { registerProject } from './registry'
+import { registerProject, unregisterProject } from './registry'
 import { Hono } from 'hono'
 import type { AuthBindings } from '../auth/auth'
 import { validator } from 'hono/validator'
@@ -35,6 +35,13 @@ export function projectRoutes(dir: string, closing: Set<string>, close = closeTe
       },
     )
     .get('/projects', (c) => c.json(projectList(dir)))
+    .delete('/projects/:projectId', (c) => {
+      const id = c.req.param('projectId')
+      if (savedAgents(dir).some((agent) => agent.projectId === id))
+        return c.json({ error: '登録を解除するには、先にエージェントをすべて閉じてください' }, 409)
+      if (!unregisterProject(dir, id)) return c.json({ error: 'プロジェクトが見つかりません' }, 404)
+      return c.json(projectList(dir), 200)
+    })
     .post(
       '/projects/clone',
       validator('json', (body: { url: string; path: string }, c) => {

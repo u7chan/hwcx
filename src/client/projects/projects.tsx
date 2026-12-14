@@ -1,3 +1,4 @@
+import { useState } from 'hono/jsx'
 import { computed } from 'hono/jsx/signal'
 import { memo } from 'hono/jsx/dom'
 import { AddProject } from './add-project'
@@ -7,7 +8,14 @@ import { ProviderIcon } from './provider-icons'
 import { AddAgent } from './add-agent'
 import './projects.css'
 import type { Project, Worktree, Agent } from '../../shared/project'
-import { displayName, agentStatuses, agentHash, currentHash, projectsState } from './projects-store'
+import {
+  displayName,
+  agentStatuses,
+  agentHash,
+  currentHash,
+  projectsState,
+  unregisterProject,
+} from './projects-store'
 
 function GitPath({ value }: { value: string }) {
   return (
@@ -109,9 +117,32 @@ const AgentRow = memo(({ agent, projectId }: { agent: Agent; projectId: string }
 
 const ProjectView = memo(function ProjectView({ project }: { project: Project }) {
   const { repository, agents, worktrees } = project
+  const [removing, setRemoving] = useState(false)
+  const [error, setError] = useState('')
   return (
     <article>
-      <h3>{project.name}</h3>
+      <div class="project-heading">
+        <h3>{project.name}</h3>
+        <button
+          type="button"
+          disabled={removing}
+          aria-label={project.name + ' の登録を解除'}
+          onClick={async () => {
+            if (
+              !window.confirm(
+                `「${project.name}」の登録を解除しますか？\nリポジトリと作業ファイルは残ります。`,
+              )
+            )
+              return
+            setRemoving(true)
+            setError(await unregisterProject(project.id))
+            setRemoving(false)
+          }}
+        >
+          {removing ? '解除中…' : '登録解除'}
+        </button>
+      </div>
+      {error && <small role="alert">{error}</small>}
       <p class="repository">
         {repository.kind === 'remote' ? (
           <svg role="img" aria-label="リモート Git" viewBox="0 0 16 16" fill="currentColor">

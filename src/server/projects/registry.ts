@@ -48,3 +48,11 @@ export function registeredProjects(dir: string): Project[] {
 export function registeredPaths(dir: string) {
   return registrations(dir).map((item) => item.path)
 }
+
+export function unregisterProject(dir: string, id: string) {
+  const entries = registrations(dir)
+  const remaining = entries.filter((item) => item.id !== id)
+  if (remaining.length === entries.length) return false
+  writeSettings(dir + '/projects.json', remaining)
+  return true
+}

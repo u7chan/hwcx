@@ -187,3 +187,20 @@ export async function registerProject(path: string, url?: string) {
     return 'プロジェクトを登録できませんでした'
   }
 }
+
+export async function unregisterProject(projectId: string) {
+  try {
+    const response = await api.projects[':projectId'].$delete({ param: { projectId } })
+    if (!response.ok) return (await response.json()).error
+    const projects = await response.json()
+    if (currentHash.value.startsWith(agentHash(projectId, ''))) {
+      location.hash = ''
+      currentHash.value = location.hash
+      conversationMode.value = 'GUI'
+    }
+    projectsState.value = { status: 'ready', projects }
+    return ''
+  } catch {
+    return 'プロジェクトの登録を解除できませんでした'
+  }
+}

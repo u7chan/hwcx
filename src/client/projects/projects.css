@@ -1320,3 +1320,21 @@
     border-radius: 50%;
   }
 }
+
+.project-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  overflow-wrap: anywhere;
+
+  & button {
+    flex: none;
+    min-height: 44px;
+    padding-inline: 12px;
+    border: none;
+    background: transparent;
+    color: #475569;
+    font-size: 14px;
+  }
+}
