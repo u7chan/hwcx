@@ -13,7 +13,12 @@ function ModelHint({
 }) {
   const root = useRef<HTMLSpanElement>(null)
   const [open, setOpen] = useState<'hover' | 'tap' | null>(null)
-  const [status, setStatus] = useState('')
+  const [copied, setCopied] = useState(false)
+  useEffect(() => {
+    if (!copied) return
+    const timer = setTimeout(() => setCopied(false), 1600)
+    return () => clearTimeout(timer)
+  }, [copied])
   useEffect(() => {
     if (!open) return
     function outside(event: Event) {
@@ -37,9 +42,17 @@ function ModelHint({
   async function copy() {
     try {
       await navigator.clipboard.writeText(info.id)
-      setStatus('コピーしました')
+      setCopied(true)
     } catch {
-      setStatus('識別子を選択してコピーしてください')
+      // HTTP origins may not expose the Clipboard API.
+      const code = root.current?.querySelector('code')
+      const selection = window.getSelection()
+      if (!code || !selection) return
+      selection.selectAllChildren(code)
+      if (document.execCommand('copy')) {
+        selection.removeAllRanges()
+        setCopied(true)
+      }
     }
   }
   return (
@@ -48,7 +61,7 @@ function ModelHint({
       ref={root}
       onPointerEnter={(event) => {
         if (event.pointerType === 'mouse' && !open) {
-          setStatus('')
+          setCopied(false)
           setOpen('hover')
         }
       }}
@@ -61,37 +74,47 @@ function ModelHint({
         class="model-trigger"
         aria-expanded={!!open}
         onClick={() => {
-          setStatus('')
+          setCopied(false)
           setOpen(open === 'tap' ? null : 'tap')
         }}
       >
         {children}
       </button>
-      {open && (
-        <span class="model-panel" role="group" aria-label="モデルとエフォート">
-          <span>
-            <code>{info.id}</code>
-            <button type="button" aria-label="モデル識別子をコピー" onClick={copy}>
-              <svg
-                width="18"
-                height="18"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                stroke-width="2"
-                aria-hidden="true"
-              >
-                <rect x="8" y="8" width="13" height="13" rx="2" />
-                <path d="M15 5V4a1 1 0 0 0-1-1H4a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h1" />
-              </svg>
-            </button>
-          </span>
-          <span>
-            エフォート <strong>{info.effort}</strong>
-          </span>
-          <span role="status">{status}</span>
-        </span>
-      )}
+      <span
+        class="model-panel"
+        role="group"
+        aria-label="モデル識別子"
+        aria-hidden={!open}
+        data-open={String(!!open)}
+      >
+        <code>{info.id}</code>
+        <button
+          type="button"
+          tabIndex={open ? 0 : -1}
+          data-copied={String(copied)}
+          aria-label={copied ? 'コピーしました' : 'モデル識別子をコピー'}
+          onClick={copy}
+        >
+          <svg
+            width="20"
+            height="20"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+          >
+            <path class="copy-back" d="M15 5V4Q15 3 14 3H4Q3 3 3 4V14Q3 15 4 15H5" />
+            <path
+              class="copy-front"
+              d="M8 10 Q8 8 10 8 L19 8 Q21 8 21 10 L21 19 Q21 21 19 21 L10 21 Q8 21 8 19 L8 10"
+            />
+            <path class="copy-check" d="M4 12 9 17 20 6" />
+          </svg>
+        </button>
+      </span>
     </span>
   )
 }
