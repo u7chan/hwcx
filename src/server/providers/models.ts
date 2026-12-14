@@ -9,7 +9,7 @@ export function agyModels(output: string) {
   const models = new Map<string, Model>()
   for (const line of output.split('\n')) {
     const [slug, label] = line.trim().split('\t')
-    if (!slug || !label || !/^[a-z0-9.-]+$/.test(slug)) continue
+    if (!slug || !label || !/^gemini-\d[a-z0-9.-]*$/.test(slug)) continue
     const effort = levels.find((level) => slug.endsWith('-' + level))
     const id = effort ? slug.slice(0, -effort.length - 1) : slug
     const name = effort ? label.replace(/ \(\w+\)$/, '') : label

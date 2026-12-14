@@ -7,7 +7,9 @@ import { launchCommand, matchesCommand } from '../src/server/providers/commands'
 const target = { id: 'test', cwd: '/tmp', name: 'test' }
 
 test('AGY groups and orders variants and launches the selected slug', () => {
-  const models = agyModels('gemini-high\tGemini (High)\ngemini-low\tGemini (Low)\nother\tOther')
+  const models = agyModels(
+    'gemini-4-high\tGemini 4 (High)\ngemini-4-low\tGemini 4 (Low)\ngemini-5\tGemini 5',
+  )
   expect(models[0]?.efforts).toEqual(['low', 'high'])
   expect(models[1]?.efforts).toEqual([])
   expect(launchCommand({ ...target, cli: 'agy', model: 'gemini', effort: 'low' })).toEqual([
@@ -15,6 +17,13 @@ test('AGY groups and orders variants and launches the selected slug', () => {
     '--model',
     'gemini-low',
   ])
+})
+
+test('AGY offers only numbered Gemini models', () => {
+  const models = agyModels(
+    'gemini-4-neon-low\tGemini 4 Neon (Low)\ngemini-pro-orchestrator\tOrchestrator (Carbon)\nclaude-opus-5-5-low\tClaude Opus 5.5 (Low)',
+  )
+  expect(models.map((m) => m.id)).toEqual(['gemini-4-neon'])
 })
 
 test('Codex preserves catalog order of levels and uses the chosen level', () => {
