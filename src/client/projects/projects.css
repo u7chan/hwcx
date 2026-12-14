@@ -23,23 +23,49 @@
 }
 
 .agent-location {
-  display: flex;
-  gap: 6px;
-  margin: 18px 4px 8px;
+  margin: 6px 4px 0;
   font-size: 14px;
-  line-height: 20px;
   color: #475569;
 
-  & svg {
+  & .model-hint {
+    display: block;
+  }
+
+  & .model-trigger {
+    width: 100%;
+    justify-content: flex-start;
+    white-space: nowrap;
+  }
+
+  & .model-trigger svg {
     flex: none;
     width: 16px;
-    margin-top: 2px;
     height: 16px;
   }
 
-  & code:first-child {
+  & .branch-name {
+    display: flex;
+    max-width: 48%;
     color: #0f172a;
     font-weight: 600;
+    margin-right: 6px;
+  }
+
+  & .branch-name span,
+  & .folder-name {
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  & .model-panel {
+    left: 0;
+    min-width: 0;
+    max-width: 100%;
+
+    & strong {
+      display: block;
+      margin-bottom: 4px;
+    }
   }
 }
 

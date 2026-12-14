@@ -1,3 +1,4 @@
+import { InfoHint } from './info-hint'
 import { ProviderIcon } from './provider-icons'
 import { PlusIcon } from './plus-icon'
 import { AddAgent } from './add-agent'
@@ -30,24 +31,43 @@ const statusLabels = new Map([
 ])
 
 function Location({ tree }: { tree: Worktree }) {
+  const branch = Array.from(tree.branch)
+  const folder = tree.path.split('/').filter(Boolean).at(-1) ?? '/'
   return (
     <div class="agent-location">
-      <svg
-        aria-hidden="true"
-        viewBox="0 0 16 16"
-        fill="none"
-        stroke="currentColor"
-        stroke-width="1.4"
-      >
-        <circle cx="4" cy="3" r="1.5" />
-        <circle cx="4" cy="13" r="1.5" />
-        <circle cx="12" cy="5" r="1.5" />
-        <path d="M4 4.5v7M12 6.5c0 3-8 2-8 5" />
-      </svg>
-      <span>
-        <GitPath value={tree.branch} /> <span aria-hidden="true">·</span>{' '}
-        <GitPath value={tree.path} />
-      </span>
+      <InfoHint label="フルパス" copyValue={tree.path} heading={tree.branch}>
+        {() => (
+          <>
+            <svg
+              aria-hidden="true"
+              viewBox="0 0 16 16"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.4"
+            >
+              <circle cx="4" cy="3" r="1.5" />
+              <circle cx="4" cy="13" r="1.5" />
+              <circle cx="12" cy="5" r="1.5" />
+              <path d="M4 4.5v7M12 6.5c0 3-8 2-8 5" />
+            </svg>
+            <code class="branch-name">
+              <span>{branch.slice(0, -5).join('')}</span>
+              {branch.slice(-5).join('')}
+            </code>
+            <svg
+              aria-hidden="true"
+              viewBox="0 0 16 16"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.4"
+              stroke-linejoin="round"
+            >
+              <path d="M2 3h4l2 2h6v8H2Z" />
+            </svg>
+            <code class="folder-name">{folder}</code>
+          </>
+        )}
+      </InfoHint>
     </div>
   )
 }
