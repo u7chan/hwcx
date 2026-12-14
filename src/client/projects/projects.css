@@ -67,6 +67,11 @@
   justify-content: space-between;
   gap: var(--space-md);
 
+  & h2 {
+    overflow-wrap: anywhere;
+    min-width: 0;
+  }
+
   & button {
     min-width: 48px;
     min-height: 44px;

@@ -458,3 +458,29 @@ test('all CLI histories expose authenticated image URLs above user text', async 
   expect(await file.bytes()).toEqual(new Uint8Array(bytes))
   expect((await app.request(url.replace('image-1.gif', 'auth.json'), { headers })).status).toBe(404)
 })
+
+test('agent rename requires authentication and persists only the selected display name', async () => {
+  const app = createApi(dir)
+  const path = '/projects/sandbox/agents/claude'
+  const headers = { 'Content-Type': 'application/json', cookie: '' }
+  const patch = (name: unknown, url = path) =>
+    app.request(url, { method: 'PATCH', headers, body: JSON.stringify({ name }) })
+  expect((await patch('担当')).status).toBe(401)
+  const session = await submit(app, 'register')
+  headers.cookie = session.headers.get('set-cookie')!.split(';')[0]!
+  for (const invalid of ['   ', null, 'a'.repeat(65), 'a\nb']) {
+    expect((await patch(invalid)).status).toBe(400)
+  }
+  expect((await patch('担当', '/projects/hwcx/agents/claude')).status).toBe(404)
+  expect(await (await patch('  レビュー担当  ')).json()).toEqual({ name: 'レビュー担当' })
+  const res = await createApi(dir).request('/projects', { headers })
+  expect(await res.json()).toContainEqual(
+    expect.objectContaining({
+      id: 'sandbox',
+      agents: expect.arrayContaining([
+        expect.objectContaining({ id: 'claude', name: 'レビュー担当', terminal: true }),
+        expect.objectContaining({ id: 'codex', name: 'Codex' }),
+      ]),
+    }),
+  )
+})

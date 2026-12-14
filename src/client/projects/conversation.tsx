@@ -2,10 +2,10 @@ import { ImagePreview } from './image-preview'
 import { Composer } from './composer'
 import { ThreadList } from './thread-list'
 import { Markdown } from './markdown'
-import { useEffect, useRef } from 'hono/jsx'
+import { useEffect, useRef, useState } from 'hono/jsx'
 import { TerminalView } from './terminal'
 import type { Agent } from '../../shared/project'
-import { conversationMode, setConversationMode } from './projects-store'
+import { renameAgent, conversationMode, setConversationMode } from './projects-store'
 import {
   loadThreads,
   historyState,
@@ -110,14 +110,17 @@ function History({ name }: { name: string }) {
 }
 
 function AgentMenu({ name, busy }: { name: string; busy: boolean }) {
+  const [error, setError] = useState('')
+  const [saving, setSaving] = useState(false)
+  const input = useRef<HTMLInputElement>(null)
   const menu = useRef<HTMLDivElement>(null)
   const rename = useRef<HTMLDialogElement>(null)
   const close = useRef<HTMLDialogElement>(null)
 
   function open(dialog: HTMLDialogElement | null) {
     menu.current?.hidePopover()
-    const input = dialog?.querySelector('input')
-    if (input) input.value = name
+    setError('')
+    if (input.current) input.current.value = name
     dialog?.showModal()
   }
 
@@ -147,13 +150,33 @@ function AgentMenu({ name, busy }: { name: string; busy: boolean }) {
         </button>
       </div>
       <dialog class="agent-dialog" ref={rename} aria-labelledby="rename-title">
-        <form method="dialog">
+        <form
+          onSubmit={async (event) => {
+            event.preventDefault()
+            if (!input.current || saving) return
+            const value = input.current.value.trim()
+            if (!value) return setError('名前を入力してください')
+            setSaving(true)
+            const message = await renameAgent(value)
+            setSaving(false)
+            setError(message)
+            if (!message) rename.current?.close()
+          }}
+        >
           <strong id="rename-title">エージェント名を変更</strong>
-          <input aria-label="エージェント名" defaultValue={name} />
-          <small>モックのため変更は保存されません。</small>
+          <input
+            aria-label="エージェント名"
+            ref={input}
+            maxLength={64}
+            required
+            disabled={saving}
+          />
+          {error && <small role="alert">{error}</small>}
           <footer>
-            <button>キャンセル</button>
-            <button>保存</button>
+            <button type="button" disabled={saving} onClick={() => rename.current?.close()}>
+              キャンセル
+            </button>
+            <button disabled={saving}>{saving ? '保存中…' : '保存'}</button>
           </footer>
         </form>
       </dialog>

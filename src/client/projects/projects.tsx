@@ -1,7 +1,7 @@
 import './projects.css'
 import { ProviderIcon } from './provider-icons'
 import type { Project, Worktree } from '../../shared/project'
-import { agentStatuses, agentHash, currentHash, projectsState } from './projects-store'
+import { displayName, agentStatuses, agentHash, currentHash, projectsState } from './projects-store'
 
 function GitPath({ value }: { value: string }) {
   return (
@@ -121,7 +121,7 @@ function ProjectView({ project }: { project: Project }) {
                   <strong>
                     <span class="agent-name">
                       {agent.terminal && <ProviderIcon id={agent.id} />}
-                      {agent.name}
+                      {displayName(href, agent.name)}
                     </span>
                     {agent.terminal && <AgentStatus id={agent.id} />}
                   </strong>

@@ -8,6 +8,7 @@ import { validator } from 'hono/validator'
 import { agentStatuses, findTerminal, sendMessage, stopMessage, terminalCli } from './terminal'
 import { createAuth } from './auth'
 import { readHistory, listThreads } from './history'
+import { existsSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { projects } from './sample-projects'
 
 function readCoreStatus(): Promise<{ core: { name: string }; version: string }> {
@@ -61,6 +62,11 @@ export function createApi(
     cli === 'agy' ? listAgyThreads() : cli === 'claude' ? listClaudeThreads() : listThreads(),
   stop = stopMessage,
 ) {
+  const namesPath = dir + '/agent-names.json'
+  function readNames(): Record<string, string> {
+    return existsSync(namesPath) ? JSON.parse(readFileSync(namesPath, 'utf8')) : {}
+  }
+
   return createAuth(dir, (id) => events.disconnect(id))
     .get('/terminal', (c) => {
       if (!terminalCli(c.req.url)) return c.json({ error: '不明なCLIです' }, 400)
@@ -68,7 +74,39 @@ export function createApi(
         return c.json({ error: 'forbidden' }, 403)
       return c.body(null, 204)
     })
-    .get('/projects', (c) => c.json(projects))
+    .get('/projects', (c) => {
+      const names = readNames()
+      return c.json(
+        projects.map((project) => ({
+          ...project,
+          agents: project.agents.map((agent) => ({
+            ...agent,
+            name: names[project.id + '/' + agent.id] ?? agent.name,
+          })),
+        })),
+      )
+    })
+    .patch(
+      '/projects/:projectId/agents/:agentId',
+      validator('json', (body: { name: string }, c) => {
+        const name = typeof body?.name === 'string' ? body.name.trim() : ''
+        if (!name || name.length > 64 || /[\r\n]/.test(name))
+          return c.json({ error: '名前は1〜64文字で入力してください' }, 400)
+        return { name }
+      }),
+      (c) => {
+        const { projectId, agentId } = c.req.param()
+        const project = projects.find((item) => item.id === projectId)
+        if (!project?.agents.some((agent) => agent.id === agentId))
+          return c.json({ error: 'エージェントが見つかりません' }, 404)
+        const { name } = c.req.valid('json')
+        const names = readNames()
+        names[projectId + '/' + agentId] = name
+        writeFileSync(namesPath + '.tmp', JSON.stringify(names), { mode: 0o600 })
+        renameSync(namesPath + '.tmp', namesPath)
+        return c.json({ name }, 200)
+      },
+    )
     .get('/sandbox/statuses', async (c) => {
       try {
         return c.json(await agentStatuses(), 200)

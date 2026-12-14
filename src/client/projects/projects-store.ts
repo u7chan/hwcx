@@ -35,7 +35,33 @@ export function getSelectedAgent() {
 
   for (const project of state.projects) {
     const agent = project.agents.find((item) => agentHash(project.id, item.id) === hash)
-    if (agent) return agent
+    if (agent) return { ...agent, projectId: project.id }
+  }
+}
+
+// Keep display changes independent of the history subscription.
+const renamed = signal<Record<string, string>>({})
+
+export function displayName(hash: string, fallback: string) {
+  return renamed.value[hash] ?? fallback
+}
+
+export async function renameAgent(name: string) {
+  const agent = getSelectedAgent()
+  const failure = '名前を保存できませんでした'
+  if (!agent) return failure
+  const { projectId, id: agentId } = agent
+  try {
+    const response = await api.projects[':projectId'].agents[':agentId'].$patch({
+      param: { projectId, agentId },
+      json: { name },
+    })
+    const data = await response.json()
+    if ('error' in data) return data.error
+    renamed.value = { ...renamed.value, [agentHash(projectId, agentId)]: data.name }
+    return ''
+  } catch {
+    return failure
   }
 }
 
