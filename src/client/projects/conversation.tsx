@@ -110,6 +110,7 @@ export function Conversation({ agent }: { agent: Agent }) {
   const needsTui =
     !!agent.terminal && history !== null && typeof history === 'object' && !Array.isArray(history)
   const busy = !!loading || !!sending.value
+  const sendDisabled = busy || (agent.terminal && !Array.isArray(historyState.value))
   return (
     <section class="conversation">
       <a class="back-to-projects" href="#">
@@ -200,13 +201,25 @@ export function Conversation({ agent }: { agent: Agent }) {
             name="text"
             rows={2}
             readOnly={busy}
+            onKeyDown={(event) => {
+              if (
+                event.key !== 'Enter' ||
+                event.shiftKey ||
+                event.isComposing ||
+                event.keyCode === 229 ||
+                window.matchMedia('(pointer: coarse)').matches
+              )
+                return
+
+              event.preventDefault()
+              if (!sendDisabled && !event.repeat) {
+                ;(event.currentTarget as HTMLTextAreaElement).form?.requestSubmit()
+              }
+            }}
             aria-label="メッセージ"
             placeholder="メッセージを入力"
           />
-          <button
-            type="submit"
-            disabled={busy || (agent.terminal && !Array.isArray(historyState.value))}
-          >
+          <button type="submit" disabled={sendDisabled}>
             {busy && sending.value === 'message' ? '送信中…' : '送信'}
           </button>
         </form>
