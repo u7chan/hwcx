@@ -112,6 +112,10 @@
     display: flex;
   }
   & .agent-options {
+    align-self: center;
+    height: 44px;
+    margin-right: 2px;
+    border-radius: 50%;
     background: transparent;
     color: #475569;
     cursor: pointer;
@@ -121,6 +125,14 @@
     &:active {
       background: var(--color-active);
     }
+  }
+  @media (hover: hover) {
+    & li:hover {
+      background: var(--color-hover);
+    }
+  }
+  & li:has(> .agent:active) {
+    background: var(--color-active);
   }
   & li + li {
     border-top: var(--line);
@@ -218,7 +230,6 @@
   color: var(--color-text);
 }
 
-.agent,
 .project-action {
   cursor: pointer;
 
@@ -235,10 +246,6 @@
   & .agent-name {
     color: #1e40af;
   }
-}
-
-.agent:active {
-  background-color: var(--color-active);
 }
 
 .repository {
