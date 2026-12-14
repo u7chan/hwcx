@@ -37,26 +37,10 @@ export async function prepareCommand(agent: Target) {
   return [...launchCommand(agent), ...options(agent.cli)]
 }
 
-// Only for reconnecting to built-in terminals started before CLI defaults were used.
-const legacySettings = {
-  codex: { model: 'gpt-6-luna', effort: 'medium' },
-  claude: { model: 'haiku' },
-  agy: { model: 'gemini-4-hydrogen', effort: 'medium' },
-}
-
 export function matchesCommand(agent: Target, args: string[]) {
-  const { cli } = agent
-  function matches(command: string[]) {
-    // Terminals launched before context support have only the base command.
-    const expected = args.length === command.length ? command : [...command, ...options(cli)]
-    const extra = args.slice(expected.length)
-    const resume = extra.length === 2 && extra[0] === resumeFlags[cli] && uuidPattern.test(extra[1])
-    return expected.every((arg, i) => args[i] === arg) && (!extra.length || resume)
-  }
-  return (
-    matches(launchCommand(agent)) ||
-    (agent.id === cli &&
-      !agent.model &&
-      matches(launchCommand({ ...agent, ...legacySettings[cli] })))
-  )
+  const expected = [...launchCommand(agent), ...options(agent.cli)]
+  const extra = args.slice(expected.length)
+  const resume =
+    extra.length === 2 && extra[0] === resumeFlags[agent.cli] && uuidPattern.test(extra[1])
+  return expected.every((arg, i) => args[i] === arg) && (!extra.length || resume)
 }

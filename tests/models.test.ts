@@ -47,13 +47,10 @@ test('built-in agents leave model and effort to each CLI', () => {
   ])
 })
 
-test('only built-in agents accept their previous launch settings on reconnect', () => {
+test('terminals without the current launch options are not reused', () => {
   const agent = { ...target, cli: 'claude' as const, id: 'claude' }
-  const previous = ['claude', '--model', 'haiku']
-  expect(matchesCommand(agent, previous)).toBe(true)
-  expect(matchesCommand(agent, ['claude'])).toBe(true)
-  expect(matchesCommand(agent, ['claude', '--model', 'other'])).toBe(false)
-  expect(matchesCommand({ ...agent, id: 'custom', model: 'opus' }, previous)).toBe(false)
+  expect(matchesCommand(agent, ['claude'])).toBe(false)
+  expect(matchesCommand(agent, ['claude', '--model', 'haiku'])).toBe(false)
 })
 
 test('Claude uses the selected model and effort', () => {
