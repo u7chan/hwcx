@@ -1,0 +1,17 @@
+- generic [ref=e3]:
+  - article [ref=e4]:
+    - group [ref=e5]:
+      - generic "▸ $ ls -la" [ref=e6] [cursor=pointer]
+  - article [ref=e7]:
+    - paragraph [ref=e8]: test
+    - generic [ref=e9]: 22:08
+  - article [ref=e10]:
+    - group [ref=e11]:
+      - generic "▸ $ rg --files -g 'package.json' -g '*test*' -g '*spec*' -g 'README*' -g 'AGENTS.md' -g 'index.html'" [ref=e12] [cursor=pointer]
+  - article [ref=e13]:
+    - group [ref=e14]:
+      - generic "▸ $ node --check game.js" [ref=e15] [cursor=pointer]
+      - generic [ref=e16]: mise WARN failed to write cache file
+  - article [ref=e17]:
+    - paragraph [ref=e19]: game.js passes node --check. I didn’t find a test suite.
+    - text: 22:08 · 7秒
