@@ -36,12 +36,7 @@ function GitPath({ value }: { value: string }) {
   )
 }
 
-const statusLabels = new Map([
-  ['working', '実行中'],
-  ['blocked', '入力待ち'],
-  ['done', '完了'],
-  ['idle', '待機中'],
-])
+const visibleStatuses = new Set(['working', 'blocked', 'done'])
 
 function Location({ tree }: { tree: Worktree }) {
   const branch = Array.from(tree.branch)
@@ -95,7 +90,6 @@ const AgentRow = memo(({ agent, projectId }: { agent: Agent; projectId: string }
   const href = agentHash(projectId, agent.id)
   const name = agent.name
   const status = computed(() => agentStatuses.value[agent.id]).value
-  const label = status && statusLabels.get(status)
   return (
     <li>
       <a
@@ -105,9 +99,9 @@ const AgentRow = memo(({ agent, projectId }: { agent: Agent; projectId: string }
       >
         <ProviderIcon id={agent.provider} />
         <span class="agent-name">{name}</span>
-        {label && (
+        {status && visibleStatuses.has(status) && (
           <span class="agent-status" data-status={status}>
-            {label}
+            {status === 'blocked' && '入力待ち'}
           </span>
         )}
       </a>
