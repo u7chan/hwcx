@@ -1,3 +1,4 @@
+import { historyDelta } from './delta'
 import { Hono } from 'hono'
 import type { AuthBindings } from '../auth/auth'
 import { validator } from 'hono/validator'
@@ -17,6 +18,17 @@ export function conversationRoutes(
   getThreads = listThreads,
   stop = stopMessage,
 ) {
+  async function read(agent: Parameters<typeof getHistory>[0]) {
+    const history = await getHistory(agent)
+    if (!history) {
+      if (agent.cli === 'agy') return { tuiNotice: 'TUIでAntigravityの会話を開始してください。' }
+      const name = agent.cli === 'claude' ? 'Claude Code' : 'Codex'
+      return { tuiNotice: `TUIで${name}を開き、確認を済ませてください。` }
+    }
+    if (agent.cli === 'agy') await applyAgyStops(dir, history.threadPrefix, history.messages)
+    return { ...history, messages: history.messages.map((message) => messageImages(dir, message)) }
+  }
+
   return new Hono<{ Bindings: AuthBindings }>()
     .get('/sandbox/threads', selectAgent, async (c) => {
       try {
@@ -25,7 +37,27 @@ export function conversationRoutes(
         return c.json({ error: '履歴一覧を取得できません' }, 503)
       }
     })
-    .get('/sandbox/events', (c) => events.subscribe(c.env.session!, c.req.raw.signal))
+    .get('/sandbox/events', selectAgent, (c) => {
+      const { session, target } = c.env
+      if (!c.req.query('agentId')) return events.subscribe(session!, c.req.raw.signal)
+      let previous: Awaited<ReturnType<typeof getHistory>>
+      return events.subscribe(session!, c.req.raw.signal, async () => {
+        try {
+          const next = await read(target!)
+          if ('tuiNotice' in next) {
+            previous = null
+            return next
+          }
+          if (Bun.deepEquals(previous, next)) return
+          const update = historyDelta(previous ?? undefined, next)
+          previous = next
+          return update
+        } catch {
+          previous = null
+          return { error: '会話履歴を取得できません' }
+        }
+      })
+    })
     .post(
       '/sandbox/stop',
       selectAgent,
@@ -127,18 +159,7 @@ export function conversationRoutes(
     .get('/sandbox/history', selectAgent, async (c) => {
       try {
         const agent = c.env.target!
-        const history = await getHistory(agent)
-        if (!history) {
-          if (agent.cli === 'agy')
-            return c.json({ tuiNotice: 'TUIでAntigravityの会話を開始してください。' }, 200)
-          const name = agent.cli === 'claude' ? 'Claude Code' : 'Codex'
-          return c.json({ tuiNotice: `TUIで${name}を開き、確認を済ませてください。` }, 200)
-        }
-        if (agent.cli === 'agy') await applyAgyStops(dir, history.threadPrefix, history.messages)
-        return c.json(
-          { ...history, messages: history.messages.map((message) => messageImages(dir, message)) },
-          200,
-        )
+        return c.json(await read(agent), 200)
       } catch {
         return c.json({ error: '会話履歴を取得できません' }, 503)
       }

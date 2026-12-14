@@ -1,0 +1,31 @@
+import type { readConversation } from './history'
+
+type History = NonNullable<Awaited<ReturnType<typeof readConversation>>>
+
+export function historyDelta(previous: History | undefined, next: History) {
+  const { messages, ...state } = next
+  const before = previous?.threadPrefix === next.threadPrefix ? previous.messages : []
+  let keep = 0
+  while (
+    keep < before.length &&
+    keep < messages.length &&
+    Bun.deepEquals(before[keep], messages[keep])
+  )
+    keep++
+  const old = before[keep]
+  const current = messages[keep]
+  let append = ''
+  if (
+    old?.role === 'assistant' &&
+    current?.role === 'assistant' &&
+    current.text.startsWith(old.text) &&
+    Bun.deepEquals({ ...old, text: current.text }, current)
+  ) {
+    append = current.text.slice(old.text.length)
+    keep++
+  }
+  return { ...state, keep, append, messages: messages.slice(keep) }
+}
+
+export type HistoryUpdate =
+  ReturnType<typeof historyDelta> | { tuiNotice: string } | { error: string }

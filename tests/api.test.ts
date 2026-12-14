@@ -605,3 +605,51 @@ test('closing needs confirmation for active work, removes the agent across resta
   ).not.toContain('codex')
   expect(calls).toEqual(['codex', 'agy', 'codex'])
 })
+
+test('agent events stream a snapshot, text deltas, replacements and thread resets', async () => {
+  const events = new HistoryEvents(() => Bun.spawn(['cat'], { stdin: 'pipe', stdout: 'pipe' }))
+  let text = 'first'
+  let threadPrefix = 'a'
+  const app = createApi(
+    dir,
+    undefined,
+    async ({ id }) => ({
+      threadPrefix,
+      modelInfo: null,
+      working: true,
+      messages: [
+        { role: 'user', text: id, timestampMs: null },
+        { role: 'assistant', text, timestampMs: null },
+      ],
+    }),
+    undefined,
+    events,
+  )
+  const response = await authorized(app, '/sandbox/events?agentId=claude')
+  const reader = response.body!.pipeThrough(new TextDecoderStream()).getReader()
+  async function read() {
+    const { value } = await reader.read()
+    return JSON.parse(value!.slice('data: '.length))
+  }
+  try {
+    expect((await reader.read()).value).toContain(': connected')
+    const initial = await read()
+    expect(initial.keep).toBe(0)
+    expect(initial.messages.map((m: { text: string }) => m.text)).toEqual(['claude', 'first'])
+    text += ' 追記'
+    events.changed()
+    expect(await read()).toEqual({ ...initial, keep: 2, append: ' 追記', messages: [] })
+    text = 'revised'
+    events.changed()
+    const revised = await read()
+    expect(revised.keep).toBe(1)
+    expect(revised.messages).toEqual([{ role: 'assistant', text, timestampMs: null }])
+    threadPrefix = 'b'
+    events.changed()
+    const reset = await read()
+    expect(reset.keep).toBe(0)
+    expect(reset.messages).toHaveLength(2)
+  } finally {
+    await reader.cancel()
+  }
+})

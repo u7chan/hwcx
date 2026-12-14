@@ -1,3 +1,5 @@
+import { computed } from 'hono/jsx/signal'
+import { memo } from 'hono/jsx/dom'
 import { showMessage } from '../dialog-store'
 import { AgentMenu } from './agent-menu'
 import { InfoHint } from './info-hint'
@@ -5,7 +7,7 @@ import { ProviderIcon } from './provider-icons'
 import { PlusIcon } from './plus-icon'
 import { AddAgent } from './add-agent'
 import './projects.css'
-import type { Project, Worktree } from '../../shared/project'
+import type { Project, Worktree, Agent } from '../../shared/project'
 import { displayName, agentStatuses, agentHash, currentHash, projectsState } from './projects-store'
 
 function GitPath({ value }: { value: string }) {
@@ -74,7 +76,39 @@ function Location({ tree }: { tree: Worktree }) {
   )
 }
 
-function ProjectView({ project }: { project: Project }) {
+const AgentRow = memo(({ agent, projectId }: { agent: Agent; projectId: string }) => {
+  const href = agentHash(projectId, agent.id)
+  const name = computed(() => displayName(href, agent.name)).value
+  const status = computed(() => agent.terminal && agentStatuses.value[agent.id]).value
+  const label = status && statusLabels.get(status)
+  return (
+    <li>
+      <a
+        class="agent"
+        href={href}
+        aria-current={computed(() => currentHash.value === href).value ? 'page' : undefined}
+      >
+        {agent.terminal && <ProviderIcon id={agent.provider} />}
+        <span class="agent-name">{name}</span>
+        {label && (
+          <span class="agent-status" data-status={status}>
+            {label}
+          </span>
+        )}
+      </a>
+      {agent.terminal && (
+        <AgentMenu
+          projectId={projectId}
+          agentId={agent.id}
+          name={name}
+          busy={status === 'working'}
+        />
+      )}
+    </li>
+  )
+})
+
+const ProjectView = memo(function ProjectView({ project }: { project: Project }) {
   const { repository, agents, worktrees } = project
   return (
     <article>
@@ -111,37 +145,9 @@ function ProjectView({ project }: { project: Project }) {
               <div key={id}>
                 {tree ? <Location tree={tree} /> : '作業先が見つかりません'}
                 <ul class="agents">
-                  {group.map((agent) => {
-                    const href = agentHash(project.id, agent.id)
-                    const name = displayName(href, agent.name)
-                    const status = agent.terminal && agentStatuses.value[agent.id]
-                    const label = status && statusLabels.get(status)
-                    return (
-                      <li key={agent.id}>
-                        <a
-                          class="agent"
-                          href={href}
-                          aria-current={currentHash.value === href ? 'page' : undefined}
-                        >
-                          {agent.terminal && <ProviderIcon id={agent.provider} />}
-                          <span class="agent-name">{name}</span>
-                          {label && (
-                            <span class="agent-status" data-status={status}>
-                              {label}
-                            </span>
-                          )}
-                        </a>
-                        {agent.terminal && (
-                          <AgentMenu
-                            projectId={project.id}
-                            agentId={agent.id}
-                            name={name}
-                            busy={status === 'working'}
-                          />
-                        )}
-                      </li>
-                    )
-                  })}
+                  {group.map((agent) => (
+                    <AgentRow key={agent.id} agent={agent} projectId={project.id} />
+                  ))}{' '}
                 </ul>
               </div>
             )
@@ -150,7 +156,7 @@ function ProjectView({ project }: { project: Project }) {
       </section>
     </article>
   )
-}
+})
 
 function ProjectList() {
   const state = projectsState.value

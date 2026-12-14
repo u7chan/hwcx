@@ -1,15 +1,18 @@
+import { memo } from 'hono/jsx/dom'
 import { AgentMenu } from './agent-menu'
 import { ImagePreview } from './image-preview'
 import { Composer } from './composer'
 import { ThreadList } from './thread-list'
 import { Markdown } from './markdown'
-import { useEffect, useRef } from 'hono/jsx'
+import { useEffect, useRef, useState } from 'hono/jsx'
 import { TerminalView } from './terminal'
 import type { Agent } from '../../shared/project'
 import { conversationMode, setConversationMode } from './projects-store'
 import {
+  type HistoryMessage,
   loadThreads,
   historyState,
+  historyStatus,
   sending,
   sendMessage,
   sendError,
@@ -37,12 +40,52 @@ const clock = new Intl.DateTimeFormat('ja-JP', {
   hourCycle: 'h23',
 })
 
-function History({ name }: { name: string }) {
-  const history = historyState.value
+function AssistantBody({ message }: { message: HistoryMessage }) {
+  return <Markdown text={message.content.value} />
+}
+
+function HistoryEnd({ last }: { last: HistoryMessage }) {
   const end = useRef<HTMLDivElement>(null)
+  const text = last.content.value
   useEffect(() => {
     end.current?.scrollIntoView({ block: 'nearest' })
-  }, [history])
+  }, [last, text])
+  return <div ref={end} />
+}
+
+const MessageItem = memo(({ message, name }: { message: HistoryMessage; name: string }) => (
+  <article
+    class={message.role === 'user' ? 'message user-message' : 'message'}
+    aria-label={message.role === 'user' ? 'あなた' : name}
+  >
+    {message.role === 'user' ? (
+      <>
+        {!!message.images?.length && (
+          <div class="message-images">
+            {message.images.map((src, index) => (
+              <ImagePreview key={index} src={src} index={index} />
+            ))}
+          </div>
+        )}
+        {message.content.value.trim() && <p>{message.content.value}</p>}
+      </>
+    ) : (
+      <AssistantBody message={message} />
+    )}
+    <small>
+      {message.timestampMs != null && clock.format(message.timestampMs)}
+      {message.timestampMs != null && message.durationMs != null && ' · '}
+      {message.durationMs != null && `${Math.floor(message.durationMs / 1000)}秒`}
+    </small>
+    {message.turnStatus === 'interrupted' && (
+      <div class="turn-notice stop-divider">停止しました</div>
+    )}
+    {message.turnStatus === 'failed' && <div class="turn-notice">応答に失敗しました</div>}
+  </article>
+))
+
+const History = memo(function History({ name }: { name: string }) {
+  const history = historyState.value
   if (history === null) return null
   if (typeof history === 'string') return <p>{history}</p>
   if (!Array.isArray(history) || !history.length)
@@ -75,42 +118,15 @@ function History({ name }: { name: string }) {
   return (
     <>
       {history.map((message, i) => (
-        <article
-          key={i}
-          class={message.role === 'user' ? 'message user-message' : 'message'}
-          aria-label={message.role === 'user' ? 'あなた' : name}
-        >
-          {message.role === 'user' ? (
-            <>
-              {!!message.images?.length && (
-                <div class="message-images">
-                  {message.images.map((src, index) => (
-                    <ImagePreview key={index} src={src} index={index} />
-                  ))}
-                </div>
-              )}
-              {message.text.trim() && <p>{message.text}</p>}
-            </>
-          ) : (
-            <Markdown text={message.text} />
-          )}
-          <small>
-            {message.timestampMs != null && clock.format(message.timestampMs)}
-            {message.timestampMs != null && message.durationMs != null && ' · '}
-            {message.durationMs != null && `${Math.floor(message.durationMs / 1000)}秒`}
-          </small>
-          {message.turnStatus === 'interrupted' && (
-            <div class="turn-notice stop-divider">停止しました</div>
-          )}
-          {message.turnStatus === 'failed' && <div class="turn-notice">応答に失敗しました</div>}
-        </article>
+        <MessageItem key={i} message={message} name={name} />
       ))}
-      <div ref={end} />
+      <HistoryEnd last={history[history.length - 1]} />
     </>
   )
-}
+})
 
 export function Conversation({ agent }: { agent: Agent & { projectId: string } }) {
+  const [showThreads, setShowThreads] = useState(false)
   const dialog = useRef<HTMLDialogElement>(null)
   const section = useRef<HTMLElement>(null)
   // ソフトキーボードが 100dvh に重なる端末でも送信ボタンを表示する。
@@ -127,26 +143,26 @@ export function Conversation({ agent }: { agent: Agent & { projectId: string } }
   }, [])
   function submit(text: string, files: File[] = []) {
     if (files.length || text.trim() !== '/resume') return sendMessage(text, files)
+    setShowThreads(true)
     dialog.current?.showModal()
     void loadThreads()
     return true
   }
   const mode = agent.terminal ? conversationMode.value : 'GUI'
-  const history = historyState.value
+  const status = historyStatus.value
   const loading = !agent.terminal
     ? null
     : sending.value === 'new'
       ? '新しい会話を作成中…'
       : sending.value === 'resume'
         ? '会話を切り替え中…'
-        : history === null
+        : status === 'loading'
           ? '会話を読み込み中…'
           : null
-  const needsTui =
-    !!agent.terminal && history !== null && typeof history === 'object' && !Array.isArray(history)
+  const needsTui = !!agent.terminal && status === 'tui'
   const busy = !!loading || !!sending.value
   const canStop = !!agent.terminal && (working.value || stopping.value)
-  const sendDisabled = busy || canStop || (agent.terminal && !Array.isArray(historyState.value))
+  const sendDisabled = busy || canStop || (agent.terminal && status !== 'ready')
   return (
     <section class="conversation" ref={section}>
       <a class="back-to-projects" href="#">
@@ -208,8 +224,13 @@ export function Conversation({ agent }: { agent: Agent & { projectId: string } }
         )}
       </header>
       {agent.terminal && (
-        <dialog class="thread-dialog" aria-label="会話履歴" ref={dialog}>
-          <ThreadList close={() => dialog.current?.close()} />
+        <dialog
+          class="thread-dialog"
+          aria-label="会話履歴"
+          ref={dialog}
+          onClose={() => setShowThreads(false)}
+        >
+          {showThreads && <ThreadList close={() => dialog.current?.close()} />}
         </dialog>
       )}
       <div class="chat" hidden={mode !== 'GUI'}>

@@ -1,3 +1,4 @@
+import { streamSSE } from 'hono/streaming'
 import { TerminalSession, websocket } from './terminal/websocket'
 import { Hono } from 'hono'
 import { createApi } from './api'
@@ -15,7 +16,15 @@ export function createServer(dir: string) {
       Bun.file('static/index.css').lastModified,
     ].join('-')
   }
-  if (dev) app.get('/dev/version', (c) => c.text(version()))
+  if (dev)
+    app.get('/dev/reload', (c) =>
+      streamSSE(c, async (stream) => {
+        while (!stream.aborted) {
+          await stream.writeSSE({ data: version(), retry: 500 })
+          await stream.sleep(500)
+        }
+      }),
+    )
 
   app.get('/health', (c) => c.json({ status: 'ok' }))
   app.route('/api', createApi(dir))
@@ -37,14 +46,13 @@ export function createServer(dir: string) {
             <script
               dangerouslySetInnerHTML={{
                 __html: `
-              setInterval(async () => {
-                try {
-                  const response = await fetch('/dev/version', { cache: 'no-store' })
-                  if (response.ok && await response.text() !== '${version()}') location.reload()
-                } catch {
-                  // Retry while the server restarts.
+              const reload = new EventSource('/dev/reload')
+              reload.onmessage = ({data}) => {
+                if (data !== '${version()}') {
+                  reload.close()
+                  location.reload()
                 }
-              }, 1000)
+              }
             `,
               }}
             />

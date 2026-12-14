@@ -1,5 +1,6 @@
+import type { HistoryUpdate } from '../../server/conversation/delta'
 import type { ContextUsage } from '../../server/conversation/context'
-import { signal } from 'hono/jsx/signal'
+import { computed, signal } from 'hono/jsx/signal'
 import type { Message, listThreads } from '../../server/conversation/history'
 import { api } from '../api'
 import { conversationMode, getSelectedAgent } from './projects-store'
@@ -7,7 +8,14 @@ import { conversationMode, getSelectedAgent } from './projects-store'
 export const contextUsage = signal<ContextUsage | null>(null)
 export const modelInfo = signal<{ id: string; model: string; effort: string } | null>(null)
 export const working = signal(false)
-export const historyState = signal<Message[] | string | { tuiNotice: string } | null>(null)
+export const historyState = signal<HistoryMessage[] | string | { tuiNotice: string } | null>(null)
+
+export const historyStatus = computed(() => {
+  const history = historyState.value
+  if (history === null) return 'loading'
+  if (Array.isArray(history)) return 'ready'
+  return typeof history === 'string' ? 'error' : 'tui'
+})
 
 export const currentThread = signal<string | undefined>(undefined)
 export const threads = signal<Awaited<ReturnType<typeof listThreads>> | string>('読み込み中…')
@@ -40,26 +48,57 @@ export function watchHistory() {
   working.value = false
   historyState.value = null
   sendError.value = ''
-  const events = new EventSource('/api' + api.sandbox.events.$path())
+  const path = '/api' + api.sandbox.events.$path({ query: query() })
+  let events: EventSource
   let controller: AbortController | undefined
-  function refresh(matches?: MatchesThread) {
-    controller?.abort()
-    controller = new AbortController()
-    return loadHistory(controller.signal, matches)
-  }
-  refreshHistory = refresh
-  function sync() {
-    if (sending.value !== 'new' && sending.value !== 'resume') void refresh()
-  }
-  events.onopen = sync
-  events.onmessage = sync
-  events.onerror = () => {
-    working.value = false
-    if (events.readyState === EventSource.CLOSED) {
-      if (historyState.value === null) historyState.value = '接続できません。再読み込みしてください'
-      else sendError.value = '接続できません。再読み込みしてください'
+  function connect() {
+    events = new EventSource(path)
+    events.onmessage = (event) => {
+      const update: HistoryUpdate = JSON.parse(event.data)
+      applyHistory(update)
+    }
+    events.onerror = () => {
+      if (events.readyState === EventSource.CLOSED) {
+        working.value = false
+        if (historyState.value === null)
+          historyState.value = '接続できません。再読み込みしてください'
+        else sendError.value = '接続できません。再読み込みしてください'
+      }
     }
   }
+  async function refresh(matches?: MatchesThread) {
+    events.close()
+    controller?.abort()
+    controller = new AbortController()
+    const { signal } = controller
+    try {
+      // A switch can return before the terminal reports its new thread.
+      if (matches) {
+        for (let attempt = 0; attempt < 6; attempt++) {
+          const response = await api.sandbox.history.$get({ query: query() }, { init: { signal } })
+          const data = await response.json()
+          if (signal.aborted) return
+          if ('error' in data) {
+            sendError.value = data.error
+            return
+          }
+          if ('messages' in data && matches(data.threadPrefix)) {
+            historyState.value = null
+            return
+          }
+          if (attempt < 5) await new Promise((resolve) => setTimeout(resolve, 100 * (attempt + 1)))
+        }
+        if (!signal.aborted)
+          sendError.value = '切り替え先の会話を確認できません。もう一度お試しください'
+      }
+    } catch {
+      if (!signal.aborted) sendError.value = '会話履歴を取得できません'
+    } finally {
+      if (!signal.aborted) connect()
+    }
+  }
+  refreshHistory = refresh
+  connect()
   return () => {
     refreshHistory = undefined
     sending.value = null
@@ -69,37 +108,41 @@ export function watchHistory() {
   }
 }
 
-async function loadHistory(signal: AbortSignal, matches?: MatchesThread) {
-  function fail(message: string) {
-    if (sending.value === 'new' || sending.value === 'resume') sendError.value = message
-    else historyState.value = message
-  }
-  try {
-    for (let attempt = 0; !signal.aborted; attempt++) {
-      const response = await api.sandbox.history.$get({ query: query() }, { init: { signal } })
-      const data = await response.json()
-      if (signal.aborted) return
-      if ('error' in data) return fail(data.error)
-      const prefix = 'messages' in data ? data.threadPrefix : undefined
-      // The first history read after a switch may still describe the previous thread.
-      if (matches && (!prefix || !matches(prefix))) {
-        if (attempt >= 5) return fail('切り替え先の会話を確認できません。もう一度お試しください')
-        await new Promise((resolve) => setTimeout(resolve, 100 * (attempt + 1)))
-        continue
-      }
-      const info = 'modelInfo' in data ? data.modelInfo : null
-      // Menus and transient notices can cover the footer.
-      if (info || prefix !== currentThread.value) modelInfo.value = info
-      contextUsage.value = 'messages' in data ? (data.context ?? null) : null
-      currentThread.value = prefix
-      working.value = 'working' in data && data.working
-      historyState.value = 'messages' in data ? data.messages : data
-      return
-    }
-  } catch {
-    if (signal.aborted) return
+function toMessage({ text, ...message }: Message) {
+  return { ...message, content: signal(text) }
+}
+export type HistoryMessage = ReturnType<typeof toMessage>
+
+function applyHistory(data: HistoryUpdate) {
+  if ('error' in data) {
     working.value = false
-    fail('会話履歴を取得できません')
+    historyState.value = data.error
+    return
+  }
+  if ('tuiNotice' in data) {
+    currentThread.value = undefined
+    working.value = false
+    contextUsage.value = null
+    modelInfo.value = null
+    historyState.value = data
+    return
+  }
+  const { threadPrefix, modelInfo: info, context, keep, append, messages } = data
+  // Menus and transient notices can cover the footer.
+  if (
+    (info || threadPrefix !== currentThread.value) &&
+    JSON.stringify(info) !== JSON.stringify(modelInfo.value)
+  )
+    modelInfo.value = info
+  if (JSON.stringify(context ?? null) !== JSON.stringify(contextUsage.value))
+    contextUsage.value = context ?? null
+  currentThread.value = threadPrefix
+  working.value = data.working
+  const history = historyState.value
+  const before = Array.isArray(history) ? history : []
+  if (append) before[keep - 1].content.value += append
+  if (!Array.isArray(history) || before.length !== keep || messages.length) {
+    historyState.value = [...before.slice(0, keep), ...messages.map(toMessage)]
   }
 }
 
@@ -176,12 +219,12 @@ export async function sendMessage(text: string, files: File[] = []) {
       working.value = true
       historyState.value = [
         ...history,
-        {
+        toMessage({
           role: 'user',
           text,
           images,
           timestampMs: Date.now(),
-        },
+        }),
       ]
     }
     return true

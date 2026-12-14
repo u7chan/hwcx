@@ -2,7 +2,7 @@ import { createInterface } from 'node:readline'
 import { Readable } from 'node:stream'
 import type { Session } from '../auth/auth'
 
-type Listener = { session: Session; write: (data: string) => void; close: () => void }
+type Listener = { session: Session; refresh: () => void; close: () => void }
 
 function startWatcher() {
   return Bun.spawn(['hc', 'events', '--json', '--label', 'app=hwcx'], {
@@ -21,7 +21,7 @@ export class HistoryEvents {
   private watcher?: Pick<ReturnType<typeof startWatcher>, 'stdout' | 'kill'>
   private timer?: ReturnType<typeof setTimeout>
 
-  subscribe(session: Session, signal: AbortSignal) {
+  subscribe(session: Session, signal: AbortSignal, read?: () => Promise<unknown>) {
     let cancel: () => void
     const body = new ReadableStream<Uint8Array>({
       start: (controller) => {
@@ -32,6 +32,7 @@ export class HistoryEvents {
           signal.removeEventListener('abort', close)
           if (!this.listeners.size) {
             clearTimeout(this.timer)
+            this.timer = undefined
             this.watcher?.kill()
             this.watcher = undefined
           }
@@ -44,13 +45,31 @@ export class HistoryEvents {
           if (session.revoked || session.expires <= Date.now()) return close()
           controller.enqueue(encoder.encode(data))
         }
-        const listener = { session, write, close }
+        let reading = false
+        let pending = false
+        const refresh = async () => {
+          if (!read) return write('data: refresh\n\n')
+          if (reading) {
+            pending = true
+            return
+          }
+          reading = true
+          do {
+            pending = false
+            const update = await read()
+            if (!this.listeners.has(listener)) return
+            if (update) write('data: ' + JSON.stringify(update) + '\n\n')
+          } while (pending && this.listeners.has(listener))
+          reading = false
+        }
+        const listener = { session, refresh, close }
         this.listeners.add(listener)
         const heartbeat = setInterval(() => write(': keep-alive\n\n'), 15000)
         cancel = cleanup
         signal.addEventListener('abort', close, { once: true })
         if (signal.aborted) return close()
         write(': connected\n\n')
+        if (read) void refresh()
         if (this.listeners.size && !this.watcher) void this.watch()
       },
       cancel: () => cancel(),
@@ -69,11 +88,11 @@ export class HistoryEvents {
   }
 
   changed() {
-    if (!this.listeners.size) return
-    clearTimeout(this.timer)
+    if (!this.listeners.size || this.timer) return
     // Coalesce status and turn events and let Codex flush its history.
     this.timer = setTimeout(() => {
-      for (const listener of this.listeners) listener.write('data: refresh\n\n')
+      this.timer = undefined
+      for (const listener of this.listeners) void listener.refresh()
     }, 350)
   }
 
