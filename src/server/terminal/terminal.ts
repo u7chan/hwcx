@@ -1,18 +1,27 @@
-import type { AgentStatuses } from '../../shared/project'
+import type { Agent, AgentStatuses } from '../../shared/project'
 import type { Target } from '../projects/agents'
 import { providers } from '../providers/providers'
 import { matchesCommand, prepareCommand } from '../providers/commands'
 
 async function listTerminals() {
   const { terminals } = await Bun.$`hc ls --json --label app=hwcx`.quiet().json()
-  return terminals as { name: string; address: string; status: string | null }[]
+  return terminals as { name: string; address: string; status?: string | null }[]
 }
 
-export async function agentStatuses(agents: { id: string }[]): Promise<AgentStatuses> {
+export async function agentStatuses(agents: Agent[]): Promise<AgentStatuses> {
   const terminals = await listTerminals()
   const statuses: AgentStatuses = {}
-  for (const { id } of agents) {
-    statuses[id] = { status: terminals.find((t) => t.name === 'hwcx-' + id)?.status ?? null }
+  for (const { id, provider } of agents) {
+    const terminal = terminals.find((t) => t.name === 'hwcx-' + id)
+    let status = terminal?.status ?? null
+    if (!terminal) status = 'confirm'
+    else if (!status || status === 'idle') {
+      try {
+        const info = await Bun.$`hc get --json ${terminal.address}`.quiet().json()
+        if (!(await providers[provider].session(info, info.cwd))) status = 'confirm'
+      } catch {}
+    }
+    statuses[id] = { status }
   }
   return statuses
 }
