@@ -829,6 +829,10 @@
   display: flex;
   gap: var(--space-md);
 
+  @media (min-width: 768px) {
+    display: none;
+  }
+
   & button {
     flex: 1;
     min-height: 44px;
