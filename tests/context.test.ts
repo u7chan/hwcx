@@ -2,7 +2,7 @@ import { expect, test } from 'bun:test'
 import { tmpdir } from 'node:os'
 import { mkdtemp, rm } from 'node:fs/promises'
 import { contextUsage } from '../src/server/conversation/context'
-import { codexContext, readCodexContext } from '../src/server/providers/codex'
+import { codexContext, readCodexContextFromTail } from '../src/server/providers/codex'
 import { parseClaudeHistory } from '../src/server/providers/claude'
 
 function usage(tokens: number) {
@@ -34,7 +34,7 @@ test('Codex reads a usage record spanning chunks behind large tool output', asyn
   try {
     const path = dir + '/rollout.jsonl'
     await Bun.write(path, usage(300) + '\n' + usage(600) + '\n' + 'x'.repeat(131050))
-    expect(await readCodexContext(path)).toEqual({ tokens: 600, window: 200000 })
+    expect(await readCodexContextFromTail(path)).toEqual({ tokens: 600, window: 200000 })
   } finally {
     await rm(dir, { recursive: true })
   }

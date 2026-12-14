@@ -9,6 +9,8 @@ const DATA = 0,
   CLOSE = 2,
   RESIZE = 3
 
+const maxTimerDelayMs = 2_147_483_647
+
 export class TerminalSession {
   constructor(
     readonly session: Session,
@@ -22,8 +24,7 @@ export class TerminalSession {
       ws.close(1008, 'Session expired')
       return
     }
-    // A 30-day session exceeds the maximum delay of one timer.
-    this.timer = setTimeout(() => this.watchExpiry(ws), Math.min(remaining, 2_147_483_647))
+    this.timer = setTimeout(() => this.watchExpiry(ws), Math.min(remaining, maxTimerDelayMs))
   }
 
   private proc?: ReturnType<typeof connect>
@@ -48,8 +49,7 @@ export class TerminalSession {
     this.write(RESIZE, size)
   }
 
-  // Only keyboard bytes and bounded dimensions may come from the browser.
-  input(message: string | Buffer) {
+  acceptKeysOrSize(message: string | Buffer) {
     if (typeof message !== 'string') {
       if (this.channel) this.write(DATA, message)
       return
@@ -140,7 +140,7 @@ export function websocket(
     message(ws, message) {
       if (ws.data.session.revoked || ws.data.session.expires <= Date.now())
         return ws.close(1008, 'Session expired')
-      ws.data.input(message)
+      ws.data.acceptKeysOrSize(message)
     },
     close(ws) {
       sockets.delete(ws)

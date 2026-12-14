@@ -1,6 +1,6 @@
 import type { Target } from '../projects/agents'
 import type { HistoryEvents } from '../conversation/events'
-import { threadPrefix } from '../providers/codex'
+import { threadPrefixFromTitle } from '../providers/codex'
 import { connect, findTerminal } from './terminal'
 
 type SendResult = 'sent' | 'working' | 'blocked' | 'unavailable' | 'changed'
@@ -70,7 +70,7 @@ async function deliver(
     }
     const changed = new Promise<SendResult>((resolve) => {
       events.onTitle.set(target.address, (title) => {
-        const next = threadPrefix(title)
+        const next = threadPrefixFromTitle(title)
         if (next && next !== target.threadPrefix) resolve('sent')
       })
     })

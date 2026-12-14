@@ -129,8 +129,11 @@ export function conversationRoutes(
               return c.json({ error: '選択した会話が見つかりません' }, 404)
             text = '/resume ' + id
           } else if (text.trim() === '/new') {
-            text = providers[cli].newCommand
-          } else if (!providers[cli].slashCommands && text.trimStart().startsWith('/')) {
+            text = providers[cli].newConversationCommand
+          } else if (
+            !providers[cli].allowsSlashCommandsFromGui &&
+            text.trimStart().startsWith('/')
+          ) {
             return c.json({ error: 'このコマンドはTUIで実行してください' }, 400)
           }
           const result = await withImages(dir, text, images, (message) =>

@@ -9,8 +9,7 @@ export type Message = {
   text: string
   timestampMs: number | null
   durationMs?: number
-  // Only the last visible message of a turn carries its status.
-  turnStatus?: 'working' | 'completed' | 'interrupted' | 'failed'
+  turnEndStatus?: 'working' | 'completed' | 'interrupted' | 'failed'
 }
 
 export function listThreads({ cli, cwd }: Target) {

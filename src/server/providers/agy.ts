@@ -4,11 +4,11 @@ import type { Message } from '../conversation/history'
 import { contextUsage } from '../conversation/context'
 import { uuidPattern as uuid } from '../uuid'
 import { maxThreads, threadTitle } from '../conversation/threads'
+import { completeRecords } from './records'
 
 const root = homedir() + '/.gemini/antigravity-cli'
 
-// agy sends the same usage data to title and statusLine. Keep the built-in model footer.
-export const agyOptions = [
+export const agyContextInTitleOptions = [
   '--settings',
   JSON.stringify({
     title: {
@@ -27,18 +27,7 @@ export function agyContext(title: string, id: string) {
   return { ...usage, compactPercent }
 }
 
-function* records(content: string) {
-  for (const line of content.split('\n')) {
-    if (!line) continue
-    try {
-      yield JSON.parse(line)
-    } catch {
-      // The last record may still be in progress.
-    }
-  }
-}
-
-export async function agySession(pid: number, cwd: string) {
+async function openPresenceLockIds(pid: number) {
   // agy holds the active conversation's presence lock open on Linux.
   const dir = '/proc/' + pid + '/fd'
   const prefix = root + '/presence/'
@@ -49,6 +38,11 @@ export async function agySession(pid: number, cwd: string) {
     const id = path.slice(prefix.length, -5)
     if (uuid.test(id)) ids.add(id)
   }
+  return ids
+}
+
+export async function agySession(pid: number, cwd: string) {
+  const ids = await openPresenceLockIds(pid)
   if (ids.size !== 1) return
   const [id] = ids
   // /new holds a lock before the first prompt creates a transcript.
@@ -58,7 +52,7 @@ export async function agySession(pid: number, cwd: string) {
 
 export function parseAgyThreads(content: string, cwd: string) {
   const threads = new Map<string, { id: string; title: string; updatedAt: number }>()
-  for (const row of records(content)) {
+  for (const row of completeRecords(content)) {
     const id = row?.conversationId
     if (
       row?.workspace !== cwd ||
@@ -91,7 +85,7 @@ export async function listAgyThreads(cwd: string) {
 
 export function parseAgyMessages(content: string) {
   const messages: Message[] = []
-  for (const row of records(content)) {
+  for (const row of completeRecords(content)) {
     if (typeof row?.content !== 'string') continue
     const timestampMs = Date.parse(row.created_at) || null
     if (row.type === 'USER_INPUT' && row.source === 'USER_EXPLICIT') {
@@ -137,7 +131,7 @@ export async function applyAgyStops(dir: string, id: string, messages: Message[]
     const start = message.timestampMs
     if (start == null) break
     if (last && stops.some((time) => time >= start && time < nextStart))
-      last.turnStatus = 'interrupted'
+      last.turnEndStatus = 'interrupted'
     nextStart = start
     last = messages[i - 1]
   }

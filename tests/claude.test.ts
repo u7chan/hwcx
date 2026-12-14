@@ -72,7 +72,7 @@ test('Claude interruption markers belong to the previous turn and are not user p
   expect(
     parseClaudeHistory(history.join('\n'), 'active', sandbox).messages.map((m) => [
       m.text,
-      m.turnStatus,
+      m.turnEndStatus,
     ]),
   ).toEqual([
     ['first', undefined],

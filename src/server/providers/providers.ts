@@ -3,19 +3,16 @@ import type { ContextUsage } from '../conversation/context'
 import type { Message } from '../conversation/history'
 import { agyContext, agySession, listAgyThreads, readAgyHistory } from './agy'
 import { claudeSession, listClaudeThreads, readClaudeHistory } from './claude'
-import { listCodexThreads, readCodexHistory, threadPrefix } from './codex'
+import { listCodexThreads, readCodexHistory, threadPrefixFromTitle } from './codex'
 
 type TerminalInfo = { pid: number; title: string }
 type History = { messages: Message[]; context: ContextUsage | null; modelId: string | null }
 
 type Definition = {
-  // The app name herdr reports in a terminal's status.
-  app: string
+  statusApp: string
   tuiNotice: string
-  // The slash command that starts a new conversation.
-  newCommand: string
-  // Whether other slash commands may be sent from the GUI.
-  slashCommands: boolean
+  newConversationCommand: string
+  allowsSlashCommandsFromGui: boolean
   session(info: TerminalInfo, cwd: string): Promise<string | undefined> | string | undefined
   context?(title: string, threadPrefix: string): ContextUsage | null
   listThreads(cwd: string): Promise<{ id: string; title: string; updatedAt: number }[]>
@@ -24,28 +21,28 @@ type Definition = {
 
 export const providers: Record<Provider, Definition> = {
   codex: {
-    app: 'codex',
+    statusApp: 'codex',
     tuiNotice: `TUIで${providerLabels.codex}を開き、確認を済ませてください。`,
-    newCommand: '/clear',
-    slashCommands: true,
-    session: (info) => threadPrefix(info.title),
+    newConversationCommand: '/clear',
+    allowsSlashCommandsFromGui: true,
+    session: (info) => threadPrefixFromTitle(info.title),
     listThreads: listCodexThreads,
     readHistory: readCodexHistory,
   },
   claude: {
-    app: 'claude-code',
+    statusApp: 'claude-code',
     tuiNotice: `TUIで${providerLabels.claude}を開き、確認を済ませてください。`,
-    newCommand: '/clear',
-    slashCommands: true,
+    newConversationCommand: '/clear',
+    allowsSlashCommandsFromGui: true,
     session: (info, cwd) => claudeSession(info.pid, cwd),
     listThreads: listClaudeThreads,
     readHistory: readClaudeHistory,
   },
   agy: {
-    app: 'antigravity',
+    statusApp: 'antigravity',
     tuiNotice: `TUIで${providerLabels.agy}の会話を開始してください。`,
-    newCommand: '/new',
-    slashCommands: false,
+    newConversationCommand: '/new',
+    allowsSlashCommandsFromGui: false,
     session: (info, cwd) => agySession(info.pid, cwd),
     context: agyContext,
     listThreads: listAgyThreads,

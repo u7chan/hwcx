@@ -1,7 +1,7 @@
 import type { Target } from '../projects/agents'
 import { dirname } from 'node:path'
 import { mkdir } from 'node:fs/promises'
-import { agyOptions } from './agy'
+import { agyContextInTitleOptions } from './agy'
 import { contextDir } from './claude'
 import { uuidPattern } from '../uuid'
 
@@ -29,7 +29,7 @@ export function launchCommand({ cli, model, effort }: Target) {
 }
 
 function options(cli: Target['cli']) {
-  return cli === 'agy' ? agyOptions : cli === 'claude' ? claudeOptions : []
+  return cli === 'agy' ? agyContextInTitleOptions : cli === 'claude' ? claudeOptions : []
 }
 
 export async function prepareCommand(agent: Target) {

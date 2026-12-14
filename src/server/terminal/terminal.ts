@@ -29,7 +29,7 @@ export async function findTerminal(agent: Target) {
       address: current.address,
       threadPrefix,
       context: threadPrefix && provider.context ? provider.context(info.title, threadPrefix) : null,
-      status: info.status?.app === provider.app ? String(info.status.state) : undefined,
+      status: info.status?.app === provider.statusApp ? String(info.status.state) : undefined,
     }
   }
 }

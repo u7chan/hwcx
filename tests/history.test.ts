@@ -19,11 +19,12 @@ test('interrupted Codex turns keep partial responses and mark only their last me
       text: 'partial',
       timestampMs: 1500,
       durationMs: 2000,
-      turnStatus: 'interrupted',
+      turnEndStatus: 'interrupted',
     },
   ])
   expect(
-    codexMessages({ ...turn, status: 'interrupted', items: turn.items.slice(0, 1) })[0]?.turnStatus,
+    codexMessages({ ...turn, status: 'interrupted', items: turn.items.slice(0, 1) })[0]
+      ?.turnEndStatus,
   ).toBe('interrupted')
 })
 
@@ -31,18 +32,20 @@ test('Codex distinguishes active, completed and failed turns without exposing pr
   for (const status of ['inProgress', 'completed', 'failed'] as const) {
     const messages = codexMessages({ ...turn, status })
     expect(messages).toHaveLength(1)
-    expect(messages[0]?.turnStatus).toBe(status === 'inProgress' ? 'working' : status)
+    expect(messages[0]?.turnEndStatus).toBe(status === 'inProgress' ? 'working' : status)
   }
 })
 
 test('a live Codex turn does not show a stop while earlier interruptions remain visible', () => {
   const interrupted = { ...turn, status: 'interrupted' as const }
   const messages = codexHistoryMessages([interrupted, interrupted], true)
-  expect(messages.map((message) => [message.text, message.turnStatus])).toEqual([
+  expect(messages.map((message) => [message.text, message.turnEndStatus])).toEqual([
     ['question', undefined],
     ['partial', 'interrupted'],
     ['question', 'working'],
   ])
   expect(codexHistoryMessages([interrupted], false)).toEqual(codexMessages(interrupted))
-  expect(codexHistoryMessages([{ ...turn, status: 'failed' }], true)[0]?.turnStatus).toBe('failed')
+  expect(codexHistoryMessages([{ ...turn, status: 'failed' }], true)[0]?.turnEndStatus).toBe(
+    'failed',
+  )
 })

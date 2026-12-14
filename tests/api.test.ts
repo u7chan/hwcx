@@ -390,7 +390,7 @@ test('confirmed Antigravity stops survive reload and stay with the interrupted t
   })
   expect((await history.json()).messages).toEqual([
     { role: 'user', text: 'first', timestampMs: start },
-    { role: 'assistant', text: 'partial', timestampMs: start + 100, turnStatus: 'interrupted' },
+    { role: 'assistant', text: 'partial', timestampMs: start + 100, turnEndStatus: 'interrupted' },
     { role: 'user', text: 'next', timestampMs: expect.any(Number) },
   ])
 })

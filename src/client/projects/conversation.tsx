@@ -79,10 +79,10 @@ const MessageItem = memo(({ message, name }: { message: HistoryMessage; name: st
       {message.timestampMs != null && message.durationMs != null && ' · '}
       {message.durationMs != null && `${Math.floor(message.durationMs / 1000)}秒`}
     </small>
-    {message.turnStatus === 'interrupted' && (
+    {message.turnEndStatus === 'interrupted' && (
       <div class="turn-notice stop-divider">停止しました</div>
     )}
-    {message.turnStatus === 'failed' && <div class="turn-notice">応答に失敗しました</div>}
+    {message.turnEndStatus === 'failed' && <div class="turn-notice">応答に失敗しました</div>}
   </article>
 ))
 

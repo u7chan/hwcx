@@ -11,6 +11,8 @@ function startWatcher() {
   })
 }
 
+const coalesceEventsMs = 350
+
 export class HistoryEvents {
   constructor(
     private start: () => Pick<ReturnType<typeof startWatcher>, 'stdout' | 'kill'> = startWatcher,
@@ -88,11 +90,10 @@ export class HistoryEvents {
 
   changed() {
     if (!this.listeners.size || this.timer) return
-    // Coalesce status and turn events and let Codex flush its history.
     this.timer = setTimeout(() => {
       this.timer = undefined
       for (const listener of this.listeners) void listener.refresh()
-    }, 350)
+    }, coalesceEventsMs)
   }
 
   private async watch() {

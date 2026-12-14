@@ -78,32 +78,31 @@ async function discover(command: string[], parse: (output: string) => Model[], i
   }
 }
 
+const claudeInitializeOnlyCommand = [
+  'claude',
+  '-p',
+  '--verbose',
+  '--input-format',
+  'stream-json',
+  '--output-format',
+  'stream-json',
+  '--no-session-persistence',
+  '--tools',
+  '',
+  '--strict-mcp-config',
+]
+const claudeInitializeRequest =
+  JSON.stringify({
+    type: 'control_request',
+    request_id: 'models',
+    request: { subtype: 'initialize' },
+  }) + '\n'
+
 async function loadCatalog(): Promise<Catalog> {
   const [codex, agy, claude] = await Promise.all([
     discover(['codex', 'debug', 'models'], codexModels),
     discover(['agy', 'models'], agyModels),
-    // Request only the SDK initialization metadata, without starting a model turn.
-    discover(
-      [
-        'claude',
-        '-p',
-        '--verbose',
-        '--input-format',
-        'stream-json',
-        '--output-format',
-        'stream-json',
-        '--no-session-persistence',
-        '--tools',
-        '',
-        '--strict-mcp-config',
-      ],
-      claudeModels,
-      JSON.stringify({
-        type: 'control_request',
-        request_id: 'models',
-        request: { subtype: 'initialize' },
-      }) + '\n',
-    ),
+    discover(claudeInitializeOnlyCommand, claudeModels, claudeInitializeRequest),
   ])
   return { codex, agy, claude }
 }

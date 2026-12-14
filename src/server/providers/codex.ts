@@ -53,7 +53,7 @@ export function codexMessages(turn: Turn) {
   }
   const last = result.at(-1)
   if (last) {
-    last.turnStatus = turn.status === 'inProgress' ? 'working' : turn.status
+    last.turnEndStatus = turn.status === 'inProgress' ? 'working' : turn.status
     if (last.role === 'assistant' && turn.durationMs != null) last.durationMs = turn.durationMs
   }
   return result
@@ -168,7 +168,7 @@ export function readCodexHistory(threadPrefix: string, cwd: string, active: bool
     } while (cursor)
     return {
       messages: codexHistoryMessages(turns.reverse(), active),
-      context: await readCodexContext(thread.path),
+      context: await readCodexContextFromTail(thread.path),
       modelId: null,
     }
   })
@@ -191,11 +191,10 @@ export function codexContext(content: string) {
   return undefined
 }
 
-export async function readCodexContext(path?: string | null) {
+export async function readCodexContextFromTail(path?: string | null) {
   if (!path) return null
   try {
     const file = Bun.file(path)
-    // Avoid loading the entire rollout on each history refresh.
     let suffix = ''
     for (let end = file.size; end > 0;) {
       const start = Math.max(0, end - 65536)
@@ -213,7 +212,6 @@ export async function readCodexContext(path?: string | null) {
     return null
   }
 }
-// Codex may shorten the UUID in the terminal title.
-export function threadPrefix(title: string) {
+export function threadPrefixFromTitle(title: string) {
   return /^([0-9a-f-]{18,36})(?:\.\.\.)?$/.exec(title)?.[1]
 }

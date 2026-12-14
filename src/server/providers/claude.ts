@@ -2,6 +2,7 @@ import { contextUsage } from '../conversation/context'
 import { homedir } from 'node:os'
 import { readdir } from 'node:fs/promises'
 import type { Message } from '../conversation/history'
+import { completeRecords } from './records'
 import { uuidPattern as uuid } from '../uuid'
 import { maxThreads, threadTitle } from '../conversation/threads'
 
@@ -17,19 +18,15 @@ export async function claudeSession(pid: number, cwd: string) {
     return String(data.sessionId)
 }
 
+function isClearCommandOpeningSession(body: unknown) {
+  return typeof body === 'string' && body.startsWith('<command-name>/clear</command-name>')
+}
+
 export function parseClaudeHistory(content: string, id: string, cwd: string) {
   const messages: Message[] = []
   let compactedAt = 0
   let modelId: string | null = null
-  for (const line of content.split('\n')) {
-    if (!line) continue
-    let row
-    try {
-      row = JSON.parse(line)
-    } catch {
-      // A notification can arrive while the last record is being written.
-      continue
-    }
+  for (const row of completeRecords(content)) {
     if (
       row.type === 'system' &&
       row.subtype === 'compact_boundary' &&
@@ -50,13 +47,7 @@ export function parseClaudeHistory(content: string, id: string, cwd: string) {
     if (role === 'assistant' && /^claude-[a-z0-9.-]+$/.test(row.message.model))
       modelId = row.message.model
     const body = row.message.content
-    // Claude records /clear as the first user row of the new session.
-    if (
-      role === 'user' &&
-      typeof body === 'string' &&
-      body.startsWith('<command-name>/clear</command-name>')
-    )
-      continue
+    if (role === 'user' && isClearCommandOpeningSession(body)) continue
     const text =
       typeof body === 'string'
         ? body
@@ -68,7 +59,7 @@ export function parseClaudeHistory(content: string, id: string, cwd: string) {
           : ''
     if (role === 'user' && /^\[Request interrupted by user(?: for tool use)?\]$/.test(text)) {
       const last = messages.at(-1)
-      if (last) last.turnStatus = 'interrupted'
+      if (last) last.turnEndStatus = 'interrupted'
       continue
     }
     if (text) messages.push({ role, text, timestampMs: Date.parse(row.timestamp) || null })
