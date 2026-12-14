@@ -225,7 +225,7 @@
   width: 44px;
   height: 44px;
   border: 0;
-  border-radius: var(--radius-md);
+  border-radius: 50%;
   background: transparent;
   color: var(--color-text);
 }
@@ -235,7 +235,7 @@
 
   @media (hover: hover) {
     &:hover {
-      background-color: var(--color-hover);
+      background-color: var(--color-active);
     }
   }
 }
@@ -718,6 +718,13 @@
     rotate: 45deg;
   }
 
+  @media (hover: hover) {
+    & .attach:enabled:hover,
+    & .model-trigger:hover {
+      background: var(--color-active);
+    }
+  }
+
   & .send {
     background: var(--color-primary);
     color: white;
@@ -874,7 +881,7 @@
   flex-wrap: wrap;
   justify-content: flex-end;
   align-items: center;
-  gap: 4px 18px;
+  gap: 4px 2px;
   color: #55647a;
   font-size: 12px;
   line-height: 18px;
@@ -898,6 +905,11 @@
     padding-inline: 7px;
     color: #2855ae;
     font-size: 12px;
+  }
+
+  & .model-trigger {
+    padding-inline: 10px;
+    border-radius: 22px;
   }
 
   & .model-panel {
