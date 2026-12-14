@@ -148,6 +148,21 @@
   font-size: 13px;
 }
 
+.stop-divider {
+  display: flex;
+  align-self: stretch;
+  align-items: center;
+  gap: 12px;
+  margin: 1rem var(--space-md);
+
+  &::before,
+  &::after {
+    content: '';
+    flex: 1;
+    border-top: 1px solid var(--color-border);
+  }
+}
+
 .user-message {
   display: flex;
   flex-direction: column;

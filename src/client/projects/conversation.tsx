@@ -85,9 +85,7 @@ function History({ name }: { name: string }) {
             {message.durationMs != null && `${Math.floor(message.durationMs / 1000)}秒`}
           </small>
           {message.turnStatus === 'interrupted' && (
-            <div class="turn-notice">
-              <span aria-hidden="true">■</span> 応答を停止しました
-            </div>
+            <div class="turn-notice stop-divider">停止しました</div>
           )}
           {message.turnStatus === 'failed' && <div class="turn-notice">応答に失敗しました</div>}
         </article>
