@@ -229,19 +229,12 @@ test('worktree deletion protects main, shared and dirty trees and keeps the bran
     await Bun.$`git -C ${root} worktree add -q -b topic ${linked}`
     registerProject(dir, root)
     const closed: string[] = []
-    const app = createApi(
-      dir,
-      undefined,
-      undefined,
-      undefined,
-      undefined,
-      undefined,
-      undefined,
-      async (agent) => {
+    const app = createApi(dir, {
+      close: async (agent) => {
         closed.push(agent.id)
         return {}
       },
-    )
+    })
     const cookie = (await submit(app, 'register')).headers.get('set-cookie')!.split(';')[0]!
     const project = registeredProjects(dir)[0]!
     const post = (path: string, body: object) =>

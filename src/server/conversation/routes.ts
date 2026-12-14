@@ -6,18 +6,26 @@ import { decodeImages, imageFile, messageImages, withImages } from './images'
 import { applyAgyStops, recordAgyStop } from '../providers/agy'
 import type { agentSelector } from '../projects/routes'
 import type { HistoryEvents } from './events'
-import { listThreads, readConversation } from './history'
-import { sendMessage, stopMessage } from '../terminal/messages'
+import type { listThreads, readConversation } from './history'
+import type { sendMessage, stopMessage } from '../terminal/messages'
 import { uuidPattern } from '../uuid'
 
 export function conversationRoutes(
   dir: string,
   selectAgent: ReturnType<typeof agentSelector>,
-  events: HistoryEvents,
-  getHistory = readConversation,
-  send = sendMessage,
-  getThreads = listThreads,
-  stop = stopMessage,
+  {
+    events,
+    getHistory,
+    send,
+    getThreads,
+    stop,
+  }: {
+    events: HistoryEvents
+    getHistory: typeof readConversation
+    send: typeof sendMessage
+    getThreads: typeof listThreads
+    stop: typeof stopMessage
+  },
 ) {
   async function read(agent: Parameters<typeof getHistory>[0]) {
     const history = await getHistory(agent)

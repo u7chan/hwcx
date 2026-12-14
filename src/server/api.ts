@@ -10,16 +10,27 @@ function readCoreStatus(): Promise<{ core: { name: string }; version: string }> 
   return Bun.$`hc server status --json`.quiet().json()
 }
 
-export function createApi(
-  dir: string,
-  getStatus = readCoreStatus,
-  getHistory = readConversation,
-  send = sendMessage,
-  events = new HistoryEvents(),
-  getThreads = listThreads,
-  stop = stopMessage,
-  close = closeTerminal,
-) {
+type Dependencies = {
+  getStatus: typeof readCoreStatus
+  getHistory: typeof readConversation
+  send: typeof sendMessage
+  events: HistoryEvents
+  getThreads: typeof listThreads
+  stop: typeof stopMessage
+  close: typeof closeTerminal
+}
+
+// Tests replace the CLI-backed dependencies.
+export function createApi(dir: string, overrides: Partial<Dependencies> = {}) {
+  const {
+    getStatus = readCoreStatus,
+    getHistory = readConversation,
+    send = sendMessage,
+    events = new HistoryEvents(),
+    getThreads = listThreads,
+    stop = stopMessage,
+    close = closeTerminal,
+  } = overrides
   const closing = new Set<string>()
   const selectAgent = agentSelector(dir, closing)
   return createAuth(dir, (id) => events.disconnect(id))
@@ -29,7 +40,10 @@ export function createApi(
       return c.body(null, 204)
     })
     .route('/', projectRoutes(dir, closing, close))
-    .route('/', conversationRoutes(dir, selectAgent, events, getHistory, send, getThreads, stop))
+    .route(
+      '/',
+      conversationRoutes(dir, selectAgent, { events, getHistory, send, getThreads, stop }),
+    )
     .get('/core', async (c) => {
       try {
         const status = await getStatus()

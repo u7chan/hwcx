@@ -25,12 +25,14 @@ test('sandbox history requires a session and returns ordered messages', async ()
     { role: 'user', text: 'first', timestampMs: 1700000000000 },
     { role: 'assistant', text: 'second', timestampMs: 1700000003000, durationMs: 3000 },
   ] as const
-  const app = createApi(dir, undefined, async () => ({
-    messages: [...messages],
-    modelInfo: { model: 'GPT-6-Luna', id: 'gpt-6-luna', effort: 'medium' },
-    threadPrefix: 'active',
-    working: false,
-  }))
+  const app = createApi(dir, {
+    getHistory: async () => ({
+      messages: [...messages],
+      modelInfo: { model: 'GPT-6-Luna', id: 'gpt-6-luna', effort: 'medium' },
+      threadPrefix: 'active',
+      working: false,
+    }),
+  })
   expect((await app.request('/sandbox/history')).status).toBe(401)
   const response = await authorized(app, '/sandbox/history')
   expect(await response.json()).toEqual({
@@ -42,12 +44,14 @@ test('sandbox history requires a session and returns ordered messages', async ()
 })
 
 test('sandbox history reports work in progress before the reply arrives', async () => {
-  const app = createApi(dir, undefined, async () => ({
-    messages: [],
-    modelInfo: null,
-    threadPrefix: 'active',
-    working: true,
-  }))
+  const app = createApi(dir, {
+    getHistory: async () => ({
+      messages: [],
+      modelInfo: null,
+      threadPrefix: 'active',
+      working: true,
+    }),
+  })
   expect(await (await authorized(app, '/sandbox/history')).json()).toEqual({
     modelInfo: null,
     threadPrefix: 'active',
@@ -61,7 +65,7 @@ for (const [cli, name] of [
   ['claude', 'Claude Code'],
 ]) {
   test(`${name} directs the user to TUI when no conversation is available`, async () => {
-    const app = createApi(dir, undefined, async () => null)
+    const app = createApi(dir, { getHistory: async () => null })
     const response = await authorized(app, '/sandbox/history?cli=' + cli)
     expect(response.status).toBe(200)
     expect(await response.json()).toEqual({
@@ -71,8 +75,10 @@ for (const [cli, name] of [
 }
 
 test('sandbox history hides Codex errors', async () => {
-  const app = createApi(dir, undefined, async () => {
-    throw new Error('internal')
+  const app = createApi(dir, {
+    getHistory: async () => {
+      throw new Error('internal')
+    },
   })
   const response = await authorized(app, '/sandbox/history')
   expect(response.status).toBe(503)
@@ -98,19 +104,23 @@ test('GET /projects returns Git projects with agents and worktrees', async () =>
 })
 
 test('GET /core returns only the core name and version', async () => {
-  const app = createApi(dir, async () => ({
-    core: { name: 'test' },
-    version: '1.0',
-    pid: 42,
-  }))
+  const app = createApi(dir, {
+    getStatus: async () => ({
+      core: { name: 'test' },
+      version: '1.0',
+      pid: 42,
+    }),
+  })
   const res = await authorized(app, '/core')
   expect(res.status).toBe(200)
   expect(await res.json()).toEqual({ name: 'test', version: '1.0' })
 })
 
 test('GET /core returns 503 when core is unavailable', async () => {
-  const app = createApi(dir, async () => {
-    throw new Error('offline')
+  const app = createApi(dir, {
+    getStatus: async () => {
+      throw new Error('offline')
+    },
   })
   const res = await authorized(app, '/core')
   expect(res.status).toBe(503)
@@ -119,9 +129,11 @@ test('GET /core returns 503 when core is unavailable', async () => {
 
 test('sandbox send accepts only authenticated same-origin valid messages', async () => {
   const received: string[] = []
-  const app = createApi(dir, undefined, undefined, async (text) => {
-    received.push(text)
-    return 'sent' as const
+  const app = createApi(dir, {
+    send: async (text) => {
+      received.push(text)
+      return 'sent' as const
+    },
   })
   const register = await submit(app, 'register')
   const cookie = register.headers.get('set-cookie')!.split(';')[0]!
@@ -142,9 +154,11 @@ test('sandbox send accepts only authenticated same-origin valid messages', async
 })
 
 test('sandbox send distinguishes busy terminals from delivery errors', async () => {
-  const app = createApi(dir, undefined, undefined, async (text) => {
-    if (text === 'working' || text === 'blocked') return text
-    throw new Error('internal')
+  const app = createApi(dir, {
+    send: async (text) => {
+      if (text === 'working' || text === 'blocked') return text
+      throw new Error('internal')
+    },
   })
   const register = await submit(app, 'register')
   const cookie = register.headers.get('set-cookie')!.split(';')[0]!
@@ -177,7 +191,7 @@ test('sandbox events notify both logins and stop for a logged-out session', asyn
     }
     return proc
   })
-  const app = createApi(dir, undefined, undefined, async () => 'sent' as const, events)
+  const app = createApi(dir, { send: async () => 'sent' as const, events })
   const path = '/sandbox/events'
   expect((await app.request(path)).status).toBe(401)
   async function open(action: 'register' | 'login') {
@@ -218,17 +232,13 @@ test('only listed sandbox threads can be resumed by authenticated clients', asyn
   const id = crypto.randomUUID()
   const threads = [{ id, title: 'first', updatedAt: 1700000000 }]
   const sent: string[] = []
-  const app = createApi(
-    dir,
-    undefined,
-    undefined,
-    async (text) => {
+  const app = createApi(dir, {
+    send: async (text) => {
       sent.push(text)
       return 'sent' as const
     },
-    undefined,
-    async () => threads,
-  )
+    getThreads: async () => threads,
+  })
   const path = '/sandbox/threads'
   expect((await app.request(path)).status).toBe(401)
   const auth = await submit(app, 'register')
@@ -257,8 +267,10 @@ test('only listed sandbox threads can be resumed by authenticated clients', asyn
 })
 
 test('thread list hides Codex errors', async () => {
-  const app = createApi(dir, undefined, undefined, undefined, undefined, async () => {
-    throw new Error('internal')
+  const app = createApi(dir, {
+    getThreads: async () => {
+      throw new Error('internal')
+    },
   })
   const result = await authorized(app, '/sandbox/threads')
   expect(result.status).toBe(503)
@@ -267,23 +279,20 @@ test('thread list hides Codex errors', async () => {
 
 test('sandbox routes history and delivery to the selected CLI', async () => {
   const calls: string[] = []
-  const app = createApi(
-    dir,
-    undefined,
-    async ({ cli }) => {
+  const app = createApi(dir, {
+    getHistory: async ({ cli }) => {
       calls.push('history ' + cli)
       return { messages: [], modelInfo: null, working: false, threadPrefix: 'active' }
     },
-    async (_text, _events, _prefix, { cli }) => {
+    send: async (_text, _events, _prefix, { cli }) => {
       calls.push('send ' + cli)
       return 'sent' as const
     },
-    undefined,
-    async ({ cli }) => {
+    getThreads: async ({ cli }) => {
       calls.push('list ' + cli)
       return []
     },
-  )
+  })
   const cookie = (await submit(app, 'register')).headers.get('set-cookie')!.split(';')[0]!
   for (const path of ['history', 'history?cli=claude', 'history?cli=agy', 'threads?cli=claude']) {
     expect((await app.request('/sandbox/' + path, { headers: { cookie } })).status).toBe(200)
@@ -309,20 +318,14 @@ test('sandbox routes history and delivery to the selected CLI', async () => {
 
 test('stop requires a session, same origin and the current thread', async () => {
   const calls: string[] = []
-  const app = createApi(
-    dir,
-    undefined,
-    undefined,
-    undefined,
-    undefined,
-    undefined,
-    async ({ cli }, thread) => {
+  const app = createApi(dir, {
+    stop: async ({ cli }, thread) => {
       calls.push(cli + '/' + thread)
       if (thread === 'old') return 'changed'
       if (thread === 'busy') return 'unconfirmed'
       return 'stopped'
     },
-  )
+  })
   const cookie = (await submit(app, 'register')).headers.get('set-cookie')!.split(';')[0]!
   const post = (threadPrefix: unknown, session = cookie, origin = 'http://localhost') =>
     app.request('/sandbox/stop?cli=claude', {
@@ -343,10 +346,8 @@ test('confirmed Antigravity stops survive reload and stay with the interrupted t
   const threadPrefix = crypto.randomUUID()
   const start = Date.now() - 1000
   const create = () =>
-    createApi(
-      dir,
-      undefined,
-      async () => ({
+    createApi(dir, {
+      getHistory: async () => ({
         modelInfo: null,
         threadPrefix,
         working: false,
@@ -356,11 +357,8 @@ test('confirmed Antigravity stops survive reload and stay with the interrupted t
           { role: 'user' as const, text: 'next', timestampMs: Date.now() + 1000 },
         ],
       }),
-      undefined,
-      undefined,
-      undefined,
-      async () => 'stopped' as const,
-    )
+      stop: async () => 'stopped' as const,
+    })
   const app = create()
   const cookie = (await submit(app, 'register')).headers.get('set-cookie')!.split(';')[0]!
   const result = await app.request('/sandbox/stop?cli=agy', {
@@ -384,9 +382,11 @@ test('confirmed Antigravity stops survive reload and stay with the interrupted t
 test('sandbox send validates pasted images and keeps only delivered files', async () => {
   const image = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw=='
   const received: string[] = []
-  const app = createApi(dir, undefined, undefined, async (text) => {
-    received.push(text)
-    return text.startsWith('busy') ? ('working' as const) : ('sent' as const)
+  const app = createApi(dir, {
+    send: async (text) => {
+      received.push(text)
+      return text.startsWith('busy') ? ('working' as const) : ('sent' as const)
+    },
   })
   const register = await submit(app, 'register')
   const cookie = register.headers.get('set-cookie')!.split(';')[0]!
@@ -422,23 +422,25 @@ test('all CLI histories expose authenticated image URLs above user text', async 
   const block = `<attached_files>\n- ${path}\n</attached_files>`
   const text = '説明して\n\n' + block
   const url = `/sandbox/images/${batch}/image-1.gif`
-  const app = createApi(dir, undefined, async ({ cli }) => ({
-    messages: [
-      {
-        role: 'user',
-        text:
-          cli === 'claude'
-            ? `\n<pasted_content id="6116">\n${text}\n</pasted_content id="6116">\n`
-            : text,
-        timestampMs: null,
-      },
-      { role: 'user', text: block, timestampMs: null },
-      { role: 'assistant', text: block, timestampMs: null },
-    ],
-    modelInfo: null,
-    threadPrefix: crypto.randomUUID(),
-    working: false,
-  }))
+  const app = createApi(dir, {
+    getHistory: async ({ cli }) => ({
+      messages: [
+        {
+          role: 'user',
+          text:
+            cli === 'claude'
+              ? `\n<pasted_content id="6116">\n${text}\n</pasted_content id="6116">\n`
+              : text,
+          timestampMs: null,
+        },
+        { role: 'user', text: block, timestampMs: null },
+        { role: 'assistant', text: block, timestampMs: null },
+      ],
+      modelInfo: null,
+      threadPrefix: crypto.randomUUID(),
+      working: false,
+    }),
+  })
   expect((await app.request(url)).status).toBe(401)
   const register = await submit(app, 'register')
   const headers = { cookie: register.headers.get('set-cookie')!.split(';')[0]! }
@@ -502,21 +504,19 @@ test('created agents persist and route requests to distinct terminals in the sel
   expect(a).toMatchObject({ provider: 'codex', terminal: true, name: '開発', worktreeId: 'main' })
   expect(a.id).not.toBe(b.id)
   const calls: string[] = []
-  const reopened = createApi(
-    dir,
-    undefined,
-    async (target) => {
+  const reopened = createApi(dir, {
+    getHistory: async (target) => {
       expect(target.cwd).toBe(dir + '/sandbox')
       expect(target.cli).toBe('codex')
       expect(target.name.length).toBeLessThanOrEqual(32)
       calls.push(target.name)
       return null
     },
-    async (_text, _events, _prefix, target) => {
+    send: async (_text, _events, _prefix, target) => {
       calls.push(target.name)
       return 'sent'
     },
-  )
+  })
   const history = (id: string) => reopened.request('/sandbox/history?agentId=' + id, { headers })
   expect((await history('unknown')).status).toBe(400)
   for (const id of [a.id, b.id]) {
@@ -546,20 +546,13 @@ test('created agents persist and route requests to distinct terminals in the sel
 
 test('closing needs confirmation for active work, removes the agent across restarts', async () => {
   const calls: string[] = []
-  const app = createApi(
-    dir,
-    undefined,
-    undefined,
-    undefined,
-    undefined,
-    undefined,
-    undefined,
-    async (agent, confirmed) => {
+  const app = createApi(dir, {
+    close: async (agent, confirmed) => {
       calls.push(agent.id)
       if (agent.id === 'agy') throw new Error('failed')
       return confirmed === 'working' ? {} : { warning: 'working' }
     },
-  )
+  })
   const headers = { 'Content-Type': 'application/json', cookie: '' }
   const close = (id: string, confirmed?: string) =>
     app.request('/agents/' + id + '/close', {
@@ -594,10 +587,8 @@ test('agent events stream a snapshot, text deltas, replacements and thread reset
   const events = new HistoryEvents(() => Bun.spawn(['cat'], { stdin: 'pipe', stdout: 'pipe' }))
   let text = 'first'
   let threadPrefix = 'a'
-  const app = createApi(
-    dir,
-    undefined,
-    async ({ id }) => ({
+  const app = createApi(dir, {
+    getHistory: async ({ id }) => ({
       threadPrefix,
       modelInfo: null,
       working: true,
@@ -606,9 +597,8 @@ test('agent events stream a snapshot, text deltas, replacements and thread reset
         { role: 'assistant', text, timestampMs: null },
       ],
     }),
-    undefined,
     events,
-  )
+  })
   const response = await authorized(app, '/sandbox/events?agentId=claude')
   const reader = response.body!.pipeThrough(new TextDecoderStream()).getReader()
   async function read() {
