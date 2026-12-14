@@ -3,21 +3,18 @@ import { isAbsolute } from 'node:path'
 import { remoteName } from '../../shared/remote'
 import type { Worktree } from '../../shared/project'
 
+export function gitSync(path: string, ...args: string[]) {
+  return Bun.spawnSync(['git', '-C', path, ...args], { stderr: 'ignore' })
+}
+
 export function originUrl(path: string) {
-  const git = Bun.spawnSync(
-    ['git', '-C', path, 'config', '--local', '--get', 'remote.origin.url'],
-    {
-      stderr: 'ignore',
-    },
-  )
+  const git = gitSync(path, 'config', '--local', '--get', 'remote.origin.url')
   const url = git.stdout.toString().trim()
   if (git.success && remoteName(url)) return url
 }
 
 export function worktrees(path: string): Worktree[] {
-  const git = Bun.spawnSync(['git', '-C', path, 'worktree', 'list', '--porcelain', '-z'], {
-    stderr: 'ignore',
-  })
+  const git = gitSync(path, 'worktree', 'list', '--porcelain', '-z')
   if (!git.success) return []
   const records = git.stdout.toString().split('\0\0')
   return records.flatMap((record, index) => {
@@ -52,18 +49,13 @@ export function repositoryRoot(input: string) {
 }
 
 export function worktreeBase(path: string) {
-  const refs = Bun.spawnSync(
-    [
-      'git',
-      '-C',
-      path,
-      'for-each-ref',
-      '--format=%(refname) %(symref)',
-      'refs/remotes/origin/HEAD',
-      'refs/heads/main',
-      'refs/heads/master',
-    ],
-    { stderr: 'ignore' },
+  const refs = gitSync(
+    path,
+    'for-each-ref',
+    '--format=%(refname) %(symref)',
+    'refs/remotes/origin/HEAD',
+    'refs/heads/main',
+    'refs/heads/master',
   )
     .stdout.toString()
     .split('\n')
@@ -72,8 +64,7 @@ export function worktreeBase(path: string) {
   )
   if (remote) return remote.split(' ')[1]!.slice('refs/remotes/'.length)
   for (const name of ['main', 'master']) if (refs.includes('refs/heads/' + name + ' ')) return name
-  if (Bun.spawnSync(['git', '-C', path, 'rev-parse', '--verify', '--quiet', 'HEAD']).success)
-    return 'HEAD'
+  if (gitSync(path, 'rev-parse', '--verify', '--quiet', 'HEAD').success) return 'HEAD'
 }
 
 export async function createWorktree(path: string, base: string) {

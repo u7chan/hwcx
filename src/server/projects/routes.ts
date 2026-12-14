@@ -1,4 +1,4 @@
-import { createWorktree } from './repositories'
+import { createWorktree, gitSync } from './repositories'
 import { cloneProject } from './clone'
 import { browse } from './directories'
 import { writeSettings } from '../settings'
@@ -182,17 +182,12 @@ export function projectRoutes(dir: string, closing: Set<string>, close = closeTe
               { error: 'メインの作業先や他のエージェントが使用中のワークツリーは削除できません' },
               409,
             )
-          const status = Bun.spawnSync(
-            [
-              'git',
-              '-C',
-              agent.cwd,
-              'status',
-              '--porcelain',
-              '--untracked-files=normal',
-              '--ignore-submodules=none',
-            ],
-            { stderr: 'ignore' },
+          const status = gitSync(
+            agent.cwd,
+            'status',
+            '--porcelain',
+            '--untracked-files=normal',
+            '--ignore-submodules=none',
           )
           if (!status.success || status.stdout.length)
             return c.json(
@@ -210,12 +205,7 @@ export function projectRoutes(dir: string, closing: Set<string>, close = closeTe
           if (result.warning) return c.json({ warning: result.warning }, 409)
           if (deleteWorktree !== undefined) {
             const path = root()
-            if (
-              !path ||
-              !Bun.spawnSync(['git', '-C', path, 'worktree', 'remove', '--', agent.cwd], {
-                stderr: 'ignore',
-              }).success
-            )
+            if (!path || !gitSync(path, 'worktree', 'remove', '--', agent.cwd).success)
               return c.json(
                 {
                   error:
