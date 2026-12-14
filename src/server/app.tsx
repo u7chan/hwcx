@@ -6,6 +6,17 @@ import type { AuthBindings } from './auth/auth'
 export function createServer(dir: string) {
   const app = new Hono<{ Bindings: AuthBindings }>()
 
+  const dev = process.env.HWCX_DEV === '1'
+  const started = Date.now()
+  function version() {
+    return [
+      started,
+      Bun.file('static/index.js').lastModified,
+      Bun.file('static/index.css').lastModified,
+    ].join('-')
+  }
+  if (dev) app.get('/dev/version', (c) => c.text(version()))
+
   app.get('/health', (c) => c.json({ status: 'ok' }))
   app.route('/api', createApi(dir))
   app.get('/static/index.js', () => new Response(Bun.file('static/index.js')))
@@ -22,6 +33,22 @@ export function createServer(dir: string) {
         </head>
         <body>
           <main id="root" />
+          {dev && (
+            <script
+              dangerouslySetInnerHTML={{
+                __html: `
+              setInterval(async () => {
+                try {
+                  const response = await fetch('/dev/version', { cache: 'no-store' })
+                  if (response.ok && await response.text() !== '${version()}') location.reload()
+                } catch {
+                  // Retry while the server restarts.
+                }
+              }, 1000)
+            `,
+              }}
+            />
+          )}
         </body>
       </html>,
     ),
