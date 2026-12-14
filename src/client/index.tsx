@@ -11,7 +11,6 @@ import { Projects } from './projects/projects'
 import { loadCoreStatus } from './core/core-store'
 import {
   currentHash,
-  displayName,
   getSelectedAgent,
   loadProjects,
   loadModels,
@@ -62,10 +61,7 @@ function App() {
         }}
       />
       {agent ? (
-        <Conversation
-          key={currentHash.value}
-          agent={{ ...agent, name: displayName(currentHash.value, agent.name) }}
-        />
+        <Conversation key={currentHash.value} agent={agent} />
       ) : (
         <p class="empty-chat">エージェントを選択してください</p>
       )}

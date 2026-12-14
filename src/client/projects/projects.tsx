@@ -12,7 +12,6 @@ import { AddAgent } from './add-agent'
 import './projects.css'
 import type { Project, Worktree, Agent } from '../../shared/project'
 import {
-  displayName,
   agentStatuses,
   agentHash,
   currentHash,
@@ -88,7 +87,7 @@ function Location({ tree }: { tree: Worktree }) {
 
 const AgentRow = memo(({ agent, projectId }: { agent: Agent; projectId: string }) => {
   const href = agentHash(projectId, agent.id)
-  const name = computed(() => displayName(href, agent.name)).value
+  const name = agent.name
   const status = computed(() => agentStatuses.value[agent.id]).value
   const label = status && statusLabels.get(status)
   return (

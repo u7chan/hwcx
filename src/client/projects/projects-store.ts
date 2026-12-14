@@ -1,5 +1,5 @@
 import { draftImages, writeDraft } from './drafts'
-import { signal } from 'hono/jsx/signal'
+import { computed, signal } from 'hono/jsx/signal'
 import type { Project, Provider, Catalog } from '../../shared/project'
 import { api } from '../api'
 
@@ -66,12 +66,8 @@ export function getSelectedAgent() {
   }
 }
 
-// Keep display changes independent of the history subscription.
-const renamed = signal<Record<string, string>>({})
-
-export function displayName(hash: string, fallback: string) {
-  return renamed.value[hash] ?? fallback
-}
+// Changes only when another agent is selected, not on every project list update.
+export const selectedAgentId = computed(() => getSelectedAgent()?.id)
 
 export async function renameAgent(projectId: string, agentId: string, name: string) {
   const failure = '名前を保存できませんでした'
@@ -82,7 +78,21 @@ export async function renameAgent(projectId: string, agentId: string, name: stri
     })
     const data = await response.json()
     if ('error' in data) return data.error
-    renamed.value = { ...renamed.value, [agentHash(projectId, agentId)]: data.name }
+    const state = projectsState.value
+    if (state.status === 'ready')
+      projectsState.value = {
+        status: 'ready',
+        projects: state.projects.map((project) =>
+          project.id !== projectId
+            ? project
+            : {
+                ...project,
+                agents: project.agents.map((agent) =>
+                  agent.id === agentId ? { ...agent, name: data.name } : agent,
+                ),
+              },
+        ),
+      }
     return ''
   } catch {
     return failure

@@ -3,7 +3,7 @@ import type { ContextUsage } from '../../server/conversation/context'
 import { computed, signal } from 'hono/jsx/signal'
 import type { Message, listThreads } from '../../server/conversation/history'
 import { api } from '../api'
-import { conversationMode, getSelectedAgent } from './projects-store'
+import { conversationMode, selectedAgentId } from './projects-store'
 
 export const contextUsage = signal<ContextUsage | null>(null)
 export const modelInfo = signal<{ id: string; model: string; effort: string } | null>(null)
@@ -23,7 +23,7 @@ type MatchesThread = (prefix: string) => boolean
 let refreshHistory: ((matches?: MatchesThread) => Promise<void>) | undefined
 
 function query() {
-  return { agentId: getSelectedAgent()!.id }
+  return { agentId: selectedAgentId.peek()! }
 }
 
 export async function loadThreads() {
@@ -41,7 +41,7 @@ export async function loadThreads() {
 }
 
 export function watchHistory() {
-  if (!getSelectedAgent() || conversationMode.value !== 'GUI') return
+  if (!selectedAgentId.value || conversationMode.value !== 'GUI') return
   contextUsage.value = null
   modelInfo.value = null
   currentThread.value = undefined
