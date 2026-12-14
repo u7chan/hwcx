@@ -14,6 +14,7 @@ const claudeOptions = [
   '--plugin-dir',
   import.meta.dir + '/../../claude-mod',
 ]
+const resumeFlags = { codex: 'resume', agy: '--conversation', claude: '--resume' }
 const commands = {
   agy: ['agy', '--model', 'gemini-4-hydrogen-medium'],
   claude: ['claude', '--model', 'haiku'],
@@ -60,10 +61,7 @@ export async function findTerminal(agent: Target) {
     const expected = args.length === command.length ? command : [...command, ...options]
     const extra = args.slice(expected.length)
     const resume =
-      extra.length === 2 &&
-      ((cli === 'codex' && extra[0] === 'resume') ||
-        (cli === 'agy' && extra[0] === '--conversation')) &&
-      /^[0-9a-f-]{36}$/.test(extra[1])
+      extra.length === 2 && extra[0] === resumeFlags[cli] && /^[0-9a-f-]{36}$/.test(extra[1])
     if (
       info.cwd !== cwd ||
       !expected.every((arg, i) => args[i] === arg) ||
@@ -211,11 +209,24 @@ async function findOrStart(agent: Target) {
     await mkdir(contextDir, { recursive: true, mode: 0o700 })
     command = [...command, ...claudeOptions]
   }
+  if (agent.resumeId) command = [...command, resumeFlags[cli], agent.resumeId]
   const result =
     await Bun.$`hc run --json --bg --no-parent --name ${name} --label app=hwcx --cwd ${cwd} -- ${command}`
       .quiet()
       .json()
   return result.address as string
+}
+
+export async function closeTerminal(agent: Target, confirmed: string) {
+  await pending[agent.id]
+  const terminal = await findTerminal(agent)
+  if (!terminal) return {}
+  const { status, address, threadPrefix } = terminal
+  if ((status === 'working' || status === 'blocked') && confirmed !== status)
+    return { warning: status }
+  const result = await Bun.$`hc kill --json ${address}`.quiet().json()
+  if (result.state !== 'finished') throw new Error('Terminal still running')
+  return { threadPrefix }
 }
 
 const pending: Partial<Record<string, Promise<string>>> = {}

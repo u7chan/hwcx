@@ -5,7 +5,13 @@ import { Markdown } from './markdown'
 import { useEffect, useRef, useState } from 'hono/jsx'
 import { TerminalView } from './terminal'
 import type { Agent } from '../../shared/project'
-import { renameAgent, conversationMode, setConversationMode } from './projects-store'
+import {
+  getSelectedAgent,
+  changeAgentState,
+  renameAgent,
+  conversationMode,
+  setConversationMode,
+} from './projects-store'
 import {
   loadThreads,
   historyState,
@@ -111,6 +117,7 @@ function History({ name }: { name: string }) {
 
 function AgentMenu({ name, busy }: { name: string; busy: boolean }) {
   const [error, setError] = useState('')
+  const [warning, setWarning] = useState('')
   const [saving, setSaving] = useState(false)
   const input = useRef<HTMLInputElement>(null)
   const menu = useRef<HTMLDivElement>(null)
@@ -119,6 +126,7 @@ function AgentMenu({ name, busy }: { name: string; busy: boolean }) {
 
   function open(dialog: HTMLDialogElement | null) {
     menu.current?.hidePopover()
+    setWarning('')
     setError('')
     if (input.current) input.current.value = name
     dialog?.showModal()
@@ -180,15 +188,49 @@ function AgentMenu({ name, busy }: { name: string; busy: boolean }) {
           </footer>
         </form>
       </dialog>
-      <dialog class="agent-dialog" ref={close} aria-labelledby="close-title">
-        <form method="dialog">
+      <dialog
+        class="agent-dialog"
+        ref={close}
+        aria-labelledby="close-title"
+        onCancel={(event: Event) => {
+          if (saving) event.preventDefault()
+        }}
+      >
+        <form
+          onSubmit={async (event) => {
+            event.preventDefault()
+            const agent = getSelectedAgent()
+            if (!agent || saving) return
+            setSaving(true)
+            const result = await changeAgentState(
+              agent.projectId,
+              agent.id,
+              'close',
+              warning || (busy ? 'working' : ''),
+            )
+            setSaving(false)
+            setWarning(result.warning ?? '')
+            setError(result.error)
+          }}
+        >
           <strong id="close-title">エージェントを閉じる</strong>
           <span>「{name}」を閉じますか？</span>
-          {busy && <span>実行中の作業が中断されます。</span>}
-          <small>モックのため実際には終了しません。</small>
+          <small>端末を終了します。会話履歴と設定は残り、「＋」から再開できます。</small>
+          {warning === 'blocked' ? (
+            <span role="alert">確認待ちの操作があります。回答せずに終了しますか？</span>
+          ) : (
+            (busy || warning === 'working') && (
+              <span role="alert">実行中の作業が中断されます。</span>
+            )
+          )}
+          {error && <small role="alert">{error}</small>}
           <footer>
-            <button>キャンセル</button>
-            <button>閉じる</button>
+            <button type="button" disabled={saving} onClick={() => close.current?.close()}>
+              キャンセル
+            </button>
+            <button class="danger" disabled={saving}>
+              {saving ? '終了中…' : '閉じる'}
+            </button>
           </footer>
         </form>
       </dialog>

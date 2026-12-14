@@ -864,7 +864,7 @@
   font-size: 24px;
 }
 
-#agent-menu,
+:where(#agent-menu),
 .agent-dialog {
   border: 1px solid var(--color-border);
   border-radius: 12px;
@@ -952,6 +952,21 @@
   & footer button:last-child {
     background: var(--color-primary);
     color: white;
+
+    &:enabled:is(:hover, :active) {
+      background: #1e40af;
+    }
+
+    &.danger {
+      background: #c62828;
+      &:enabled:is(:hover, :active) {
+        background: #991b1b;
+      }
+    }
+  }
+
+  & [role='alert'] {
+    color: #b91c1c;
   }
 
   @media (prefers-reduced-motion: no-preference) {
@@ -1045,5 +1060,28 @@
   & button[aria-pressed='true'] {
     background: var(--color-active);
     border-color: var(--color-primary);
+  }
+}
+
+.reopen-agents {
+  margin-top: 16px;
+  padding-top: 16px;
+  border-top: 1px solid var(--color-border);
+  display: grid;
+  gap: 6px;
+
+  & button {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    background: white;
+    color: var(--color-primary);
+  }
+
+  & span {
+    flex: 1;
+    text-align: left;
+    overflow-wrap: anywhere;
+    color: var(--color-text);
   }
 }

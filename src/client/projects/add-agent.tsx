@@ -2,7 +2,7 @@ import { StatusIcon } from './status-icon'
 import { useRef, useState } from 'hono/jsx'
 import type { Project, Provider } from '../../shared/project'
 import { ProviderIcon } from './provider-icons'
-import { createAgent } from './projects-store'
+import { changeAgentState, createAgent } from './projects-store'
 
 const providers = { codex: 'Codex', claude: 'Claude Code', agy: 'Antigravity' }
 
@@ -12,6 +12,7 @@ export function AddAgent({ project }: { project: Project }) {
   const [name, setName] = useState(providers.codex)
   const [error, setError] = useState('')
   const [saving, setSaving] = useState(false)
+  const closed = project.agents.filter((a) => a.closedAt).sort((a, b) => b.closedAt! - a.closedAt!)
   const available = project.worktrees.find((t) => t.available)
   const tree = useRef<HTMLSelectElement>(null)
   return (
@@ -106,6 +107,30 @@ export function AddAgent({ project }: { project: Project }) {
             <button disabled={saving || !available}>{saving ? '作成中…' : '作成'}</button>
           </footer>
         </form>
+        {closed.length > 0 && (
+          <div class="reopen-agents">
+            <strong>閉じたエージェント</strong>
+            {closed.map((agent) => (
+              <button
+                key={agent.id}
+                type="button"
+                disabled={
+                  saving || !project.worktrees.find((t) => t.id === agent.worktreeId)?.available
+                }
+                onClick={async () => {
+                  setSaving(true)
+                  const result = await changeAgentState(project.id, agent.id, 'reopen')
+                  setSaving(false)
+                  setError(result.error)
+                  if (!result.error) dialog.current?.close()
+                }}
+              >
+                <ProviderIcon id={agent.provider} />
+                <span>{agent.name}</span>再開
+              </button>
+            ))}
+          </div>
+        )}
       </dialog>
     </>
   )

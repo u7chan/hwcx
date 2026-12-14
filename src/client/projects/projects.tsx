@@ -33,7 +33,8 @@ function Location({ tree }: { tree: Worktree }) {
 }
 
 function ProjectView({ project }: { project: Project }) {
-  const { repository, agents, worktrees } = project
+  const { repository, worktrees } = project
+  const agents = project.agents.filter((agent) => !agent.closedAt)
   return (
     <article>
       <h3>{project.name}</h3>

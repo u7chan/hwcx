@@ -2,7 +2,14 @@ import { existsSync, readFileSync, renameSync, statSync, writeFileSync } from 'n
 import type { Agent, Provider } from '../shared/project'
 import { projects } from './sample-projects'
 
-export type Target = { id: string; cli: Provider; cwd: string; name: string }
+export type Target = {
+  closedAt?: number
+  resumeId?: string
+  id: string
+  cli: Provider
+  cwd: string
+  name: string
+}
 type SavedAgent = Agent & { projectId: string; provider: Provider }
 
 export function writeSettings(path: string, data: unknown) {
@@ -20,7 +27,18 @@ export function readNames(dir: string): Record<string, string> {
   return existsSync(path) ? JSON.parse(readFileSync(path, 'utf8')) : {}
 }
 
-export function projectList(dir: string) {
+type AgentState = { closedAt?: number; threadPrefix?: string; resumeId?: string }
+
+export function agentStates(dir: string): Record<string, AgentState> {
+  const path = dir + '/agent-states.json'
+  return existsSync(path) ? JSON.parse(readFileSync(path, 'utf8')) : {}
+}
+
+export function setAgentState(dir: string, id: string, state: AgentState) {
+  writeSettings(dir + '/agent-states.json', { ...agentStates(dir), [id]: state })
+}
+
+export function projectList(dir: string, states = agentStates(dir)) {
   const saved = savedAgents(dir)
   const names = readNames(dir)
   return projects.map((project) => ({
@@ -32,6 +50,7 @@ export function projectList(dir: string) {
     agents: [...project.agents, ...saved.filter((a) => a.projectId === project.id)].map(
       (agent) => ({
         ...agent,
+        closedAt: states[agent.id]?.closedAt,
         name: names[project.id + '/' + agent.id] ?? agent.name,
       }),
     ),
@@ -45,13 +64,23 @@ const originalNames = {
 }
 
 export function targets(dir: string): Target[] {
-  return projectList(dir).flatMap((project) =>
+  const states = agentStates(dir)
+  return projectList(dir, states).flatMap((project) =>
     project.agents.flatMap((agent) => {
       const tree = project.worktrees.find((t) => t.id === agent.worktreeId)
       if (!agent.provider || !tree) return []
       const cli = agent.provider
       const name = agent.id === cli ? originalNames[cli] : 'hwcx-' + agent.id
-      return [{ id: agent.id, cli, cwd: tree.path, name }]
+      return [
+        {
+          id: agent.id,
+          cli,
+          cwd: tree.path,
+          name,
+          closedAt: agent.closedAt,
+          resumeId: states[agent.id]?.resumeId,
+        },
+      ]
     }),
   )
 }

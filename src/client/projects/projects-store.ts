@@ -34,7 +34,9 @@ export function getSelectedAgent() {
   if (!hash.startsWith('#chat/') || state.status !== 'ready') return
 
   for (const project of state.projects) {
-    const agent = project.agents.find((item) => agentHash(project.id, item.id) === hash)
+    const agent = project.agents.find(
+      (item) => !item.closedAt && agentHash(project.id, item.id) === hash,
+    )
     if (agent) return { ...agent, projectId: project.id }
   }
 }
@@ -98,6 +100,33 @@ export function watchAgentStatuses(sidebar: Element) {
     void refresh()
   }).observe(sidebar)
   document.addEventListener('visibilitychange', refresh)
+}
+
+export async function changeAgentState(
+  projectId: string,
+  id: string,
+  action: 'close' | 'reopen',
+  confirmed?: string,
+) {
+  try {
+    const response = await api.agents[':id'].state.$post({
+      param: { id },
+      json: { action, confirmed },
+    })
+    const data = await response.json()
+    if ('warning' in data) return { warning: data.warning, error: '' }
+    if ('error' in data) return { error: data.error }
+    const hash = agentHash(projectId, id)
+    if (action === 'reopen' || currentHash.value === hash) {
+      location.hash = action === 'close' ? '' : hash
+      currentHash.value = location.hash
+      conversationMode.value = action === 'close' ? 'GUI' : 'TUI'
+    }
+    projectsState.value = { status: 'ready', projects: data.projects }
+    return { error: '' }
+  } catch {
+    return { error: '通信に失敗しました。もう一度お試しください' }
+  }
 }
 
 export async function createAgent(

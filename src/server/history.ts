@@ -128,24 +128,34 @@ export function listThreads(cwd = sandbox) {
   })
 }
 
+async function findThread(call: Call, threadPrefix: string, cwd: string) {
+  let thread: Thread | undefined
+  let next: string | null = null
+  do {
+    const page: Page<Thread> = await call('thread/list', {
+      ...threadFilter,
+      cwd,
+      limit: 100,
+      cursor: next,
+    })
+    for (const candidate of page.data) {
+      if (candidate.cwd !== cwd || !candidate.id.startsWith(threadPrefix)) continue
+      if (thread) return null
+      thread = candidate
+    }
+    next = page.nextCursor
+  } while (next)
+  return thread
+}
+
+export function codexResumeId(prefix: string, cwd: string) {
+  return withCodex(async (call) => (await findThread(call, prefix, cwd))?.id)
+}
+
 export function readHistory(threadPrefix?: string, cwd = sandbox) {
   return withCodex(async (call) => {
-    let thread: Thread | undefined
-    let next: string | null = null
-    do {
-      const page: Page<Thread> = await call('thread/list', {
-        ...threadFilter,
-        cwd,
-        limit: 100,
-        cursor: next,
-      })
-      for (const candidate of page.data) {
-        if (candidate.cwd !== cwd || !candidate.id.startsWith(threadPrefix ?? '')) continue
-        if (thread) return null
-        thread = candidate
-      }
-      next = page.nextCursor
-    } while (next)
+    const thread = await findThread(call, threadPrefix ?? '', cwd)
+    if (thread === null) return null
     // A fresh /new thread isn't persisted until its first message.
     if (!thread) return { messages: [] as Message[], context: null, modelId: null }
 
