@@ -730,7 +730,7 @@
     min-width: 0;
     aspect-ratio: 1;
     padding: 0;
-    border: none;
+    border: 1px solid #e2e8f0;
     cursor: pointer;
     border-radius: 16px;
     background: #edf3fc;
