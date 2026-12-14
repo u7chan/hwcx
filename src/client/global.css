@@ -5,6 +5,7 @@
 }
 
 :root {
+  background-color: white;
   --color-surface: white;
   --color-text: #1e293b;
   --color-border: #cbd5e1;
