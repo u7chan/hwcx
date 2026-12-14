@@ -394,14 +394,60 @@
   line-height: 1.6;
   color: var(--color-text);
 
-  & > small {
-    font-size: 12px;
-    color: #64748b;
-  }
-
   & p {
     white-space: pre-wrap;
     margin: 0 0 var(--space-sm);
+  }
+}
+
+.message-meta {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  color: #64748b;
+
+  .user-message & {
+    flex-direction: row-reverse;
+  }
+
+  & small {
+    font-size: 12px;
+  }
+
+  & .copy-button {
+    display: grid;
+    place-items: center;
+    width: 32px;
+    height: 32px;
+    padding: 0;
+    border: none;
+    border-radius: var(--radius-md);
+    background: transparent;
+    color: inherit;
+    cursor: pointer;
+    transition:
+      opacity 180ms,
+      color 180ms;
+
+    &[data-copied='true'] {
+      color: #15803d;
+    }
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    & .copy-button {
+      opacity: 0;
+
+      &:hover {
+        background: var(--color-hover);
+        color: var(--color-primary);
+      }
+    }
+
+    .message:is(:hover, :focus-within) & .copy-button,
+    & .copy-button[data-copied='true'] {
+      opacity: 1;
+    }
   }
 }
 
@@ -726,6 +772,16 @@
       background: #ecfdf5;
     }
   }
+  @media (prefers-reduced-motion: reduce) {
+    &,
+    &[data-open],
+    & button {
+      transition: none;
+    }
+  }
+}
+
+.copy-button {
   & svg {
     width: 16px;
     height: 16px;
@@ -738,12 +794,12 @@
       d 220ms;
   }
   & .copy-check,
-  & [data-copied='true'] .copy-back,
-  & [data-copied='true'] .copy-front {
+  &[data-copied='true'] .copy-back,
+  &[data-copied='true'] .copy-front {
     opacity: 0;
     transform: scale(0.4);
   }
-  & [data-copied='true'] .copy-check {
+  &[data-copied='true'] .copy-check {
     opacity: 1;
     transform: scale(1);
   }
@@ -751,16 +807,13 @@
     & .copy-check {
       display: none;
     }
-    & [data-copied='true'] .copy-front {
+    &[data-copied='true'] .copy-front {
       opacity: 1;
       transform: scale(1);
       d: path('M4 12 Q4 12 4 12 L9 17 Q9 17 9 17 L20 6 Q20 6 20 6 L9 17 Q9 17 9 17 L4 12');
     }
   }
   @media (prefers-reduced-motion: reduce) {
-    &,
-    &[data-open],
-    & button,
     & path {
       transition: none;
     }

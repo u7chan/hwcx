@@ -8,6 +8,7 @@ import { Markdown } from './markdown'
 import { useEffect, useRef, useState } from 'hono/jsx'
 import { TerminalView } from './terminal'
 import { StrokeIcon } from './stroke-icon'
+import { CopyButton } from './copy-button'
 import type { Agent } from '../../shared/project'
 import { conversationMode, setConversationMode } from './projects-store'
 import {
@@ -94,13 +95,16 @@ const MessageItem = memo(({ message }: { message: HistoryMessage }) => (
       <AssistantBody message={message} />
     )}
     {message.role !== 'command' && (
-      <small>
-        {message.timestampMs != null && clock.format(message.timestampMs)}
-        {message.durationMs != null &&
-          (message.timestampMs != null
-            ? `（${Math.floor(message.durationMs / 1000)}秒）`
-            : `${Math.floor(message.durationMs / 1000)}秒`)}
-      </small>
+      <div class="message-meta">
+        <small>
+          {message.timestampMs != null && clock.format(message.timestampMs)}
+          {message.durationMs != null &&
+            (message.timestampMs != null
+              ? `（${Math.floor(message.durationMs / 1000)}秒）`
+              : `${Math.floor(message.durationMs / 1000)}秒`)}
+        </small>
+        {message.content.value.trim() && <CopyButton text={message.content.value} />}
+      </div>
     )}
     {message.turnEndStatus === 'interrupted' && (
       <div class="turn-notice stop-divider">停止しました</div>

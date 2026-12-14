@@ -1,0 +1,65 @@
+import { useEffect, useState } from 'hono/jsx'
+
+function copyWithoutClipboardApi(text: string, button: HTMLButtonElement) {
+  const area = document.createElement('textarea')
+  area.value = text
+  area.readOnly = true
+  area.style.position = 'fixed'
+  area.style.opacity = '0'
+  area.style.fontSize = '16px'
+  button.after(area)
+  area.select()
+  area.setSelectionRange(0, text.length)
+  const copied = document.execCommand('copy')
+  area.remove()
+  button.focus({ preventScroll: true })
+  return copied
+}
+
+async function copyText(text: string, button: HTMLButtonElement) {
+  try {
+    await navigator.clipboard.writeText(text)
+    return true
+  } catch {
+    return copyWithoutClipboardApi(text, button)
+  }
+}
+
+export function CopyButton({ text, tabIndex }: { text: string; tabIndex?: number }) {
+  const [copied, setCopied] = useState(false)
+  useEffect(() => {
+    if (!copied) return
+    const timer = setTimeout(() => setCopied(false), 1600)
+    return () => clearTimeout(timer)
+  }, [copied])
+  return (
+    <button
+      type="button"
+      class="copy-button"
+      tabIndex={tabIndex}
+      data-copied={String(copied)}
+      onClick={async (event) =>
+        setCopied(await copyText(text, event.currentTarget as HTMLButtonElement))
+      }
+    >
+      <svg
+        width="20"
+        height="20"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="2"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+        aria-hidden="true"
+      >
+        <path class="copy-back" d="M15 5V4Q15 3 14 3H4Q3 3 3 4V14Q3 15 4 15H5" />
+        <path
+          class="copy-front"
+          d="M8 10 Q8 8 10 8 L19 8 Q21 8 21 10 L21 19 Q21 21 19 21 L10 21 Q8 21 8 19 L8 10"
+        />
+        <path class="copy-check" d="M4 12 9 17 20 6" />
+      </svg>
+    </button>
+  )
+}
