@@ -251,6 +251,18 @@
   }
 }
 
+.working.history-notice {
+  padding: 0;
+  gap: var(--space-md);
+  font-size: 1rem;
+
+  &::before {
+    width: 1.75rem;
+    height: 1.75rem;
+    border-width: 3px;
+  }
+}
+
 @keyframes spin {
   to {
     transform: rotate(360deg);

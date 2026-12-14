@@ -4,11 +4,11 @@ import { api } from '../api'
 import { conversationMode, getSelectedAgent } from './projects-store'
 
 export const working = signal(false)
-export const historyState = signal<Message[] | string | { tuiNotice: string }>('読み込み中…')
+export const historyState = signal<Message[] | string | { tuiNotice: string } | null>(null)
 
 export const currentThread = signal<string | undefined>(undefined)
 export const threads = signal<Awaited<ReturnType<typeof listThreads>> | string>('読み込み中…')
-let refreshHistory: (() => void) | undefined
+let refreshHistory: (() => Promise<void>) | undefined
 
 function query(): { cli: 'claude' | 'codex' | 'agy' } {
   const id = getSelectedAgent()?.id
@@ -33,42 +33,53 @@ export function watchHistory() {
   if (!getSelectedAgent()?.terminal || conversationMode.value !== 'GUI') return
   currentThread.value = undefined
   working.value = false
-  historyState.value = '読み込み中…'
+  historyState.value = null
   sendError.value = ''
   const events = new EventSource('/api' + api.sandbox.events.$path())
   let controller: AbortController | undefined
   function refresh() {
     controller?.abort()
     controller = new AbortController()
-    void loadHistory(controller.signal)
+    return loadHistory(controller.signal)
   }
   refreshHistory = refresh
-  events.onopen = refresh
-  events.onmessage = refresh
+  function sync() {
+    if (sending.value !== 'new' && sending.value !== 'resume') void refresh()
+  }
+  events.onopen = sync
+  events.onmessage = sync
   events.onerror = () => {
     working.value = false
-    if (events.readyState === EventSource.CLOSED)
-      sendError.value = '接続できません。再読み込みしてください'
+    if (events.readyState === EventSource.CLOSED) {
+      if (historyState.value === null) historyState.value = '接続できません。再読み込みしてください'
+      else sendError.value = '接続できません。再読み込みしてください'
+    }
   }
   return () => {
     refreshHistory = undefined
+    sending.value = null
     events.close()
     controller?.abort()
   }
 }
 
 async function loadHistory(signal: AbortSignal) {
+  function fail(message: string) {
+    if (sending.value === 'new' || sending.value === 'resume') sendError.value = message
+    else historyState.value = message
+  }
   try {
     const response = await api.sandbox.history.$get({ query: query() }, { init: { signal } })
     const data = await response.json()
     if (signal.aborted) return
+    if ('error' in data) return fail(data.error)
     currentThread.value = 'messages' in data ? data.threadPrefix : undefined
     working.value = 'working' in data && data.working
-    historyState.value = 'messages' in data ? data.messages : 'error' in data ? data.error : data
+    historyState.value = 'messages' in data ? data.messages : data
   } catch {
     if (signal.aborted) return
     working.value = false
-    historyState.value = '会話履歴を取得できません'
+    fail('会話履歴を取得できません')
   }
 }
 
@@ -99,10 +110,7 @@ export async function sendMessage(text: string) {
       return false
     }
     if (command) {
-      if (refreshHistory) {
-        historyState.value = '読み込み中…'
-        refreshHistory()
-      }
+      await view?.()
     } else if (Array.isArray(history) && historyState.value === history) {
       working.value = true
       historyState.value = [...history, { role: 'user', text, timestampMs: Date.now() }]
@@ -113,6 +121,6 @@ export async function sendMessage(text: string) {
     sendError.value = '送信結果を確認できません。TUIを確認してください'
     return false
   } finally {
-    sending.value = null
+    if (view === refreshHistory) sending.value = null
   }
 }

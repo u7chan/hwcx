@@ -38,6 +38,7 @@ function History({ name }: { name: string }) {
   useEffect(() => {
     end.current?.scrollIntoView({ block: 'nearest' })
   }, [history])
+  if (history === null) return null
   if (typeof history === 'string') return <p>{history}</p>
   if (!Array.isArray(history) || !history.length)
     return (
@@ -97,8 +98,18 @@ export function Conversation({ agent }: { agent: Agent }) {
   }
   const mode = agent.terminal ? conversationMode.value : 'GUI'
   const history = historyState.value
-  const needsTui = !!agent.terminal && typeof history === 'object' && !Array.isArray(history)
-  const busy = agent.terminal && !!sending.value
+  const loading = !agent.terminal
+    ? null
+    : sending.value === 'new'
+      ? '新しい会話を作成中…'
+      : sending.value === 'resume'
+        ? '会話を切り替え中…'
+        : history === null
+          ? '会話を読み込み中…'
+          : null
+  const needsTui =
+    !!agent.terminal && history !== null && typeof history === 'object' && !Array.isArray(history)
+  const busy = !!loading || !!sending.value
   return (
     <section class="conversation">
       <a class="back-to-projects" href="#">
@@ -158,22 +169,25 @@ export function Conversation({ agent }: { agent: Agent }) {
       )}
       <div class="chat" hidden={mode !== 'GUI'}>
         <div class="messages">
-          {agent.terminal ? <History name={agent.name} /> : <p>何をお手伝いしましょうか？</p>}
-        </div>
-        {agent.terminal &&
-          (working.value || sending.value === 'new' || sending.value === 'resume') && (
-            <div class="working" role="status">
-              {sending.value === 'new'
-                ? '新しい会話を作成中…'
-                : sending.value === 'resume'
-                  ? '会話を切り替え中…'
-                  : '処理中…'}
+          {loading ? (
+            <div class="working history-notice" role="status">
+              {loading}
             </div>
+          ) : agent.terminal ? (
+            <History name={agent.name} />
+          ) : (
+            <p>何をお手伝いしましょうか？</p>
           )}
+        </div>
+        {agent.terminal && !loading && working.value && (
+          <div class="working" role="status">
+            処理中…
+          </div>
+        )}
         {agent.terminal && sendError.value && <p role="alert">{sendError.value}</p>}
         <form
           key={agent.id}
-          hidden={needsTui}
+          hidden={!!loading || needsTui}
           class="composer"
           onSubmit={async (event) => {
             event.preventDefault()
