@@ -1,7 +1,6 @@
 .agent-panel {
   --line: 1px solid #dfe7f3;
   margin: 16px 12px 24px;
-  font-family: system-ui, sans-serif;
   color: #0f172a;
   overflow-wrap: anywhere;
 
@@ -403,7 +402,6 @@
   background: #f3f5f8;
   border-radius: 22px;
   color: #475569;
-  font-family: system-ui, sans-serif;
 
   &:has(textarea:focus) {
     background: #edf3fc;
@@ -428,9 +426,8 @@
     outline: none;
     background: transparent;
     color: var(--color-text);
-    font:
-      16px/1.5 system-ui,
-      sans-serif;
+    font-size: 16px;
+    line-height: 1.5;
   }
 
   &.expanded {
@@ -892,7 +889,8 @@
       border-radius: 50%;
       color: white;
       background: #182337e6;
-      font: 18px/26px system-ui;
+      font-size: 18px;
+      line-height: 26px;
     }
 
     & small {

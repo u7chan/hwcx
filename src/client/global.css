@@ -20,6 +20,14 @@
 
 body {
   margin: 0;
+  font-family: 'Noto Sans JP Variable', system-ui, sans-serif;
+}
+
+button,
+input,
+select,
+textarea {
+  font-family: inherit;
 }
 
 .workspace {

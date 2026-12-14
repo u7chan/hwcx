@@ -1,3 +1,4 @@
+import { version as notoVersion } from '@fontsource-variable/noto-sans-jp/package.json'
 import { streamSSE } from 'hono/streaming'
 import { TerminalSession, websocket } from './terminal/websocket'
 import { Hono } from 'hono'
@@ -30,15 +31,26 @@ export function createServer(dir: string) {
   app.route('/api', createApi(dir))
   app.get('/static/index.js', () => new Response(Bun.file('static/index.js')))
   app.get('/static/index.css', () => new Response(Bun.file('static/index.css')))
-  app.get('/static/:font', async (c) => {
-    const name = c.req.param('font')
-    if (!/^[a-zA-Z0-9_-]+\.woff2$/.test(name)) return c.notFound()
-    const file = Bun.file('static/' + name)
-    if (!(await file.exists())) return c.notFound()
-    return new Response(file, {
-      headers: { 'Cache-Control': 'public, max-age=31536000, immutable' },
+  // Keep the unicode-range subsets separate instead of inlining them in the app CSS.
+  const noto = '/static/noto-' + notoVersion
+  const notoDir = 'node_modules/@fontsource-variable/noto-sans-jp'
+  const fontHeaders = { 'Cache-Control': 'public, max-age=31536000, immutable' }
+  app.get(
+    noto + '/index.css',
+    () => new Response(Bun.file(notoDir + '/index.css'), { headers: fontHeaders }),
+  )
+  for (const [path, dir] of [
+    ['/static', 'static'],
+    [noto + '/files', notoDir + '/files'],
+  ]) {
+    app.get(path + '/:font', async (c) => {
+      const name = c.req.param('font')
+      if (!name || !/^[a-zA-Z0-9_-]+\.woff2$/.test(name)) return c.notFound()
+      const file = Bun.file(dir + '/' + name)
+      if (!(await file.exists())) return c.notFound()
+      return new Response(file, { headers: fontHeaders })
     })
-  })
+  }
   app.get('/', (c) =>
     c.html(
       <html lang="ja">
@@ -46,6 +58,7 @@ export function createServer(dir: string) {
           <meta charset="utf-8" />
           <meta name="viewport" content="width=device-width, initial-scale=1" />
           <title>hwcx</title>
+          <link rel="stylesheet" href={noto + '/index.css'} />
           <link rel="stylesheet" href="/static/index.css" />
           <script type="module" src="/static/index.js"></script>
         </head>
