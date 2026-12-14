@@ -17,6 +17,12 @@ export const historyStatus = computed(() => {
   return typeof history === 'string' ? 'error' : 'tui'
 })
 
+export const workingSinceMs = computed(() => {
+  const history = historyState.value
+  if (!working.value || !Array.isArray(history)) return null
+  return history.findLast((message) => message.role === 'user')?.timestampMs ?? null
+})
+
 export const currentThread = signal<string | undefined>(undefined)
 export const threads = signal<Awaited<ReturnType<typeof listThreads>> | string>('読み込み中…')
 type MatchesThread = (prefix: string) => boolean

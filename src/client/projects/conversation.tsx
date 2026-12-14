@@ -20,6 +20,7 @@ import {
   sendMessage,
   sendError,
   working,
+  workingSinceMs,
   stopping,
   stopMessage,
 } from './history-store'
@@ -42,6 +43,25 @@ const clock = new Intl.DateTimeFormat('ja-JP', {
   minute: '2-digit',
   hourCycle: 'h23',
 })
+
+function formatElapsed(ms: number) {
+  const total = Math.max(0, Math.floor(ms / 1000))
+  const seconds = total % 60
+  const minutes = Math.floor(total / 60) % 60
+  const hours = Math.floor(total / 3600)
+  if (hours > 0) return `${hours}h ${minutes}m`
+  if (minutes > 0) return `${minutes}m ${seconds}s`
+  return `${seconds}s`
+}
+
+function Elapsed({ sinceMs }: { sinceMs: number }) {
+  const [now, setNow] = useState(Date.now())
+  useEffect(() => {
+    const timer = setInterval(() => setNow(Date.now()), 1000)
+    return () => clearInterval(timer)
+  }, [])
+  return <span class="elapsed">{formatElapsed(now - sinceMs)}</span>
+}
 
 function AssistantBody({ message }: { message: HistoryMessage }) {
   return <Markdown text={message.content.value} />
@@ -267,8 +287,14 @@ export function Conversation({ agent }: { agent: Agent & { projectId: string } }
           )}
         </div>
         {!loading && canStop && (
-          <div class="working" role="status">
+          <div class="live-status" role="status">
+            <span class="typing">
+              <span />
+              <span />
+              <span />
+            </span>
             {stopping.value ? '停止中…' : '処理中…'}
+            {workingSinceMs.value != null && <Elapsed sinceMs={workingSinceMs.value} />}
           </div>
         )}
         {sendError.value && <p role="alert">{sendError.value}</p>}
