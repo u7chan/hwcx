@@ -1,10 +1,9 @@
 import { computed } from 'hono/jsx/signal'
 import { memo } from 'hono/jsx/dom'
-import { showMessage } from '../dialog-store'
+import { AddProject } from './add-project'
 import { AgentMenu } from './agent-menu'
 import { InfoHint } from './info-hint'
 import { ProviderIcon } from './provider-icons'
-import { PlusIcon } from './plus-icon'
 import { AddAgent } from './add-agent'
 import './projects.css'
 import type { Project, Worktree, Agent } from '../../shared/project'
@@ -177,15 +176,7 @@ export function Projects() {
   return (
     <>
       <h2>
-        <small>プロジェクト</small>{' '}
-        <button
-          type="button"
-          class="add-project"
-          aria-label="プロジェクトを追加"
-          onClick={() => showMessage('プロジェクト追加は準備中です。')}
-        >
-          <PlusIcon />
-        </button>
+        <small>プロジェクト</small> <AddProject />
       </h2>
       <ProjectList />
     </>

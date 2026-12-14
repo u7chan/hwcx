@@ -165,3 +165,14 @@ export async function loadModels() {
     catalog.value = null
   }
 }
+
+export async function registerProject(path: string) {
+  try {
+    const response = await api.projects.$post({ json: { path } })
+    if (!response.ok) return (await response.json()).error
+    projectsState.value = { status: 'ready', projects: await response.json() }
+    return ''
+  } catch {
+    return 'プロジェクトを登録できませんでした'
+  }
+}

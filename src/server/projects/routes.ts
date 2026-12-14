@@ -28,10 +28,10 @@ export function projectRoutes(dir: string, closing: Set<string>, close = closeTe
       '/projects',
       validator('json', (body: { path: string }, c) => {
         if (typeof body?.path !== 'string') return c.json({ error: 'パスを入力してください' }, 400)
-        return body.path
+        return { path: body.path }
       }),
       (c) => {
-        const result = registerProject(dir, c.req.valid('json'))
+        const result = registerProject(dir, c.req.valid('json').path)
         if (result === 'invalid')
           return c.json(
             { error: 'サーバー上の Git リポジトリのルートを絶対パスで指定してください' },
