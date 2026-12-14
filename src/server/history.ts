@@ -3,6 +3,7 @@ import { sandbox } from './sample-projects'
 type Page<T> = { data: T[]; nextCursor: string | null }
 type Thread = { id: string; cwd: string; name: string | null; preview: string; updatedAt: number }
 type Turn = {
+  status: 'completed' | 'interrupted' | 'failed' | 'inProgress'
   startedAt: number | null
   completedAt: number | null
   durationMs: number | null
@@ -21,13 +22,15 @@ export type Message = {
   text: string
   timestampMs: number | null
   durationMs?: number
+  // Only the last visible message of a turn carries its status.
+  turnStatus?: 'working' | 'completed' | 'interrupted' | 'failed'
 }
 
 function unixMs(seconds: number | null) {
   return seconds == null ? null : seconds * 1000
 }
 
-function messages(turn: Turn) {
+export function codexMessages(turn: Turn) {
   const result: Message[] = []
   for (const item of turn.items) {
     if (item.type === 'userMessage') {
@@ -37,14 +40,21 @@ function messages(turn: Turn) {
         .join('')
       if (text)
         result.push({ role: 'user', text, timestampMs: item.startedAtMs ?? unixMs(turn.startedAt) })
-    } else if (item.type === 'agentMessage' && item.phase === 'final_answer') {
+    } else if (
+      item.type === 'agentMessage' &&
+      (item.phase === 'final_answer' || turn.status === 'interrupted')
+    ) {
       result.push({
         role: 'assistant',
         text: item.text,
-        timestampMs: unixMs(turn.completedAt) ?? item.completedAtMs ?? null,
-        durationMs: turn.durationMs ?? undefined,
+        timestampMs: item.completedAtMs ?? unixMs(turn.completedAt),
       })
     }
+  }
+  const last = result.at(-1)
+  if (last) {
+    last.turnStatus = turn.status === 'inProgress' ? 'working' : turn.status
+    if (last.role === 'assistant' && turn.durationMs != null) last.durationMs = turn.durationMs
   }
   return result
 }
@@ -143,6 +153,6 @@ export function readHistory(threadPrefix?: string): Promise<Message[] | null> {
       turns.push(...page.data)
       cursor = page.nextCursor
     } while (cursor)
-    return turns.reverse().flatMap(messages)
+    return turns.reverse().flatMap(codexMessages)
   })
 }

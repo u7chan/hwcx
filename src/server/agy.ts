@@ -1,4 +1,4 @@
-import { readdir, readlink } from 'node:fs/promises'
+import { appendFile, readdir, readlink } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import type { Message } from './history'
 import { sandbox } from './sample-projects'
@@ -91,4 +91,33 @@ function transcript(id: string) {
 export async function readAgyHistory(id: string) {
   const file = transcript(id)
   return (await file.exists()) ? parseAgyMessages(await file.text()) : []
+}
+
+// A canceled tool is not necessarily an interrupted turn. Track confirmed GUI stops separately.
+function stopsPath(dir: string, id: string) {
+  if (!uuid.test(id)) throw new Error('Invalid session')
+  return dir + '/agy-' + id + '.stops'
+}
+
+export function recordAgyStop(dir: string, id: string, time: number) {
+  return appendFile(stopsPath(dir, id), time + '\n', { mode: 0o600 })
+}
+
+export async function applyAgyStops(dir: string, id: string, messages: Message[]) {
+  if (!messages.length) return
+  const file = Bun.file(stopsPath(dir, id))
+  if (!(await file.exists())) return
+  const stops = (await file.text()).trim().split('\n').map(Number)
+  let nextStart = Infinity
+  let last = messages.at(-1)
+  for (let i = messages.length - 1; i >= 0; i--) {
+    const message = messages[i]!
+    if (message.role !== 'user') continue
+    const start = message.timestampMs
+    if (start == null) break
+    if (last && stops.some((time) => time >= start && time < nextStart))
+      last.turnStatus = 'interrupted'
+    nextStart = start
+    last = messages[i - 1]
+  }
 }

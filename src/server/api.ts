@@ -1,4 +1,4 @@
-import { listAgyThreads, readAgyHistory } from './agy'
+import { applyAgyStops, listAgyThreads, readAgyHistory, recordAgyStop } from './agy'
 import { listClaudeThreads, readClaudeHistory } from './claude'
 import type { Cli } from './terminal'
 import { HistoryEvents } from './events'
@@ -78,10 +78,25 @@ export function createApi(
       }),
       async (c) => {
         try {
-          const result = await stop(c.req.valid('query'), c.req.valid('json').threadPrefix)
+          const cli = c.req.valid('query')
+          const { threadPrefix } = c.req.valid('json')
+          const time = Date.now()
+          const result = await stop(cli, threadPrefix)
           if (result === 'changed')
             return c.json({ error: 'この会話はすでに処理中ではありません' }, 409)
-          if (result === 'stopped') return c.json({ ok: true }, 200)
+          if (result === 'stopped') {
+            if (cli === 'agy') {
+              try {
+                await recordAgyStop(dir, threadPrefix, time)
+              } catch {
+                return c.json(
+                  { error: '応答を停止しましたが、中断履歴を保存できませんでした' },
+                  503,
+                )
+              }
+            }
+            return c.json({ ok: true }, 200)
+          }
         } catch {
           // The CLI may have stopped even if its response was lost.
         } finally {
@@ -144,6 +159,8 @@ export function createApi(
           const name = c.req.valid('query') === 'claude' ? 'Claude Code' : 'Codex'
           return c.json({ tuiNotice: `TUIで${name}を開き、確認を済ませてください。` }, 200)
         }
+        if (c.req.valid('query') === 'agy')
+          await applyAgyStops(dir, history.threadPrefix, history.messages)
         return c.json(history, 200)
       } catch {
         return c.json({ error: '会話履歴を取得できません' }, 503)

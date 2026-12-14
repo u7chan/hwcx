@@ -54,3 +54,24 @@ test('Claude /clear leaves the new conversation empty until the first message', 
     { role: 'user', text, timestampMs: null },
   ])
 })
+
+test('Claude interruption markers belong to the previous turn and are not user prompts', () => {
+  const row = (role: string, content: unknown) =>
+    JSON.stringify({ type: role, cwd: sandbox, sessionId: 'active', message: { role, content } })
+  const history = [
+    row('user', 'first'),
+    row('assistant', 'partial'),
+    row('user', [{ type: 'text', text: '[Request interrupted by user for tool use]' }]),
+    row('user', 'second'),
+    row('user', '[Request interrupted by user]'),
+    row('user', 'third'),
+  ]
+  expect(
+    parseClaudeMessages(history.join('\n'), 'active').map((m) => [m.text, m.turnStatus]),
+  ).toEqual([
+    ['first', undefined],
+    ['partial', 'interrupted'],
+    ['second', 'interrupted'],
+    ['third', undefined],
+  ])
+})

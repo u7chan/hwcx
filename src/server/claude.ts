@@ -53,6 +53,11 @@ export function parseClaudeMessages(content: string, id: string) {
               .map((part) => part.text)
               .join('\n')
           : ''
+    if (role === 'user' && /^\[Request interrupted by user(?: for tool use)?\]$/.test(text)) {
+      const last = messages.at(-1)
+      if (last) last.turnStatus = 'interrupted'
+      continue
+    }
     if (text) messages.push({ role, text, timestampMs: Date.parse(row.timestamp) || null })
   }
   return messages

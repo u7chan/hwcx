@@ -141,6 +141,13 @@
   }
 }
 
+.turn-notice {
+  align-self: flex-start;
+  margin-top: var(--space-md);
+  color: #55647a;
+  font-size: 13px;
+}
+
 .user-message {
   display: flex;
   flex-direction: column;

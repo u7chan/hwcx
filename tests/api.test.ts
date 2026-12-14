@@ -331,3 +331,44 @@ test('stop requires a session, same origin and the current thread', async () => 
   expect(await (await post('active')).json()).toEqual({ ok: true })
   expect(calls).toEqual(['claude/old', 'claude/busy', 'claude/active'])
 })
+
+test('confirmed Antigravity stops survive reload and stay with the interrupted turn', async () => {
+  const threadPrefix = crypto.randomUUID()
+  const start = Date.now() - 1000
+  const create = () =>
+    createApi(
+      dir,
+      undefined,
+      async () => ({
+        threadPrefix,
+        working: false,
+        messages: [
+          { role: 'user' as const, text: 'first', timestampMs: start },
+          { role: 'assistant' as const, text: 'partial', timestampMs: start + 100 },
+          { role: 'user' as const, text: 'next', timestampMs: Date.now() + 1000 },
+        ],
+      }),
+      undefined,
+      undefined,
+      undefined,
+      async () => 'stopped' as const,
+    )
+  const app = create()
+  const cookie = (await submit(app, 'register')).headers.get('set-cookie')!.split(';')[0]!
+  const result = await app.request('/sandbox/stop?cli=agy', {
+    method: 'POST',
+    headers: { cookie, origin: 'http://localhost', 'Content-Type': 'application/json' },
+    body: JSON.stringify({ threadPrefix }),
+  })
+  expect(result.status).toBe(200)
+  const reopened = create()
+  const session = (await submit(reopened, 'login')).headers.get('set-cookie')!.split(';')[0]!
+  const history = await reopened.request('/sandbox/history?cli=agy', {
+    headers: { cookie: session },
+  })
+  expect((await history.json()).messages).toEqual([
+    { role: 'user', text: 'first', timestampMs: start },
+    { role: 'assistant', text: 'partial', timestampMs: start + 100, turnStatus: 'interrupted' },
+    { role: 'user', text: 'next', timestampMs: expect.any(Number) },
+  ])
+})
