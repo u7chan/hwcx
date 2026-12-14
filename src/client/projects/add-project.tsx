@@ -2,6 +2,7 @@ import { useRef, useState } from 'hono/jsx'
 import { remoteName } from '../../shared/remote'
 import { GitHubIcon } from './github-icon'
 import { ActionIcon } from './action-icon'
+import { StrokeIcon } from './stroke-icon'
 import { loadDirectory, registerProject } from './projects-store'
 import './add-project.css'
 
@@ -11,23 +12,6 @@ const icons = {
   git: 'M6 8v8m0-8a2.5 2.5 0 1 0 0-5 2.5 2.5 0 1 0 0 5m0 8a2.5 2.5 0 1 0 0 5 2.5 2.5 0 1 0 0-5M18 8a2.5 2.5 0 1 0 0-5 2.5 2.5 0 1 0 0 5v1q0 5-6 5t-6 2',
   next: 'm9 6 6 6-6 6',
   registered: 'm4 12 5 5L20 6',
-}
-function Icon({ name }: { name: keyof typeof icons }) {
-  return (
-    <svg
-      aria-hidden="true"
-      width="20"
-      height="20"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      stroke-width="1.8"
-      stroke-linecap="round"
-      stroke-linejoin="round"
-    >
-      <path d={icons[name]} />
-    </svg>
-  )
 }
 
 type Directory = Awaited<ReturnType<typeof loadDirectory>>
@@ -137,12 +121,12 @@ export function AddProject() {
                   >
                     {i ? (
                       <>
-                        <Icon name="next" />
+                        <StrokeIcon path={icons.next} />
                         {part}
                       </>
                     ) : (
                       <>
-                        <Icon name="home" />
+                        <StrokeIcon path={icons.home} />
                         {parts.length === 1 && <span>{folder.root}</span>}
                       </>
                     )}
@@ -157,12 +141,16 @@ export function AddProject() {
                     disabled={busy}
                     onClick={() => browse(folder.path + '/' + entry.name)}
                   >
-                    {entry.status === 'remote' ? <GitHubIcon /> : <Icon name={entry.status} />}
+                    {entry.status === 'remote' ? (
+                      <GitHubIcon />
+                    ) : (
+                      <StrokeIcon path={icons[entry.status]} />
+                    )}
                     <span>{entry.name}</span>
                     {entry.status !== 'folder' && (
                       <small>{entry.status === 'registered' ? '登録済み' : 'Git'}</small>
                     )}
-                    <Icon name="next" />
+                    <StrokeIcon path={icons.next} />
                   </button>
                 ))}
                 {!folder.entries.length && <small>サブフォルダーはありません</small>}

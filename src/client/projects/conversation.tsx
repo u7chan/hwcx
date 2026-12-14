@@ -7,6 +7,7 @@ import { ThreadList } from './thread-list'
 import { Markdown } from './markdown'
 import { useEffect, useRef, useState } from 'hono/jsx'
 import { TerminalView } from './terminal'
+import { StrokeIcon } from './stroke-icon'
 import type { Agent } from '../../shared/project'
 import { conversationMode, setConversationMode } from './projects-store'
 import {
@@ -21,24 +22,6 @@ import {
   stopping,
   stopMessage,
 } from './history-store'
-
-function HeaderIcon({ path }: { path: string }) {
-  return (
-    <svg
-      width="20"
-      height="20"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      stroke-width="1.8"
-      stroke-linecap="round"
-      stroke-linejoin="round"
-      aria-hidden="true"
-    >
-      <path d={path} />
-    </svg>
-  )
-}
 
 const actions = [
   {
@@ -189,7 +172,7 @@ export function Conversation({ agent }: { agent: Agent & { projectId: string } }
     <section class="conversation" ref={section}>
       <header class="conversation-header">
         <a class="back-to-projects" href="#" aria-label="プロジェクト一覧に戻る">
-          <HeaderIcon path="M20 12H4m7-7-7 7 7 7" />
+          <StrokeIcon path="M20 12H4m7-7-7 7 7 7" />
         </a>
         <h2 title={agent.name}>{agent.name}</h2>
         {agent.terminal && (
@@ -209,7 +192,7 @@ export function Conversation({ agent }: { agent: Agent & { projectId: string } }
                   disabled={busy || canStop}
                   onClick={() => void submit(command)}
                 >
-                  <HeaderIcon path={path} />
+                  <StrokeIcon path={path} />
                 </button>
               ))}
             </div>
@@ -231,7 +214,7 @@ export function Conversation({ agent }: { agent: Agent & { projectId: string } }
                     aria-pressed={mode === option ? 'true' : 'false'}
                     onClick={() => setConversationMode(option)}
                   >
-                    <HeaderIcon
+                    <StrokeIcon
                       path={
                         option === 'GUI'
                           ? 'M5 4h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H9l-6 4V6a2 2 0 0 1 2-2Z M8 9h8 M8 13h5'

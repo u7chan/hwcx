@@ -7,6 +7,7 @@ import { InfoHint } from './info-hint'
 import type { Agent } from '../../shared/project'
 import { contextUsage, modelInfo } from './history-store'
 import { ProviderIcon } from './provider-icons'
+import { StrokeIcon } from './stroke-icon'
 
 function ContextMeter() {
   const usage = contextUsage.value
@@ -288,25 +289,15 @@ function MessageForm({
           input.current?.focus({ preventScroll: true })
         }}
       >
-        <svg
-          width="18"
-          height="18"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          stroke-width="2.2"
-          stroke-linecap="round"
-          stroke-linejoin="round"
-          aria-hidden="true"
-        >
-          <path
-            d={
-              expanded
-                ? 'M21 3l-7 7m0-6v6h6M3 21l7-7m-6 0h6v6'
-                : 'M14 10l7-7m-6 0h6v6M10 14l-7 7m0-6v6h6'
-            }
-          />
-        </svg>
+        <StrokeIcon
+          size={18}
+          strokeWidth={2.2}
+          path={
+            expanded
+              ? 'M21 3l-7 7m0-6v6h6M3 21l7-7m-6 0h6v6'
+              : 'M14 10l7-7m-6 0h6v6M10 14l-7 7m0-6v6h6'
+          }
+        />
       </button>
       <ModelInfo agent={agent} />
       {stop ? (
@@ -330,19 +321,7 @@ function MessageForm({
           aria-label={busy ? '送信中' : '送信'}
           disabled={disabled || removing || (empty && !images.length)}
         >
-          <svg
-            width="24"
-            height="24"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="2.4"
-            stroke-linecap="round"
-            stroke-linejoin="round"
-            aria-hidden="true"
-          >
-            <path d="M12 21V3m-7 7 7-7 7 7" />
-          </svg>
+          <StrokeIcon size={24} strokeWidth={2.4} path="M12 21V3m-7 7 7-7 7 7" />
         </button>
       )}
     </form>
