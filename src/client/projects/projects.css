@@ -391,6 +391,7 @@
 
   & .agent-controls {
     gap: 6px;
+    margin-left: 6px;
   }
 
   & .agent-controls > [role='group'] {
