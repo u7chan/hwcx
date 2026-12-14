@@ -25,7 +25,7 @@ export const projects: Project[] = [
     agents: [
       { id: 'codex', name: 'Codex', worktreeId: 'main', terminal: true },
       { id: 'claude', name: 'Claude Code', worktreeId: 'main', terminal: true },
-      { id: 'agy', name: 'Antigravity', worktreeId: 'main', terminal: 'tui' },
+      { id: 'agy', name: 'Antigravity', worktreeId: 'main', terminal: true },
     ],
   },
 ]

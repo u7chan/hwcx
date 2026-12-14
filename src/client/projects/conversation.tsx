@@ -90,12 +90,12 @@ function History({ name }: { name: string }) {
 export function Conversation({ agent }: { agent: Agent }) {
   const dialog = useRef<HTMLDialogElement>(null)
   function submit(text: string) {
-    if (text.trim() !== '/resume') return sendMessage(text)
+    if (agent.id === 'agy' || text.trim() !== '/resume') return sendMessage(text)
     dialog.current?.showModal()
     void loadThreads()
     return true
   }
-  const mode = agent.terminal === 'tui' ? 'TUI' : agent.terminal ? conversationMode.value : 'GUI'
+  const mode = agent.terminal ? conversationMode.value : 'GUI'
   const history = historyState.value
   const needsTui = !!agent.terminal && typeof history === 'object' && !Array.isArray(history)
   const busy = agent.terminal && !!sending.value
@@ -106,9 +106,9 @@ export function Conversation({ agent }: { agent: Agent }) {
       </a>
       <header class="conversation-header">
         <h2>{agent.name}</h2>
-        {agent.terminal === true && (
+        {agent.terminal && (
           <>
-            {mode === 'GUI' && (
+            {mode === 'GUI' && agent.id !== 'agy' && (
               <div class="conversation-actions" role="group" aria-label="会話操作">
                 {actions.map(({ command, label, path }) => (
                   <button
@@ -151,7 +151,7 @@ export function Conversation({ agent }: { agent: Agent }) {
           </>
         )}
       </header>
-      {agent.terminal === true && (
+      {agent.terminal && agent.id !== 'agy' && (
         <dialog class="thread-dialog" aria-label="会話履歴" ref={dialog}>
           <ThreadList close={() => dialog.current?.close()} />
         </dialog>

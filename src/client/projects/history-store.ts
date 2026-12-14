@@ -10,8 +10,9 @@ export const currentThread = signal<string | undefined>(undefined)
 export const threads = signal<Awaited<ReturnType<typeof listThreads>> | string>('読み込み中…')
 let refreshHistory: (() => void) | undefined
 
-function query(): { cli: 'claude' | 'codex' } {
-  return { cli: getSelectedAgent()?.id === 'claude' ? 'claude' : 'codex' }
+function query(): { cli: 'claude' | 'codex' | 'agy' } {
+  const id = getSelectedAgent()?.id
+  return { cli: id === 'claude' || id === 'agy' ? id : 'codex' }
 }
 
 export async function loadThreads() {
@@ -29,7 +30,7 @@ export async function loadThreads() {
 }
 
 export function watchHistory() {
-  if (getSelectedAgent()?.terminal !== true || conversationMode.value !== 'GUI') return
+  if (!getSelectedAgent()?.terminal || conversationMode.value !== 'GUI') return
   currentThread.value = undefined
   working.value = false
   historyState.value = '読み込み中…'

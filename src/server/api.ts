@@ -1,3 +1,4 @@
+import { readAgyHistory } from './agy'
 import { listClaudeThreads, readClaudeHistory } from './claude'
 import type { Cli } from './terminal'
 import { HistoryEvents } from './events'
@@ -12,7 +13,12 @@ function readCoreStatus(): Promise<{ core: { name: string }; version: string }> 
 }
 
 const selectCli = validator('query', (query: { cli?: Cli }, c) => {
-  if (query.cli !== undefined && query.cli !== 'claude' && query.cli !== 'codex')
+  if (
+    query.cli !== undefined &&
+    query.cli !== 'agy' &&
+    query.cli !== 'claude' &&
+    query.cli !== 'codex'
+  )
     return c.json({ error: '不明なCLIです' }, 400)
   return query.cli ?? 'codex'
 })
@@ -22,7 +28,11 @@ async function readConversation(cli: Cli) {
   if (!terminal?.threadPrefix) return null
   const { threadPrefix } = terminal
   const messages =
-    cli === 'claude' ? await readClaudeHistory(threadPrefix) : await readHistory(threadPrefix)
+    cli === 'agy'
+      ? await readAgyHistory(threadPrefix)
+      : cli === 'claude'
+        ? await readClaudeHistory(threadPrefix)
+        : await readHistory(threadPrefix)
   return (
     messages && {
       messages,
@@ -50,6 +60,7 @@ export function createApi(
     .get('/projects', (c) => c.json(projects))
     .get('/sandbox/threads', selectCli, async (c) => {
       try {
+        if (c.req.valid('query') === 'agy') return c.json({ threads: [] }, 200)
         return c.json({ threads: await getThreads(c.req.valid('query')) }, 200)
       } catch {
         return c.json({ error: '履歴一覧を取得できません' }, 503)
@@ -72,6 +83,8 @@ export function createApi(
         try {
           const input = c.req.valid('json')
           let text = input.text
+          if (c.req.valid('query') === 'agy' && text.trimStart().startsWith('/'))
+            return c.json({ error: 'AntigravityのコマンドはTUIで実行してください' }, 400)
           if (/^\/resume(?:\s|$)/.test(text.trim())) {
             const id = text.trim().slice('/resume'.length).trim()
             if (!/^[0-9a-f-]{36}$/.test(id)) return c.json({ error: '会話を選択してください' }, 400)
@@ -106,6 +119,8 @@ export function createApi(
       try {
         const history = await getHistory(c.req.valid('query'))
         if (!history) {
+          if (c.req.valid('query') === 'agy')
+            return c.json({ tuiNotice: 'TUIでAntigravityの会話を開始してください。' }, 200)
           const name = c.req.valid('query') === 'claude' ? 'Claude Code' : 'Codex'
           return c.json({ tuiNotice: `TUIで${name}を開き、確認を済ませてください。` }, 200)
         }

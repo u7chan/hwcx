@@ -268,7 +268,7 @@ test('sandbox routes history and delivery to the selected CLI', async () => {
     },
   )
   const cookie = (await submit(app, 'register')).headers.get('set-cookie')!.split(';')[0]!
-  for (const path of ['history', 'history?cli=claude', 'threads?cli=claude']) {
+  for (const path of ['history', 'history?cli=claude', 'history?cli=agy', 'threads?cli=claude']) {
     expect((await app.request('/sandbox/' + path, { headers: { cookie } })).status).toBe(200)
   }
   const post = (cli: string) =>
@@ -278,6 +278,14 @@ test('sandbox routes history and delivery to the selected CLI', async () => {
       body: JSON.stringify({ text: 'hello', threadPrefix: 'active' }),
     })
   expect((await post('claude')).status).toBe(200)
+  expect((await post('agy')).status).toBe(200)
   expect((await post('other')).status).toBe(400)
-  expect(calls).toEqual(['history codex', 'history claude', 'list claude', 'send claude'])
+  expect(calls).toEqual([
+    'history codex',
+    'history claude',
+    'history agy',
+    'list claude',
+    'send claude',
+    'send agy',
+  ])
 })

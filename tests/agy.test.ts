@@ -1,0 +1,20 @@
+import { expect, test } from 'bun:test'
+import { parseAgyMessages } from '../src/server/agy'
+
+test('Antigravity displays user requests and Markdown without metadata or tool output', () => {
+  const created_at = '2026-01-01T12:00:00Z'
+  const timestampMs = Date.parse(created_at)
+  const transcript = [
+    {
+      type: 'USER_INPUT',
+      source: 'USER_EXPLICIT',
+      content: '<USER_REQUEST>\nfirst\nsecond\n</USER_REQUEST>\n<ADDITIONAL_METADATA>\nextra',
+    },
+    { type: 'TOOL_RESULT', source: 'MODEL', content: 'tool output' },
+    { type: 'PLANNER_RESPONSE', source: 'MODEL', content: '**answer**' },
+  ].map((row) => JSON.stringify({ ...row, created_at }))
+  expect(parseAgyMessages([...transcript, '{"partial"'].join('\n'))).toEqual([
+    { role: 'user', text: 'first\nsecond', timestampMs },
+    { role: 'assistant', text: '**answer**', timestampMs },
+  ])
+})

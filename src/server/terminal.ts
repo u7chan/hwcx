@@ -3,10 +3,10 @@ import type { Session } from './auth'
 import type { ServerWebSocket } from 'bun'
 import { sandbox } from './sample-projects'
 
+import { agySession } from './agy'
 import { claudeSession } from './claude'
 
-export type Cli = 'codex' | 'claude'
-type TerminalCli = Cli | 'agy'
+export type Cli = 'codex' | 'claude' | 'agy'
 
 export function terminalCli(url: string) {
   const cli = new URL(url).searchParams.get('cli') ?? 'codex'
@@ -40,7 +40,7 @@ function threadPrefix(title: string) {
   return /^([0-9a-f-]{18,36})(?:\.\.\.)?$/.exec(title)?.[1]
 }
 
-export async function findTerminal(cli: TerminalCli = 'codex') {
+export async function findTerminal(cli: Cli = 'codex') {
   const command = commands[cli]
   const current = await sandboxTerminal(names[cli])
   if (current) {
@@ -59,7 +59,12 @@ export async function findTerminal(cli: TerminalCli = 'codex') {
     ) {
       throw new Error('Unexpected terminal')
     }
-    if (cli === 'agy') return { address: current.address }
+    if (cli === 'agy')
+      return {
+        address: current.address,
+        threadPrefix: await agySession(info.pid),
+        status: info.status?.app === 'antigravity' ? String(info.status.state) : undefined,
+      }
     return {
       address: current.address,
       threadPrefix: cli === 'claude' ? await claudeSession(info.pid) : threadPrefix(info.title),
@@ -98,7 +103,7 @@ async function deliver(
   const target = await findTerminal(cli)
   if (target?.status === 'working' || target?.status === 'blocked') return target.status
   if (target?.status !== 'idle' && target?.status !== 'done') return 'unavailable'
-  if (cli === 'claude' && !expected) return 'changed'
+  if (cli !== 'codex' && !expected) return 'changed'
   if (expected && target.threadPrefix !== expected) return 'changed'
   const resumeId = text.startsWith('/resume ') ? text.slice('/resume '.length) : undefined
   if (resumeId && target.threadPrefix && resumeId.startsWith(target.threadPrefix)) return 'sent'
@@ -171,7 +176,7 @@ async function readSendResult(proc: ReturnType<typeof connect>): Promise<SendRes
   throw new Error('hc disconnected')
 }
 
-async function findOrStart(cli: TerminalCli) {
+async function findOrStart(cli: Cli) {
   const name = names[cli],
     command = commands[cli]
   const current = await findTerminal(cli)
@@ -183,7 +188,7 @@ async function findOrStart(cli: TerminalCli) {
   return result.address as string
 }
 
-const pending: Partial<Record<TerminalCli, Promise<string>>> = {}
+const pending: Partial<Record<Cli, Promise<string>>> = {}
 
 // hc connect: channel (u32 LE), kind (u8), payload length (u32 LE), payload.
 const DATA = 0,
@@ -198,7 +203,7 @@ function connect() {
 export class TerminalSession {
   constructor(
     readonly session: Session,
-    readonly cli: TerminalCli,
+    readonly cli: Cli,
   ) {}
   private timer?: ReturnType<typeof setTimeout>
 
