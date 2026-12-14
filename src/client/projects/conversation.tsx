@@ -96,8 +96,10 @@ const MessageItem = memo(({ message }: { message: HistoryMessage }) => (
     {message.role !== 'command' && (
       <small>
         {message.timestampMs != null && clock.format(message.timestampMs)}
-        {message.timestampMs != null && message.durationMs != null && ' · '}
-        {message.durationMs != null && `${Math.floor(message.durationMs / 1000)}秒`}
+        {message.durationMs != null &&
+          (message.timestampMs != null
+            ? `（${Math.floor(message.durationMs / 1000)}秒）`
+            : `${Math.floor(message.durationMs / 1000)}秒`)}
       </small>
     )}
     {message.turnEndStatus === 'interrupted' && (
