@@ -30,9 +30,9 @@ export function AddAgent({ project }: { project: Project }) {
   const [name, setName] = useState(providers.codex)
   const [error, setError] = useState('')
   const [saving, setSaving] = useState(false)
-  const [newTree, setNewTree] = useState(true)
+  const [preferNewTree, setPreferNewTree] = useState(true)
+  const newTree = preferNewTree && !!project.worktreeBase
   const available = project.worktrees.find((t) => t.available)
-  const canCreate = available && (!newTree || project.worktreeBase)
   const tree = useRef<HTMLSelectElement>(null)
   return (
     <>
@@ -40,7 +40,7 @@ export function AddAgent({ project }: { project: Project }) {
         type="button"
         class="project-action"
         onClick={() => {
-          setNewTree(read('worktree-mode') !== 'existing')
+          setPreferNewTree(read('worktree-mode') !== 'existing')
           const saved = read('provider')
           const id = saved === 'claude' || saved === 'agy' ? saved : 'codex'
           selectProvider(id)
@@ -62,7 +62,7 @@ export function AddAgent({ project }: { project: Project }) {
         <form
           onSubmit={async (event) => {
             event.preventDefault()
-            if (waitingForModel || saving || !tree.current || !canCreate) return
+            if (waitingForModel || saving || !tree.current || !available) return
             if (!name.trim()) return setError('名前を入力してください')
             setSaving(true)
             const message = await createAgent(project.id, {
@@ -183,10 +183,10 @@ export function AddAgent({ project }: { project: Project }) {
                 <button
                   key={label}
                   type="button"
-                  disabled={saving || !available}
+                  disabled={saving || !available || (i === 0 && !project.worktreeBase)}
                   aria-pressed={newTree === (i === 0) ? 'true' : 'false'}
                   onClick={() => {
-                    setNewTree(i === 0)
+                    setPreferNewTree(i === 0)
                     save('worktree-mode', i === 0 ? 'new' : 'existing')
                     setError('')
                   }}
@@ -198,17 +198,17 @@ export function AddAgent({ project }: { project: Project }) {
             <select hidden={newTree} ref={tree} disabled={saving || !available}>
               {project.worktrees.map((t) => (
                 <option key={t.id} value={t.id} disabled={!t.available}>
-                  {t.branch} · {t.path}
+                  {t.branch === 'detached HEAD'
+                    ? t.branch + '（' + t.path.split('/').pop() + '）'
+                    : t.branch}
                   {!t.available && '（利用不可）'}
                 </option>
               ))}
             </select>
-            {newTree && (
-              <small>
-                {project.worktreeBase
-                  ? project.worktreeBase + ' からワークツリーを自動作成'
-                  : '新規作成には最初のコミットが必要です。'}
-              </small>
+            {newTree ? (
+              <small>{project.worktreeBase} からワークツリーを自動作成</small>
+            ) : (
+              !project.worktreeBase && <small>新規作成には最初のコミットが必要です。</small>
             )}
           </div>
           {!available && <small>利用できる作業先がありません。</small>}
@@ -217,7 +217,7 @@ export function AddAgent({ project }: { project: Project }) {
             <button type="button" disabled={saving} onClick={() => dialog.current?.close()}>
               キャンセル
             </button>
-            <button disabled={saving || !canCreate || waitingForModel}>
+            <button disabled={saving || !available || waitingForModel}>
               {saving ? '作成中…' : '作成'}
             </button>
           </footer>
