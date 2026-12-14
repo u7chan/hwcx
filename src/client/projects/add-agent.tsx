@@ -30,6 +30,7 @@ export function AddAgent({ project }: { project: Project }) {
         }}
       >
         <PlusIcon />
+        追加
       </button>
       <dialog
         class="agent-dialog create-agent"

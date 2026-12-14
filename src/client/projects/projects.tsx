@@ -1,8 +1,6 @@
 import { PlusIcon } from './plus-icon'
-import { StatusIcon } from './status-icon'
 import { AddAgent } from './add-agent'
 import './projects.css'
-import { ProviderIcon } from './provider-icons'
 import type { Project, Worktree } from '../../shared/project'
 import { displayName, agentStatuses, agentHash, currentHash, projectsState } from './projects-store'
 
@@ -23,13 +21,34 @@ function GitPath({ value }: { value: string }) {
   )
 }
 
+const initials = { codex: 'Cx', claude: 'Cl', agy: 'Ag' }
+const statusLabels = new Map([
+  ['working', '実行中'],
+  ['blocked', '入力待ち'],
+  ['done', '完了'],
+  ['idle', '待機中'],
+])
+
 function Location({ tree }: { tree: Worktree }) {
   return (
-    <>
-      <GitPath value={tree.branch} />
-      <br />
-      <GitPath value={tree.path} />
-    </>
+    <div class="agent-location">
+      <svg
+        aria-hidden="true"
+        viewBox="0 0 16 16"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="1.4"
+      >
+        <circle cx="4" cy="3" r="1.5" />
+        <circle cx="4" cy="13" r="1.5" />
+        <circle cx="12" cy="5" r="1.5" />
+        <path d="M4 4.5v7M12 6.5c0 3-8 2-8 5" />
+      </svg>
+      <span>
+        <GitPath value={tree.branch} /> <span aria-hidden="true">·</span>{' '}
+        <GitPath value={tree.path} />
+      </span>
+    </div>
   )
 }
 
@@ -57,39 +76,55 @@ function ProjectView({ project }: { project: Project }) {
         )}
         <GitPath value={repository.kind === 'remote' ? repository.url : repository.path} />
       </p>
-      <h4>
-        エージェント <AddAgent project={project} />
-      </h4>
-      {agents.length === 0 && <p>なし</p>}
-      <ul class="agents">
-        {agents.map((agent) => {
-          const href = agentHash(project.id, agent.id)
-          const tree = worktrees.find((item) => item.id === agent.worktreeId)
-          return (
-            <li key={agent.id}>
-              <a
-                class="agent"
-                href={href}
-                aria-current={currentHash.value === href ? 'page' : undefined}
-              >
-                <span class="agent-info">
-                  <strong>
-                    <span class="agent-name">
-                      {agent.terminal && <ProviderIcon id={agent.provider} />}
-                      {displayName(href, agent.name)}
-                    </span>
-                    {agent.terminal && <StatusIcon status={agentStatuses.value[agent.id]} />}
-                  </strong>
-                  {tree ? <Location tree={tree} /> : '作業先が見つかりません'}
-                </span>
-                <span class="agent-chevron" aria-hidden="true">
-                  ›
-                </span>
-              </a>
-            </li>
-          )
-        })}
-      </ul>
+      <section class="agent-panel">
+        <h4>
+          エージェント <AddAgent project={project} />
+        </h4>
+        {agents.length === 0 && <p>なし</p>}
+        {Array.from(
+          Map.groupBy(agents, (agent) => agent.worktreeId),
+          ([id, group]) => {
+            const tree = worktrees.find((item) => item.id === id)
+            return (
+              <div key={id}>
+                {tree ? <Location tree={tree} /> : '作業先が見つかりません'}
+                <ul class="agents">
+                  {group.map((agent) => {
+                    const href = agentHash(project.id, agent.id)
+                    const status = agent.terminal && agentStatuses.value[agent.id]
+                    const label = status && statusLabels.get(status)
+                    return (
+                      <li key={agent.id}>
+                        <a
+                          class="agent"
+                          href={href}
+                          aria-current={currentHash.value === href ? 'page' : undefined}
+                        >
+                          {agent.provider && (
+                            <span
+                              class="agent-provider"
+                              data-provider={agent.provider}
+                              aria-hidden="true"
+                            >
+                              {initials[agent.provider]}
+                            </span>
+                          )}
+                          <span class="agent-name">{displayName(href, agent.name)}</span>
+                          {label && (
+                            <span class="agent-status" data-status={status}>
+                              {label}
+                            </span>
+                          )}
+                        </a>
+                      </li>
+                    )
+                  })}
+                </ul>
+              </div>
+            )
+          },
+        )}
+      </section>
     </article>
   )
 }
