@@ -267,13 +267,13 @@ export function conversationRoutes(
           })
           if (result === 'queued' && input.autoInterrupt && input.threadPrefix && cli !== 'codex') {
             try {
-              await interruptQueue(agent, input.threadPrefix, sentAtMs)
-              return c.json({ ok: true, refresh: true }, 200)
+              const interrupted = await interruptQueue(agent, input.threadPrefix, sentAtMs)
+              return c.json({ ok: true, retryAtMs: interrupted ? null : sentAtMs }, 200)
             } catch {
               return c.json(
                 {
                   ok: true,
-                  refresh: true,
+                  retryAtMs: sentAtMs,
                   warning: '割り込みを確認できません。再送前にTUIを確認してください',
                 },
                 200,

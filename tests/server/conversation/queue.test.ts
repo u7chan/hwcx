@@ -151,7 +151,8 @@ test('auto interrupt applies only to queued Claude and Antigravity messages', as
   await send('codex', 'one', 'on')
   await send('claude', 'two')
   expect(state.interrupts).toBe(0)
-  await send('claude', 'three', 'on')
+  const sent = await send('claude', 'three', 'on')
+  expect(await sent.json()).toMatchObject({ retryAtMs: null })
   expect(state.interrupts).toBe(1)
   await send('agy', 'four', 'on')
   expect(state.interrupts).toBe(2)
@@ -175,6 +176,10 @@ test('an unconfirmed interrupt warns without treating the queued message as unse
   const { state, send, queued } = await openConversation('login')
   state.failInterrupt = true
   const response = await send('agy', 'wait', 'on')
-  expect(await response.json()).toMatchObject({ ok: true, warning: expect.any(String) })
+  expect(await response.json()).toMatchObject({
+    ok: true,
+    retryAtMs: expect.any(Number),
+    warning: expect.any(String),
+  })
   expect(await queued('agy')).toEqual(['wait'])
 })

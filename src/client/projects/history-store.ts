@@ -92,6 +92,7 @@ export function watchHistory() {
   starting.value = false
   historyState.value = null
   queuedMessages.value = []
+  retryAtMs.value = null
   sendError.value = ''
   const path = '/api' + api.conversation.events.$path({ query: query() })
   let events: EventSource
@@ -241,12 +242,15 @@ async function readJson<R extends { status: number; json(): Promise<unknown> }>(
 }
 
 export const sendingNow = signal(false)
+const retryAtMs = signal<number | null>(null)
 export const canSendNow = computed(
   () =>
     getSelectedAgent()?.provider !== 'codex' &&
     working.value &&
     !blocked.value &&
-    queuedMessages.value.length > 0,
+    queuedMessages.value.length > 0 &&
+    (!autoInterrupt.value ||
+      (retryAtMs.value !== null && retryAtMs.value === queuedMessages.value.at(-1)?.timestampMs)),
 )
 
 export async function sendQueuedNow() {
@@ -273,6 +277,7 @@ export async function sendQueuedNow() {
     const data = await readJson(response)
     if (view !== refreshHistory) return
     if ('error' in data) sendError.value = data.error
+    else retryAtMs.value = null
     if (Number(response.status) !== 401) await view()
   } catch {
     if (view === refreshHistory) sendError.value = '割り込みを確認できません。TUIを確認してください'
@@ -348,7 +353,8 @@ export async function sendMessage(text: string, files: File[] = []) {
       sendError.value = data.error
       return false
     }
-    if ('refresh' in data) {
+    if ('retryAtMs' in data) {
+      retryAtMs.value = typeof data.retryAtMs === 'number' ? data.retryAtMs : null
       if ('warning' in data && typeof data.warning === 'string') sendError.value = data.warning
       await view?.()
       return true
