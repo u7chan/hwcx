@@ -888,6 +888,7 @@
     height: 44px;
     border: none;
     border-radius: 50%;
+    -webkit-tap-highlight-color: transparent;
     cursor: pointer;
   }
 
@@ -917,7 +918,7 @@
     rotate: 45deg;
   }
 
-  @media (hover: hover) {
+  @media (hover: hover) and (pointer: fine) {
     & .attach:enabled:hover,
     & .model-trigger:hover {
       background: var(--color-active);
@@ -966,8 +967,11 @@
     min-height: 44px;
     min-width: 44px;
     border-radius: 8px;
-    &:hover {
-      color: var(--color-link);
+    -webkit-tap-highlight-color: transparent;
+    @media (hover: hover) and (pointer: fine) {
+      &:hover {
+        color: var(--color-link);
+      }
     }
   }
 }
