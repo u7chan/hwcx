@@ -1323,6 +1323,7 @@
   align-items: center;
   gap: var(--space-sm);
   padding: var(--space-md);
+  color: var(--color-text-subtle);
   font-size: 0.875rem;
 }
 
@@ -1394,7 +1395,6 @@
 
 .elapsed {
   margin-left: auto;
-  color: var(--color-text-subtle);
   font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
 }
