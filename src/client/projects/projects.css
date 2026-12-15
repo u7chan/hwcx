@@ -209,14 +209,11 @@
   }
 
   & > p {
-    display: grid;
-    place-items: center;
-    min-height: 48px;
-    margin: 6px 0 0;
-    border: var(--line);
-    border-radius: var(--radius-md);
+    margin: 0;
+    padding: 8px 0 12px;
     color: var(--color-text-subtle);
     font-size: 13px;
+    text-align: center;
   }
 }
 
