@@ -147,18 +147,11 @@ function card(event: Event) {
 }
 
 function GitPath({ value }: { value: string }) {
+  const lastSegmentStart = Math.max(value.lastIndexOf('/'), 0)
   return (
     <code>
-      {value.split('/').map((part, i) => (
-        <span key={i}>
-          {i > 0 && (
-            <>
-              /<wbr />
-            </>
-          )}
-          {part}
-        </span>
-      ))}
+      <span>{value.slice(0, lastSegmentStart)}</span>
+      {value.slice(lastSegmentStart)}
     </code>
   )
 }
