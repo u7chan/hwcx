@@ -1288,6 +1288,29 @@
       grid-column: 1 / -1;
     }
 
+    & .compact-context {
+      grid-column: 1 / -1;
+      margin-top: 6px;
+      padding-inline: 10px;
+      border: 1px solid var(--color-border);
+      font-weight: 600;
+
+      &:disabled {
+        opacity: 0.5;
+        cursor: default;
+      }
+
+      @media (hover: hover) and (pointer: fine) {
+        &:enabled:hover {
+          background: var(--color-hover);
+        }
+      }
+
+      &:enabled:active {
+        background: var(--color-active);
+      }
+    }
+
     & span:nth-last-of-type(odd) {
       text-align: right;
     }

@@ -5,11 +5,12 @@ import { imageTypes, maxAttachmentBytes, maxAttachments } from '../../shared/att
 import { useEffect, useId, useRef, useState } from 'hono/jsx'
 import { InfoHint } from './info-hint'
 import type { Agent } from '../../shared/project'
-import { contextUsage, modelInfo } from './history-store'
+import { Spinner } from './status-icon'
+import { contextUsage, modelInfo, compacting, sendMessage, canCompact } from './history-store'
 import { ProviderIcon } from './provider-icons'
 import { StrokeIcon, fileIconPath } from './stroke-icon'
 
-function ContextMeter() {
+function ContextMeter({ provider }: { provider: Agent['provider'] }) {
   const usage = contextUsage.value
   if (!usage) return null
   const { tokens, window, compactPercent } = usage
@@ -30,6 +31,24 @@ function ContextMeter() {
               <span>残り</span>
               <span>{Math.max(0, window - tokens).toLocaleString('ja-JP')} tokens</span>
             </>
+          )}
+          {provider !== 'agy' && (
+            <button
+              type="button"
+              class="compact-context"
+              disabled={!canCompact.value}
+              onClick={() => void sendMessage('/compact')}
+            >
+              {compacting.value ? (
+                <Spinner />
+              ) : (
+                <StrokeIcon
+                  size={16}
+                  path="M3 3h18M3 21h18M12 3v7m-3-3 3 3 3-3M12 21v-7m-3 3 3-3 3 3"
+                />
+              )}
+              コンテキストを圧縮
+            </button>
           )}
         </>
       )}
@@ -89,7 +108,7 @@ function ModelInfo({ agent }: { agent: Agent }) {
           <span class="model-name">{agent.name}</span>
         </span>
       )}
-      <ContextMeter />
+      <ContextMeter provider={agent.provider} />
     </div>
   )
 }

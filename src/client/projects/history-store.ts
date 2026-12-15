@@ -14,6 +14,7 @@ export const modelInfo = signal<{
   permissionMode?: string
 } | null>(null)
 export const working = signal(false)
+const compactThread = signal<string | undefined>(undefined)
 export const blocked = signal(false)
 export const starting = signal(false)
 export const historyState = signal<
@@ -72,6 +73,7 @@ export function watchHistory() {
   modelInfo.value = null
   currentThread.value = undefined
   working.value = false
+  compactThread.value = undefined
   blocked.value = false
   starting.value = false
   historyState.value = null
@@ -89,6 +91,7 @@ export function watchHistory() {
     events.onerror = () => {
       if (events.readyState === EventSource.CLOSED) {
         working.value = false
+        compactThread.value = undefined
         blocked.value = false
         if (historyState.value === null)
           historyState.value = '接続できません。再読み込みしてください'
@@ -144,6 +147,7 @@ function toMessage({ text, ...message }: Message, reveal = false, queued = false
 export type HistoryMessage = ReturnType<typeof toMessage>
 
 function applyHistory(data: HistoryUpdate) {
+  if (!sending.value && !('working' in data && data.working)) compactThread.value = undefined
   starting.value = 'starting' in data
   if ('starting' in data) {
     historyState.value = null
@@ -198,6 +202,21 @@ export const sending = signal<'message' | 'new' | 'resume' | null>(null)
 export const sendError = signal('')
 
 export const stopping = signal(false)
+export const compacting = computed(
+  () =>
+    !!compactThread.value &&
+    compactThread.value === currentThread.value &&
+    (!!sending.value || working.value),
+)
+export const canCompact = computed(
+  () =>
+    !!currentThread.value &&
+    historyStatus.value === 'ready' &&
+    !sending.value &&
+    !working.value &&
+    !blocked.value &&
+    !stopping.value,
+)
 
 async function readJson<R extends { status: number; json(): Promise<unknown> }>(
   response: R,
@@ -247,7 +266,10 @@ export async function sendMessage(text: string, files: File[] = []) {
     sendError.value = '処理中はコマンドを送信できません'
     return false
   }
+  const compact = text.trim() === '/compact'
+  if (compact && !canCompact.value) return false
   const queued = working.value
+  compactThread.value = compact ? previous : undefined
   sending.value = command ?? 'message'
   sendError.value = ''
   try {
@@ -265,6 +287,7 @@ export async function sendMessage(text: string, files: File[] = []) {
       sendError.value = data.error
       return false
     }
+    if (compact) return true
     if (command) {
       const target = text.trim().slice('/resume'.length).trim()
       await view?.((prefix) =>
@@ -293,6 +316,9 @@ export async function sendMessage(text: string, files: File[] = []) {
     if (view === refreshHistory) sendError.value = '送信結果を確認できません。TUIを確認してください'
     return false
   } finally {
-    if (view === refreshHistory) sending.value = null
+    if (view === refreshHistory) {
+      sending.value = null
+      if (sendError.value) compactThread.value = undefined
+    }
   }
 }

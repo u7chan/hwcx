@@ -220,6 +220,29 @@ test('conversation send accepts only authenticated same-origin valid messages', 
   expect(received).toEqual([message, '/clear'])
 })
 
+test('compact targets the current Codex or Claude thread and respects the agy restriction', async () => {
+  const sent: string[][] = []
+  const app = createApi(dir, {
+    send: async (text, events, thread, agent) => {
+      sent.push([agent.cli, thread!, text])
+      return 'sent' as const
+    },
+  })
+  const cookie = (await submit(app, 'register')).headers.get('set-cookie')!.split(';')[0]!
+  for (const agent of ['codex', 'claude', 'agy']) {
+    const response = await app.request('/conversation/send?agentId=' + agent, {
+      method: 'POST',
+      headers: { cookie },
+      body: messageForm({ text: '/compact', threadPrefix: 'active' }),
+    })
+    expect(response.status).toBe(agent === 'agy' ? 400 : 200)
+  }
+  expect(sent).toEqual([
+    ['codex', 'active', '/compact'],
+    ['claude', 'active', '/compact'],
+  ])
+})
+
 test('conversation send distinguishes busy terminals from delivery errors', async () => {
   const app = createApi(dir, {
     send: async (text) => {
