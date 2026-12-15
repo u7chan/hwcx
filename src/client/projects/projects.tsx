@@ -1,9 +1,8 @@
-import { defaultBranchName } from '../../shared/project'
 import { gitStates, updateGit } from './git-store'
 import { GitHubIcon } from './github-icon'
 import { ProjectMenu } from './project-menu'
 import { itemTops, slideItems } from './slide-items'
-import { StrokeIcon } from './stroke-icon'
+import { StrokeIcon, fetchIconPath, pullIconPath } from './stroke-icon'
 import { useRef } from 'hono/jsx'
 import { computed } from 'hono/jsx/signal'
 import { AddProject } from './add-project'
@@ -231,13 +230,11 @@ function BranchHint({
   branch,
 }: {
   projectId: string
-  tree?: Worktree
+  tree: Worktree
   branch: string
 }) {
   const state = gitStates.value[projectId]
-  const sync = tree
-    ? state?.branches?.find((item) => item.id === tree.id)?.sync
-    : state?.defaultSync
+  const sync = state?.branches?.find((item) => item.id === tree.id)?.sync
   return (
     <InfoHint
       copyValue={branch}
@@ -255,21 +252,18 @@ function BranchHint({
             </span>
             <button
               type="button"
-              disabled={state?.busy}
+              disabled={!!state?.busy}
               onClick={() => void updateGit(projectId, 'fetch')}
             >
-              <StrokeIcon
-                size={16}
-                path="M6 16a4.5 4.5 0 0 1-.8-8.9A7 7 0 0 1 18.5 8a4 4 0 0 1-.5 8M12 11v10m-4-4 4 4 4-4"
-              />
+              <StrokeIcon size={16} path={fetchIconPath} />
               Fetch
             </button>
             <button
               type="button"
-              disabled={!tree?.available || state?.busy || !sync || sync.gone || !sync.behind}
-              onClick={() => tree && void updateGit(projectId, 'pull', { ...tree, branch })}
+              disabled={!tree.available || !!state?.busy || !sync || sync.gone || !sync.behind}
+              onClick={() => void updateGit(projectId, 'pull', { ...tree, branch })}
             >
-              <StrokeIcon size={16} path="M12 3v13m-5-5 5 5 5-5M5 21h14" />
+              <StrokeIcon size={16} path={pullIconPath} />
               Pull
             </button>
           </span>
@@ -280,7 +274,7 @@ function BranchHint({
         <>
           <BranchIcon />
           <BranchName branch={branch} />
-          <GitCount projectId={projectId} treeId={tree?.id} />
+          <GitCount projectId={projectId} treeId={tree.id} />
         </>
       )}
     </InfoHint>
@@ -461,15 +455,6 @@ function ProjectView({ project, movable }: { project: Project; movable: boolean 
   )
 }
 
-function DefaultBranch({ project }: { project: Project }) {
-  const state = gitStates.value[project.id]
-  const branch = state?.defaultBranch ?? defaultBranchName(project)
-  if (!branch || branch === 'detached HEAD') return null
-  const target = state?.branches?.find((item) => item.branch === branch)
-  const tree = project.worktrees.find((item) => item.id === target?.id)
-  return <BranchHint projectId={project.id} branch={branch} tree={tree} />
-}
-
 function IdleProjects({ projects, open }: { projects: Project[]; open: boolean }) {
   return (
     <details class="idle-projects" open={open}>
@@ -506,7 +491,9 @@ function ActiveList({ projects }: { projects: Project[] }) {
               <h3>
                 <RepositoryIcon repository={repository} />
                 <span class="active-project-name">{name}</span>
-                <DefaultBranch project={project} />
+                <span class="active-git-count">
+                  <GitCount projectId={id} />
+                </span>
               </h3>
               <AddAgent project={project} />
               <ProjectMenu project={project} />

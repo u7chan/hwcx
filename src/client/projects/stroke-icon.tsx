@@ -26,3 +26,8 @@ export function StrokeIcon({
     </svg>
   )
 }
+
+export const fetchIconPath =
+  'M6 16a4.5 4.5 0 0 1-.8-8.9A7 7 0 0 1 18.5 8a4 4 0 0 1-.5 8M12 11v10m-4-4 4 4 4-4'
+
+export const pullIconPath = 'M12 3v13m-5-5 5 5 5-5M5 21h14'

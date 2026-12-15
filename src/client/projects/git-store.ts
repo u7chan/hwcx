@@ -4,28 +4,26 @@ import { showMessage } from '../dialog-store'
 import type { BranchSync, Worktree } from '../../shared/project'
 import { projectsState } from './projects-store'
 
+type GitAction = 'auto' | 'fetch' | 'pull'
+
 type GitState = {
   defaultBranch?: string
   defaultSync?: BranchSync | null
   hasRemote?: boolean
-  busy?: boolean
+  busy?: GitAction
   error?: string
   branches?: { id: string; branch: string; sync: BranchSync | null }[]
 }
 
 export const gitStates = signal<Record<string, GitState>>({})
 
-export async function updateGit(
-  projectId: string,
-  action: 'auto' | 'fetch' | 'pull',
-  tree?: Worktree,
-) {
+export async function updateGit(projectId: string, action: GitAction, tree?: Worktree) {
   const current = gitStates.value[projectId]
   if (current?.busy) return
   function set(state: GitState) {
     gitStates.value = { ...gitStates.value, [projectId]: state }
   }
-  set({ ...current, busy: true })
+  set({ ...current, busy: action })
   try {
     const response = await api.projects[':projectId'].git.$post({
       param: { projectId },
@@ -36,7 +34,7 @@ export async function updateGit(
     set(result)
   } catch (err) {
     const error = err instanceof Error ? err.message : 'Git の状態を取得できませんでした'
-    set({ ...current, busy: false, error })
+    set({ ...current, busy: undefined, error })
     if (action !== 'auto') showMessage(error)
   }
 }
