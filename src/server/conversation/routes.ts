@@ -37,6 +37,10 @@ export function conversationRoutes(
         stopped: true,
         switchable: false,
       }
+    if (history === 'starting') {
+      events.recheckAfterStartup()
+      return { starting: true as const }
+    }
     if (!history)
       return {
         tuiNotice: providers[agent.cli].tuiNotice,
@@ -64,7 +68,7 @@ export function conversationRoutes(
       return events.subscribe(session!, c.req.raw.signal, async () => {
         try {
           const next = await read(target!)
-          if ('tuiNotice' in next) {
+          if ('tuiNotice' in next || 'starting' in next) {
             previous = null
             return next
           }

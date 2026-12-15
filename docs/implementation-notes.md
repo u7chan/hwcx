@@ -10,6 +10,12 @@
 - 端末の画面は、モデル情報と権限モードを読み取るために CLI のフッター行だけを解析する。端末の行をそのままクライアントに渡してはならない（`src/server/providers/model-info.ts`）。
 - 権限モードを shift+tab で切り替えても、hc のイベントは出ない。GUI の表示は、端末の状態・ターン・タイトルが次に変わったときか、会話画面を開き直したときに更新される（`src/server/conversation/events.ts`）。
 
+## CLI の起動
+
+- 起動してから会話を特定できるまで、Codex は2秒ほど、Claude Code は1秒弱かかる。この間を確認待ちと区別するため、端末の起動から5秒間は「起動中」として扱う（`src/server/terminal/terminal.ts`）。
+- フォルダーの信頼確認が出ている間、Claude Code と Antigravity の状態は blocked になるが、Codex の状態は空のままで、hc のイベントも出ない。そのため5秒後に読み直し、会話がなければ TUI での確認を案内する（`src/server/conversation/events.ts`）。
+- Codex と Claude Code は、信頼済みリポジトリから作ったワークツリーでは信頼確認を出さない。Antigravity はワークツリーごとに出すため、作成直後は TUI で開く（`src/client/projects/projects-store.ts`）。
+
 ## Codex
 
 - 別に起動した app-server からは、CLI で進行中のターンが「中断」と報告されることがある。端末が作業中なら、最後のターンを進行中として扱う（`src/server/providers/codex.ts`）。

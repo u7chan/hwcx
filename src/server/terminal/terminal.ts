@@ -3,6 +3,12 @@ import type { Target } from '../projects/agents'
 import { providers } from '../providers/providers'
 import { matchesCommand, prepareCommand } from '../providers/commands'
 
+export const startupMs = 5000
+
+function isStarting(info: { created_ms: number; status?: { state: string } | null }) {
+  return info.status?.state !== 'blocked' && Date.now() - info.created_ms < startupMs
+}
+
 async function listTerminals() {
   const { terminals } = await Bun.$`hc ls --json --label app=hwcx`.quiet().json()
   return terminals as { name: string; address: string; status?: string | null }[]
@@ -17,7 +23,8 @@ async function terminalStatus(
   if (status && status !== 'idle') return status
   try {
     const info = await Bun.$`hc get --json ${terminal.address}`.quiet().json()
-    if (!(await providers[provider].session(info, info.cwd))) return 'confirm'
+    if (!(await providers[provider].session(info, info.cwd)))
+      return isStarting(info) ? 'starting' : 'confirm'
   } catch {}
   return status
 }
@@ -49,6 +56,7 @@ export async function findTerminal(agent: Target) {
     return {
       address: current.address,
       threadPrefix,
+      starting: !threadPrefix && isStarting(info),
       context: threadPrefix && provider.context ? provider.context(info.title, threadPrefix) : null,
       status: info.status?.app === provider.statusApp ? String(info.status.state) : undefined,
     }

@@ -9,7 +9,7 @@ import type { AuthBindings } from '../auth/auth'
 import { validator } from 'hono/validator'
 import { getCatalog } from '../providers/models'
 import { providers } from '../providers/providers'
-import { agentStatuses, closeTerminal } from '../terminal/terminal'
+import { agentStatuses, closeTerminal, openTerminal } from '../terminal/terminal'
 import type { HistoryEvents } from '../conversation/events'
 import type { AgentStatuses, Provider } from '../../shared/project'
 import { randomBytes } from 'node:crypto'
@@ -43,10 +43,12 @@ export function projectRoutes(
   dir: string,
   closing: Set<string>,
   {
+    open,
     close,
     events,
     getAgentStatuses,
   }: {
+    open: typeof openTerminal
     close: typeof closeTerminal
     events: HistoryEvents
     getAgentStatuses: typeof agentStatuses
@@ -187,6 +189,9 @@ export function projectRoutes(
           return c.json({ error: '作業先が見つかりません' }, 400)
         const agent = { ...input, id: randomBytes(12).toString('hex') }
         writeSettings(dir + '/agents.json', [...savedAgents(dir), { ...agent, projectId }])
+        try {
+          await open(findTarget(dir, agent.id)!)
+        } catch {}
         return c.json(agent, 201)
       },
     )
@@ -269,6 +274,7 @@ export function projectRoutes(
         try {
           next = await getAgentStatuses(savedAgents(dir))
         } catch {}
+        if (Object.values(next).includes('starting')) events.recheckAfterStartup()
         if (Bun.deepEquals(previous, next)) return
         previous = next
         return next

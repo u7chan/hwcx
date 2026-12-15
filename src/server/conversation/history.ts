@@ -25,7 +25,7 @@ export async function readConversation(agent: Target) {
   const { cli, cwd } = agent
   const terminal = await findTerminal(agent)
   if (!terminal) return 'stopped' as const
-  if (!terminal.threadPrefix) return null
+  if (!terminal.threadPrefix) return terminal.starting ? ('starting' as const) : null
   const { threadPrefix } = terminal
   const active = terminal.status === 'working' || terminal.status === 'blocked'
   const [history, modelInfo] = await Promise.all([

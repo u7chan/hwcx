@@ -66,7 +66,7 @@ export function TerminalView({ agentId }: { agentId: string }) {
     observer.observe(element)
     socket.onopen = resize
     socket.onmessage = (event) => terminal.write(new Uint8Array(event.data))
-    socket.onclose = () => terminal.writeln('\r\n接続終了。一覧から開き直すと再接続します。')
+    socket.onclose = () => terminal.writeln('\r\n接続終了。TUIを開き直すと再接続します。')
     const encoder = new TextEncoder()
     terminal.onData((data) => {
       if (socket.readyState === WebSocket.OPEN) socket.send(encoder.encode(data))

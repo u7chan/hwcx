@@ -40,7 +40,8 @@ export async function loadProjects() {
 export const currentHash = signal(location.hash)
 
 window.addEventListener('hashchange', () => {
-  currentHash.value = location.hash
+  if (currentHash.value === location.hash) return
+  navigate(location.hash, 'GUI')
 })
 
 export function agentHash(projectId: string, agentId: string) {
@@ -233,7 +234,7 @@ export async function createAgent(
         ),
       }
     }
-    navigate(agentHash(projectId, agent.id), 'TUI')
+    navigate(agentHash(projectId, agent.id), input.provider === 'agy' ? 'TUI' : 'GUI')
     return ''
   } catch {
     return 'エージェントを作成できませんでした'

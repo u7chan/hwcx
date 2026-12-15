@@ -1,9 +1,10 @@
 import { HistoryEvents } from '../src/server/conversation/events'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { afterEach, beforeEach, expect, test } from 'bun:test'
+import { afterEach, beforeEach, expect, jest, test } from 'bun:test'
 import { createApi } from '../src/server/api'
 import { createServer } from '../src/server/app'
+import { startupMs } from '../src/server/terminal/terminal'
 import { seedProject, authorized, messageForm, submit } from './helpers'
 
 let dir: string
@@ -108,6 +109,27 @@ for (const [cli, name] of [
     })
   })
 }
+
+test('a starting agent shows as starting, then asks for TUI confirmation without a terminal event', async () => {
+  jest.useFakeTimers()
+  let history: 'starting' | null = 'starting'
+  const app = createApi(dir, {
+    events: new HistoryEvents(() => Bun.spawn(['cat'], { stdin: 'pipe', stdout: 'pipe' })),
+    getHistory: async () => history,
+  })
+  const response = await authorized(app, '/conversation/events?agentId=codex')
+  const reader = response.body!.pipeThrough(new TextDecoderStream()).getReader()
+  try {
+    expect((await reader.read()).value).toContain(': connected')
+    expect((await reader.read()).value).toBe('data: {"starting":true}\n\n')
+    history = null
+    jest.advanceTimersByTime(startupMs * 2)
+    expect((await reader.read()).value).toContain('"tuiNotice"')
+  } finally {
+    jest.useRealTimers()
+    await reader.cancel()
+  }
+})
 
 test('Antigravity lets the GUI start a conversation when none is open', async () => {
   const app = createApi(dir, { getHistory: async () => null })
@@ -624,7 +646,14 @@ test('agent rename requires authentication and persists only the selected displa
 })
 
 test('created agents persist and route requests to distinct terminals in the selected worktree', async () => {
-  const app = createApi(dir)
+  const opened: string[] = []
+  const app = createApi(dir, {
+    open: async ({ id }) => {
+      opened.push(id)
+      if (opened.length === 2) throw new Error('failed')
+      return 't1'
+    },
+  })
   const headers = { 'Content-Type': 'application/json', cookie: '' }
   const post = (input: object = {}) =>
     app.request('/projects/sandbox/agents', {
@@ -640,6 +669,7 @@ test('created agents persist and route requests to distinct terminals in the sel
   const b = await (await post()).json()
   expect(a).toMatchObject({ provider: 'codex', name: '開発', worktreeId: 'main' })
   expect(a.id).not.toBe(b.id)
+  expect(opened).toEqual([a.id, b.id])
   const calls: string[] = []
   const reopened = createApi(dir, {
     getHistory: async (target) => {

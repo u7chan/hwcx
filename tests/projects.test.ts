@@ -247,7 +247,7 @@ test('new agents get separate branches from the default ref and run in their own
     const root = dir + '/repo'
     await Bun.$`git init -q -b main ${root}`
     registerProject(dir, root)
-    const app = createApi(dir)
+    const app = createApi(dir, { open: async () => 't1' })
     const cookie = (await submit(app, 'register')).headers.get('set-cookie')!.split(';')[0]!
     const project = () => registeredProjects(dir)[0]!
     const create = () =>
@@ -292,6 +292,7 @@ test('worktree deletion protects main, shared and dirty trees and keeps the bran
     registerProject(dir, root)
     const closed: string[] = []
     const app = createApi(dir, {
+      open: async () => 't1',
       close: async (agent) => {
         closed.push(agent.id)
         return {}

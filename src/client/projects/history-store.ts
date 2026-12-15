@@ -15,6 +15,7 @@ export const modelInfo = signal<{
 } | null>(null)
 export const working = signal(false)
 export const blocked = signal(false)
+export const starting = signal(false)
 export const historyState = signal<
   HistoryMessage[] | string | { tuiNotice: string; stopped: boolean; switchable: boolean } | null
 >(null)
@@ -67,6 +68,7 @@ export function watchHistory() {
   currentThread.value = undefined
   working.value = false
   blocked.value = false
+  starting.value = false
   historyState.value = null
   sendError.value = ''
   const path = '/api' + api.conversation.events.$path({ query: query() })
@@ -136,6 +138,11 @@ function toMessage({ text, ...message }: Message, reveal = false) {
 export type HistoryMessage = ReturnType<typeof toMessage>
 
 function applyHistory(data: HistoryUpdate) {
+  starting.value = 'starting' in data
+  if ('starting' in data) {
+    historyState.value = null
+    return
+  }
   if ('error' in data) {
     working.value = false
     blocked.value = false

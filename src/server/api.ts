@@ -4,7 +4,7 @@ import { listThreads, readConversation } from './conversation/history'
 import { conversationRoutes } from './conversation/routes'
 import { agentSelector, projectRoutes } from './projects/routes'
 import { sendMessage, stopMessage } from './terminal/messages'
-import { agentStatuses, closeTerminal } from './terminal/terminal'
+import { agentStatuses, closeTerminal, openTerminal } from './terminal/terminal'
 
 function readCoreStatus(): Promise<{ core: { name: string }; version: string }> {
   return Bun.$`hc server status --json`.quiet().json()
@@ -17,6 +17,7 @@ type Dependencies = {
   events: HistoryEvents
   getThreads: typeof listThreads
   stop: typeof stopMessage
+  open: typeof openTerminal
   close: typeof closeTerminal
   getAgentStatuses: typeof agentStatuses
 }
@@ -29,6 +30,7 @@ export function createApi(dir: string, overrides: Partial<Dependencies> = {}) {
     events = new HistoryEvents(),
     getThreads = listThreads,
     stop = stopMessage,
+    open = openTerminal,
     close = closeTerminal,
     getAgentStatuses = agentStatuses,
   } = overrides
@@ -40,7 +42,7 @@ export function createApi(dir: string, overrides: Partial<Dependencies> = {}) {
         return c.json({ error: 'forbidden' }, 403)
       return c.body(null, 204)
     })
-    .route('/', projectRoutes(dir, closing, { close, events, getAgentStatuses }))
+    .route('/', projectRoutes(dir, closing, { open, close, events, getAgentStatuses }))
     .route(
       '/',
       conversationRoutes(dir, selectAgent, { events, getHistory, send, getThreads, stop }),

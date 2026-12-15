@@ -1,6 +1,7 @@
 import { createInterface } from 'node:readline'
 import { Readable } from 'node:stream'
 import type { Session } from '../auth/auth'
+import { startupMs } from '../terminal/terminal'
 
 type Listener = { session: Session; refresh: () => void; close: () => void }
 
@@ -22,6 +23,7 @@ export class HistoryEvents {
   private listeners = new Set<Listener>()
   private watcher?: Pick<ReturnType<typeof startWatcher>, 'stdout' | 'kill'>
   private timer?: ReturnType<typeof setTimeout>
+  private startupTimer?: ReturnType<typeof setTimeout>
 
   subscribe(session: Session, signal: AbortSignal, read: () => Promise<unknown>) {
     let cancel: () => void
@@ -94,6 +96,13 @@ export class HistoryEvents {
       this.timer = undefined
       for (const listener of this.listeners) void listener.refresh()
     }, coalesceEventsMs)
+  }
+
+  recheckAfterStartup() {
+    this.startupTimer ??= setTimeout(() => {
+      this.startupTimer = undefined
+      this.changed()
+    }, startupMs)
   }
 
   private async watch() {

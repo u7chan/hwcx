@@ -17,6 +17,7 @@ import {
   loadThreads,
   historyState,
   historyStatus,
+  starting,
   sending,
   sendMessage,
   sendError,
@@ -249,7 +250,9 @@ export function Conversation({ agent }: { agent: Agent & { projectId: string } }
       : sending.value === 'resume'
         ? '会話を切り替え中…'
         : status === 'loading'
-          ? '会話を読み込み中…'
+          ? starting.value
+            ? '起動中…'
+            : '会話を読み込み中…'
           : null
   const needsTui = status === 'tui'
   const busy = !!loading || !!sending.value
