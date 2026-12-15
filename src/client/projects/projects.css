@@ -2317,7 +2317,7 @@
         var(--color-border) 0 1px,
         transparent 1px calc(var(--indent-unit) * 1ch)
       )
-      calc(var(--gutter) + 10px) 0 / var(--hang) 100% no-repeat;
+      calc(var(--gutter) + 10px + 0.5ch - 0.5px) 0 / var(--hang) 100% no-repeat;
   }
 }
 
