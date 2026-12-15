@@ -117,7 +117,7 @@ function HistoryEnd({ last }: { last: HistoryMessage }) {
           onMouseDown={(event) => event.preventDefault()}
           onClick={() => end.current?.scrollIntoView({ block: 'end' })}
         >
-          <StrokeIcon path="M12 4v16m-7-7 7 7 7-7" size={22} />
+          <StrokeIcon path="M12 4v16m-7-7 7 7 7-7" size={18} />
         </button>
       </div>
     </>
