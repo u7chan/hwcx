@@ -38,6 +38,7 @@
 ## xterm.js
 
 - Ctrl+V を `^V` として端末に送り、ブラウザの貼り付けを止める。PC から貼り付けられるよう、Ctrl+V だけは xterm.js に処理させずブラウザに任せる（`src/client/projects/terminal.tsx`）。
+- スマホから HTTP で IP アドレスを開くと安全なコンテキストにならず、`navigator.clipboard` が使えない。そのため TUI の貼り付けボタンは、OS の貼り付けメニューを使える入力欄を出す（`src/client/projects/terminal.tsx`）。
 
 ## 認証
 

@@ -2,7 +2,7 @@ import '@xterm/xterm/css/xterm.css'
 import { Terminal } from '@xterm/xterm'
 import { FitAddon } from '@xterm/addon-fit'
 import { WebglAddon } from '@xterm/addon-webgl'
-import { useEffect, useRef } from 'hono/jsx'
+import { useEffect, useRef, useState } from 'hono/jsx'
 import { StrokeIcon } from './stroke-icon'
 
 const nerdFont = '"JetBrainsMono Nerd Font Mono"'
@@ -14,13 +14,6 @@ const clipboardIconPath =
 
 function isCtrlV(event: KeyboardEvent) {
   return event.ctrlKey && event.key.toLowerCase() === 'v'
-}
-
-function pasteClipboard(terminal: Terminal | null) {
-  void navigator.clipboard.readText().then(
-    (text) => terminal?.paste(text),
-    () => {},
-  )
 }
 
 function tryWebglRenderer(terminal: Terminal) {
@@ -42,6 +35,8 @@ function whenNerdFontLoaded(apply: () => void) {
 
 export function TerminalView({ agentId }: { agentId: string }) {
   const host = useRef<HTMLDivElement>(null)
+  const pasteField = useRef<HTMLTextAreaElement>(null)
+  const [pasting, setPasting] = useState(false)
 
   const term = useRef<Terminal | null>(null)
   useEffect(() => {
@@ -89,13 +84,33 @@ export function TerminalView({ agentId }: { agentId: string }) {
   return (
     <>
       <div class="terminal-host" ref={host} />
+      {pasting && (
+        <form
+          class="terminal-paste"
+          onSubmit={(event: Event) => {
+            event.preventDefault()
+            const text = pasteField.current!.value
+            if (text) term.current?.paste(text)
+            setPasting(false)
+          }}
+        >
+          <textarea ref={pasteField} rows={2} placeholder="長押しして貼り付け" />
+          <button type="submit">
+            <StrokeIcon size={24} strokeWidth={2.4} path="M12 21V3m-7 7 7-7 7 7" />
+          </button>
+        </form>
+      )}
       <div class="terminal-keys">
         {Object.entries(keySequences).map(([label, key]) => (
           <button type="button" key={label} onClick={() => term.current?.input(key)}>
             {label}
           </button>
         ))}
-        <button type="button" onClick={() => pasteClipboard(term.current)}>
+        <button
+          type="button"
+          aria-pressed={pasting ? 'true' : 'false'}
+          onClick={() => setPasting(!pasting)}
+        >
           <StrokeIcon path={clipboardIconPath} size={18} />
         </button>
       </div>
