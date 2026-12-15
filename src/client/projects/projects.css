@@ -24,10 +24,21 @@
 }
 
 .list-scope {
-  display: flex;
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
   overflow: hidden;
   border-radius: 12px;
   background: var(--color-fill-strong);
+
+  &::before {
+    content: '';
+    position: absolute;
+    inset: 0 50% 0 0;
+    z-index: -1;
+    background: var(--color-primary);
+  }
 
   & button {
     height: 44px;
@@ -42,7 +53,6 @@
   }
 
   & [aria-pressed='true'] {
-    background: var(--color-primary);
     color: white;
   }
 }

@@ -459,7 +459,7 @@ export function Projects() {
       <h2 class="projects-heading">
         プロジェクト
         <span class="projects-actions">
-          <span class="list-scope" role="group">
+          <span class="list-scope mode-switch" role="group">
             {listScopes.map(([value, label]) => (
               <button
                 key={value}
