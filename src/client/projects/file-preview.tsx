@@ -150,10 +150,10 @@ function PreviewOptions({ path, onChoose }: { path: string; onChoose: () => void
       <div class="preview-options">
         <span>インデント線</span>
         <Choice
-          labels={['OFF', 'ON']}
-          second={indentGuides.value}
-          onChange={(shown) => {
-            setIndentGuides(shown)
+          labels={['ON', 'OFF']}
+          second={!indentGuides.value}
+          onChange={(hidden) => {
+            setIndentGuides(!hidden)
             onChoose()
           }}
         />
