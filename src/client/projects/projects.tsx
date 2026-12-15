@@ -17,7 +17,7 @@ import { ProviderIcon } from './provider-icons'
 import { AttentionIcon, Spinner } from './status-icon'
 import { AddAgent } from './add-agent'
 import './projects.css'
-import type { GitRepository, Project, Worktree, Agent } from '../../shared/project'
+import type { BranchSync, GitRepository, Project, Worktree, Agent } from '../../shared/project'
 import {
   agentStatuses,
   agentHash,
@@ -222,6 +222,15 @@ function GitCount({ projectId, treeId }: { projectId: string; treeId?: string })
   )
 }
 
+function upstreamLabel(sync?: BranchSync | null) {
+  if (!sync) return 'No upstream branch'
+  if (sync.gone) return sync.upstream + '（参照なし）'
+  const parts = [sync.upstream]
+  if (sync.ahead > 0) parts.push('↑' + sync.ahead)
+  if (sync.behind > 0) parts.push('↓' + sync.behind)
+  return parts.join(' ')
+}
+
 function BranchHint({
   projectId,
   tree,
@@ -248,15 +257,7 @@ function BranchHint({
         ) : (
           <span class="git-actions">
             <span>
-              {state?.busy ? (
-                <Spinner label="更新中" />
-              ) : (
-                (state?.error ??
-                (sync
-                  ? sync.upstream +
-                    (sync.gone ? '（参照なし）' : '  ↑' + sync.ahead + ' ↓' + sync.behind)
-                  : 'No upstream branch'))
-              )}
+              {state?.busy ? <Spinner label="更新中" /> : (state?.error ?? upstreamLabel(sync))}
             </span>
             <button
               type="button"
