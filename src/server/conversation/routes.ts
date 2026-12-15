@@ -11,6 +11,7 @@ import {
 } from './attachments'
 import { applyAgyStops, recordAgyStop } from '../providers/agy'
 import { generatedImageFile } from './generated-images'
+import { downloadResponse } from './linked-files'
 import { withMentionedFiles } from './mentioned-files'
 import { workspacePage, type PagePreviews } from './page-previews'
 import { workspaceFile } from './workspace-files'
@@ -228,6 +229,13 @@ export function conversationRoutes(
       const image = await workspaceFile(c.env.target!.cwd, path, imageExtensionPattern)
       return (await imageResponse(image && Bun.file(image.file))) ?? c.notFound()
     })
+    .get(
+      '/conversation/workspace-files',
+      selectAgent,
+      validator('query', ({ path }: { path?: string }) => ({ path: path ?? '' })),
+      async (c) =>
+        (await downloadResponse(c.env.target!.cwd, c.req.valid('query').path)) ?? c.notFound(),
+    )
     .post(
       '/conversation/previews',
       selectAgent,

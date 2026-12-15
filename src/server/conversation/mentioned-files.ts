@@ -3,10 +3,11 @@ import type { Target } from '../projects/agents'
 import { imageExtensionPattern } from './attachments'
 import { generatedImageFile, generatedImageUrl } from './generated-images'
 import type { Message } from './history'
-import { workspacePage } from './page-previews'
+import { linkedFile } from './linked-files'
 import { localPath, workspaceFile } from './workspace-files'
 
-const filePathPattern = /[^\s`"'<>()[\]「」、。]+\.(?:png|jpe?g|webp|gif|html?)(?![\w-]|\.\w)/gi
+const filePathPattern =
+  /[^\s`"'<>()[\]「」、。]+\.(?:png|jpe?g|webp|gif|html?|md|txt|csv|json|ya?ml|log|zip|xlsx|docx|pptx|pdf)(?![\w-]|\.\w)/gi
 
 async function mentionedImageUrl({ id, cli, cwd }: Target, path: string) {
   const [name = '', threadId = ''] = path.split('/').reverse()
@@ -23,24 +24,22 @@ async function mentionedImageUrl({ id, cli, cwd }: Target, path: string) {
   return `/api/conversation/workspace-images?${query}`
 }
 
-function found(values: (string | undefined)[]) {
-  return [...new Set(values.filter((value) => value !== undefined))]
-}
-
 export async function withMentionedFiles(agent: Target, message: Message): Promise<Message> {
   if (message.role !== 'assistant') return message
   const paths = (message.text.match(filePathPattern) ?? []).map(localPath)
   const imagePaths =
     agent.cli === 'claude' ? [] : paths.filter((path) => message.images || isAbsolute(path))
-  const [images, pages] = await Promise.all([
-    Promise.all(imagePaths.map((path) => mentionedImageUrl(agent, path))).then(found),
-    Promise.all(paths.map(async (path) => (await workspacePage(agent.cwd, path))?.path)).then(
-      found,
-    ),
+  const [urls, files] = await Promise.all([
+    Promise.all(imagePaths.map((path) => mentionedImageUrl(agent, path))),
+    Promise.all(paths.map((path) => linkedFile(agent.cwd, path))),
   ])
+  const images = [...new Set(urls.filter((url) => url !== undefined))]
+  const links = [
+    ...new Map(files.filter((file) => file !== null).map((file) => [file.path, file])).values(),
+  ]
   return {
     ...message,
     ...(images.length ? { images } : {}),
-    ...(pages.length ? { pages } : {}),
+    ...(links.length ? { links } : {}),
   }
 }

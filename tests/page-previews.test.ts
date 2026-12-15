@@ -147,9 +147,12 @@ test('replies list the existing pages they mention once', async () => {
     }),
   })
   const first = await authorized(app, '/conversation/history?agentId=claude')
-  const { messages } = (await first.json()) as { messages: { pages?: string[] }[] }
-  expect(messages.map((message) => message.pages)).toEqual([
+  const { messages } = (await first.json()) as { messages: { links?: object[] }[] }
+  expect(messages.map((message) => message.links)).toEqual([
     undefined,
-    ['cat.html', 'mock/index.html'],
+    [
+      { path: 'cat.html', view: 'page' },
+      { path: 'mock/index.html', view: 'page' },
+    ],
   ])
 })

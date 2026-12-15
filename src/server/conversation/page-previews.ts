@@ -3,10 +3,10 @@ import { Hono } from 'hono'
 import type { Session } from '../auth/auth'
 import type { Target } from '../projects/agents'
 import { generatedImageFile } from './generated-images'
-import { localPath, workspaceFile } from './workspace-files'
+import { pageExtensions } from './linked-files'
+import { localPath, visibleWorkspaceFile } from './workspace-files'
 
 const lifetimeMs = 60 * 60 * 1000
-const pageExtensions = /\.html?$/i
 const webExtensions = /\.(?:html?|css|m?js|png|jpe?g|webp|gif|avif|svg|ico|woff2?|ttf|otf)$/i
 const generatedPrefix = '.generated/'
 
@@ -20,13 +20,8 @@ const isolationHeaders = {
 
 type Preview = Pick<Target, 'cli' | 'cwd'> & { session: Session; expires: number }
 
-async function visibleFile(cwd: string, path: string, extensions: RegExp) {
-  const found = await workspaceFile(cwd, path, extensions)
-  return found?.path.split('/').some((part) => part.startsWith('.')) ? null : found
-}
-
 export function workspacePage(cwd: string, path: string) {
-  return visibleFile(cwd, path, pageExtensions)
+  return visibleWorkspaceFile(cwd, path, pageExtensions)
 }
 
 function previewUrl(token: string, path: string) {
@@ -37,7 +32,7 @@ async function localImageUrl({ cli, cwd }: Preview, token: string, path: string)
   const [name = '', threadId = ''] = path.split('/').reverse()
   const generated = generatedImageFile(cli, threadId, name)
   if (generated?.name === path) return previewUrl(token, generatedPrefix + threadId + '/' + name)
-  const image = await visibleFile(cwd, path, webExtensions)
+  const image = await visibleWorkspaceFile(cwd, path, webExtensions)
   return image && previewUrl(token, image.path)
 }
 
@@ -47,7 +42,7 @@ async function previewFile({ cli, cwd }: Preview, path: string) {
     const file = generatedImageFile(cli, threadId, name)
     return file && (await file.exists()) ? file : null
   }
-  const found = await visibleFile(cwd, path, webExtensions)
+  const found = await visibleWorkspaceFile(cwd, path, webExtensions)
   return found && Bun.file(found.file)
 }
 

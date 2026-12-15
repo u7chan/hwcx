@@ -1,4 +1,5 @@
 import type { Target } from '../projects/agents'
+import type { LinkedFile } from './linked-files'
 import { findTerminal, isRestarting } from '../terminal/terminal'
 import { readModelInfo } from '../providers/model-info'
 import { providers } from '../providers/providers'
@@ -6,7 +7,7 @@ import { providers } from '../providers/providers'
 export type Message = {
   images?: string[]
   files?: string[]
-  pages?: string[]
+  links?: LinkedFile[]
   role: 'user' | 'assistant' | 'command' | 'compaction'
   text: string
   ranBy?: 'user' | 'agent'

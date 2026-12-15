@@ -1959,7 +1959,11 @@
   }
 }
 
-.message-pages {
+.file-path {
+  font: inherit;
+}
+
+.message-links {
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
@@ -1970,6 +1974,7 @@
     max-width: 100%;
     border: 1px solid var(--color-divider);
     background: var(--color-fill-focus);
+    text-decoration: none;
     cursor: pointer;
 
     &:active {
@@ -1983,12 +1988,12 @@
     }
   }
 
-  & .open-label {
+  & .link-action {
     flex: none;
   }
 }
 
-.page-preview {
+.file-preview {
   box-sizing: border-box;
   width: 100vw;
   height: 100dvh;
@@ -2002,7 +2007,7 @@
 
   &[open] {
     display: grid;
-    grid-template-rows: auto minmax(0, 1fr);
+    grid-template: auto minmax(0, 1fr) / minmax(0, 1fr);
   }
 
   & header {
@@ -2018,12 +2023,9 @@
     padding-inline: 8px;
     font-size: 15px;
     font-weight: 600;
-    overflow: hidden;
-    white-space: nowrap;
-    text-overflow: ellipsis;
   }
 
-  & button {
+  & header :is(a, button) {
     display: grid;
     place-items: center;
     width: 44px;
@@ -2040,12 +2042,12 @@
       cursor: default;
     }
 
-    &:enabled:active {
+    &:not(:disabled):active {
       background: var(--color-active);
     }
 
     @media (hover: hover) and (pointer: fine) {
-      &:enabled:hover {
+      &:not(:disabled):hover {
         background: var(--color-hover);
       }
     }
@@ -2058,9 +2060,22 @@
     background: white;
   }
 
-  & p {
+  & .preview-notice {
     place-self: center;
     padding: 16px;
+  }
+
+  & .text-preview {
+    overflow: auto;
+    overscroll-behavior: contain;
+    padding: 16px max(16px, calc((100% - 800px) / 2)) 32px;
+    line-height: 1.6;
+    overflow-wrap: anywhere;
+
+    & > pre {
+      margin: 0;
+      white-space: pre-wrap;
+    }
   }
 }
 
