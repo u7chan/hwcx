@@ -4,14 +4,16 @@ import { api } from '../api'
 import { selectedAgentId } from './projects-store'
 
 export const filePreview = signal<
-  (LinkedFile & { url?: string; text?: string; error?: string }) | null
+  (LinkedFile & { url?: string; text?: string; size?: number; error?: string }) | null
 >(null)
+
+export const csvView = signal<'table' | 'raw'>('table')
 
 function fileQuery(path: string) {
   return { agentId: selectedAgentId.peek()!, path }
 }
 
-export function downloadUrl(path: string) {
+export function fileUrl(path: string) {
   return '/api' + api.conversation['workspace-files'].$path({ query: fileQuery(path) })
 }
 
@@ -24,13 +26,15 @@ async function loadPage(path: string) {
 async function loadText(path: string) {
   const response = await api.conversation['workspace-files'].$get({ query: fileQuery(path) })
   if (Number(response.status) === 401) return null
-  return response.ok ? { text: await response.text() } : { error: 'ファイルが見つかりません' }
+  if (!response.ok) return { error: 'ファイルが見つかりません' }
+  const file = await response.blob()
+  return { text: await file.text(), size: file.size }
 }
 
 export async function openFilePreview({ path, view }: LinkedFile) {
   const opening = { path, view }
   filePreview.value = opening
-  let result: { url: string } | { text: string } | { error: string }
+  let result: { url: string } | { text: string; size: number } | { error: string }
   try {
     const load = view === 'page' ? loadPage : loadText
     result = (await load(path)) ?? { error: '再ログインしてください' }

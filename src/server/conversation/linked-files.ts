@@ -3,15 +3,17 @@ import { visibleWorkspaceFile } from './workspace-files'
 
 const maxTextPreviewBytes = 1024 * 1024
 export const pageExtensions = /\.html?$/i
+const pdfExtensions = /\.pdf$/i
 const textExtensions = /\.(?:md|txt|csv|json|ya?ml|log)$/i
 const linkedExtensions = /\.(?:html?|md|txt|csv|json|ya?ml|log|zip|xlsx|docx|pptx|pdf)$/i
 
-export type LinkedFile = { path: string; view: 'page' | 'text' | 'download' }
+export type LinkedFile = { path: string; view: 'page' | 'text' | 'pdf' | 'download' }
 
 export async function linkedFile(cwd: string, path: string): Promise<LinkedFile | null> {
   const found = await visibleWorkspaceFile(cwd, path, linkedExtensions)
   if (!found) return null
   if (pageExtensions.test(found.path)) return { path: found.path, view: 'page' }
+  if (pdfExtensions.test(found.path)) return { path: found.path, view: 'pdf' }
   const readable = textExtensions.test(found.path) && found.size <= maxTextPreviewBytes
   return { path: found.path, view: readable ? 'text' : 'download' }
 }
@@ -23,12 +25,13 @@ function encodeFileName(name: string) {
   )
 }
 
-export async function downloadResponse(cwd: string, path: string) {
+export async function linkedFileResponse(cwd: string, path: string) {
   const found = await visibleWorkspaceFile(cwd, path, linkedExtensions)
   if (!found || pageExtensions.test(found.path)) return null
+  const disposition = pdfExtensions.test(found.path) ? 'inline' : 'attachment'
   return new Response(Bun.file(found.file), {
     headers: {
-      'Content-Disposition': `attachment; filename*=UTF-8''${encodeFileName(basename(found.path))}`,
+      'Content-Disposition': `${disposition}; filename*=UTF-8''${encodeFileName(basename(found.path))}`,
       'Cache-Control': 'private, no-store',
       'X-Content-Type-Options': 'nosniff',
     },

@@ -11,7 +11,7 @@ import {
 } from './attachments'
 import { applyAgyStops, recordAgyStop } from '../providers/agy'
 import { generatedImageFile } from './generated-images'
-import { downloadResponse } from './linked-files'
+import { linkedFileResponse } from './linked-files'
 import { withMentionedFiles } from './mentioned-files'
 import { workspacePage, type PagePreviews } from './page-previews'
 import { workspaceFile } from './workspace-files'
@@ -234,7 +234,7 @@ export function conversationRoutes(
       selectAgent,
       validator('query', ({ path }: { path?: string }) => ({ path: path ?? '' })),
       async (c) =>
-        (await downloadResponse(c.env.target!.cwd, c.req.valid('query').path)) ?? c.notFound(),
+        (await linkedFileResponse(c.env.target!.cwd, c.req.valid('query').path)) ?? c.notFound(),
     )
     .post(
       '/conversation/previews',

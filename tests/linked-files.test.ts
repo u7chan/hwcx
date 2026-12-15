@@ -16,14 +16,14 @@ beforeEach(async () => {
 afterEach(() => rmSync(dir, { recursive: true, force: true }))
 
 test('replies link readable text and downloads but not source code or missing files', async () => {
-  for (const name of ['notes/計画.md', 'data.csv', 'app.ts', 'out.zip', '.env.json'])
+  for (const name of ['notes/計画.md', 'data.csv', 'app.ts', 'out.zip', 'report.pdf', '.env.json'])
     await Bun.write(cwd + '/' + name, 'x')
   await Bun.write(cwd + '/huge.log', 'x'.repeat(1024 * 1024 + 1))
   const message = await withMentionedFiles(
     { id: 'claude', cli: 'claude', cwd, name: '' },
     {
       role: 'assistant',
-      text: `\`notes/計画.md\`、[data.csv](${cwd}/data.csv)、data.csv、app.ts、out.zip、huge.log、.env.json、none.txt`,
+      text: `\`notes/計画.md\`、[data.csv](${cwd}/data.csv)、data.csv、app.ts、out.zip、report.pdf、huge.log、.env.json、none.txt`,
       timestampMs: null,
     },
   )
@@ -31,6 +31,7 @@ test('replies link readable text and downloads but not source code or missing fi
     { path: 'notes/計画.md', view: 'text' },
     { path: 'data.csv', view: 'text' },
     { path: 'out.zip', view: 'download' },
+    { path: 'report.pdf', view: 'pdf' },
     { path: 'huge.log', view: 'download' },
   ])
   expect(await linkedFile(cwd, '../projects.json')).toBeNull()
@@ -38,6 +39,7 @@ test('replies link readable text and downloads but not source code or missing fi
 
 test('workspace files download with their name only for a signed-in user', async () => {
   await Bun.write(cwd + "/docs/報告 (1)'s.csv", 'a,b')
+  await Bun.write(cwd + '/report.pdf', '%PDF-1.7')
   await Bun.write(cwd + '/app.ts', 'code')
   await Bun.write(cwd + '/page.html', 'page')
   await Bun.write(cwd + '/.env.json', '{}')
@@ -56,6 +58,9 @@ test('workspace files download with their name only for a signed-in user', async
   expect(file.headers.get('content-disposition')).toBe(
     "attachment; filename*=UTF-8''%E5%A0%B1%E5%91%8A%20%281%29%27s.csv",
   )
+  const pdf = await app.request(url('report.pdf'), { headers })
+  expect(pdf.headers.get('content-type')).toBe('application/pdf')
+  expect(pdf.headers.get('content-disposition')).toBe("inline; filename*=UTF-8''report.pdf")
   for (const path of [
     'app.ts',
     '.env.json',
