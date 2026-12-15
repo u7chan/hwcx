@@ -949,9 +949,12 @@
     background: transparent;
     color: inherit;
     cursor: pointer;
-    transition:
-      opacity 180ms,
-      color 180ms;
+
+    @media (prefers-reduced-motion: no-preference) {
+      transition:
+        opacity 180ms,
+        color 180ms;
+    }
 
     &[data-copied='true'] {
       color: var(--color-success);
