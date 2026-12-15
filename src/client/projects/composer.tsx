@@ -70,6 +70,11 @@ function ModelInfo({ agent }: { agent: Agent }) {
         <InfoHint key={info.id} copyValue={info.id}>
           {() => (
             <>
+              {info.permissionMode && (
+                <span class="permission-mode" data-permission-mode={info.permissionMode}>
+                  {info.permissionMode}
+                </span>
+              )}
               <ProviderIcon id={agent.provider} />
               {info.model}
               <span class="effort" data-effort={info.effort.toLowerCase()}>

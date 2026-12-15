@@ -1131,6 +1131,19 @@
     }
   }
 
+  & .permission-mode {
+    border-radius: 6px;
+    box-shadow: inset 0 0 0 1px var(--color-border);
+    padding-inline: 6px;
+    color: var(--color-text-subtle);
+    font-size: 12px;
+
+    &[data-permission-mode='bypass'] {
+      box-shadow: inset 0 0 0 1px var(--color-danger);
+      color: var(--color-danger);
+    }
+  }
+
   & .model-trigger {
     padding-inline: 10px;
     border-radius: 22px;

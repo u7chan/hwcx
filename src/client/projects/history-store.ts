@@ -7,7 +7,12 @@ import { imageTypes } from '../../shared/attachments'
 import { conversationMode, selectedAgentId } from './projects-store'
 
 export const contextUsage = signal<ContextUsage | null>(null)
-export const modelInfo = signal<{ id: string; model: string; effort: string } | null>(null)
+export const modelInfo = signal<{
+  id: string
+  model: string
+  effort: string
+  permissionMode?: string
+} | null>(null)
 export const working = signal(false)
 export const blocked = signal(false)
 export const historyState = signal<
