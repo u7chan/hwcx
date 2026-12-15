@@ -1,6 +1,7 @@
 import { Spinner } from './status-icon'
 import { useRef, useState } from 'hono/jsx'
 import { OptionsMenu } from './options-menu'
+import { slideAgent } from './slide-items'
 import { StrokeIcon } from './stroke-icon'
 import { closeAgent, moveAgent, renameAgent } from './projects-store'
 import type { MoveDestination } from './projects-store'
@@ -69,8 +70,11 @@ export function AgentMenu({
                 type="button"
                 disabled={destination === 'top' || destination === 'up' ? first : last}
                 onClick={() => {
-                  menu.current?.hidePopover()
-                  void moveAgent(projectId, agentId, destination)
+                  menu.current!.hidePopover()
+                  slideAgent(
+                    menu.current!.closest('li')!,
+                    () => void moveAgent(projectId, agentId, destination),
+                  )
                 }}
               >
                 <StrokeIcon path={icon} />

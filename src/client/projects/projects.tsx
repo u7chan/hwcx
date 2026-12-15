@@ -2,6 +2,7 @@ import { defaultBranchName } from '../../shared/project'
 import { gitStates, updateGit } from './git-store'
 import { GitHubIcon } from './github-icon'
 import { OptionsMenu } from './options-menu'
+import { itemTops, slideItems } from './slide-items'
 import { StrokeIcon } from './stroke-icon'
 import { showMessage } from '../dialog-store'
 import { useRef, useState } from 'hono/jsx'
@@ -29,19 +30,6 @@ import {
   setListScope,
   unregisterProject,
 } from './projects-store'
-
-function slideItems(list: Element, tops: Map<string | undefined, number>, dropped?: string) {
-  const duration = matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 280
-  for (const item of list.children as HTMLCollectionOf<HTMLElement>) {
-    const shift = (tops.get(item.dataset.dragId) ?? 0) - item.getBoundingClientRect().top
-    const slide = item.animate(
-      [{ transform: `translateY(${shift}px)` }, { transform: 'translateY(0)' }],
-      { duration: shift ? duration : 0, easing: 'cubic-bezier(0.2, 0.9, 0.3, 1)' },
-    )
-    if (item.dataset.dragId === dropped)
-      void slide.finished.then(() => item.classList.remove('dragging'))
-  }
-}
 
 function pressGrip(event: PointerEvent, reorder: (ids: string[]) => Promise<void>) {
   if (event.button !== 0) return
@@ -136,9 +124,7 @@ function dragItem(
     cancelAnimationFrame(frame)
     handle.onpointermove = null
     handle.onlostpointercapture = null
-    const tops = new Map(
-      items.map((item) => [item.dataset.dragId, item.getBoundingClientRect().top]),
-    )
+    const tops = itemTops(list)
     list.classList.remove('reordering')
     for (const item of items) item.style.transform = ''
     const ids = others.map((item) => item.dataset.dragId!)
