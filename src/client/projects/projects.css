@@ -1837,7 +1837,7 @@
   }
 }
 
-.composer:not([hidden]):has(.attachments) {
+.composer:not([hidden]):has(.attachments:not([hidden])) {
   grid-template-rows: auto auto minmax(44px, auto);
 
   &.expanded {

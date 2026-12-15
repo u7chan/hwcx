@@ -146,6 +146,10 @@ function acceptFiles(files: File[], room: number) {
   return { accepted, warning }
 }
 
+function usesTouchKeyboard() {
+  return matchMedia('(pointer: coarse)').matches
+}
+
 type Props = {
   agent: Agent & { projectId: string }
   hidden: boolean
@@ -217,7 +221,11 @@ function MessageForm({
     URL.revokeObjectURL(attachment.url)
     urls.current.delete(attachment.url)
   }
+  function focusInput() {
+    if (!usesTouchKeyboard()) input.current?.focus({ preventScroll: true })
+  }
   function addFiles(added: File[]) {
+    focusInput()
     const { accepted, warning } = acceptFiles(added, maxAttachments - attachments.length)
     setNotice(warning)
     if (!accepted.length) return
@@ -292,38 +300,36 @@ function MessageForm({
         }
       }}
     >
-      {(attachments.length > 0 || notice) && (
-        <div class="attachments">
-          {attachments.map((attachment, index) => (
-            <div class={attachment.url ? 'attachment' : 'attachment file'} key={attachment.id}>
-              {attachment.url ? (
-                <ImagePreview
-                  src={attachment.url}
-                  alt={`添付画像${index + 1}`}
-                  disabled={busy || attachment.removing}
-                />
-              ) : (
-                <span class="file-chip">
-                  <StrokeIcon path={fileIconPath} size={18} />
-                  <span>{attachment.file.name}</span>
-                </span>
-              )}
-              <button
-                type="button"
-                class="remove-attachment"
+      <div class="attachments" hidden={!attachments.length && !notice}>
+        {attachments.map((attachment, index) => (
+          <div class={attachment.url ? 'attachment' : 'attachment file'} key={attachment.id}>
+            {attachment.url ? (
+              <ImagePreview
+                src={attachment.url}
+                alt={`添付画像${index + 1}`}
                 disabled={busy || attachment.removing}
-                onPointerDown={(event) => event.preventDefault()}
-                onClick={(event) =>
-                  remove(attachment, (event.currentTarget as HTMLButtonElement).parentElement!)
-                }
-              >
-                ×
-              </button>
-            </div>
-          ))}
-          {notice && <small role="alert">{notice}</small>}
-        </div>
-      )}
+              />
+            ) : (
+              <span class="file-chip">
+                <StrokeIcon path={fileIconPath} size={18} />
+                <span>{attachment.file.name}</span>
+              </span>
+            )}
+            <button
+              type="button"
+              class="remove-attachment"
+              disabled={busy || attachment.removing}
+              onPointerDown={(event) => event.preventDefault()}
+              onClick={(event) =>
+                remove(attachment, (event.currentTarget as HTMLButtonElement).parentElement!)
+              }
+            >
+              ×
+            </button>
+          </div>
+        ))}
+        {notice && <small role="alert">{notice}</small>}
+      </div>
       <textarea
         ref={input}
         name="text"
@@ -349,7 +355,7 @@ function MessageForm({
             event.shiftKey ||
             event.isComposing ||
             event.keyCode === 229 ||
-            window.matchMedia('(pointer: coarse)').matches
+            usesTouchKeyboard()
           )
             return
           event.preventDefault()
@@ -395,6 +401,7 @@ function MessageForm({
           type="button"
           onClick={() => {
             attachMenu.current?.hidePopover()
+            focusInput()
             fileInput.current?.click()
           }}
         >
