@@ -610,6 +610,7 @@
 .message {
   overflow-wrap: anywhere;
   margin-block: 20px;
+  scroll-margin-block: 20px;
   line-height: 1.6;
   color: var(--color-text);
 
@@ -1262,6 +1263,59 @@
   border: 0;
   border-top: 1px solid var(--color-border);
   margin-block: 1rem;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .markdown.reveal > * {
+    --reveal-glow: light-dark(rgb(29 78 216 / 0.35), rgb(124 172 255 / 0.55));
+    position: relative;
+    animation:
+      reveal-rise 560ms cubic-bezier(0.22, 0.61, 0.36, 1) both,
+      reveal-glow 1000ms ease-out both;
+
+    &::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      border-radius: var(--radius-md);
+      pointer-events: none;
+      background: linear-gradient(
+          105deg,
+          transparent 35%,
+          light-dark(rgb(29 78 216 / 0.14), rgb(124 172 255 / 0.2)) 50%,
+          transparent 65%
+        )
+        no-repeat;
+      background-size: 250% 100%;
+      animation: reveal-sheen 1000ms ease-out both;
+      animation-delay: inherit;
+    }
+  }
+}
+
+@keyframes reveal-rise {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+    filter: blur(4px);
+  }
+}
+
+@keyframes reveal-glow {
+  35% {
+    text-shadow: 0 0 12px var(--reveal-glow);
+  }
+}
+
+@keyframes reveal-sheen {
+  from {
+    background-position: 120% 0;
+  }
+
+  to {
+    background-position: -20% 0;
+    opacity: 0;
+  }
 }
 
 .live-status {

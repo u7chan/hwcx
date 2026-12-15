@@ -130,8 +130,8 @@ export function watchHistory() {
   }
 }
 
-function toMessage({ text, ...message }: Message) {
-  return { ...message, content: signal(text) }
+function toMessage({ text, ...message }: Message, reveal = false) {
+  return { ...message, content: signal(text), reveal }
 }
 export type HistoryMessage = ReturnType<typeof toMessage>
 
@@ -152,7 +152,8 @@ function applyHistory(data: HistoryUpdate) {
     return
   }
   const { threadPrefix, modelInfo: info, context, keep, append, messages } = data
-  const footerCovered = !info && threadPrefix === currentThread.value
+  const sameThread = threadPrefix === currentThread.value
+  const footerCovered = !info && sameThread
   if (!footerCovered && JSON.stringify(info) !== JSON.stringify(modelInfo.value))
     modelInfo.value = info
   if (JSON.stringify(context ?? null) !== JSON.stringify(contextUsage.value))
@@ -164,7 +165,15 @@ function applyHistory(data: HistoryUpdate) {
   const before = Array.isArray(history) ? history : []
   if (append) before[keep - 1].content.value += append
   if (!Array.isArray(history) || before.length !== keep || messages.length) {
-    historyState.value = [...before.slice(0, keep), ...messages.map(toMessage)]
+    const arrivedWhileViewing = Array.isArray(history) && sameThread
+    historyState.value = [
+      ...before.slice(0, keep),
+      ...messages.map((message, i) => {
+        const replaced = before[keep + i]
+        const reveal = replaced ? replaced.reveal : message.role === 'assistant'
+        return toMessage(message, arrivedWhileViewing && reveal)
+      }),
+    ]
   }
 }
 

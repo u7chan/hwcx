@@ -72,14 +72,16 @@ function Elapsed({ sinceMs }: { sinceMs: number }) {
 }
 
 function AssistantBody({ message }: { message: HistoryMessage }) {
-  return <Markdown text={message.content.value} />
+  return <Markdown text={message.content.value} reveal={message.reveal} />
 }
 
 function HistoryEnd({ last }: { last: HistoryMessage }) {
   const end = useRef<HTMLDivElement>(null)
   const text = last.content.value
   useEffect(() => {
-    end.current?.scrollIntoView({ block: 'nearest' })
+    const lastMessage = end.current?.previousElementSibling
+    const target = last.reveal ? lastMessage : end.current
+    target?.scrollIntoView({ block: 'nearest' })
   }, [last, text])
   return <div ref={end} />
 }

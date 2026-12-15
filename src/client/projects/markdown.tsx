@@ -16,6 +16,21 @@ function inline(text: string) {
     })
 }
 
+const revealFadeMs = 560
+const revealMsPerChar = 7
+const revealMinMs = 700
+const revealMaxMs = 3000
+
+function easeOutCubicInverse(progress: number) {
+  return 1 - Math.cbrt(1 - progress)
+}
+
+function revealDelay(offset: number, length: number) {
+  const durationMs = Math.min(revealMaxMs, Math.max(revealMinMs, length * revealMsPerChar))
+  const lastStartMs = Math.max(0, durationMs - revealFadeMs)
+  return { animationDelay: `${Math.round(lastStartMs * easeOutCubicInverse(offset / length))}ms` }
+}
+
 function cells(line: string) {
   return line
     .trim()
@@ -24,19 +39,22 @@ function cells(line: string) {
     .map((cell) => cell.trim().replaceAll('\\|', '|'))
 }
 
-export function Markdown({ text }: { text: string }) {
+export function Markdown({ text, reveal = false }: { text: string; reveal?: boolean }) {
   const lines = text.split(/\r?\n/)
+  const lineStarts = [0]
+  for (const line of lines) lineStarts.push(lineStarts.at(-1)! + line.length + 1)
   const blocks: Child[] = []
   const list = /^([-*+]|\d+\.)\s+(.+)$/
   let i = 0
   while (i < lines.length) {
     const line = lines[i++]
     if (!line.trim()) continue
+    const style = reveal ? revealDelay(lineStarts[i - 1], text.length) : undefined
     if (line.startsWith('```')) {
       const start = i
       while (i < lines.length && lines[i].trim() !== '```') i++
       blocks.push(
-        <pre>
+        <pre style={style}>
           <code>{lines.slice(start, i).join('\n')}</code>
         </pre>,
       )
@@ -44,7 +62,7 @@ export function Markdown({ text }: { text: string }) {
       continue
     }
     if (/^(?:-{3,}|\*{3,}|_{3,})$/.test(line.trim())) {
-      blocks.push(<hr />)
+      blocks.push(<hr style={style} />)
       continue
     }
     if (line.includes('|') && lines[i]?.includes('|')) {
@@ -58,7 +76,7 @@ export function Markdown({ text }: { text: string }) {
         const rows: string[][] = []
         while (lines[i]?.includes('|')) rows.push(cells(lines[i++]))
         blocks.push(
-          <div class="table-scroll">
+          <div class="table-scroll" style={style}>
             <table>
               <thead>
                 <tr>
@@ -85,7 +103,7 @@ export function Markdown({ text }: { text: string }) {
     const heading = /^(#{1,6})\s+(.+)$/.exec(line)
     if (heading) {
       const Heading = `h${heading[1].length}` as 'h1'
-      blocks.push(<Heading>{inline(heading[2])}</Heading>)
+      blocks.push(<Heading style={style}>{inline(heading[2])}</Heading>)
       continue
     }
     const item = list.exec(line)
@@ -98,10 +116,18 @@ export function Markdown({ text }: { text: string }) {
         items.push(<li>{inline(next[2])}</li>)
         i++
       }
-      blocks.push(ordered ? <ol start={parseInt(item[1], 10)}>{items}</ol> : <ul>{items}</ul>)
+      blocks.push(
+        ordered ? (
+          <ol start={parseInt(item[1], 10)} style={style}>
+            {items}
+          </ol>
+        ) : (
+          <ul style={style}>{items}</ul>
+        ),
+      )
       continue
     }
-    blocks.push(<p>{inline(line)}</p>)
+    blocks.push(<p style={style}>{inline(line)}</p>)
   }
-  return <div class="markdown">{blocks}</div>
+  return <div class={reveal ? 'markdown reveal' : 'markdown'}>{blocks}</div>
 }
