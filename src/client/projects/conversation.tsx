@@ -146,7 +146,7 @@ function messageClass(message: HistoryMessage) {
 
 function CommandBody({ message }: { message: HistoryMessage }) {
   return (
-    <details>
+    <details data-failed={message.commandFailed}>
       <summary>
         <StrokeIcon path="m9 6 6 6-6 6" size={14} strokeWidth={2.2} />
         {!message.slashCommand && '$ '}
@@ -263,8 +263,7 @@ const History = memo(function History() {
   return (
     <>
       {history.map((message, i) => {
-        if (!showTools && message.ranBy === 'agent' && !message.commandFailed)
-          return <TurnNotice key={i} message={message} />
+        if (!showTools && message.ranBy === 'agent') return <TurnNotice key={i} message={message} />
         return <MessageItem key={i} message={message} />
       })}
       <HistoryEnd last={history[history.length - 1]} />

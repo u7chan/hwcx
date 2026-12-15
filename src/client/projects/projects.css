@@ -850,6 +850,15 @@
     }
   }
 
+  & details[data-failed] {
+    border-color: light-dark(#fca5a5, #963c46);
+    background: light-dark(#fef2f2, #301c29);
+
+    & summary {
+      color: var(--color-danger);
+    }
+  }
+
   & details::details-content {
     block-size: 0;
     overflow: clip;
