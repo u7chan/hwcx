@@ -673,6 +673,40 @@
   }
 }
 
+.jump-to-bottom {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+  display: flex;
+  justify-content: center;
+
+  & button {
+    position: absolute;
+    bottom: 10px;
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    border: 1px solid var(--color-border);
+    border-radius: 50%;
+    background: var(--color-surface);
+    color: var(--color-text-strong);
+    box-shadow: 0 2px 8px light-dark(#0f172a24, #0006);
+    cursor: pointer;
+
+    @media (hover: hover) and (pointer: fine) {
+      &:hover {
+        background: var(--color-hover);
+      }
+    }
+
+    &:active {
+      background: var(--color-active);
+    }
+  }
+}
+
 .message {
   overflow-wrap: anywhere;
   margin-block: 20px;

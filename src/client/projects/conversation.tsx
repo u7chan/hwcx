@@ -80,6 +80,16 @@ function AssistantBody({ message }: { message: HistoryMessage }) {
 function HistoryEnd({ last }: { last: HistoryMessage }) {
   const lastMessageEnd = useRef<HTMLDivElement>(null)
   const end = useRef<HTMLDivElement>(null)
+  const [showJump, setShowJump] = useState(false)
+  useEffect(() => {
+    const target = end.current!
+    const observer = new IntersectionObserver(([entry]) => setShowJump(!entry!.isIntersecting), {
+      root: target.parentElement,
+      rootMargin: '0px 0px 48px',
+    })
+    observer.observe(target)
+    return () => observer.disconnect()
+  }, [])
   const text = last.content.value
   const queued = queuedMessages.value
   useEffect(() => {
@@ -97,6 +107,18 @@ function HistoryEnd({ last }: { last: HistoryMessage }) {
         <MessageItem key={i} message={message} />
       ))}
       <div ref={end} />
+      {showJump && (
+        <div class="jump-to-bottom">
+          <button
+            type="button"
+            title="一番下へ"
+            onMouseDown={(event) => event.preventDefault()}
+            onClick={() => end.current?.scrollIntoView({ block: 'end' })}
+          >
+            <StrokeIcon path="M12 4v16m-7-7 7 7 7-7" size={22} />
+          </button>
+        </div>
+      )}
     </>
   )
 }
