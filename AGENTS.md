@@ -17,5 +17,5 @@
 - 色は `light-dark()` か `global.css` の変数で指定する。固定色は、端末まわりのようにテーマで変わらない箇所だけに使う。
 - アニメーションは `@media (prefers-reduced-motion: no-preference)` の中に書く。
 - スクリーンリーダー向けの `aria-label` / `aria-labelledby` は付けない。見た目の状態に使う属性（`aria-pressed` など）は残す。
-- ホバーの見た目は `@media (hover: hover) and (pointer: fine)` の中に書く。スマホではタップで `:hover` が一瞬かかったり残ったりして、ちらつきに見えるため。タップできる要素には `-webkit-tap-highlight-color: transparent` を付け、ブラウザ標準のハイライトを消す。
+- ホバーの見た目は `@media (hover: hover) and (pointer: fine)` の中に書く。スマホではタップで `:hover` が一瞬かかったり残ったりして、ちらつきに見えるため。押したときの見た目は `:active` で示す。ブラウザ標準のタップハイライトは `global.css` の `:root` でまとめて消すので、コンポーネント側では指定しない。
 - スマホではタップ後にフォーカスリングが残るため、ボタンやリンクのフォーカス表示は `global.css` の `(hover: none)` ルールでまとめて消す。コンポーネント側で `:focus` / `:focus-visible` のリングを足さない。`overflow: hidden` の中のボタンは、リングが切れないよう `outline-offset` を負にして内側に描く。
