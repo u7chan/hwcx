@@ -1,3 +1,4 @@
+import { Spinner } from './status-icon'
 import { useRef, useState } from 'hono/jsx'
 import { OptionsMenu } from './options-menu'
 import { StrokeIcon } from './stroke-icon'
@@ -87,7 +88,7 @@ export function AgentMenu({
             <button type="button" disabled={saving} onClick={() => rename.current?.close()}>
               キャンセル
             </button>
-            <button disabled={saving}>{saving ? '保存中…' : '保存'}</button>
+            <button disabled={saving}>{saving && <Spinner />}保存</button>
           </footer>
         </form>
       </dialog>
@@ -143,7 +144,8 @@ export function AgentMenu({
               キャンセル
             </button>
             <button class="danger" disabled={saving}>
-              {deleting ? (saving ? '削除中…' : '削除') : saving ? '終了中…' : '終了'}
+              {saving && <Spinner />}
+              {deleting ? '削除' : '終了'}
             </button>
           </footer>
         </form>

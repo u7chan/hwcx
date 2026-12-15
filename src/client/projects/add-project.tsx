@@ -1,3 +1,4 @@
+import { Spinner } from './status-icon'
 import { useRef, useState } from 'hono/jsx'
 import { remoteName } from '../../shared/remote'
 import { GitHubIcon } from './github-icon'
@@ -27,11 +28,7 @@ export function AddProject() {
   const name = remoteName(url.trim())
   const parts = folder ? folder.path.slice(folder.root.length).split('/') : []
   const initialize = !remote && !!folder?.initializable
-  const submitLabel = remote
-    ? { idle: 'クローン', saving: 'クローン中…' }
-    : initialize
-      ? { idle: 'Git を初期化して登録', saving: '初期化中…' }
-      : { idle: '登録', saving: '登録中…' }
+  const submitLabel = remote ? 'クローン' : initialize ? 'Git を初期化して登録' : '登録'
   const ready =
     folder &&
     (remote ? !!name : initialize || folder.status === 'git' || folder.status === 'remote')
@@ -174,14 +171,19 @@ export function AddProject() {
               )}
             </div>
           )}
-          {loading && <small role="status">読み込み中…</small>}
+          {loading && (
+            <small role="status">
+              <Spinner label="読み込み中" />
+            </small>
+          )}
           {error && <small role="alert">{error}</small>}
           <footer>
             <button type="button" disabled={saving} onClick={() => dialog.current?.close()}>
               キャンセル
             </button>
             <button disabled={!ready || busy}>
-              {saving ? submitLabel.saving : submitLabel.idle}
+              {saving && <Spinner />}
+              {submitLabel}
             </button>
           </footer>
         </form>

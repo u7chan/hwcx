@@ -13,7 +13,7 @@ import { MiddleEllipsis } from './middle-ellipsis'
 import { copyText } from './copy-button'
 import { githubRepositoryUrl } from '../../shared/remote'
 import { ProviderIcon } from './provider-icons'
-import { AttentionIcon } from './status-icon'
+import { AttentionIcon, Spinner } from './status-icon'
 import { AddAgent } from './add-agent'
 import './projects.css'
 import type { GitRepository, Project, Worktree, Agent } from '../../shared/project'
@@ -231,13 +231,15 @@ function Location({ tree, projectId }: { tree: Worktree; projectId: string }) {
         details={() => (
           <span class="git-actions">
             <span>
-              {state?.busy
-                ? '更新中…'
-                : (state?.error ??
-                  (sync
-                    ? sync.upstream +
-                      (sync.gone ? '（参照なし）' : '  ↑' + sync.ahead + ' ↓' + sync.behind)
-                    : 'No upstream branch'))}
+              {state?.busy ? (
+                <Spinner label="更新中" />
+              ) : (
+                (state?.error ??
+                (sync
+                  ? sync.upstream +
+                    (sync.gone ? '（参照なし）' : '  ↑' + sync.ahead + ' ↓' + sync.behind)
+                  : 'No upstream branch'))
+              )}
             </span>
             <button
               type="button"
@@ -321,6 +323,7 @@ const AgentRow = memo(
           </span>
           {status && visibleStatuses.has(status) && (
             <span class="agent-status" data-status={status} title={statusLabels[status]}>
+              {status === 'working' && <Spinner size={14} />}
               {(status === 'blocked' || status === 'confirm') && <AttentionIcon />}
               {statusLabels[status] && (
                 <span class="agent-status-label">{statusLabels[status]}</span>
@@ -506,7 +509,12 @@ function ActiveList({ projects }: { projects: Project[] }) {
 
 function ProjectList() {
   const state = projectsState.value
-  if (state.status === 'loading') return <p>読み込み中…</p>
+  if (state.status === 'loading')
+    return (
+      <p>
+        <Spinner label="読み込み中" />
+      </p>
+    )
   if (state.status === 'error') return <p>プロジェクトを取得できません</p>
   if (!state.projects.length) return <p>プロジェクトはありません</p>
   if (listScope.value === 'active') return <ActiveList projects={state.projects} />

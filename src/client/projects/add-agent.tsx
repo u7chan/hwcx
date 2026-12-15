@@ -1,5 +1,5 @@
 import { ActionIcon } from './action-icon'
-import { StatusIcon } from './status-icon'
+import { StatusIcon, Spinner } from './status-icon'
 import { useRef, useState } from 'hono/jsx'
 import { providerLabels as providers, type Project, type Provider } from '../../shared/project'
 import { ProviderIcon } from './provider-icons'
@@ -121,7 +121,9 @@ export function AddAgent({ project }: { project: Project }) {
               </select>
             </label>
           ) : catalog.value === undefined ? (
-            <small>モデルを取得中…</small>
+            <small>
+              <Spinner label="モデルを取得中" />
+            </small>
           ) : (
             <>
               <small>モデル一覧を取得できないため、CLI の設定を使います。</small>
@@ -218,7 +220,7 @@ export function AddAgent({ project }: { project: Project }) {
               キャンセル
             </button>
             <button disabled={saving || !available || waitingForModel}>
-              {saving ? '作成中…' : '作成'}
+              {saving && <Spinner />}作成
             </button>
           </footer>
         </form>

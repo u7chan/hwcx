@@ -1,9 +1,5 @@
 const icons = new Map([
   [
-    'working',
-    { label: '作業中', color: 'light-dark(#0758bd, #60a5fa)', path: 'M21 12a9 9 0 1 1-9-9' },
-  ],
-  [
     'blocked',
     {
       label: '入力待ち',
@@ -14,6 +10,26 @@ const icons = new Map([
   ['done', { label: '完了', color: 'light-dark(#087448, #4ade80)', path: 'M8 12l3 3 5-6' }],
   ['idle', { label: '待機中', color: 'light-dark(#586779, #94a3b8)', path: 'M12 7v5l3 2' }],
 ])
+
+export function Spinner({ label, size = 16 }: { label?: string; size?: number }) {
+  return (
+    <svg
+      class="spinner"
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      stroke-width="2.2"
+      stroke-linecap="round"
+      role="img"
+      aria-hidden={label ? undefined : 'true'}
+    >
+      {label && <title>{label}</title>}
+      <path d="M21 12a9 9 0 1 1-9-9" />
+    </svg>
+  )
+}
 
 export function AttentionIcon() {
   return (
@@ -41,13 +57,13 @@ export function StatusIcon({
   decorative?: boolean
 }) {
   if (!status) return null
+  if (status === 'working') return <Spinner size={21} label={decorative ? undefined : '作業中'} />
   const icon = icons.get(status)
   if (!icon) return null
   return (
     <svg
       role="img"
       aria-hidden={decorative ? 'true' : undefined}
-      class={status === 'working' ? 'agent-spinner' : undefined}
       width="21"
       height="21"
       viewBox="0 0 24 24"
