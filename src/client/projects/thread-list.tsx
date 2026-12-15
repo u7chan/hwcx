@@ -67,7 +67,7 @@ export function ThreadList({ close }: { close: () => void }) {
               <span class="thread-stats">
                 <span>{thread.turns} ターン</span>
                 {thread.contextTokens !== null && (
-                  <span>{shortTokens(thread.contextTokens)} tokens</span>
+                  <span>文脈 {shortTokens(thread.contextTokens)}</span>
                 )}
               </span>
             </button>
