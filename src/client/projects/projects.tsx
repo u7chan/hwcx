@@ -8,6 +8,7 @@ import { memo } from 'hono/jsx/dom'
 import { AddProject } from './add-project'
 import { AgentMenu } from './agent-menu'
 import { InfoHint } from './info-hint'
+import { MiddleEllipsis } from './middle-ellipsis'
 import { copyText } from './copy-button'
 import { githubRepositoryUrl } from '../../shared/remote'
 import { ProviderIcon } from './provider-icons'
@@ -149,10 +150,7 @@ function card(event: Event) {
 function GitPath({ value }: { value: string }) {
   const lastSegmentStart = Math.max(value.lastIndexOf('/'), 0)
   return (
-    <code>
-      <span>{value.slice(0, lastSegmentStart)}</span>
-      {value.slice(lastSegmentStart)}
-    </code>
+    <MiddleEllipsis head={value.slice(0, lastSegmentStart)} tail={value.slice(lastSegmentStart)} />
   )
 }
 
@@ -178,10 +176,11 @@ function Location({ tree }: { tree: Worktree }) {
               <circle cx="12" cy="5" r="1.5" />
               <path d="M4 4.5v7M12 6.5c0 3-8 2-8 5" />
             </svg>
-            <code class="branch-name">
-              <span>{branch.slice(0, -5).join('')}</span>
-              {branch.slice(-5).join('')}
-            </code>
+            <MiddleEllipsis
+              class="branch-name"
+              head={branch.slice(0, -5).join('')}
+              tail={branch.slice(-5).join('')}
+            />
           </>
         )}
       </InfoHint>

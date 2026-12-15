@@ -149,13 +149,10 @@
   }
 
   & .branch-name {
-    display: flex;
-    min-width: 0;
     color: var(--color-text-strong);
     font-weight: 600;
   }
 
-  & .branch-name span,
   & .folder-name {
     overflow: hidden;
     text-overflow: ellipsis;
@@ -346,18 +343,25 @@
   }
 
   & code {
-    display: flex;
-    min-width: 0;
-    white-space: nowrap;
-
     @container (width < 220px) {
       display: none;
     }
   }
+}
 
-  & code span {
-    overflow: hidden;
-    text-overflow: ellipsis;
+.middle-ellipsis {
+  display: grid;
+  justify-items: start;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+
+  & > span {
+    grid-area: 1 / 1;
+  }
+
+  & > span:first-child {
+    visibility: hidden;
   }
 }
 
