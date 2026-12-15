@@ -237,13 +237,17 @@ function Location({ tree, projectId }: { tree: Worktree; projectId: string }) {
                   (sync
                     ? sync.upstream +
                       (sync.gone ? '（参照なし）' : '  ↑' + sync.ahead + ' ↓' + sync.behind)
-                    : '上流未設定'))}
+                    : 'No upstream branch'))}
             </span>
             <button
               type="button"
               disabled={state?.busy}
               onClick={() => void updateGit(projectId, 'fetch')}
             >
+              <StrokeIcon
+                size={16}
+                path="M6 16a4.5 4.5 0 0 1-.8-8.9A7 7 0 0 1 18.5 8a4 4 0 0 1-.5 8M12 11v10m-4-4 4 4 4-4"
+              />
               Fetch
             </button>
             <button
@@ -251,6 +255,7 @@ function Location({ tree, projectId }: { tree: Worktree; projectId: string }) {
               disabled={state?.busy || !sync || sync.gone || !sync.behind}
               onClick={() => void updateGit(projectId, 'pull', { ...tree, branch })}
             >
+              <StrokeIcon size={16} path="M12 3v13m-5-5 5 5 5-5M5 21h14" />
               Pull
             </button>
           </span>
