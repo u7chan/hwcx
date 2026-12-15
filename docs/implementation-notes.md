@@ -35,6 +35,10 @@
 - `!` で実行したコマンドは transcript に残らず、`history.jsonl` に `type: "shell"` の行としてコマンドと時刻だけが残る。会話の DB やログにも出力は残らず、取得できない。そのため出力の代わりに、TUI で確認するよう案内する（`src/server/providers/agy.ts`）。
 - `agy models` には、Gemini 4 系のほかに Orchestrator（`gemini-pro-orchestrator…`）と Claude のモデルも並ぶ。選択肢には `gemini-` の後に数字が続くモデルだけを出す（`src/server/providers/models.ts`）。
 
+## xterm.js
+
+- Ctrl+V を `^V` として端末に送り、ブラウザの貼り付けを止める。PC から貼り付けられるよう、Ctrl+V だけは xterm.js に処理させずブラウザに任せる（`src/client/projects/terminal.tsx`）。
+
 ## 認証
 
 - セッション Cookie の値は「有効期限:ランダムな ID」の形式。古い Cookie には有効期限しか入っていないため、先頭の要素だけを有効期限として読む（`src/server/auth/auth.ts`）。

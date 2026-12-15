@@ -3,8 +3,25 @@ import { Terminal } from '@xterm/xterm'
 import { FitAddon } from '@xterm/addon-fit'
 import { WebglAddon } from '@xterm/addon-webgl'
 import { useEffect, useRef } from 'hono/jsx'
+import { StrokeIcon } from './stroke-icon'
 
 const nerdFont = '"JetBrainsMono Nerd Font Mono"'
+
+const keySequences = { Esc: '\x1b', '↑': '\x1b[A', '↓': '\x1b[B', Enter: '\r' }
+
+const clipboardIconPath =
+  'M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2 M9 2h6a1 1 0 0 1 1 1v2a1 1 0 0 1-1 1H9a1 1 0 0 1-1-1V3a1 1 0 0 1 1-1Z'
+
+function isCtrlV(event: KeyboardEvent) {
+  return event.ctrlKey && event.key.toLowerCase() === 'v'
+}
+
+function pasteClipboard(terminal: Terminal | null) {
+  void navigator.clipboard.readText().then(
+    (text) => terminal?.paste(text),
+    () => {},
+  )
+}
 
 function tryWebglRenderer(terminal: Terminal) {
   try {
@@ -31,6 +48,7 @@ export function TerminalView({ agentId }: { agentId: string }) {
     const element = host.current!
     const terminal = new Terminal({ fontSize: 14, cursorBlink: true })
     term.current = terminal
+    terminal.attachCustomKeyEventHandler((event) => !isCtrlV(event))
     const fit = new FitAddon()
     terminal.loadAddon(fit)
     terminal.open(element)
@@ -72,13 +90,14 @@ export function TerminalView({ agentId }: { agentId: string }) {
     <>
       <div class="terminal-host" ref={host} />
       <div class="terminal-keys">
-        {Object.entries({ Esc: '\x1b', '↑': '\x1b[A', '↓': '\x1b[B', Enter: '\r' }).map(
-          ([label, key]) => (
-            <button type="button" key={label} onClick={() => term.current?.input(key)}>
-              {label}
-            </button>
-          ),
-        )}
+        {Object.entries(keySequences).map(([label, key]) => (
+          <button type="button" key={label} onClick={() => term.current?.input(key)}>
+            {label}
+          </button>
+        ))}
+        <button type="button" onClick={() => pasteClipboard(term.current)}>
+          <StrokeIcon path={clipboardIconPath} size={18} />
+        </button>
       </div>
     </>
   )
