@@ -30,6 +30,7 @@ import {
   stopping,
   stopMessage,
 } from './history-store'
+import './conversation.css'
 
 const actions = [
   {

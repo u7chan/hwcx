@@ -1,0 +1,43 @@
+.thread-list {
+  min-width: 0;
+  max-height: 55dvh;
+  overflow-y: auto;
+
+  & p {
+    margin: 0;
+  }
+
+  & .thread-row {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    align-items: center;
+    gap: 2px var(--space-md);
+    text-align: left;
+    width: 100%;
+    padding: var(--space-md);
+
+    &[aria-current] {
+      color: var(--color-link);
+    }
+
+    & span {
+      overflow: hidden;
+      white-space: nowrap;
+      text-overflow: ellipsis;
+    }
+
+    & svg {
+      margin-right: 6px;
+      vertical-align: -4px;
+      color: light-dark(#08783d, #4ade80);
+    }
+
+    & .thread-stats {
+      grid-column: 1 / -1;
+      display: flex;
+      gap: 12px;
+      color: var(--color-text-muted);
+      font-size: 12px;
+    }
+  }
+}

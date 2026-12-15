@@ -1,0 +1,341 @@
+.conversation,
+.chat:not([hidden]) {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+@media (max-width: 767px) {
+  .back-to-projects {
+    display: grid;
+    place-items: center;
+    flex: 0 0 44px;
+    height: 44px;
+    color: inherit;
+    border-radius: var(--radius-md);
+  }
+}
+
+.conversation-header {
+  display: flex;
+  align-items: center;
+  padding: 6px max(clamp(6px, 2vw, 16px), var(--chat-gutter));
+  border-bottom: 1px solid var(--color-divider);
+  color: var(--color-text);
+
+  & h2 {
+    flex: 1;
+    min-width: 0;
+    margin: 0;
+    font-size: 15px;
+    font-weight: 600;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+
+  & .conversation-actions:not([hidden]),
+  & .agent-controls,
+  & .agent-controls > [role='group'] {
+    display: flex;
+    align-items: center;
+  }
+
+  & .agent-controls {
+    gap: 6px;
+    margin-left: 6px;
+  }
+
+  & .agent-controls > [role='group'] {
+    position: relative;
+    isolation: isolate;
+    overflow: hidden;
+    background: var(--color-fill);
+    border-radius: 12px;
+
+    &::before {
+      content: '';
+      position: absolute;
+      inset: 0 50% 0 0;
+      z-index: -1;
+      background: var(--color-primary);
+    }
+  }
+
+  & .conversation-actions button,
+  & .agent-controls > button,
+  & button[aria-pressed] {
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    border: none;
+    border-radius: 50%;
+    background: transparent;
+    color: var(--color-text-muted);
+    cursor: pointer;
+
+    &:disabled {
+      opacity: 0.45;
+      cursor: default;
+    }
+
+    &[aria-pressed] {
+      border-radius: 0;
+      outline-offset: -3px;
+    }
+
+    @media (hover: hover) and (pointer: fine) {
+      &:enabled:not([aria-pressed]):hover {
+        background: var(--color-hover);
+      }
+    }
+
+    &[aria-pressed='true'] {
+      color: white;
+    }
+  }
+}
+
+.chat {
+  flex: 1;
+  min-height: 0;
+}
+
+@property --preview-openness {
+  syntax: '<number>';
+  inherits: false;
+  initial-value: 0;
+}
+
+.conversation {
+  --clamped-preview-width: clamp(400px, var(--preview-width, 50%), 100% - 400px);
+  --message-gutter: max(16px, var(--chat-gutter));
+  --chat-gutter: max(0px, (100% - 768px) / 2);
+  position: relative;
+  box-sizing: border-box;
+  overflow-x: clip;
+  padding-right: calc(var(--preview-openness) * var(--clamped-preview-width));
+
+  &:has(> .file-preview.side-by-side[open]) {
+    --preview-openness: 1;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    &:not(:has(> .terminal-host)) {
+      transition: --preview-openness 280ms cubic-bezier(0.2, 0.9, 0.3, 1);
+    }
+  }
+}
+
+.chat {
+  container-type: size;
+
+  & > .live-status,
+  & > p {
+    margin-inline: var(--message-gutter);
+  }
+}
+
+.messages {
+  flex: 1;
+  padding-inline: var(--message-gutter);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+
+  &:has(> .empty-history) {
+    display: grid;
+    place-items: center;
+    min-height: 0;
+    overflow: clip;
+    touch-action: pinch-zoom;
+  }
+}
+
+.jump-to-bottom {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+  display: flex;
+  justify-content: center;
+
+  & button {
+    position: absolute;
+    bottom: 10px;
+    display: grid;
+    place-items: center;
+    width: 36px;
+    height: 36px;
+    padding: 0;
+    border: 1px solid var(--color-border);
+    border-radius: 50%;
+    background: var(--color-surface);
+    color: var(--color-text-strong);
+    box-shadow: 0 2px 8px light-dark(#0f172a24, #0006);
+    cursor: pointer;
+
+    &::after {
+      content: '';
+      position: absolute;
+      inset: -5px;
+    }
+
+    &:disabled {
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    @media (prefers-reduced-motion: no-preference) {
+      transition: opacity 280ms ease-in-out;
+    }
+
+    @media (hover: hover) and (pointer: fine) {
+      &:hover {
+        background: var(--color-hover);
+      }
+    }
+
+    &:active {
+      background: var(--color-active);
+    }
+  }
+}
+
+.history-notice {
+  &:not(.empty-history) {
+    min-height: 100%;
+  }
+
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-md);
+  text-align: center;
+  text-wrap: balance;
+  line-height: 1.6;
+}
+
+.conversation:has(.chat:not([hidden]) .composer.expanded:not([hidden])) {
+  & .conversation-header {
+    display: none;
+  }
+
+  & .messages {
+    flex: 0;
+  }
+}
+
+.live-status {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  padding: var(--space-md);
+  color: var(--color-text-subtle);
+  font-size: 0.875rem;
+}
+
+.live-label {
+  @media (prefers-reduced-motion: no-preference) {
+    background: linear-gradient(
+      90deg,
+      var(--color-text-subtle) 40%,
+      var(--color-text-strong) 50%,
+      var(--color-text-subtle) 60%
+    );
+    background-size: 250% 100%;
+    background-clip: text;
+    color: transparent;
+    animation: live-label-shimmer 2s linear infinite;
+  }
+}
+
+@keyframes live-label-shimmer {
+  from {
+    background-position: 100% 0;
+  }
+
+  to {
+    background-position: 0% 0;
+  }
+}
+
+.typing {
+  display: inline-flex;
+  gap: 4px;
+
+  & > span {
+    width: 5px;
+    height: 5px;
+    border-radius: 50%;
+    background: var(--color-text-subtle);
+    opacity: 0.35;
+    @media (prefers-reduced-motion: no-preference) {
+      animation: typing 1s ease-in-out infinite;
+    }
+  }
+
+  & > span:nth-child(2) {
+    animation-delay: 150ms;
+  }
+
+  & > span:nth-child(3) {
+    animation-delay: 300ms;
+  }
+}
+
+@keyframes typing {
+  0%,
+  60%,
+  100% {
+    opacity: 0.35;
+    transform: translateY(0);
+  }
+
+  30% {
+    opacity: 1;
+    transform: translateY(-2px);
+  }
+}
+
+.open-tui {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+  min-height: 44px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: var(--radius-md);
+  background: var(--color-primary);
+  color: white;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+  @media (prefers-reduced-motion: no-preference) {
+    animation: open-tui-pulse 1.2s ease-out 3;
+  }
+}
+
+@keyframes open-tui-pulse {
+  from {
+    box-shadow: 0 0 0 0 #1d4ed866;
+  }
+  to {
+    box-shadow: 0 0 0 10px #1d4ed800;
+  }
+}
+
+.working.history-notice {
+  &::before {
+    content: '';
+    width: 1.75rem;
+    height: 1.75rem;
+    border: 3px solid var(--color-border);
+    border-top-color: var(--color-primary);
+    border-radius: 50%;
+    @media (prefers-reduced-motion: no-preference) {
+      animation: spin 0.8s linear infinite;
+    }
+  }
+}

@@ -9,6 +9,7 @@ import {
 } from './history-store'
 import { Spinner } from './status-icon'
 import { StrokeIcon } from './stroke-icon'
+import './thread-list.css'
 
 const date = new Intl.DateTimeFormat('ja-JP', {
   month: 'numeric',
