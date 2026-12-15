@@ -5,6 +5,7 @@ import { validator } from 'hono/validator'
 import { attachmentFiles, imageFile, messageAttachments, withAttachments } from './attachments'
 import { applyAgyStops, recordAgyStop } from '../providers/agy'
 import { generatedImageFile } from './generated-images'
+import { preferMentionedImages, workspaceImage } from './mentioned-images'
 import type { agentSelector } from '../projects/routes'
 import type { HistoryEvents } from './events'
 import { MessageQueues } from './queue'
@@ -62,7 +63,11 @@ export function conversationRoutes(
     const queued = queues.waiting(agent.id, history)
     return {
       ...history,
-      messages: history.messages.map((message) => messageAttachments(dir, message)),
+      messages: await Promise.all(
+        history.messages.map((message) =>
+          preferMentionedImages(agent, messageAttachments(dir, message)),
+        ),
+      ),
       ...(queued.length
         ? { queued: queued.map((message) => messageAttachments(dir, message)) }
         : {}),
@@ -207,6 +212,10 @@ export function conversationRoutes(
     .get('/conversation/generated-images/:cli/:threadId/:name', async (c) => {
       const { cli, threadId, name } = c.req.param()
       return (await imageResponse(generatedImageFile(cli, threadId, name))) ?? c.notFound()
+    })
+    .get('/conversation/workspace-images', selectAgent, async (c) => {
+      const image = await workspaceImage(c.env.target!.cwd, c.req.query('path') ?? '')
+      return (await imageResponse(image && Bun.file(image.file))) ?? c.notFound()
     })
     .get('/conversation/history', selectAgent, async (c) => {
       try {

@@ -54,7 +54,7 @@ export async function withAttachments<T extends string>(
 
 const legacyImageNamePattern = /^image-[1-4]\.(?:png|jpeg|webp|gif)$/
 const storedNamePattern = /^[1-8]-[\p{L}\p{N}._-]+$/u
-const imageExtensionPattern = /\.(?:png|jpe?g|webp|gif)$/i
+export const imageExtensionPattern = /\.(?:png|jpe?g|webp|gif)$/i
 
 function isStoredName(name: string) {
   return legacyImageNamePattern.test(name) || storedNamePattern.test(name)

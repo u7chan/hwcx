@@ -15,7 +15,7 @@ export function generatedImageFile(cli: string, threadId: string, name: string) 
   return Bun.file(join(folder, threadId, name))
 }
 
-export function generatedImageUrl(cli: 'codex' | 'agy', threadId: string, name: string) {
+export function generatedImageUrl(cli: string, threadId: string, name: string) {
   if (!generatedImageFile(cli, threadId, name)) return
   return `/api/conversation/generated-images/${cli}/${threadId}/${name}`
 }

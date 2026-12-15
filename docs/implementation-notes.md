@@ -27,6 +27,7 @@
 - 作業中に送った発言は、同じターンの2件目以降の `userMessage` になる（`src/server/providers/codex.ts`）。
 - シェルコマンドは `/bin/bash -lc '…'` のようにログインシェルで包んだ形で記録される。`commandActions` は分割のされ方が一定しないため使わず、包んでいる引数のクォートを外して表示する（`src/server/providers/codex.ts`）。
 - 生成した画像は `~/.codex/generated_images/<会話の ID>/` に保存され、パスは返信の本文ではなく `imageGeneration` の `savedPath` に入る。画像は同じターンの次の返信に付け、返信がまだなければ画像だけを表示する（`src/server/providers/codex.ts`）。
+- 保存先を受け取り損ねると、同じターンで画像を作り直すことがある。使われなかった画像も `imageGeneration` に残り、記録からは見分けられない。そのため返信に画像のパスがあれば、生成した画像の代わりにそのパスの画像だけを表示する。ファイル名だけや相対パスは、ソースコードの話題でも出てくるため、画像を生成した返信に限って対象にする（`src/server/conversation/mentioned-images.ts`）。
 
 ## Claude Code
 
