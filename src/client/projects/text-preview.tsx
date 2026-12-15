@@ -1,10 +1,14 @@
 import { memo, useMemo, useState } from 'hono/jsx'
 import { parseCsv } from './csv'
+import { lineIndents } from './indents'
 import { Markdown } from './markdown'
 import { highlightLines } from './syntax'
 import type { Token } from './syntax'
 
+export const indentedExtensions = /\.(?:json|ya?ml)$/i
 const rowsPerChunk = 1000
+
+type Line = { tokens: Token[]; indent?: number }
 
 function chunked<T>(rows: T[]) {
   return Array.from({ length: Math.ceil(rows.length / rowsPerChunk) }, (_, i) =>
@@ -16,10 +20,10 @@ export function textLines(text: string) {
   return text.replace(/\r?\n$/, '').split(/\r?\n/)
 }
 
-const LineChunk = memo(({ lines }: { lines: Token[][] }) => (
+const LineChunk = memo(({ lines }: { lines: Line[] }) => (
   <>
-    {lines.map((tokens) => (
-      <span class="line">
+    {lines.map(({ tokens, indent }) => (
+      <span class="line" style={indent ? { '--indent': String(indent) } : undefined}>
         {tokens.map(({ text, kind }) =>
           kind ? <span class={'syntax-' + kind}>{text}</span> : text,
         )}
@@ -41,13 +45,29 @@ const RowChunk = memo(({ rows, columns }: { rows: string[][]; columns: number })
   </tbody>
 ))
 
-function NumberedLines({ text, path, shown }: { text: string; path: string; shown: number }) {
-  const { chunks, digits } = useMemo(() => {
-    const lines = textLines(text)
-    return { chunks: chunked(highlightLines(lines, path)), digits: String(lines.length).length }
-  }, [text, path])
+function numberedLines(text: string, path: string) {
+  const lines = textLines(text)
+  const { widths, unit } = indentedExtensions.test(path)
+    ? lineIndents(lines)
+    : { widths: [], unit: 0 }
+  return {
+    chunks: chunked(
+      highlightLines(lines, path).map((tokens, i): Line => ({ tokens, indent: widths[i] })),
+    ),
+    style: { '--digits': String(String(lines.length).length), '--indent-unit': String(unit) },
+    indented: unit > 0,
+  }
+}
+
+type CodeProps = { text: string; path: string; indentGuides: boolean }
+
+function NumberedLines({ text, path, indentGuides, shown }: CodeProps & { shown: number }) {
+  const { chunks, style, indented } = useMemo(() => numberedLines(text, path), [text, path])
   return (
-    <pre class="numbered-lines" style={{ '--digits': String(digits) }}>
+    <pre
+      class={indentGuides && indented ? 'numbered-lines indent-guides' : 'numbered-lines'}
+      style={style}
+    >
       {chunks.slice(0, shown).map((lines, i) => (
         <LineChunk key={i} lines={lines} />
       ))}
@@ -80,7 +100,7 @@ function CsvTable({ text, shown }: { text: string; shown: number }) {
   )
 }
 
-function CodePreview({ text, path, table }: { text: string; path: string; table: boolean }) {
+function CodePreview({ table, ...code }: CodeProps & { table: boolean }) {
   const [shown, setShown] = useState(1)
   return (
     <div
@@ -91,23 +111,31 @@ function CodePreview({ text, path, table }: { text: string; path: string; table:
       }}
     >
       {table ? (
-        <CsvTable text={text} shown={shown} />
+        <CsvTable text={code.text} shown={shown} />
       ) : (
-        <NumberedLines text={text} path={path} shown={shown} />
+        <NumberedLines {...code} shown={shown} />
       )}
     </div>
   )
 }
 
 export const TextPreview = memo(
-  ({ text, path, raw }: { text: string; path: string; raw: boolean }) => {
-    if (/\.md$/i.test(path))
+  ({ text, path, raw, indentGuides }: CodeProps & { raw: boolean }) => {
+    if (!raw && /\.md$/i.test(path))
       return (
         <div class="text-preview">
           <Markdown text={text} />
         </div>
       )
     const table = !raw && /\.csv$/i.test(path)
-    return <CodePreview key={String(table)} text={text} path={path} table={table} />
+    return (
+      <CodePreview
+        key={String(table)}
+        text={text}
+        path={path}
+        indentGuides={indentGuides}
+        table={table}
+      />
+    )
   },
 )

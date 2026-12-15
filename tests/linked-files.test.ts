@@ -61,6 +61,9 @@ test('workspace files download with their name only for a signed-in user', async
   const pdf = await app.request(url('report.pdf'), { headers })
   expect(pdf.headers.get('content-type')).toBe('application/pdf')
   expect(pdf.headers.get('content-disposition')).toBe("inline; filename*=UTF-8''report.pdf")
+  const page = await app.request(url('page.html'), { headers })
+  expect(await page.text()).toBe('page')
+  expect(page.headers.get('content-disposition')).toStartWith('attachment;')
   for (const path of [
     'app.ts',
     '.env.json',

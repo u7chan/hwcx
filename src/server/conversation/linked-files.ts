@@ -1,7 +1,7 @@
 import { basename } from 'node:path'
+import { maxTextPreviewBytes } from '../../shared/previews'
 import { visibleWorkspaceFile } from './workspace-files'
 
-const maxTextPreviewBytes = 1024 * 1024
 export const pageExtensions = /\.html?$/i
 const pdfExtensions = /\.pdf$/i
 const textExtensions = /\.(?:md|txt|csv|json|ya?ml|log)$/i
@@ -27,7 +27,7 @@ function encodeFileName(name: string) {
 
 export async function linkedFileResponse(cwd: string, path: string) {
   const found = await visibleWorkspaceFile(cwd, path, linkedExtensions)
-  if (!found || pageExtensions.test(found.path)) return null
+  if (!found) return null
   const disposition = pdfExtensions.test(found.path) ? 'inline' : 'attachment'
   return new Response(Bun.file(found.file), {
     headers: {

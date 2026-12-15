@@ -3,15 +3,18 @@ import type { LinkedFile } from '../../server/conversation/linked-files'
 import { CopyButton } from './copy-button'
 import {
   closeFilePreview,
-  csvView,
   fileUrl,
   filePreview,
+  indentGuides,
+  loadFilePreview,
   openFilePreview,
+  rawPreview,
+  setIndentGuides,
 } from './file-preview-store'
 import { MiddleEllipsis } from './middle-ellipsis'
 import { Spinner } from './status-icon'
 import { StrokeIcon, fileIconPath } from './stroke-icon'
-import { TextPreview, textLines } from './text-preview'
+import { TextPreview, indentedExtensions, textLines } from './text-preview'
 
 const downloadIconPath = 'M12 4v11m-5-5 5 5 5-5 M5 20h14'
 const pageIconPath =
@@ -99,28 +102,56 @@ function PreviewTitle() {
   )
 }
 
-function CsvViewSwitch() {
+function Choice({
+  labels,
+  second,
+  onChange,
+}: {
+  labels: [string, string]
+  second: boolean
+  onChange: (second: boolean) => void
+}) {
   return (
-    <div class="csv-views">
-      <div class="project-modes mode-switch" role="group">
-        {(['table', 'raw'] as const).map((view) => (
-          <button
-            key={view}
-            type="button"
-            aria-pressed={csvView.value === view ? 'true' : 'false'}
-            onClick={() => (csvView.value = view)}
-          >
-            {view === 'table' ? '表' : 'Raw'}
-          </button>
-        ))}
+    <div class="project-modes mode-switch" role="group">
+      {labels.map((label, i) => (
+        <button
+          key={label}
+          type="button"
+          aria-pressed={second === (i === 1) ? 'true' : 'false'}
+          onClick={() => onChange(i === 1)}
+        >
+          {label}
+        </button>
+      ))}
+    </div>
+  )
+}
+
+function PreviewOptions() {
+  const path = filePreview.value?.path ?? ''
+  if (indentedExtensions.test(path))
+    return (
+      <div class="preview-options">
+        <span>インデント線</span>
+        <Choice labels={['OFF', 'ON']} second={indentGuides.value} onChange={setIndentGuides} />
       </div>
+    )
+  if (!/\.(?:csv|md|html?)$/i.test(path)) return null
+  return (
+    <div class="preview-options">
+      <Choice
+        labels={[/\.csv$/i.test(path) ? '表' : 'プレビュー', 'Raw']}
+        second={rawPreview.value}
+        onChange={(raw) => (rawPreview.value = raw)}
+      />
     </div>
   )
 }
 
 function PreviewBody() {
   const preview = filePreview.value
-  if (preview?.url)
+  const raw = rawPreview.value
+  if (preview?.url && !raw)
     return (
       <iframe
         key={preview.url}
@@ -129,8 +160,15 @@ function PreviewBody() {
         sandbox="allow-scripts allow-forms allow-modals"
       />
     )
-  if (preview?.text !== undefined)
-    return <TextPreview text={preview.text} path={preview.path} raw={csvView.value === 'raw'} />
+  if (preview?.text !== undefined && (raw || preview.view === 'text'))
+    return (
+      <TextPreview
+        text={preview.text}
+        path={preview.path}
+        raw={raw}
+        indentGuides={indentGuides.value}
+      />
+    )
   return <p class="preview-notice">{preview?.error ?? <Spinner label="読み込み中" size={24} />}</p>
 }
 
@@ -148,7 +186,7 @@ export function FilePreview() {
       <header>
         <PreviewTitle />
         {preview?.text !== undefined && <CopyButton text={preview.text} />}
-        {preview?.view === 'text' && (
+        {preview && (
           <a title="ダウンロード" href={fileUrl(preview.path)} download>
             <StrokeIcon path={downloadIconPath} />
           </a>
@@ -157,7 +195,7 @@ export function FilePreview() {
           type="button"
           title="再読み込み"
           disabled={loading}
-          onClick={() => preview && void openFilePreview(preview)}
+          onClick={() => preview && void loadFilePreview(preview)}
         >
           <StrokeIcon path="M20 5v5h-5 M19.5 10a8 8 0 1 0 .5 4" />
         </button>
@@ -165,7 +203,7 @@ export function FilePreview() {
           <StrokeIcon path="M6 6l12 12M18 6 6 18" />
         </button>
       </header>
-      {preview && /\.csv$/i.test(preview.path) && <CsvViewSwitch />}
+      <PreviewOptions />
       <PreviewBody />
     </dialog>
   )

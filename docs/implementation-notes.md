@@ -57,6 +57,7 @@
 - エージェントが作ったページのスクリプトに hwcx の API を操作させないため、`allow-same-origin` を付けない sandbox を iframe と CSP ヘッダーの両方で指定する。この状態ではログインの Cookie（`SameSite=Strict`・`/api` 限定）が届かないため、CSS や画像は URL に含めたトークンで許可する（`src/server/conversation/page-previews.ts`）。
 - sandbox 内のページはオリジンを持たず、フォントと ES モジュールの読み込みに CORS の許可が要る。トークンを知らなければ読めないため、`Access-Control-Allow-Origin: *` を返す（`src/server/conversation/page-previews.ts`）。
 - CLI はページ内の画像を `file://` で指定することがある。ブラウザーでは読めないため、`<img>` に限り、配信時にプレビューの URL へ置き換える（`src/server/conversation/page-previews.ts`）。
+- ページの元の文字やダウンロードは `/api` から返す。ここで HTML がページとして開かれると sandbox の外でスクリプトが動くため、必ず `attachment` を付ける（`src/server/conversation/linked-files.ts`）。
 
 ## 利用枠
 
