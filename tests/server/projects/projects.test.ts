@@ -1,21 +1,20 @@
-import { githubRepositoryUrl, remoteName } from '../src/shared/remote'
-import { browse } from '../src/server/projects/directories'
-import { createApi } from '../src/server/api'
-import { seedProject, submit } from './helpers'
+import { browse } from '../../../src/server/projects/directories'
+import { createApi } from '../../../src/server/api'
+import { seedProject, submit } from '../../helpers'
 
 import {
   displayPath,
   registeredPaths,
   registeredProjects,
   registerProject,
-} from '../src/server/projects/registry'
-import { initializeProject } from '../src/server/projects/initialize'
-import { findTarget, savedAgents } from '../src/server/projects/agents'
-import type { Project } from '../src/shared/project'
+} from '../../../src/server/projects/registry'
+import { initializeProject } from '../../../src/server/projects/initialize'
+import { findTarget, savedAgents } from '../../../src/server/projects/agents'
+import type { Project } from '../../../src/shared/project'
 import { expect, test } from 'bun:test'
 import { mkdirSync, mkdtempSync, rmSync, symlinkSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { repositoryRoot, worktrees } from '../src/server/projects/repositories'
+import { repositoryRoot, worktrees } from '../../../src/server/projects/repositories'
 
 const targets = (dir: string) =>
   savedAgents(dir).flatMap((agent) => findTarget(dir, agent.id) ?? [])
@@ -216,44 +215,11 @@ test('plain folders can be initialized and registered except the home root and f
   }
 })
 
-test('remote URLs accept HTTPS and SSH and reject credentials, options and traversal', () => {
-  for (const url of [
-    'https://example.org/team/demo.git',
-    'git@example.org:team/demo.git',
-    'ssh://git@example.org:2222/team/demo',
-  ])
-    expect(remoteName(url)).toBe('demo')
-  for (const url of [
-    'file:///tmp/repo',
-    '--upload-pack=x',
-    'https://user:pass@example.org/demo',
-    'https://host/../repo',
-    'git@host:..',
-    'https://host/.git',
-    'https://host/..git',
-    'https://host/a?key=1',
-    'ext::cmd',
-  ])
-    expect(remoteName(url)).toBeUndefined()
-})
-
 test('local paths under home are shown relative to ~', () => {
   expect(displayPath('/home/me/workspace/demo', '/home/me')).toBe('~/workspace/demo')
   expect(displayPath('/home/me', '/home/me')).toBe('~')
   expect(displayPath('/home/meow/demo', '/home/me')).toBe('/home/meow/demo')
   expect(displayPath('/srv/demo', '/home/me')).toBe('/srv/demo')
-})
-
-test('GitHub remotes resolve to their repository page', () => {
-  for (const url of [
-    'https://github.com/team/demo.git',
-    'https://github.com/team/demo',
-    'git@github.com:team/demo.git',
-    'ssh://git@github.com/team/demo.git',
-  ])
-    expect(githubRepositoryUrl(url)).toBe('https://github.com/team/demo')
-  for (const url of ['https://example.org/team/demo.git', 'git@github.com:demo.git'])
-    expect(githubRepositoryUrl(url)).toBeUndefined()
 })
 
 test('clone requires authentication and rejects invalid URLs and destinations before connecting', async () => {

@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test'
-import { formatFinishedTime } from '../src/client/projects/clock'
+import { formatFinishedTime } from '../../../src/client/projects/clock'
 
 test('finished work shows the time today and the date on other days', () => {
   const now = new Date(2026, 11, 15, 0, 5).getTime()

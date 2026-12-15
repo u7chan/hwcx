@@ -1,17 +1,15 @@
-import { mkdtempSync, rmSync, writeFileSync, readFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
+import { rmSync, writeFileSync, readFileSync } from 'node:fs'
 import { afterEach, beforeEach, expect, test, setSystemTime, spyOn, mock } from 'bun:test'
-import { createApi } from '../src/server/api'
-import { clearPin } from '../src/server/auth/clear-pin'
-import { createServer } from '../src/server/app'
-import { seedProject, submit, authorized } from './helpers'
-import { TerminalSession } from '../src/server/terminal/websocket'
+import { createApi } from '../../../src/server/api'
+import { clearPin } from '../../../src/server/auth/clear-pin'
+import { createServer } from '../../../src/server/app'
+import { createSandbox, submit, authorized } from '../../helpers'
+import { TerminalSession } from '../../../src/server/terminal/websocket'
 
 const lifetime = 30 * 24 * 60 * 60 * 1000
 let dir: string
 beforeEach(async () => {
-  dir = mkdtempSync(tmpdir() + '/hwcx-test-')
-  await seedProject(dir)
+  dir = await createSandbox()
 })
 afterEach(() => {
   setSystemTime()

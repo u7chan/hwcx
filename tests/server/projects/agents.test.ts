@@ -1,0 +1,237 @@
+import { rmSync } from 'node:fs'
+import { afterEach, beforeEach, expect, test } from 'bun:test'
+import { createApi } from '../../../src/server/api'
+import { HistoryEvents } from '../../../src/server/conversation/events'
+import { authorized, createSandbox, messageForm, submit } from '../../helpers'
+
+let dir: string
+beforeEach(async () => {
+  dir = await createSandbox()
+})
+afterEach(() => rmSync(dir, { recursive: true, force: true }))
+
+test('GET /projects returns Git projects with agents and worktrees', async () => {
+  const app = createApi(dir)
+  const res = await authorized(app, '/projects')
+  expect(res.status).toBe(200)
+  const projects = await res.json()
+  expect(projects).toMatchObject([
+    {
+      id: 'sandbox',
+      name: 'sandbox',
+      repository: { kind: 'local', path: dir + '/sandbox' },
+      agents: expect.arrayContaining([
+        expect.objectContaining({ id: 'codex', worktreeId: 'main' }),
+      ]),
+      worktrees: [{ id: 'main', path: dir + '/sandbox', branch: 'main', available: true }],
+    },
+  ])
+})
+
+test('agent status events send only changed statuses and clear them when reading fails', async () => {
+  let emit!: () => void
+  const events = new HistoryEvents(() => {
+    const proc = Bun.spawn(['cat'], { stdin: 'pipe', stdout: 'pipe', stderr: 'ignore' })
+    emit = () => {
+      proc.stdin.write(JSON.stringify({ method: 'event', params: { type: 'status' } }) + '\n')
+      proc.stdin.flush()
+    }
+    return proc
+  })
+  const statuses = [
+    { codex: { state: 'done', sinceMs: 1 } },
+    { codex: { state: 'done', sinceMs: 1 } },
+    undefined,
+    { codex: { state: 'working', sinceMs: 2 } },
+    { codex: { state: 'working', sinceMs: 3 } },
+  ]
+  const readAgentIds: string[][] = []
+  let read = Promise.withResolvers<void>()
+  const app = createApi(dir, {
+    events,
+    getAgentStatuses: async (agents) => {
+      readAgentIds.push(agents.map(({ id }) => id))
+      const next = statuses.shift()
+      read.resolve()
+      if (!next) throw new Error('internal')
+      return next
+    },
+  })
+  expect((await app.request('/agents/statuses')).status).toBe(401)
+  const response = await authorized(app, '/agents/statuses')
+  expect(response.headers.get('content-type')).toContain('text/event-stream')
+  const reader = response.body!.pipeThrough(new TextDecoderStream()).getReader()
+  const received = async () => (await reader.read()).value
+  try {
+    expect(await received()).toContain(': connected')
+    expect(await received()).toBe('data: {"codex":{"state":"done","sinceMs":1}}\n\n')
+    read = Promise.withResolvers()
+    emit()
+    await read.promise
+    emit()
+    expect(await received()).toBe('data: {}\n\n')
+    emit()
+    expect(await received()).toBe('data: {"codex":{"state":"working","sinceMs":2}}\n\n')
+    emit()
+    expect(await received()).toBe('data: {"codex":{"state":"working","sinceMs":3}}\n\n')
+    expect(readAgentIds).toEqual(Array(5).fill(['codex', 'claude', 'agy']))
+  } finally {
+    await reader.cancel()
+  }
+})
+
+test('agent rename requires authentication and persists only the selected display name', async () => {
+  const app = createApi(dir)
+  const path = '/projects/sandbox/agents/claude'
+  const headers = { 'Content-Type': 'application/json', cookie: '' }
+  const patch = (name: unknown, url = path) =>
+    app.request(url, { method: 'PATCH', headers, body: JSON.stringify({ name }) })
+  expect((await patch('担当')).status).toBe(401)
+  const session = await submit(app, 'register')
+  headers.cookie = session.headers.get('set-cookie')!.split(';')[0]!
+  for (const invalid of ['   ', null, 'a'.repeat(65), 'a\nb']) {
+    expect((await patch(invalid)).status).toBe(400)
+  }
+  expect((await patch('担当', '/projects/hwcx/agents/claude')).status).toBe(404)
+  expect(await (await patch('  レビュー担当  ')).json()).toEqual({ name: 'レビュー担当' })
+  const res = await createApi(dir).request('/projects', { headers })
+  expect(await res.json()).toContainEqual(
+    expect.objectContaining({
+      id: 'sandbox',
+      agents: expect.arrayContaining([
+        expect.objectContaining({ id: 'claude', name: 'レビュー担当' }),
+        expect.objectContaining({ id: 'codex', name: 'Codex' }),
+      ]),
+    }),
+  )
+})
+
+test('created agents persist and route requests to distinct terminals in the selected worktree', async () => {
+  const opened: string[] = []
+  const app = createApi(dir, {
+    open: async ({ id }) => {
+      opened.push(id)
+      if (opened.length === 2) throw new Error('failed')
+      return 't1'
+    },
+  })
+  const headers = { 'Content-Type': 'application/json', cookie: '' }
+  const post = (input: object = {}) =>
+    app.request('/projects/sandbox/agents', {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({ provider: 'codex', name: '  開発  ', worktreeId: 'main', ...input }),
+    })
+  expect((await post()).status).toBe(401)
+  headers.cookie = (await submit(app, 'register')).headers.get('set-cookie')!.split(';')[0]!
+  for (const invalid of [{ name: ' ' }, { worktreeId: '/tmp' }, { provider: 'other' }])
+    expect((await post(invalid)).status).toBe(400)
+  const a = await (await post()).json()
+  const b = await (await post()).json()
+  expect(a).toMatchObject({ provider: 'codex', name: '開発', worktreeId: 'main' })
+  expect(a.id).not.toBe(b.id)
+  expect(opened).toEqual([a.id, b.id])
+  const calls: string[] = []
+  const reopened = createApi(dir, {
+    getHistory: async (target) => {
+      expect(target.cwd).toBe(dir + '/sandbox')
+      expect(target.cli).toBe('codex')
+      expect(target.name.length).toBeLessThanOrEqual(32)
+      calls.push(target.name)
+      return null
+    },
+    send: async (_text, _events, _prefix, target) => {
+      calls.push(target.name)
+      return 'sent'
+    },
+  })
+  const history = (id: string) =>
+    reopened.request('/conversation/history?agentId=' + id, { headers })
+  expect((await history('unknown')).status).toBe(400)
+  for (const id of [a.id, b.id]) {
+    expect((await history(id)).status).toBe(200)
+    expect(
+      (
+        await reopened.request('/conversation/send?agentId=' + id, {
+          headers: { cookie: headers.cookie },
+          method: 'POST',
+          body: messageForm({ text: 'hello' }),
+        })
+      ).status,
+    ).toBe(200)
+  }
+  expect(calls[0]).not.toBe(calls[2])
+  expect(calls[0]).toBe(calls[1])
+  expect(calls[2]).toBe(calls[3])
+  const renamed = await reopened.request('/projects/sandbox/agents/' + a.id, {
+    headers,
+    method: 'PATCH',
+    body: JSON.stringify({ name: '更新' }),
+  })
+  expect(renamed.status).toBe(200)
+  const list = await (await reopened.request('/projects', { headers })).json()
+  expect(list.at(-1).agents.slice(-2)).toMatchObject([{ ...a, name: '更新' }, b])
+})
+
+test('closing needs confirmation for active work, removes the agent across restarts', async () => {
+  const calls: string[] = []
+  const app = createApi(dir, {
+    close: async (agent, confirmed) => {
+      calls.push(agent.id)
+      if (agent.id === 'agy') throw new Error('failed')
+      return confirmed === 'working' ? {} : { warning: 'working' }
+    },
+  })
+  const headers = { 'Content-Type': 'application/json', cookie: '' }
+  const close = (id: string, confirmed?: string) =>
+    app.request('/agents/' + id + '/close', {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({ confirmed }),
+    })
+  expect((await close('codex')).status).toBe(401)
+  headers.cookie = (await submit(app, 'register')).headers.get('set-cookie')!.split(';')[0]!
+  expect((await close('unknown')).status).toBe(404)
+  expect((await close('codex')).status).toBe(409)
+  expect((await close('agy')).status).toBe(503)
+  const terminal = (id: string) =>
+    createApi(dir).request('/terminal?agentId=' + id, {
+      headers: { ...headers, origin: 'http://localhost' },
+    })
+  expect((await terminal('agy')).status).toBe(204)
+  expect((await terminal('codex')).status).toBe(204)
+  expect((await close('codex', 'working')).status).toBe(200)
+  expect((await terminal('codex')).status).toBe(400)
+  expect((await close('codex')).status).toBe(404)
+  const list = await (await createApi(dir).request('/projects', { headers })).json()
+  expect(
+    list.flatMap((project: { agents: { id: string }[] }) =>
+      project.agents.map((agent) => agent.id),
+    ),
+  ).not.toContain('codex')
+  expect(calls).toEqual(['codex', 'agy', 'codex'])
+})
+
+test('restarting keeps the agent and refuses while it is busy', async () => {
+  const app = createApi(dir, {
+    restart: async ({ id }) => {
+      if (id === 'agy') throw new Error('failed')
+      return id === 'codex' ? 'busy' : 'restarted'
+    },
+  })
+  const headers = { cookie: '' }
+  const restart = async (id: string) =>
+    (await app.request('/agents/' + id + '/restart', { method: 'POST', headers })).status
+  expect(await restart('claude')).toBe(401)
+  headers.cookie = (await submit(app, 'register')).headers.get('set-cookie')!.split(';')[0]!
+  expect(await restart('unknown')).toBe(404)
+  expect(await restart('codex')).toBe(409)
+  expect(await restart('agy')).toBe(503)
+  expect(await restart('claude')).toBe(200)
+  const list = await (await app.request('/projects', { headers })).json()
+  expect(list[0].agents.map((agent: { id: string }) => agent.id)).toEqual([
+    'codex',
+    'claude',
+    'agy',
+  ])
+})

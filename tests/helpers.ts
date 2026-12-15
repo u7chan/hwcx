@@ -1,3 +1,5 @@
+import { mkdtempSync } from 'node:fs'
+import { tmpdir } from 'node:os'
 import type { createApi } from '../src/server/api'
 
 type App = ReturnType<typeof createApi>
@@ -47,4 +49,10 @@ export async function seedProject(dir: string) {
       })),
     ),
   )
+}
+
+export async function createSandbox() {
+  const dir = mkdtempSync(tmpdir() + '/hwcx-test-')
+  await seedProject(dir)
+  return dir
 }

@@ -1,8 +1,8 @@
 import { expect, test } from 'bun:test'
-import { parseCsv } from '../src/client/projects/csv'
-import { decodeText } from '../src/client/projects/decode-text'
-import { lineIndents } from '../src/client/projects/indents'
-import { highlightLines } from '../src/client/projects/syntax'
+import { parseCsv } from '../../../src/client/projects/csv'
+import { decodeText } from '../../../src/client/projects/decode-text'
+import { lineIndents } from '../../../src/client/projects/indents'
+import { highlightLines } from '../../../src/client/projects/syntax'
 
 test('CSV keeps commas, quotes and line breaks inside quoted fields', () => {
   expect(parseCsv('name,memo\r\n"a, b","1\n2 ""x"""\r\n,\n')).toEqual([

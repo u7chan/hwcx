@@ -1,9 +1,9 @@
 import { afterAll, beforeAll, expect, test } from 'bun:test'
 import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
-import { createApi } from '../src/server/api'
-import type { Message } from '../src/server/conversation/history'
-import { messageForm, seedProject, submit } from './helpers'
+import { createApi } from '../../../src/server/api'
+import type { Message } from '../../../src/server/conversation/history'
+import { messageForm, seedProject, submit } from '../../helpers'
 
 let dir: string
 beforeAll(async () => {

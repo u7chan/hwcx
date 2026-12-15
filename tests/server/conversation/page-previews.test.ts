@@ -1,16 +1,14 @@
-import { mkdtempSync, rmSync, symlinkSync } from 'node:fs'
-import { tmpdir } from 'node:os'
+import { rmSync, symlinkSync } from 'node:fs'
 import { afterEach, beforeEach, expect, jest, test } from 'bun:test'
-import { createServer } from '../src/server/app'
-import { createApi } from '../src/server/api'
-import { authorized, seedProject } from './helpers'
+import { createServer } from '../../../src/server/app'
+import { createApi } from '../../../src/server/api'
+import { authorized, createSandbox } from '../../helpers'
 
 let dir: string
 let cwd: string
 beforeEach(async () => {
-  dir = mkdtempSync(tmpdir() + '/hwcx-test-')
+  dir = await createSandbox()
   cwd = dir + '/sandbox'
-  await seedProject(dir)
 })
 afterEach(() => {
   jest.useRealTimers()

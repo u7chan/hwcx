@@ -1,8 +1,8 @@
 import { expect, test } from 'bun:test'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { createApi } from '../src/server/api'
-import { submit } from './helpers'
+import { createApi } from '../../../src/server/api'
+import { submit } from '../../helpers'
 
 test('fetch shares tracking refs and pull fast-forwards only the requested worktree', async () => {
   const dir = mkdtempSync(tmpdir() + '/hwcx-sync-')

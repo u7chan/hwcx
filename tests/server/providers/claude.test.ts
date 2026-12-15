@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test'
-import { parseClaudeHistory } from '../src/server/providers/claude'
+import { parseClaudeHistory } from '../../../src/server/providers/claude'
 const sandbox = '/test/repo'
 
 test('Claude history only includes visible text from the selected sandbox session', () => {
@@ -227,4 +227,50 @@ test('Claude shows background task notifications instead of treating them as use
       timestampMs,
     },
   ])
+})
+
+test('Claude keeps the compaction time of the main conversation only', () => {
+  const boundary = {
+    type: 'system',
+    subtype: 'compact_boundary',
+    sessionId: 'active',
+    timestamp: '2026-01-01T00:00:00Z',
+  }
+  const rows = [boundary, { ...boundary, isSidechain: true, timestamp: '2026-01-02T00:00:00Z' }]
+  const summary = {
+    type: 'user',
+    sessionId: 'active',
+    cwd: '/test/repo',
+    isCompactSummary: true,
+    message: { role: 'user', content: 'summary' },
+  }
+  const history = parseClaudeHistory(
+    [...rows, summary].map((row) => JSON.stringify(row)).join('\n'),
+    'active',
+    '/test/repo',
+  )
+  expect(history.compactedAt).toBe(Date.parse(boundary.timestamp))
+  expect(history.messages).toEqual([
+    { role: 'compaction', text: '', timestampMs: history.compactedAt },
+  ])
+})
+
+test('Claude context tokens follow the latest main reply and reset on compaction', () => {
+  const reply = (input: number) => ({
+    type: 'assistant',
+    sessionId: 'active',
+    cwd: '/test/repo',
+    timestamp: '2026-01-01T00:00:00Z',
+    message: {
+      role: 'assistant',
+      content: 'ok',
+      usage: { input_tokens: input, cache_creation_input_tokens: 20, cache_read_input_tokens: 300 },
+    },
+  })
+  const boundary = { type: 'system', subtype: 'compact_boundary', sessionId: 'active' }
+  const parse = (rows: object[]) =>
+    parseClaudeHistory(rows.map((row) => JSON.stringify(row)).join('\n'), 'active', '/test/repo')
+      .contextTokens
+  expect(parse([reply(1), { ...reply(9000), isSidechain: true }, reply(5)])).toBe(325)
+  expect(parse([reply(5), boundary])).toBeNull()
 })

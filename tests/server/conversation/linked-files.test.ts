@@ -1,17 +1,15 @@
-import { mkdtempSync, rmSync, symlinkSync } from 'node:fs'
-import { tmpdir } from 'node:os'
+import { rmSync, symlinkSync } from 'node:fs'
 import { afterEach, beforeEach, expect, test } from 'bun:test'
-import { createApi } from '../src/server/api'
-import { linkedFile } from '../src/server/conversation/linked-files'
-import { withMentionedFiles } from '../src/server/conversation/mentioned-files'
-import { seedProject, submit } from './helpers'
+import { createApi } from '../../../src/server/api'
+import { linkedFile } from '../../../src/server/conversation/linked-files'
+import { withMentionedFiles } from '../../../src/server/conversation/mentioned-files'
+import { createSandbox, submit } from '../../helpers'
 
 let dir: string
 let cwd: string
 beforeEach(async () => {
-  dir = mkdtempSync(tmpdir() + '/hwcx-test-')
+  dir = await createSandbox()
   cwd = dir + '/sandbox'
-  await seedProject(dir)
 })
 afterEach(() => rmSync(dir, { recursive: true, force: true }))
 

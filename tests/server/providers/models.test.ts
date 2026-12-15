@@ -1,8 +1,12 @@
 import { resolve } from 'node:path'
-import { contextDir } from '../src/server/providers/claude'
+import { contextDir } from '../../../src/server/providers/claude'
 import { expect, test } from 'bun:test'
-import { agyModels, claudeModels, codexModels } from '../src/server/providers/models'
-import { launchCommand, matchesCommand, prepareCommand } from '../src/server/providers/commands'
+import { agyModels, claudeModels, codexModels } from '../../../src/server/providers/models'
+import {
+  launchCommand,
+  matchesCommand,
+  prepareCommand,
+} from '../../../src/server/providers/commands'
 
 const target = { id: 'test', cwd: '/tmp', name: 'test' }
 
@@ -129,7 +133,7 @@ test('Claude initialization keeps only the latest aliases in grade order without
 })
 
 test('Claude reconnects to terminals using the bundled plugin path from src/server', () => {
-  const plugin = resolve(import.meta.dir, '../src/server') + '/../../claude-mod'
+  const plugin = resolve(import.meta.dir, '../../../src/server') + '/../../claude-mod'
   const args = [
     'claude',
     '--settings',
