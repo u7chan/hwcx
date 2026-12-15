@@ -1,9 +1,10 @@
-import '@xterm/xterm/css/xterm.css'
 import { Terminal } from '@xterm/xterm'
 import { FitAddon } from '@xterm/addon-fit'
 import { WebglAddon } from '@xterm/addon-webgl'
 import { useEffect, useRef, useState } from 'hono/jsx'
 import { StrokeIcon } from './stroke-icon'
+import '@xterm/xterm/css/xterm.css'
+import './terminal.css'
 
 const nerdFont = '"JetBrainsMono Nerd Font Mono"'
 
