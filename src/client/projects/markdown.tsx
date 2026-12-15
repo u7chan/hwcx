@@ -4,11 +4,12 @@ import './markdown.css'
 
 const code = /`[^`\n]+`/
 const bold = /\*\*[^*\n]+\*\*/
+const emphasis = /(?<![\w*\\])\*(?!\s)[^*\n]+(?<!\s)\*(?![\w*])/
 const link = /\[[^\]\n]+\]\(https?:\/\/[^\s)]+\)/
 const fileLink = /\[[^\]\n]+\]\(file:\/\/[^\s)]+\)/
 const bareUrl = /https?:\/\/[\w.~:/?#@!$&'()+,;=%-]*[\w~/#@$&+=%-]/
 const inlineSyntax = new RegExp(
-  `(${[code, bold, link, fileLink, bareUrl].map((syntax) => syntax.source).join('|')})`,
+  `(${[code, bold, emphasis, link, fileLink, bareUrl].map((syntax) => syntax.source).join('|')})`,
   'g',
 )
 
@@ -17,6 +18,7 @@ function inline(text: string): Child[] {
     if (i % 2 === 0) return part
     if (part.startsWith('`')) return <code>{part.slice(1, -1)}</code>
     if (part.startsWith('**')) return <strong>{inline(part.slice(2, -2))}</strong>
+    if (part.startsWith('*')) return <strong>{inline(part.slice(1, -1))}</strong>
     const end = part.indexOf('](')
     const [url, label] = part.startsWith('[')
       ? [part.slice(end + 2, -1), part.slice(1, end)]

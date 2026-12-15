@@ -32,3 +32,16 @@ test('file links show only their label', () => {
   )
   expect(html).toContain('<li>index.tsx, <code>a.css</code>: 変更</li>')
 })
+
+test('single asterisks emphasize words and phrases in Japanese prose and lists', () => {
+  const html = String(
+    Markdown({ text: 'ラテン語の*luna*は *lux*（光）と同系です。\n* *lunar module*（月着陸船）' }),
+  )
+  expect(html).toContain('ラテン語の<strong>luna</strong>は <strong>lux</strong>（光）')
+  expect(html).toContain('<li><strong>lunar module</strong>（月着陸船）</li>')
+})
+
+test('literal asterisks in code, multiplication and globs remain unchanged', () => {
+  const html = String(Markdown({ text: '`*luna*` 2*3*4 a * b * c *.ts *.js' }))
+  expect(html).toContain('<code>*luna*</code> 2*3*4 a * b * c *.ts *.js')
+})
