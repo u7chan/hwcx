@@ -1307,6 +1307,10 @@
   & code {
     padding-inline: 0.2em;
   }
+
+  & code:not(pre code) {
+    border-radius: 4px;
+  }
 }
 
 .table-scroll {
