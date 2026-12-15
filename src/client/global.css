@@ -57,7 +57,7 @@ textarea {
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  :where(button, a, li, .sidebar-resizer) {
+  :where(button, a, li, .resizer) {
     transition:
       background-color 160ms,
       color 160ms,
@@ -126,7 +126,7 @@ pre code {
   }
 
   .workspace:has(.conversation) .sidebar,
-  .sidebar-resizer,
+  .resizer,
   .empty-chat {
     display: none;
   }
@@ -152,7 +152,7 @@ pre code {
     scrollbar-gutter: stable;
   }
 
-  .sidebar-resizer {
+  .resizer {
     cursor: col-resize;
     touch-action: none;
     user-select: none;

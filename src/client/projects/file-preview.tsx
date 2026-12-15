@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'hono/jsx'
 import type { LinkedFile } from '../../server/conversation/linked-files'
+import { Resizer } from '../resizer'
 import { CopyButton } from './copy-button'
 import {
   closeFilePreview,
@@ -198,6 +199,15 @@ function useSideBySideWhenWide(dialog: { current: HTMLDialogElement | null }, op
   }, [open])
 }
 
+function resizePreview(left: number, handle: HTMLElement) {
+  const conversation = handle.closest<HTMLElement>('.conversation')!
+  const { right, width } = conversation.getBoundingClientRect()
+  conversation.parentElement!.style.setProperty(
+    '--preview-width',
+    `${((right - left) / width) * 100}%`,
+  )
+}
+
 export function FilePreview() {
   const dialog = useRef<HTMLDialogElement>(null)
   const preview = filePreview.value
@@ -237,6 +247,7 @@ export function FilePreview() {
       </header>
       <PreviewOptions />
       <PreviewBody />
+      <Resizer onResize={resizePreview} />
     </dialog>
   )
 }
