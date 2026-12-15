@@ -32,8 +32,17 @@ export function conversationRoutes(
   async function read(agent: Parameters<typeof getHistory>[0]) {
     const history = await getHistory(agent)
     if (history === 'stopped')
-      return { tuiNotice: `TUIで${providerLabels[agent.cli]}を起動してください。`, stopped: true }
-    if (!history) return { tuiNotice: providers[agent.cli].tuiNotice, stopped: false }
+      return {
+        tuiNotice: `TUIで${providerLabels[agent.cli]}を起動してください。`,
+        stopped: true,
+        switchable: false,
+      }
+    if (!history)
+      return {
+        tuiNotice: providers[agent.cli].tuiNotice,
+        stopped: false,
+        switchable: providers[agent.cli].startsConversationFromGui,
+      }
     if (agent.cli === 'agy') await applyAgyStops(dir, history.threadPrefix, history.messages)
     return {
       ...history,

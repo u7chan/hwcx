@@ -94,6 +94,7 @@ for (const [cli, name] of [
     expect(await response.json()).toEqual({
       tuiNotice: `TUIで${name}を開き、確認を済ませてください。`,
       stopped: false,
+      switchable: false,
     })
   })
 
@@ -103,9 +104,20 @@ for (const [cli, name] of [
     expect(await response.json()).toEqual({
       tuiNotice: `TUIで${name}を起動してください。`,
       stopped: true,
+      switchable: false,
     })
   })
 }
+
+test('Antigravity lets the GUI start a conversation when none is open', async () => {
+  const app = createApi(dir, { getHistory: async () => null })
+  const response = await authorized(app, '/conversation/history?agentId=agy')
+  expect(await response.json()).toEqual({
+    tuiNotice: 'TUIでAntigravityの会話を開始してください。',
+    stopped: false,
+    switchable: true,
+  })
+})
 
 test('conversation history hides Codex errors', async () => {
   const app = createApi(dir, {

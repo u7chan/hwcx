@@ -1,6 +1,7 @@
 import type { Target } from '../projects/agents'
 import type { HistoryEvents } from '../conversation/events'
 import { threadPrefixFromTitle } from '../providers/codex'
+import { providers } from '../providers/providers'
 import { connect, findTerminal } from './terminal'
 
 type SendResult = 'sent' | 'working' | 'blocked' | 'unavailable' | 'changed'
@@ -39,7 +40,11 @@ async function deliver(
   if (target?.status === 'working' || target?.status === 'blocked') return target.status
   if (target?.status !== 'idle' && target?.status !== 'done') return 'unavailable'
   const switching = text === '/new' || text.startsWith('/resume ')
-  if (cli !== 'codex' && !expected && !(cli === 'agy' && switching && !target.threadPrefix))
+  if (
+    cli !== 'codex' &&
+    !expected &&
+    !(providers[cli].startsConversationFromGui && switching && !target.threadPrefix)
+  )
     return 'changed'
   if (expected && target.threadPrefix !== expected) return 'changed'
   const resumeId = text.startsWith('/resume ') ? text.slice('/resume '.length) : undefined

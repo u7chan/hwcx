@@ -28,4 +28,6 @@ export function historyDelta(previous: History | undefined, next: History) {
 }
 
 export type HistoryUpdate =
-  ReturnType<typeof historyDelta> | { tuiNotice: string; stopped: boolean } | { error: string }
+  | ReturnType<typeof historyDelta>
+  | { tuiNotice: string; stopped: boolean; switchable: boolean }
+  | { error: string }

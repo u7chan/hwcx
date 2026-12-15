@@ -11,7 +11,7 @@ export const modelInfo = signal<{ id: string; model: string; effort: string } | 
 export const working = signal(false)
 export const blocked = signal(false)
 export const historyState = signal<
-  HistoryMessage[] | string | { tuiNotice: string; stopped: boolean } | null
+  HistoryMessage[] | string | { tuiNotice: string; stopped: boolean; switchable: boolean } | null
 >(null)
 
 export const historyStatus = computed(() => {
@@ -19,6 +19,11 @@ export const historyStatus = computed(() => {
   if (history === null) return 'loading'
   if (Array.isArray(history)) return 'ready'
   return typeof history === 'string' ? 'error' : 'tui'
+})
+
+export const canSwitchConversation = computed(() => {
+  const history = historyState.value
+  return !history || typeof history !== 'object' || Array.isArray(history) || history.switchable
 })
 
 export const workingSinceMs = computed(() => {

@@ -22,6 +22,7 @@ import {
   sendError,
   working,
   blocked,
+  canSwitchConversation,
   workingSinceMs,
   stopping,
   stopMessage,
@@ -263,7 +264,7 @@ export function Conversation({ agent }: { agent: Agent & { projectId: string } }
               key={command}
               type="button"
               title={label}
-              disabled={busy || canStop || blocked.value}
+              disabled={busy || canStop || blocked.value || !canSwitchConversation.value}
               onClick={() => void submit(command)}
             >
               <StrokeIcon path={path} />

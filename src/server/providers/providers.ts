@@ -14,6 +14,7 @@ type Definition = {
   tuiNotice: string
   newConversationCommand: string
   allowsSlashCommandsFromGui: boolean
+  startsConversationFromGui: boolean
   session(info: TerminalInfo, cwd: string): Promise<string | undefined> | string | undefined
   context?(title: string, threadPrefix: string): ContextUsage | null
   listThreads(cwd: string): Promise<ThreadSummary[]>
@@ -26,6 +27,7 @@ export const providers: Record<Provider, Definition> = {
     tuiNotice: `TUIで${providerLabels.codex}を開き、確認を済ませてください。`,
     newConversationCommand: '/clear',
     allowsSlashCommandsFromGui: true,
+    startsConversationFromGui: false,
     session: (info) => threadPrefixFromTitle(info.title),
     listThreads: listCodexThreads,
     readHistory: readCodexHistory,
@@ -35,6 +37,7 @@ export const providers: Record<Provider, Definition> = {
     tuiNotice: `TUIで${providerLabels.claude}を開き、確認を済ませてください。`,
     newConversationCommand: '/clear',
     allowsSlashCommandsFromGui: true,
+    startsConversationFromGui: false,
     session: (info, cwd) => claudeSession(info.pid, cwd),
     listThreads: listClaudeThreads,
     readHistory: readClaudeHistory,
@@ -44,6 +47,7 @@ export const providers: Record<Provider, Definition> = {
     tuiNotice: `TUIで${providerLabels.agy}の会話を開始してください。`,
     newConversationCommand: '/new',
     allowsSlashCommandsFromGui: false,
+    startsConversationFromGui: true,
     session: (info, cwd) => agySession(info.pid, cwd),
     context: agyContext,
     listThreads: listAgyThreads,
