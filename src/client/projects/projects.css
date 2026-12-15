@@ -46,6 +46,7 @@
     font-size: 13px;
     font-weight: 600;
     white-space: nowrap;
+    outline-offset: -3px;
     cursor: pointer;
   }
 
@@ -317,6 +318,10 @@
 
   & .agents {
     background: var(--color-surface);
+  }
+
+  & .agents .agent-options {
+    margin-right: 6px;
   }
 }
 
