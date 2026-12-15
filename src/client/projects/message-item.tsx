@@ -6,6 +6,7 @@ import type { HistoryMessage } from './history-store'
 import { ImagePreview } from './image-preview'
 import { Markdown } from './markdown'
 import { StrokeIcon, fileIconPath } from './stroke-icon'
+import './message-item.css'
 
 function AssistantBody({ message }: { message: HistoryMessage }) {
   return (

@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'hono/jsx'
+import './copy-button.css'
 
 function copyWithoutClipboardApi(text: string, button: HTMLButtonElement) {
   const area = document.createElement('textarea')

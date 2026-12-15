@@ -1,4 +1,5 @@
 import { useRef } from 'hono/jsx'
+import './image-preview.css'
 
 export function ImagePreview({
   src,
