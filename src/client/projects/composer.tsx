@@ -299,7 +299,7 @@ function MessageForm({
               {attachment.url ? (
                 <ImagePreview
                   src={attachment.url}
-                  index={index}
+                  alt={`添付画像${index + 1}`}
                   disabled={busy || attachment.removing}
                 />
               ) : (

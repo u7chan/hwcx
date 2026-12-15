@@ -2,11 +2,11 @@ import { useRef } from 'hono/jsx'
 
 export function ImagePreview({
   src,
-  index,
+  alt,
   disabled,
 }: {
   src: string
-  index: number
+  alt: string
   disabled?: boolean
 }) {
   const viewer = useRef<HTMLDialogElement>(null)
@@ -19,7 +19,7 @@ export function ImagePreview({
         aria-haspopup="dialog"
         onClick={() => viewer.current?.showModal()}
       >
-        <img src={src} loading="lazy" alt={`添付画像${index + 1}`} />
+        <img src={src} loading="lazy" alt={alt} />
       </button>
       <dialog
         class="image-viewer"
@@ -38,7 +38,7 @@ export function ImagePreview({
             />
           </svg>
         </button>
-        <img loading="lazy" src={src} alt="添付画像" />
+        <img loading="lazy" src={src} alt={alt} />
       </dialog>
     </>
   )

@@ -75,7 +75,18 @@ function Elapsed({ sinceMs }: { sinceMs: number }) {
 }
 
 function AssistantBody({ message }: { message: HistoryMessage }) {
-  return <Markdown text={message.content.value} reveal={message.reveal} />
+  return (
+    <>
+      <Markdown text={message.content.value} reveal={message.reveal} />
+      {!!message.images?.length && (
+        <div class="message-images generated-images">
+          {message.images.map((src, index) => (
+            <ImagePreview key={index} src={src} alt={`生成画像${index + 1}`} />
+          ))}
+        </div>
+      )}
+    </>
+  )
 }
 
 function HistoryEnd({ last }: { last: HistoryMessage }) {
@@ -193,7 +204,7 @@ const MessageItem = memo(({ message }: { message: HistoryMessage }) => (
         {!!message.images?.length && (
           <div class="message-images">
             {message.images.map((src, index) => (
-              <ImagePreview key={index} src={src} index={index} />
+              <ImagePreview key={index} src={src} alt={`添付画像${index + 1}`} />
             ))}
           </div>
         )}

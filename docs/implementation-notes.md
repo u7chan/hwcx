@@ -26,6 +26,7 @@
 - ステータス行の項目は設定で並べ替えられる。権限モードは位置ではなく、`Ask for approval`・`Approve for me`・`Full Access`・`Read Only` などの表示名との一致で読み取る（`src/server/providers/model-info.ts`）。
 - 作業中に送った発言は、同じターンの2件目以降の `userMessage` になる（`src/server/providers/codex.ts`）。
 - シェルコマンドは `/bin/bash -lc '…'` のようにログインシェルで包んだ形で記録される。`commandActions` は分割のされ方が一定しないため使わず、包んでいる引数のクォートを外して表示する（`src/server/providers/codex.ts`）。
+- 生成した画像は `~/.codex/generated_images/<会話の ID>/` に保存され、パスは返信の本文ではなく `imageGeneration` の `savedPath` に入る。画像は同じターンの次の返信に付け、返信がまだなければ画像だけを表示する（`src/server/providers/codex.ts`）。
 
 ## Claude Code
 

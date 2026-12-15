@@ -1947,6 +1947,16 @@
       object-fit: cover;
     }
   }
+
+  &.generated-images {
+    flex-wrap: wrap;
+    justify-content: flex-start;
+    margin-top: var(--space-sm);
+
+    & .thumbnail {
+      width: 200px;
+    }
+  }
 }
 
 @keyframes preview-bounce {

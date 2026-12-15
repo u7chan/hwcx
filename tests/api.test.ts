@@ -619,9 +619,12 @@ test('all CLI histories expose authenticated image URLs above user text', async 
       blocked: false,
     }),
   })
+  const generatedUrl = `/conversation/generated-images/${batch}/exec-1.png`
   expect((await app.request(url)).status).toBe(401)
+  expect((await app.request(generatedUrl)).status).toBe(401)
   const register = await submit(app, 'register')
   const headers = { cookie: register.headers.get('set-cookie')!.split(';')[0]! }
+  expect((await app.request(generatedUrl, { headers })).status).toBe(404)
   for (const cli of ['codex', 'claude', 'agy']) {
     const res = await app.request('/conversation/history?agentId=' + cli, { headers })
     expect(await res.json()).toMatchObject({

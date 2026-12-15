@@ -3,6 +3,7 @@ import {
   codexCommandText,
   codexHistoryMessages,
   codexMessages,
+  generatedImageFile,
 } from '../src/server/providers/codex'
 
 const turn = {
@@ -124,4 +125,48 @@ test('Codex keeps standalone and mid-turn compaction boundaries in order', () =>
     'compaction',
     'assistant',
   ])
+})
+
+test('Codex attaches generated images to the next reply or shows them alone until it arrives', () => {
+  const threadId = crypto.randomUUID()
+  const image = (path: string | null) => ({
+    type: 'imageGeneration' as const,
+    completedAtMs: 1800,
+    savedPath: path,
+  })
+  const items = [
+    ...turn.items,
+    image(`/home/me/.codex/generated_images/${threadId}/exec-1.png`),
+    image(null),
+    image(`/home/me/.codex/${threadId}/auth.png`),
+  ]
+  const images = [`/api/conversation/generated-images/${threadId}/exec-1.png`]
+  expect(codexMessages({ ...turn, status: 'inProgress', items }).slice(1)).toMatchObject([
+    { role: 'assistant', text: '', images, timestampMs: 1800 },
+  ])
+  const answer = (text: string) => ({
+    type: 'agentMessage' as const,
+    phase: 'final_answer',
+    text,
+  })
+  const answered = codexMessages({
+    ...turn,
+    status: 'completed',
+    items: [...items, answer('done'), answer('more')],
+  })
+  expect(answered.map(({ text, images }) => [text, images])).toEqual([
+    ['question', undefined],
+    ['done', images],
+    ['more', undefined],
+  ])
+})
+
+test('only image names inside a Codex thread folder resolve to a generated image', () => {
+  const threadId = crypto.randomUUID()
+  expect(generatedImageFile(threadId, 'exec-1.png', '/codex')?.name).toBe(
+    `/codex/generated_images/${threadId}/exec-1.png`,
+  )
+  for (const name of ['../auth.png', '..', 'auth.json', '.png', 'a/b.png'])
+    expect(generatedImageFile(threadId, name)).toBeNull()
+  expect(generatedImageFile('..', 'exec-1.png')).toBeNull()
 })

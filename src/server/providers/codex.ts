@@ -1,7 +1,13 @@
+import { homedir } from 'node:os'
+import { join } from 'node:path'
 import type { Message } from '../conversation/history'
 import { contextUsage } from '../conversation/context'
 import { maxThreads, threadTitle } from '../conversation/threads'
+import { uuidPattern } from '../uuid'
 import { completeRecords } from './records'
+
+const root = process.env.CODEX_HOME || homedir() + '/.codex'
+const generatedImageNamePattern = /^[\w-]+\.(?:png|jpe?g|webp|gif)$/
 
 type Page<T> = { data: T[]; nextCursor: string | null }
 type Thread = {
@@ -24,6 +30,7 @@ type Turn = {
         content: { type: string; text?: string }[]
       }
     | { type: 'contextCompaction' }
+    | { type: 'imageGeneration'; completedAtMs?: number | null; savedPath?: string | null }
     | { type: 'agentMessage'; completedAtMs?: number | null; phase: string; text: string }
     | {
         type: 'commandExecution'
@@ -70,8 +77,21 @@ export function codexCommandText(command: string) {
   return (script && unquoteShellWord(script)) || command
 }
 
+export function generatedImageFile(threadId: string, name: string, codexHome = root) {
+  if (!uuidPattern.test(threadId) || !generatedImageNamePattern.test(name)) return null
+  return Bun.file(join(codexHome, 'generated_images', threadId, name))
+}
+
+function generatedImageUrl(savedPath: string) {
+  const [name = '', threadId = '', folder] = savedPath.split('/').reverse()
+  if (folder !== 'generated_images' || !generatedImageFile(threadId, name)) return
+  return `/api/conversation/generated-images/${threadId}/${name}`
+}
+
 export function codexMessages(turn: Turn) {
   const result: Message[] = []
+  let unansweredImages: string[] = []
+  let imagesCompletedAtMs: number | null = null
   for (const item of turn.items) {
     if (item.type === 'userMessage') {
       const text = item.content
@@ -88,6 +108,11 @@ export function codexMessages(turn: Turn) {
         })
     } else if (item.type === 'contextCompaction') {
       result.push({ role: 'compaction', text: '', timestampMs: null })
+    } else if (item.type === 'imageGeneration') {
+      const url = item.savedPath && generatedImageUrl(item.savedPath)
+      if (!url) continue
+      unansweredImages.push(url)
+      imagesCompletedAtMs = item.completedAtMs ?? null
     } else if (item.type === 'commandExecution') {
       result.push({
         role: 'command',
@@ -106,10 +131,19 @@ export function codexMessages(turn: Turn) {
       result.push({
         role: 'assistant',
         text: item.text,
+        ...(unansweredImages.length ? { images: unansweredImages } : {}),
         timestampMs: item.completedAtMs ?? unixMs(turn.completedAt),
       })
+      unansweredImages = []
     }
   }
+  if (unansweredImages.length)
+    result.push({
+      role: 'assistant',
+      text: '',
+      images: unansweredImages,
+      timestampMs: imagesCompletedAtMs ?? unixMs(turn.completedAt),
+    })
   const last = result.at(-1)
   if (last) {
     last.turnEndStatus = turn.status === 'inProgress' ? 'working' : turn.status

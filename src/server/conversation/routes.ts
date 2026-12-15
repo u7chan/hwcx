@@ -4,6 +4,7 @@ import type { AuthBindings } from '../auth/auth'
 import { validator } from 'hono/validator'
 import { attachmentFiles, imageFile, messageAttachments, withAttachments } from './attachments'
 import { applyAgyStops, recordAgyStop } from '../providers/agy'
+import { generatedImageFile } from '../providers/codex'
 import type { agentSelector } from '../projects/routes'
 import type { HistoryEvents } from './events'
 import { MessageQueues } from './queue'
@@ -12,6 +13,13 @@ import type { sendMessage, stopMessage } from '../terminal/messages'
 import { uuidPattern } from '../uuid'
 import { providers } from '../providers/providers'
 import { providerLabels } from '../../shared/project'
+
+async function imageResponse(file: Bun.BunFile | null) {
+  if (!file || !(await file.exists())) return null
+  return new Response(file, {
+    headers: { 'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff' },
+  })
+}
 
 export function conversationRoutes(
   dir: string,
@@ -194,11 +202,11 @@ export function conversationRoutes(
     )
     .get('/conversation/images/:batch/:name', async (c) => {
       const { batch, name } = c.req.param()
-      const file = imageFile(dir, batch, name)
-      if (!file || !(await file.exists())) return c.notFound()
-      return new Response(file, {
-        headers: { 'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff' },
-      })
+      return (await imageResponse(imageFile(dir, batch, name))) ?? c.notFound()
+    })
+    .get('/conversation/generated-images/:threadId/:name', async (c) => {
+      const { threadId, name } = c.req.param()
+      return (await imageResponse(generatedImageFile(threadId, name))) ?? c.notFound()
     })
     .get('/conversation/history', selectAgent, async (c) => {
       try {
