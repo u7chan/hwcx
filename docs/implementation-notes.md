@@ -13,6 +13,7 @@
 
 ## CLI の起動
 
+- 再起動では、終了する前に再開する会話の ID を確定させる。Codex の端末タイトルに出る ID は途中で切れることがあるため、app-server の一覧から完全な ID を引く。発言のない会話は CLI が保存しておらず再開できないため、ID を渡さずに起動する（`src/server/terminal/terminal.ts`）。
 - 起動してから会話を特定できるまで、Codex は2秒ほど、Claude Code は1秒弱かかる。この間を確認待ちと区別するため、端末の起動から5秒間は「起動中」として扱う（`src/server/terminal/terminal.ts`）。
 - フォルダーの信頼確認が出ている間、Claude Code と Antigravity の状態は blocked になるが、Codex の状態は空のままで、hc のイベントも出ない。そのため5秒後に読み直し、会話がなければ TUI での確認を案内する（`src/server/conversation/events.ts`）。
 - Codex と Claude Code は、信頼済みリポジトリから作ったワークツリーでは信頼確認を出さない。Antigravity はワークツリーごとに出すため、作成直後は TUI で開く（`src/client/projects/projects-store.ts`）。

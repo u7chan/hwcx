@@ -215,6 +215,19 @@ export async function closeAgent(
   }
 }
 
+export const restartingAgentIds = signal<ReadonlySet<string>>(new Set())
+
+export async function restartAgent(id: string) {
+  restartingAgentIds.value = new Set([...restartingAgentIds.value, id])
+  try {
+    const response = await api.agents[':id'].restart.$post({ param: { id } })
+    if (!response.ok) showMessage((await response.json()).error)
+  } catch {
+    showMessage('再起動の結果を確認できません。TUIで状態を確認してください')
+  }
+  restartingAgentIds.value = new Set([...restartingAgentIds.value].filter((item) => item !== id))
+}
+
 export async function createAgent(
   projectId: string,
   input: {

@@ -183,6 +183,7 @@ function GitPath({ value }: { value: string }) {
 }
 
 const visibleStatuses = new Set(['working', 'blocked', 'confirm', 'stopped', 'done'])
+const unrestartableStatuses = new Set(['working', 'blocked', 'starting'])
 const statusLabels: Record<string, string | undefined> = {
   blocked: '入力待ち',
   confirm: 'TUI確認',
@@ -400,6 +401,7 @@ function AgentRow({
         agentId={agent.id}
         name={name}
         busy={status === 'working'}
+        restartable={!status || !unrestartableStatuses.has(status)}
         first={first}
         last={last}
       />

@@ -774,6 +774,30 @@ test('closing needs confirmation for active work, removes the agent across resta
   expect(calls).toEqual(['codex', 'agy', 'codex'])
 })
 
+test('restarting keeps the agent and refuses while it is busy', async () => {
+  const app = createApi(dir, {
+    restart: async ({ id }) => {
+      if (id === 'agy') throw new Error('failed')
+      return id === 'codex' ? 'busy' : 'restarted'
+    },
+  })
+  const headers = { cookie: '' }
+  const restart = async (id: string) =>
+    (await app.request('/agents/' + id + '/restart', { method: 'POST', headers })).status
+  expect(await restart('claude')).toBe(401)
+  headers.cookie = (await submit(app, 'register')).headers.get('set-cookie')!.split(';')[0]!
+  expect(await restart('unknown')).toBe(404)
+  expect(await restart('codex')).toBe(409)
+  expect(await restart('agy')).toBe(503)
+  expect(await restart('claude')).toBe(200)
+  const list = await (await app.request('/projects', { headers })).json()
+  expect(list[0].agents.map((agent: { id: string }) => agent.id)).toEqual([
+    'codex',
+    'claude',
+    'agy',
+  ])
+})
+
 test('agent events stream a snapshot, text deltas, replacements and thread resets', async () => {
   const events = new HistoryEvents(() => Bun.spawn(['cat'], { stdin: 'pipe', stdout: 'pipe' }))
   let text = 'first'

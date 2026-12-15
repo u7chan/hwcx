@@ -1,5 +1,5 @@
 import type { Target } from '../projects/agents'
-import { findTerminal } from '../terminal/terminal'
+import { findTerminal, isRestarting } from '../terminal/terminal'
 import { readModelInfo } from '../providers/model-info'
 import { providers } from '../providers/providers'
 
@@ -24,6 +24,7 @@ export function listThreads({ cli, cwd }: Target) {
 }
 
 export async function readConversation(agent: Target) {
+  if (isRestarting(agent.id)) return 'starting' as const
   const { cli, cwd } = agent
   const terminal = await findTerminal(agent)
   if (!terminal) return 'stopped' as const

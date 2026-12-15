@@ -10,7 +10,13 @@ import type { AuthBindings } from '../auth/auth'
 import { validator } from 'hono/validator'
 import { getCatalog } from '../providers/models'
 import { providers } from '../providers/providers'
-import { agentStatuses, closeTerminal, openTerminal } from '../terminal/terminal'
+import {
+  agentStatuses,
+  closeTerminal,
+  isRestarting,
+  openTerminal,
+  restartTerminal,
+} from '../terminal/terminal'
 import type { HistoryEvents } from '../conversation/events'
 import type { AgentStatuses, Provider } from '../../shared/project'
 import { randomBytes } from 'node:crypto'
@@ -52,11 +58,13 @@ export function projectRoutes(
   {
     open,
     close,
+    restart,
     events,
     getAgentStatuses,
   }: {
     open: typeof openTerminal
     close: typeof closeTerminal
+    restart: typeof restartTerminal
     events: HistoryEvents
     getAgentStatuses: typeof agentStatuses
   },
@@ -269,7 +277,7 @@ export function projectRoutes(
               409,
             )
         }
-        if (closing.has(id)) return c.json({ error: '処理中です' }, 409)
+        if (closing.has(id) || isRestarting(id)) return c.json({ error: '処理中です' }, 409)
         closing.add(id)
         try {
           const result = await close(agent, confirmed ?? '')
@@ -294,6 +302,23 @@ export function projectRoutes(
         }
       },
     )
+    .post('/agents/:id/restart', async (c) => {
+      const id = c.req.param('id')
+      const agent = findTarget(dir, id)
+      if (!agent) return c.json({ error: 'エージェントが見つかりません' }, 404)
+      if (closing.has(id)) return c.json({ error: '処理中です' }, 409)
+      try {
+        const result = restart(agent)
+        events.changed()
+        if ((await result) === 'busy')
+          return c.json({ error: '作業中・入力待ち・起動中のエージェントは再起動できません' }, 409)
+        return c.json({ ok: true }, 200)
+      } catch {
+        return c.json({ error: 'エージェントを再起動できませんでした' }, 503)
+      } finally {
+        events.changed()
+      }
+    })
     .get('/agents/statuses', (c) => {
       let previous: AgentStatuses | undefined
       return events.subscribe(c.env.session!, c.req.raw.signal, async () => {

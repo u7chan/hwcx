@@ -5,6 +5,12 @@ import { matchesCommand, prepareCommand } from '../providers/commands'
 
 export const startupMs = 5000
 
+const restarting = new Set<string>()
+
+export function isRestarting(id: string) {
+  return restarting.has(id)
+}
+
 function isStarting(info: { created_ms: number; status?: { state: string } | null }) {
   return info.status?.state !== 'blocked' && Date.now() - info.created_ms < startupMs
 }
@@ -35,10 +41,12 @@ export async function agentStatuses(agents: Agent[]): Promise<AgentStatuses> {
     await Promise.all(
       agents.map(async ({ id, provider }) => [
         id,
-        await terminalStatus(
-          terminals.find((t) => t.name === 'hwcx-' + id),
-          provider,
-        ),
+        isRestarting(id)
+          ? 'starting'
+          : await terminalStatus(
+              terminals.find((t) => t.name === 'hwcx-' + id),
+              provider,
+            ),
       ]),
     ),
   )
@@ -63,11 +71,11 @@ export async function findTerminal(agent: Target) {
   }
 }
 
-async function findOrStart(agent: Target) {
+async function findOrStart(agent: Target, resumedThread?: string) {
   const { name, cwd } = agent
   const current = await findTerminal(agent)
   if (current) return current.address
-  const command = await prepareCommand(agent)
+  const command = await prepareCommand(agent, resumedThread)
   const result =
     await Bun.$`hc run --json --bg --no-parent --name ${name} --label app=hwcx --cwd ${cwd} -- ${command}`
       .quiet()
@@ -89,10 +97,29 @@ export async function closeTerminal(agent: Target, confirmed: string) {
 
 const pending: Partial<Record<string, Promise<string>>> = {}
 
-export function openTerminal(agent: Target) {
-  return (pending[agent.id] ??= findOrStart(agent).finally(() => {
+export function openTerminal(agent: Target, resumedThread?: string) {
+  return (pending[agent.id] ??= findOrStart(agent, resumedThread).finally(() => {
     delete pending[agent.id]
   }))
+}
+
+export async function restartTerminal(agent: Target) {
+  if (isRestarting(agent.id)) return 'busy'
+  restarting.add(agent.id)
+  try {
+    await pending[agent.id]
+    const terminal = await findTerminal(agent)
+    if (terminal?.starting) return 'busy'
+    const thread =
+      terminal?.threadPrefix &&
+      (await providers[agent.cli].resumableThread(terminal.threadPrefix, agent.cwd))
+    const { warning } = await closeTerminal(agent, '')
+    if (warning) return 'busy'
+    await openTerminal(agent, thread)
+    return 'restarted'
+  } finally {
+    restarting.delete(agent.id)
+  }
 }
 
 export function connect(params: object = {}) {

@@ -32,9 +32,13 @@ function options(cli: Target['cli']) {
   return cli === 'agy' ? agyContextInTitleOptions : cli === 'claude' ? claudeOptions : []
 }
 
-export async function prepareCommand(agent: Target) {
+export async function prepareCommand(agent: Target, resumedThread?: string) {
   if (agent.cli === 'claude') await mkdir(contextDir, { recursive: true, mode: 0o700 })
-  return [...launchCommand(agent), ...options(agent.cli)]
+  return [
+    ...launchCommand(agent),
+    ...options(agent.cli),
+    ...(resumedThread ? [resumeFlags[agent.cli], resumedThread] : []),
+  ]
 }
 
 export function matchesCommand(agent: Target, args: string[]) {

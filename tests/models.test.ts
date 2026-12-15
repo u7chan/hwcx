@@ -2,7 +2,7 @@ import { resolve } from 'node:path'
 import { contextDir } from '../src/server/providers/claude'
 import { expect, test } from 'bun:test'
 import { agyModels, claudeModels, codexModels } from '../src/server/providers/models'
-import { launchCommand, matchesCommand } from '../src/server/providers/commands'
+import { launchCommand, matchesCommand, prepareCommand } from '../src/server/providers/commands'
 
 const target = { id: 'test', cwd: '/tmp', name: 'test' }
 
@@ -138,4 +138,17 @@ test('Claude reconnects to terminals using the bundled plugin path from src/serv
     plugin,
   ]
   expect(matchesCommand({ ...target, cli: 'claude' }, args)).toBe(true)
+})
+
+test('restarted terminals resume the thread and are still recognized', async () => {
+  const thread = '01234567-89ab-cdef-0123-456789abcdef'
+  for (const [cli, flag] of [
+    ['codex', 'resume'],
+    ['agy', '--conversation'],
+  ] as const) {
+    const agent = { ...target, cli }
+    const command = await prepareCommand(agent, thread)
+    expect(command).toEqual([...(await prepareCommand(agent)), flag, thread])
+    expect(matchesCommand(agent, command)).toBe(true)
+  }
 })

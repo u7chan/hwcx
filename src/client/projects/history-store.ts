@@ -4,7 +4,13 @@ import { computed, signal } from 'hono/jsx/signal'
 import type { Message, listThreads } from '../../server/conversation/history'
 import { api } from '../api'
 import { imageTypes } from '../../shared/attachments'
-import { conversationMode, getSelectedAgent, restoreDraft, selectedAgentId } from './projects-store'
+import {
+  conversationMode,
+  getSelectedAgent,
+  restartingAgentIds,
+  restoreDraft,
+  selectedAgentId,
+} from './projects-store'
 
 export const contextUsage = signal<ContextUsage | null>(null)
 export const modelInfo = signal<{
@@ -67,8 +73,13 @@ export async function loadThreads() {
   }
 }
 
+const restartingSelectedAgent = computed(
+  () => !!selectedAgentId.value && restartingAgentIds.value.has(selectedAgentId.value),
+)
+
 export function watchHistory() {
-  if (!selectedAgentId.value || conversationMode.value !== 'GUI') return
+  if (!selectedAgentId.value || conversationMode.value !== 'GUI' || restartingSelectedAgent.value)
+    return
   contextUsage.value = null
   modelInfo.value = null
   currentThread.value = undefined

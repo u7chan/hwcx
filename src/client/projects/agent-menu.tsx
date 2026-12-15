@@ -3,7 +3,13 @@ import { useRef, useState } from 'hono/jsx'
 import { OptionsMenu } from './options-menu'
 import { slideAgent } from './slide-items'
 import { StrokeIcon } from './stroke-icon'
-import { closeAgent, moveAgent, renameAgent } from './projects-store'
+import {
+  closeAgent,
+  moveAgent,
+  renameAgent,
+  restartAgent,
+  restartingAgentIds,
+} from './projects-store'
 import type { MoveDestination } from './projects-store'
 
 const moves: { destination: MoveDestination; label: string; icon: string }[] = [
@@ -19,6 +25,7 @@ export function AgentMenu({
   worktreeId,
   name,
   busy,
+  restartable,
   first = true,
   last = true,
 }: {
@@ -27,6 +34,7 @@ export function AgentMenu({
   worktreeId: string
   name: string
   busy: boolean
+  restartable: boolean
   first?: boolean
   last?: boolean
 }) {
@@ -54,7 +62,7 @@ export function AgentMenu({
     <>
       <OptionsMenu
         triggerClass="agent-options"
-        menuHeight={movable ? 244 : linked ? 156 : 112}
+        menuHeight={movable ? 244 : linked ? 200 : 156}
         menuRef={menu}
         onOpen={() => setChoosingMove(false)}
       >
@@ -97,6 +105,17 @@ export function AgentMenu({
                 </span>
               </button>
             )}
+            <button
+              type="button"
+              disabled={!restartable || restartingAgentIds.value.has(agentId)}
+              onClick={() => {
+                menu.current?.hidePopover()
+                void restartAgent(agentId)
+              }}
+            >
+              <StrokeIcon path="M21 12a9 9 0 1 1-9-9c2.5 0 4.9 1 6.7 2.7L21 8M21 3v5h-5" />
+              再起動
+            </button>
             <button
               type="button"
               class="danger"

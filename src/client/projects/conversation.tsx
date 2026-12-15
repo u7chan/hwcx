@@ -12,7 +12,7 @@ import { StrokeIcon, fileIconPath } from './stroke-icon'
 import { CopyButton } from './copy-button'
 import { AttentionIcon } from './status-icon'
 import type { Agent } from '../../shared/project'
-import { conversationMode, setConversationMode } from './projects-store'
+import { conversationMode, restartingAgentIds, setConversationMode } from './projects-store'
 import {
   type HistoryMessage,
   loadThreads,
@@ -317,8 +317,10 @@ export function Conversation({ agent }: { agent: Agent & { projectId: string } }
   }
   const mode = conversationMode.value
   const status = historyStatus.value
-  const loading =
-    sending.value === 'new'
+  const restarting = restartingAgentIds.value.has(agent.id)
+  const loading = restarting
+    ? '再起動中…'
+    : sending.value === 'new'
       ? '新しい会話を作成中…'
       : sending.value === 'resume'
         ? '会話を切り替え中…'
@@ -371,6 +373,7 @@ export function Conversation({ agent }: { agent: Agent & { projectId: string } }
             agentId={agent.id}
             name={agent.name}
             busy={canStop}
+            restartable={mode === 'TUI' || !(busy || canStop || blocked.value)}
           />
         </div>
       </header>
@@ -426,7 +429,14 @@ export function Conversation({ agent }: { agent: Agent & { projectId: string } }
           submit={submit}
         />
       </div>
-      {mode === 'TUI' && <TerminalView key={agent.id} agentId={agent.id} />}
+      {mode === 'TUI' &&
+        (restarting ? (
+          <div class="working history-notice" role="status">
+            再起動中…
+          </div>
+        ) : (
+          <TerminalView key={agent.id} agentId={agent.id} />
+        ))}
     </section>
   )
 }

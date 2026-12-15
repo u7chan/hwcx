@@ -208,24 +208,38 @@ export function codexHistoryMessages(turns: Turn[], active: boolean) {
   })
 }
 
+async function findThread(call: Call, threadPrefix: string, cwd: string) {
+  let thread: Thread | undefined
+  let next: string | null = null
+  do {
+    const page: Page<Thread> = await call('thread/list', {
+      ...threadFilter,
+      cwd,
+      limit: 100,
+      cursor: next,
+    })
+    for (const candidate of page.data) {
+      if (candidate.cwd !== cwd || !candidate.id.startsWith(threadPrefix)) continue
+      if (thread) return 'ambiguous'
+      thread = candidate
+    }
+    next = page.nextCursor
+  } while (next)
+  return thread
+}
+
+export function resumableCodexThread(threadPrefix: string, cwd: string) {
+  return withCodex(async (call) => {
+    const thread = await findThread(call, threadPrefix, cwd)
+    if (thread === 'ambiguous') throw new Error('Ambiguous thread')
+    return thread?.id
+  })
+}
+
 export function readCodexHistory(threadPrefix: string, cwd: string, active: boolean) {
   return withCodex(async (call) => {
-    let thread: Thread | undefined
-    let next: string | null = null
-    do {
-      const page: Page<Thread> = await call('thread/list', {
-        ...threadFilter,
-        cwd,
-        limit: 100,
-        cursor: next,
-      })
-      for (const candidate of page.data) {
-        if (candidate.cwd !== cwd || !candidate.id.startsWith(threadPrefix ?? '')) continue
-        if (thread) return null
-        thread = candidate
-      }
-      next = page.nextCursor
-    } while (next)
+    const thread = await findThread(call, threadPrefix, cwd)
+    if (thread === 'ambiguous') return null
     if (!thread) return { messages: [] as Message[], context: null, modelId: null }
 
     const turns: Turn[] = []
