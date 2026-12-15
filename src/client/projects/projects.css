@@ -254,6 +254,7 @@
 }
 
 .agent {
+  container-type: inline-size;
   flex: 1;
   min-width: 0;
   display: flex;
@@ -373,12 +374,32 @@
       display: block;
       flex: none;
     }
+    @container (width < 170px) {
+      min-width: 0;
+      padding: 4px;
+      margin-right: -4px;
+      & .agent-status-label {
+        display: none;
+      }
+    }
   }
 
   &[data-status='stopped'] {
     color: light-dark(#586779, #94a3b8);
     &::before {
       display: none;
+    }
+    @container (width < 130px) {
+      &::before {
+        display: block;
+        width: 12px;
+        height: 12px;
+        border: 2px solid;
+        border-radius: 50%;
+      }
+      & .agent-status-label {
+        display: none;
+      }
     }
   }
 

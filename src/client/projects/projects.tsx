@@ -158,6 +158,11 @@ function GitPath({ value }: { value: string }) {
 }
 
 const visibleStatuses = new Set(['working', 'blocked', 'confirm', 'stopped', 'done'])
+const statusLabels: Record<string, string | undefined> = {
+  blocked: '入力待ち',
+  confirm: 'TUI確認',
+  stopped: '未起動',
+}
 
 function RepositoryIcon({ repository }: { repository: GitRepository }) {
   if (repository.kind === 'remote') return <GitHubIcon />
@@ -253,11 +258,11 @@ const AgentRow = memo(
             )}
           </span>
           {status && visibleStatuses.has(status) && (
-            <span class="agent-status" data-status={status}>
+            <span class="agent-status" data-status={status} title={statusLabels[status]}>
               {(status === 'blocked' || status === 'confirm') && <AttentionIcon />}
-              {status === 'blocked' && '入力待ち'}
-              {status === 'confirm' && 'TUI確認'}
-              {status === 'stopped' && '未起動'}
+              {statusLabels[status] && (
+                <span class="agent-status-label">{statusLabels[status]}</span>
+              )}
             </span>
           )}
         </a>
