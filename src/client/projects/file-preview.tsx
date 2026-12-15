@@ -89,7 +89,11 @@ function PreviewTitle() {
       <strong>
         <FilePath path={path.slice(nameStart)} />
       </strong>
-      <small>{details.filter(Boolean).join(' · ')}</small>
+      <small>
+        {details.filter(Boolean).map((detail) => (
+          <span>{detail}</span>
+        ))}
+      </small>
     </div>
   )
 }

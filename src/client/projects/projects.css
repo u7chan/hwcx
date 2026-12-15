@@ -2074,12 +2074,26 @@
     }
 
     & small {
-      display: block;
-      overflow: hidden;
-      text-overflow: ellipsis;
+      display: flex;
       white-space: nowrap;
       font-size: 12px;
       color: var(--color-text-subtle);
+    }
+
+    & small span {
+      flex: none;
+    }
+
+    & small span:last-child {
+      flex: 0 1 auto;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    & small span + span {
+      margin-left: 8px;
+      padding-left: 8px;
+      background: linear-gradient(var(--color-border) 0 0) 0 50% / 1px 10px no-repeat;
     }
   }
 
