@@ -164,7 +164,10 @@ export function parseClaudeHistory(content: string, id: string, cwd: string) {
         messages.push(command)
       }
       const command = part.type === 'tool_result' && agentCommands.get(part.tool_use_id)
-      if (command) command.output = toolOutput(part.content)
+      if (command) {
+        command.output = toolOutput(part.content)
+        if (part.is_error) command.commandFailed = true
+      }
     }
   }
   return { messages, modelId, compactedAt, contextTokens }

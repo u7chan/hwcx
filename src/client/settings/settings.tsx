@@ -3,6 +3,7 @@ import { Dialog } from '../dialog'
 import { CoreStatus } from '../core/core-status'
 import { logout } from '../auth/auth-store'
 import { StrokeIcon } from '../projects/stroke-icon'
+import { setShowToolCalls, showToolCalls } from './display-store'
 import { setTheme, theme, themes } from './theme-store'
 
 const gearIconPath =
@@ -28,6 +29,21 @@ export function Settings() {
                 onClick={() => setTheme(value)}
               >
                 {label}
+              </button>
+            ))}
+          </div>
+        </div>
+        <div class="settings-group">
+          <span>ツールコールを表示</span>
+          <div class="project-modes mode-switch" role="group">
+            {[true, false].map((show) => (
+              <button
+                type="button"
+                key={String(show)}
+                aria-pressed={showToolCalls.value === show ? 'true' : 'false'}
+                onClick={() => setShowToolCalls(show)}
+              >
+                {show ? 'ON' : 'OFF'}
               </button>
             ))}
           </div>

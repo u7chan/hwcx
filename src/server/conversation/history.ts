@@ -10,6 +10,7 @@ export type Message = {
   text: string
   ranBy?: 'user' | 'agent'
   slashCommand?: boolean
+  commandFailed?: boolean
   output?: string
   outputUnrecorded?: boolean
   sentMidTurn?: boolean

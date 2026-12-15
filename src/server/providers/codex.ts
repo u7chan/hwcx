@@ -29,6 +29,8 @@ type Turn = {
         type: 'commandExecution'
         command: string
         source: string
+        status?: string
+        exitCode?: number | null
         aggregatedOutput?: string | null
         startedAtMs?: number | null
       }
@@ -91,6 +93,9 @@ export function codexMessages(turn: Turn) {
         role: 'command',
         text: codexCommandText(item.command),
         ranBy: item.source === 'userShell' ? 'user' : 'agent',
+        ...(item.status === 'failed' || item.status === 'declined' || item.exitCode
+          ? { commandFailed: true }
+          : {}),
         output: item.aggregatedOutput ?? '',
         timestampMs: item.startedAtMs ?? unixMs(turn.startedAt),
       })

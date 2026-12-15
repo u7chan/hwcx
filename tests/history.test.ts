@@ -77,6 +77,13 @@ test('Codex shows user and agent shell commands without the login shell wrapper'
     ['ls -la', 'user', 'out'],
     ["rg -g '!node_modules' x && printf '\\n'", 'agent', 'out'],
   ])
+  expect(
+    codexMessages({
+      ...turn,
+      status: 'completed',
+      items: [{ ...command('false', 'agent'), exitCode: 1 }],
+    })[0]?.commandFailed,
+  ).toBe(true)
   expect(codexCommandText('git status')).toBe('git status')
   expect(codexCommandText("/bin/bash -lc 'unterminated")).toBe("/bin/bash -lc 'unterminated")
 })

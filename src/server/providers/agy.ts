@@ -115,7 +115,11 @@ export function parseAgyMessages(content: string) {
     const timestampMs = Date.parse(row?.created_at) || null
     if (row?.type === 'GENERIC') {
       const command = awaitingResults.shift()
-      if (command && typeof row.content === 'string') command.output = agyCommandOutput(row.content)
+      if (command && typeof row.content === 'string') {
+        command.output = agyCommandOutput(row.content)
+        if (/^Command exited with code -?[1-9]\d*\./m.test(row.content.split('Command output:')[0]))
+          command.commandFailed = true
+      }
     } else if (row?.type === 'USER_INPUT' && row.source === 'USER_EXPLICIT') {
       const text =
         typeof row.content === 'string' &&

@@ -1,3 +1,4 @@
+import { showToolCalls } from '../settings/display-store'
 import { Dialog } from '../dialog'
 import { memo } from 'hono/jsx/dom'
 import { AgentMenu } from './agent-menu'
@@ -159,6 +160,17 @@ function CommandBody({ message }: { message: HistoryMessage }) {
   )
 }
 
+function TurnNotice({ message }: { message: HistoryMessage }) {
+  return (
+    <>
+      {message.turnEndStatus === 'interrupted' && (
+        <div class="turn-notice history-divider">停止しました</div>
+      )}
+      {message.turnEndStatus === 'failed' && <div class="turn-notice">応答に失敗しました</div>}
+    </>
+  )
+}
+
 const MessageItem = memo(({ message }: { message: HistoryMessage }) => (
   <article class={messageClass(message)}>
     {message.role === 'compaction' ? (
@@ -203,15 +215,13 @@ const MessageItem = memo(({ message }: { message: HistoryMessage }) => (
         {message.content.value.trim() && <CopyButton text={message.content.value} />}
       </div>
     )}
-    {message.turnEndStatus === 'interrupted' && (
-      <div class="turn-notice history-divider">停止しました</div>
-    )}
-    {message.turnEndStatus === 'failed' && <div class="turn-notice">応答に失敗しました</div>}
+    <TurnNotice message={message} />
   </article>
 ))
 
 const History = memo(function History() {
   const history = historyState.value
+  const showTools = showToolCalls.value
   if (history === null) return null
   if (typeof history === 'string') return <p>{history}</p>
   if (!Array.isArray(history) || !history.length)
@@ -252,9 +262,11 @@ const History = memo(function History() {
 
   return (
     <>
-      {history.map((message, i) => (
-        <MessageItem key={i} message={message} />
-      ))}
+      {history.map((message, i) => {
+        if (!showTools && message.ranBy === 'agent' && !message.commandFailed)
+          return <TurnNotice key={i} message={message} />
+        return <MessageItem key={i} message={message} />
+      })}
       <HistoryEnd last={history[history.length - 1]} />
     </>
   )

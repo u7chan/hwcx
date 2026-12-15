@@ -93,6 +93,9 @@ test('Antigravity shows run_command calls with output and user shell commands by
     { type: 'PLANNER_RESPONSE', source: 'MODEL', content: 'ok' },
   ].map((row) => JSON.stringify({ ...row, created_at }))
   const messages = parseAgyMessages(transcript.join('\n'))
+  expect(
+    parseAgyMessages(transcript.join('\n').replace('code 0.', 'code 1.'))[1]?.commandFailed,
+  ).toBe(true)
   expect(messages).toEqual([
     { role: 'user', text: 'run', timestampMs },
     { role: 'command', text: 'echo done | wc -c', ranBy: 'agent', output: '5\n', timestampMs },
