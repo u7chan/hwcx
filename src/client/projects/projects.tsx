@@ -63,6 +63,7 @@ function pressProject(event: PointerEvent) {
 function dragProject(handle: HTMLElement, pointerId: number, startY: number) {
   const card = handle.closest<HTMLElement>('.project-card')!
   const list = card.parentElement!
+  const fixedHeading = document.querySelector('.projects-heading')!
   const cards = [...list.children] as HTMLElement[]
   const others = cards.filter((item) => item !== card)
   const start = cards.indexOf(card)
@@ -73,7 +74,8 @@ function dragProject(handle: HTMLElement, pointerId: number, startY: number) {
   let frame = 0
 
   const follow = () => {
-    const edgeScroll = pointerY < 64 ? -10 : pointerY > innerHeight - 64 ? 10 : 0
+    const listTop = fixedHeading.getBoundingClientRect().bottom
+    const edgeScroll = pointerY < listTop ? -10 : pointerY > innerHeight - 64 ? 10 : 0
     if (edgeScroll) {
       scrollBy(0, edgeScroll)
       list.closest('.sidebar-content')?.scrollBy(0, edgeScroll)
