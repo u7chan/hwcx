@@ -25,36 +25,41 @@ import {
   listScope,
   listScopes,
   projectsState,
+  reorderAgents,
   reorderProjects,
   setListScope,
   unregisterProject,
 } from './projects-store'
 
-function slideCards(list: Element, tops: Map<string | undefined, number>, dropped?: string) {
+function slideItems(list: Element, tops: Map<string | undefined, number>, dropped?: string) {
   const duration = matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 280
-  for (const card of list.children as HTMLCollectionOf<HTMLElement>) {
-    const shift = (tops.get(card.dataset.projectId) ?? 0) - card.getBoundingClientRect().top
-    const slide = card.animate(
+  for (const item of list.children as HTMLCollectionOf<HTMLElement>) {
+    const shift = (tops.get(item.dataset.dragId) ?? 0) - item.getBoundingClientRect().top
+    const slide = item.animate(
       [{ transform: `translateY(${shift}px)` }, { transform: 'translateY(0)' }],
       { duration: shift ? duration : 0, easing: 'cubic-bezier(0.2, 0.9, 0.3, 1)' },
     )
-    if (card.dataset.projectId === dropped)
-      void slide.finished.then(() => card.classList.remove('dragging'))
+    if (item.dataset.dragId === dropped)
+      void slide.finished.then(() => item.classList.remove('dragging'))
   }
 }
 
-function pressProject(event: PointerEvent) {
+function pressGrip(event: PointerEvent, reorder: (ids: string[]) => Promise<void>) {
   if (event.button !== 0) return
-  const handle = event.currentTarget as HTMLElement
-  if (event.pointerType !== 'touch' || (event.target as Element).closest('.project-grip')) {
-    event.preventDefault()
-    dragProject(handle, event.pointerId, event.clientY)
+  event.preventDefault()
+  dragItem(event.currentTarget as HTMLElement, event.pointerId, event.clientY, reorder)
+}
+
+function pressProject(event: PointerEvent) {
+  if (event.pointerType !== 'touch' || (event.target as Element).closest('.drag-grip')) {
+    pressGrip(event, reorderProjects)
     return
   }
+  const handle = event.currentTarget as HTMLElement
   let pointerY = event.clientY
   const longPress = setTimeout(() => {
     navigator.vibrate?.(10)
-    dragProject(handle, event.pointerId, pointerY)
+    dragItem(handle, event.pointerId, pointerY, reorderProjects)
   }, 300)
   handle.onpointermove = (move) => {
     pointerY = move.clientY
@@ -62,34 +67,47 @@ function pressProject(event: PointerEvent) {
   handle.onpointerup = handle.onpointercancel = () => clearTimeout(longPress)
 }
 
-function dragProject(handle: HTMLElement, pointerId: number, startY: number) {
-  const card = handle.closest<HTMLElement>('.project-card')!
-  const list = card.parentElement!
+function dragItem(
+  handle: HTMLElement,
+  pointerId: number,
+  startY: number,
+  reorder: (ids: string[]) => Promise<void>,
+) {
+  const dragged = handle.closest<HTMLElement>('[data-drag-id]')!
+  const list = dragged.parentElement!
+  const scroller = list.closest('.project-scroll')!
   const fixedHeading = document.querySelector('.projects-heading')!
-  const cards = [...list.children] as HTMLElement[]
-  const others = cards.filter((item) => item !== card)
-  const start = cards.indexOf(card)
-  const grabOffset = startY - card.getBoundingClientRect().top
+  const items = [...list.children] as HTMLElement[]
+  const others = items.filter((item) => item !== dragged)
+  const start = items.indexOf(dragged)
+  const grabOffset = startY - dragged.getBoundingClientRect().top
   let pointerY = startY
   let shift = 0
   let target = start
   let frame = 0
 
   const follow = () => {
-    const listTop = fixedHeading.getBoundingClientRect().bottom
-    const edgeScroll = pointerY < listTop ? -10 : pointerY > innerHeight - 64 ? 10 : 0
+    const visibleTop = fixedHeading.getBoundingClientRect().bottom
+    const visibleBottom = innerHeight - 64
+    const { top: listTop, bottom: listBottom } = list.getBoundingClientRect()
+    const edgeScroll =
+      pointerY < visibleTop && listTop < visibleTop
+        ? -10
+        : pointerY > visibleBottom && listBottom > visibleBottom
+          ? 10
+          : 0
     if (edgeScroll) {
       scrollBy(0, edgeScroll)
-      list.parentElement!.scrollBy(0, edgeScroll)
+      scroller.scrollBy(0, edgeScroll)
     }
     const bounds = list.getBoundingClientRect()
     const top = Math.min(
       Math.max(pointerY - grabOffset, bounds.top),
-      bounds.bottom - card.offsetHeight,
+      bounds.bottom - dragged.offsetHeight,
     )
-    shift = top - (card.getBoundingClientRect().top - shift)
-    card.style.transform = `translateY(${shift}px)`
-    const center = pointerY - grabOffset + card.offsetHeight / 2
+    shift = top - (dragged.getBoundingClientRect().top - shift)
+    dragged.style.transform = `translateY(${shift}px)`
+    const center = pointerY - grabOffset + dragged.offsetHeight / 2
     target = others.filter((item) => {
       const rect = item.getBoundingClientRect()
       return rect.top + rect.height / 2 < center
@@ -103,7 +121,7 @@ function dragProject(handle: HTMLElement, pointerId: number, startY: number) {
   }
 
   handle.setPointerCapture(pointerId)
-  card.classList.add('dragging')
+  dragged.classList.add('dragging')
   frame = requestAnimationFrame(follow)
   handle.onpointermove = (move) => {
     pointerY = move.clientY
@@ -113,15 +131,26 @@ function dragProject(handle: HTMLElement, pointerId: number, startY: number) {
     handle.onpointermove = null
     handle.onlostpointercapture = null
     const tops = new Map(
-      cards.map((item) => [item.dataset.projectId, item.getBoundingClientRect().top]),
+      items.map((item) => [item.dataset.dragId, item.getBoundingClientRect().top]),
     )
     for (const item of others) item.dataset.drop = ''
-    card.style.transform = ''
-    const ids = others.map((item) => item.dataset.projectId!)
-    ids.splice(target, 0, card.dataset.projectId!)
-    if (target !== start) void reorderProjects(ids)
-    requestAnimationFrame(() => slideCards(list, tops, card.dataset.projectId))
+    dragged.style.transform = ''
+    const ids = others.map((item) => item.dataset.dragId!)
+    ids.splice(target, 0, dragged.dataset.dragId!)
+    if (target !== start) void reorder(ids)
+    requestAnimationFrame(() => slideItems(list, tops, dragged.dataset.dragId))
   }
+}
+
+function DragGrip({ reorder }: { reorder?: (ids: string[]) => Promise<void> }) {
+  return (
+    <span
+      class="drag-grip"
+      onPointerDown={reorder && ((event: PointerEvent) => pressGrip(event, reorder))}
+    >
+      <StrokeIcon path="M9 5h.01M9 12h.01M9 19h.01M15 5h.01M15 12h.01M15 19h.01" strokeWidth={3} />
+    </span>
+  )
 }
 
 const copyIconPath =
@@ -293,13 +322,14 @@ function BranchHint({
   )
 }
 
-function Location({ tree, projectId }: { tree: Worktree; projectId: string }) {
+function Location({ tree, projectId }: { tree?: Worktree; projectId: string }) {
+  if (!tree) return '作業先が見つかりません'
   const state = gitStates.value[projectId]
   const status = state?.branches?.find((item) => item.id === tree.id)
   const branch = status?.branch ?? tree.branch
   const folder = tree.path.split('/').filter(Boolean).at(-1) ?? '/'
   return (
-    <div class="agent-location">
+    <>
       <BranchHint projectId={projectId} tree={tree} branch={branch} />
       <InfoHint copyValue={tree.path}>
         {() => (
@@ -318,17 +348,28 @@ function Location({ tree, projectId }: { tree: Worktree; projectId: string }) {
           </>
         )}
       </InfoHint>
-    </div>
+    </>
   )
 }
 
 const AgentRow = memo(
-  ({ agent, projectId, branch }: { agent: Agent; projectId: string; branch?: string }) => {
+  ({
+    agent,
+    projectId,
+    branch,
+    movable,
+  }: {
+    agent: Agent
+    projectId: string
+    branch?: string
+    movable?: boolean
+  }) => {
     const href = agentHash(projectId, agent.id)
     const name = agent.name
     const status = computed(() => agentStatuses.value[agent.id]).value
     return (
-      <li>
+      <li data-drag-id={agent.id}>
+        {movable && <DragGrip reorder={(ids) => reorderAgents(projectId, ids)} />}
         <a
           class="agent"
           href={href}
@@ -387,8 +428,14 @@ const ProjectView = memo(function ProjectView({
   const menu = useRef<HTMLDivElement>(null)
   const location = repository.kind === 'remote' ? repository.url : repository.path
   const github = repository.kind === 'remote' ? githubRepositoryUrl(repository.url) : undefined
+  const agentGroups = Map.groupBy(agents, (agent) => agent.worktreeId)
+  const reorderGroups = (worktreeIds: string[]) =>
+    reorderAgents(
+      project.id,
+      worktreeIds.flatMap((id) => agentGroups.get(id)!.map((agent) => agent.id)),
+    )
   return (
-    <article class="project-card" data-project-id={project.id}>
+    <article class="project-card" data-drag-id={project.id}>
       <div class="project-heading">
         <div
           class="project-title"
@@ -399,14 +446,7 @@ const ProjectView = memo(function ProjectView({
           }}
           onContextMenu={(event: Event) => movable && event.preventDefault()}
         >
-          {movable && (
-            <span class="project-grip">
-              <StrokeIcon
-                path="M9 5h.01M9 12h.01M9 19h.01M15 5h.01M15 12h.01M15 19h.01"
-                strokeWidth={3}
-              />
-            </span>
-          )}
+          {movable && <DragGrip />}
           <div class="project-name">
             <h3>{project.name}</h3>
             <p class="repository">
@@ -488,22 +528,26 @@ const ProjectView = memo(function ProjectView({
           エージェント <AddAgent project={project} />
         </h4>
         {agents.length === 0 && <p>エージェントはありません</p>}
-        {Array.from(
-          Map.groupBy(agents, (agent) => agent.worktreeId),
-          ([id, group]) => {
-            const tree = worktrees.find((item) => item.id === id)
-            return (
-              <div key={id}>
-                {tree ? <Location tree={tree} projectId={project.id} /> : '作業先が見つかりません'}
-                <ul class="agents">
-                  {group.map((agent) => (
-                    <AgentRow key={agent.id} agent={agent} projectId={project.id} />
-                  ))}
-                </ul>
+        <div>
+          {Array.from(agentGroups, ([id, group]) => (
+            <div key={id} class="agent-group" data-drag-id={id}>
+              <div class="agent-location">
+                {agentGroups.size > 1 && <DragGrip reorder={reorderGroups} />}
+                <Location tree={worktrees.find((item) => item.id === id)} projectId={project.id} />
               </div>
-            )
-          },
-        )}
+              <ul class="agents">
+                {group.map((agent) => (
+                  <AgentRow
+                    key={agent.id}
+                    agent={agent}
+                    projectId={project.id}
+                    movable={group.length > 1}
+                  />
+                ))}
+              </ul>
+            </div>
+          ))}
+        </div>
       </section>
     </article>
   )

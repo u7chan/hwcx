@@ -17,6 +17,7 @@ import { randomBytes } from 'node:crypto'
 import {
   removableWorktreeRoot,
   removeAgent,
+  reorderAgents,
   readNames,
   projectList,
   savedAgents,
@@ -29,6 +30,11 @@ function agentName(value: unknown) {
   const name = typeof value === 'string' ? value.trim() : ''
   if (name && name.length <= 64 && !/[\r\n]/.test(name)) return name
 }
+
+const orderValidator = validator('json', (body: { ids: string[] }, c) => {
+  if (!Array.isArray(body?.ids)) return c.json({ error: '並び順を指定してください' }, 400)
+  return { ids: body.ids }
+})
 
 export function agentSelector(dir: string, closing: Set<string>) {
   return validator('query', (query: { agentId?: string }, c) => {
@@ -92,21 +98,14 @@ export function projectRoutes(
       if (!unregisterProject(dir, id)) return c.json({ error: 'プロジェクトが見つかりません' }, 404)
       return c.json(projectList(dir), 200)
     })
-    .put(
-      '/projects/order',
-      validator('json', (body: { ids: string[] }, c) => {
-        if (!Array.isArray(body?.ids)) return c.json({ error: '並び順を指定してください' }, 400)
-        return { ids: body.ids }
-      }),
-      (c) => {
-        if (!reorderProjects(dir, c.req.valid('json').ids))
-          return c.json(
-            { error: 'プロジェクトの一覧が変わっています。再読み込みしてからお試しください' },
-            409,
-          )
-        return c.json(projectList(dir), 200)
-      },
-    )
+    .put('/projects/order', orderValidator, (c) => {
+      if (!reorderProjects(dir, c.req.valid('json').ids))
+        return c.json(
+          { error: 'プロジェクトの一覧が変わっています。再読み込みしてからお試しください' },
+          409,
+        )
+      return c.json(projectList(dir), 200)
+    })
     .post(
       '/projects/clone',
       validator('json', (body: { url: string; path: string }, c) => {
@@ -214,6 +213,15 @@ export function projectRoutes(
         return c.json(agent, 201)
       },
     )
+    .put('/projects/:projectId/agents/order', orderValidator, (c) => {
+      const { ids } = c.req.valid('json')
+      if (!reorderAgents(dir, c.req.param('projectId'), ids))
+        return c.json(
+          { error: 'エージェントの一覧が変わっています。再読み込みしてからお試しください' },
+          409,
+        )
+      return c.json({ ids }, 200)
+    })
     .patch(
       '/projects/:projectId/agents/:agentId',
       validator('json', (body: { name: string }, c) => {

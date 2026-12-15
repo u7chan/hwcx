@@ -1,7 +1,7 @@
 import { githubRepositoryUrl, remoteName } from '../src/shared/remote'
 import { browse } from '../src/server/projects/directories'
 import { createApi } from '../src/server/api'
-import { submit } from './helpers'
+import { seedProject, submit } from './helpers'
 
 import {
   displayPath,
@@ -77,6 +77,44 @@ test('projects can be reordered and the order survives restart', async () => {
       expect((await reorder(order)).status).toBe(409)
     expect((await reorder({})).status).toBe(400)
     expect(await list()).toEqual(['c', 'a', 'b'])
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('agents can be reordered within their project and the order survives restart', async () => {
+  const dir = mkdtempSync(tmpdir() + '/hwcx-project-')
+  try {
+    const app = createApi(dir)
+    const headers = {
+      'Content-Type': 'application/json',
+      cookie: (await submit(app, 'register')).headers.get('set-cookie')!.split(';')[0]!,
+    }
+    await seedProject(dir)
+    const agents = await Bun.file(dir + '/agents.json').json()
+    const other = { ...agents[0], id: 'other', projectId: 'elsewhere' }
+    await Bun.write(dir + '/agents.json', JSON.stringify([agents[0], other, agents[1], agents[2]]))
+    const reorder = (order: unknown) =>
+      app.request('/projects/sandbox/agents/order', {
+        method: 'PUT',
+        headers,
+        body: JSON.stringify(order),
+      })
+    const list = async () =>
+      (
+        (await (await createApi(dir).request('/projects', { headers })).json()) as Project[]
+      )[0]!.agents.map((agent) => agent.id)
+    expect((await reorder({ ids: ['agy', 'codex', 'claude'] })).status).toBe(200)
+    expect(await list()).toEqual(['agy', 'codex', 'claude'])
+    for (const ids of [
+      ['agy', 'codex'],
+      ['agy', 'agy', 'codex'],
+      ['agy', 'codex', 'other'],
+    ])
+      expect((await reorder({ ids })).status).toBe(409)
+    expect((await reorder({})).status).toBe(400)
+    expect(await list()).toEqual(['agy', 'codex', 'claude'])
+    expect(await Bun.file(dir + '/agents.json').json()).toContainEqual(other)
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }

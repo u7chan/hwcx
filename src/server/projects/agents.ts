@@ -34,6 +34,18 @@ export function removeAgent(dir: string, id: string) {
   }
 }
 
+export function reorderAgents(dir: string, projectId: string, ids: string[]) {
+  const saved = savedAgents(dir)
+  const current = saved.filter((agent) => agent.projectId === projectId)
+  const reordered = ids.flatMap((id) => current.filter((agent) => agent.id === id))
+  if (reordered.length !== current.length || new Set(ids).size !== ids.length) return false
+  writeSettings(
+    dir + '/agents.json',
+    saved.map((agent) => (agent.projectId === projectId ? reordered.shift()! : agent)),
+  )
+  return true
+}
+
 export function projectList(dir: string) {
   const saved = savedAgents(dir)
   const names = readNames(dir)

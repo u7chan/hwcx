@@ -69,6 +69,7 @@
 }
 
 .project-card {
+  --drop-line-offset: -8px;
   container-type: inline-size;
   margin-bottom: 12px;
   padding: 12px 14px 14px;
@@ -106,11 +107,14 @@
   }
 }
 
-.project-list > .project-card {
+.project-list > .project-card,
+.agent-group,
+.agents > li {
   position: relative;
 
   &.dragging {
     z-index: 1;
+    background: var(--color-surface);
     box-shadow: 0 12px 32px rgb(0 0 0 / 18%);
   }
 
@@ -126,15 +130,28 @@
   }
 
   &[data-drop='before']::before {
-    top: -8px;
+    top: var(--drop-line-offset);
   }
 
   &[data-drop='after']::after {
-    bottom: -8px;
+    bottom: var(--drop-line-offset);
   }
 }
 
-.project-grip {
+.agent-group {
+  --drop-line-offset: -5px;
+  border-radius: var(--radius-md);
+}
+
+.agent-group,
+.agents > li {
+  &::before,
+  &::after {
+    z-index: 2;
+  }
+}
+
+.drag-grip {
   display: grid;
   place-items: center;
   flex: none;
@@ -142,14 +159,23 @@
   width: 28px;
   margin-left: -8px;
   color: var(--color-text-subtle);
+  cursor: grab;
   touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
 
-  .dragging & {
+  .dragging > &,
+  .dragging > .agent-location > &,
+  .dragging > .project-heading & {
     color: var(--color-primary);
   }
 }
 
-.dragging .project-title {
+.dragging > .drag-grip,
+.dragging > .agent-location > .drag-grip,
+.dragging > .project-heading .project-title,
+.dragging > .project-heading .drag-grip {
   cursor: grabbing;
 }
 
@@ -190,9 +216,17 @@
     min-width: 0;
   }
 
+  & .drag-grip {
+    margin: 0 -8px 0 -12px;
+  }
+
   & .model-hint:has(.branch-name) {
     flex: none;
     max-width: calc(100% - 56px);
+  }
+
+  & .drag-grip ~ .model-hint:has(.branch-name) {
+    max-width: calc(100% - 76px);
   }
 
   & .model-trigger {
@@ -225,6 +259,7 @@
 }
 
 .agents {
+  --drop-line-offset: 0px;
   list-style: none;
   padding: 0;
   margin: 0;
@@ -280,6 +315,10 @@
   color: inherit;
   font-size: 14px;
   outline-offset: -2px;
+}
+
+.drag-grip + .agent {
+  padding-left: 4px;
 }
 
 .agent > svg {

@@ -298,6 +298,32 @@ export async function unregisterProject(projectId: string) {
   }
 }
 
+export async function reorderAgents(projectId: string, movedIds: string[]) {
+  const state = projectsState.value
+  if (state.status !== 'ready') return
+  const project = state.projects.find((item) => item.id === projectId)
+  if (!project) return
+  const moved = movedIds.flatMap((id) => project.agents.filter((agent) => agent.id === id))
+  const agents = project.agents.map((agent) =>
+    movedIds.includes(agent.id) ? moved.shift()! : agent,
+  )
+  projectsState.value = {
+    status: 'ready',
+    projects: state.projects.map((item) => (item === project ? { ...item, agents } : item)),
+  }
+  try {
+    const response = await api.projects[':projectId'].agents.order.$put({
+      param: { projectId },
+      json: { ids: agents.map((agent) => agent.id) },
+    })
+    if (response.ok) return
+    showMessage((await response.json()).error)
+  } catch {
+    showMessage('並び順を保存できませんでした')
+  }
+  projectsState.value = state
+}
+
 export async function reorderProjects(ids: string[]) {
   const state = projectsState.value
   if (state.status !== 'ready') return
