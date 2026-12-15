@@ -1476,10 +1476,6 @@
     color: var(--color-text-subtle);
     cursor: pointer;
 
-    &:active {
-      background: var(--color-active);
-    }
-
     @media (hover: hover) and (pointer: fine) {
       &:hover {
         color: var(--color-link);
