@@ -176,6 +176,17 @@ function PreviewBody() {
 
 const minSideBySideWidth = 800
 
+function isPreviewInHistory() {
+  return !!history.state?.filePreview
+}
+
+function closeOnBack(preview: HTMLDialogElement, event: PopStateEvent) {
+  if (!preview.open) return
+  preview.close()
+  const browserAnimatesBack = event.hasUAVisualTransition ?? true
+  if (browserAnimatesBack) preview.getAnimations().forEach((animation) => animation.finish())
+}
+
 function useSideBySideWhenWide(dialog: { current: HTMLDialogElement | null }, open: boolean) {
   useEffect(() => {
     const preview = dialog.current
@@ -187,15 +198,21 @@ function useSideBySideWhenWide(dialog: { current: HTMLDialogElement | null }, op
       if (alreadyPlaced) return
       preview.close()
       preview.classList.toggle('side-by-side', sideBySide)
-      if (sideBySide) preview.show()
-      else preview.showModal()
+      if (sideBySide) return preview.show()
+      if (!isPreviewInHistory()) history.pushState({ filePreview: true }, '')
+      preview.showModal()
     }
     place()
+    const onPopState = (event: PopStateEvent) => closeOnBack(preview, event)
+    window.addEventListener('popstate', onPopState)
     const observer = new ResizeObserver(() => {
       if (preview.open) place()
     })
     observer.observe(conversation)
-    return () => observer.disconnect()
+    return () => {
+      observer.disconnect()
+      window.removeEventListener('popstate', onPopState)
+    }
   }, [open])
 }
 
@@ -221,6 +238,7 @@ export function FilePreview() {
       onClose={() => {
         const element = dialog.current
         if (!element || element.open) return
+        if (isPreviewInHistory()) history.back()
         const slides = element.getAnimations().map((animation) => animation.finished)
         void closeFilePreview(Promise.allSettled(slides))
       }}

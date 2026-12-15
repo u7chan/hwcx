@@ -60,6 +60,11 @@
 - CLI はページ内の画像を `file://` で指定することがある。ブラウザーでは読めないため、`<img>` に限り、配信時にプレビューの URL へ置き換える（`src/server/conversation/page-previews.ts`）。
 - ページの元の文字やダウンロードは `/api` から返す。ここで HTML がページとして開かれると sandbox の外でスクリプトが動くため、必ず `attachment` を付ける（`src/server/conversation/linked-files.ts`）。
 
+## 全画面のファイルプレビュー
+
+- 「戻る」の操作で会話に戻れるよう、開くときに同じ URL の履歴を1つ積む。×ボタンなどで閉じたときは、その履歴を自分で戻す（`src/client/projects/file-preview.tsx`）。
+- 画面端からのスワイプで戻ると、ブラウザーが画面の動きを付けることがある。二重に動かないよう、`hasUAVisualTransition` が `false` と分かるとき以外は、戻る操作で閉じる動きを付けない（`src/client/projects/file-preview.tsx`）。
+
 ## 利用枠
 
 - 値は各 CLI の読み取り専用の機能から得る。資格情報ファイルは読まず、内部 API も直接呼ばない。CLI の出力にはアカウント情報が含まれるため、保存・ログ出力・応答への転記をしない（`src/server/usage/`）。
