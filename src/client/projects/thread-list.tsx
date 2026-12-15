@@ -1,4 +1,4 @@
-import { currentThread, sendMessage, threads, working, sending } from './history-store'
+import { blocked, currentThread, sendMessage, threads, working, sending } from './history-store'
 import { StrokeIcon } from './stroke-icon'
 
 const date = new Intl.DateTimeFormat('ja-JP', {
@@ -31,7 +31,7 @@ export function ThreadList({ close }: { close: () => void }) {
               type="button"
               class="thread-row"
               aria-current={current ? 'true' : undefined}
-              disabled={!!sending.value || working.value}
+              disabled={!!sending.value || working.value || blocked.value}
               onClick={() => {
                 close()
                 if (!current) void sendMessage('/resume ' + thread.id)
