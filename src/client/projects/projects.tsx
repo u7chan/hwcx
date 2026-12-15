@@ -76,7 +76,7 @@ function dragProject(handle: HTMLElement, pointerId: number, startY: number) {
     const edgeScroll = pointerY < 64 ? -10 : pointerY > innerHeight - 64 ? 10 : 0
     if (edgeScroll) {
       scrollBy(0, edgeScroll)
-      list.closest('.sidebar')?.scrollBy(0, edgeScroll)
+      list.closest('.sidebar-content')?.scrollBy(0, edgeScroll)
     }
     const bounds = list.getBoundingClientRect()
     const top = Math.min(
