@@ -172,17 +172,40 @@ function PreviewBody() {
   return <p class="preview-notice">{preview?.error ?? <Spinner label="読み込み中" size={24} />}</p>
 }
 
+const minSideBySideWidth = 800
+
+function useSideBySideWhenWide(dialog: { current: HTMLDialogElement | null }, open: boolean) {
+  useEffect(() => {
+    const preview = dialog.current
+    const conversation = preview?.parentElement
+    if (!open || !preview || !conversation) return
+    const observer = new ResizeObserver(() => {
+      const sideBySide = conversation.clientWidth >= minSideBySideWidth
+      const alreadyPlaced = preview.open && sideBySide === !preview.matches(':modal')
+      if (alreadyPlaced) return
+      preview.close()
+      if (sideBySide) preview.show()
+      else preview.showModal()
+    })
+    observer.observe(conversation)
+    return () => observer.disconnect()
+  }, [open])
+}
+
 export function FilePreview() {
   const dialog = useRef<HTMLDialogElement>(null)
   const preview = filePreview.value
-  const open = !!preview
   const loading = !preview?.url && preview?.text === undefined && !preview?.error
-  useEffect(() => {
-    if (open) dialog.current?.showModal()
-  }, [open])
-  useEffect(() => closeFilePreview, [])
+  useSideBySideWhenWide(dialog, !!preview)
   return (
-    <dialog class="file-preview" ref={dialog} onClose={closeFilePreview}>
+    <dialog
+      class="file-preview"
+      ref={dialog}
+      closedby="closerequest"
+      onClose={() => {
+        if (!dialog.current?.open) closeFilePreview()
+      }}
+    >
       <header>
         <PreviewTitle />
         {preview?.text !== undefined && <CopyButton text={preview.text} />}

@@ -810,6 +810,12 @@
 .conversation {
   --message-gutter: max(16px, var(--chat-gutter));
   --chat-gutter: max(0px, (100% - 768px) / 2);
+  position: relative;
+  box-sizing: border-box;
+
+  &:has(> .file-preview[open]:not(:modal)) {
+    padding-right: 50%;
+  }
 }
 
 .terminal-host,
@@ -2124,6 +2130,7 @@
 }
 
 .file-preview {
+  container-type: inline-size;
   box-sizing: border-box;
   width: 100vw;
   height: 100dvh;
@@ -2138,6 +2145,13 @@
   &[open] {
     display: flex;
     flex-direction: column;
+  }
+
+  &:not(:modal) {
+    inset: 0 0 0 auto;
+    width: 50%;
+    height: 100%;
+    border-left: 1px solid var(--color-border);
   }
 
   & header {
@@ -2298,7 +2312,7 @@
   }
 
   &.indent-guides .line {
-    --hang: min(var(--indent, 0) * 1ch, 40vw);
+    --hang: min(var(--indent, 0) * 1ch, 40cqw);
     padding-left: calc(var(--gutter) + 10px + var(--hang));
     text-indent: calc(-1 * var(--hang));
     background: repeating-linear-gradient(

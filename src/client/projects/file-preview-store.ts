@@ -76,3 +76,8 @@ export async function loadFilePreview({ path, view }: LinkedFile) {
 export function closeFilePreview() {
   filePreview.value = null
 }
+
+export function closeFilePreviewOnAgentChange() {
+  void selectedAgentId.value
+  closeFilePreview()
+}

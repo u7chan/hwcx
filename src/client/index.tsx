@@ -4,6 +4,7 @@ import { MessageDialog } from './message-dialog'
 import { AuthGate } from './auth/auth-gate'
 import { checkSession } from './auth/auth-store'
 import { effect } from 'hono/jsx/signal'
+import { closeFilePreviewOnAgentChange } from './projects/file-preview-store'
 import { watchHistory } from './projects/history-store'
 import { render } from 'hono/jsx/dom'
 import { Conversation } from './projects/conversation'
@@ -94,6 +95,7 @@ void checkSession().then((ok) => {
   effect(watchDraftFiles)
   effect(watchHistory)
   effect(watchGit)
+  effect(closeFilePreviewOnAgentChange)
   void loadProjects()
   void loadModels()
   watchAgentStatuses(document.querySelector('.sidebar')!)
