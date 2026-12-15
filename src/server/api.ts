@@ -1,3 +1,4 @@
+import { validator } from 'hono/validator'
 import { createAuth } from './auth/auth'
 import { HistoryEvents } from './conversation/events'
 import { listThreads, readConversation } from './conversation/history'
@@ -5,6 +6,7 @@ import { conversationRoutes } from './conversation/routes'
 import { agentSelector, projectRoutes } from './projects/routes'
 import { sendMessage, stopMessage } from './terminal/messages'
 import { agentStatuses, closeTerminal, openTerminal } from './terminal/terminal'
+import { createUsage } from './usage/usage'
 
 function readCoreStatus(): Promise<{ core: { name: string }; version: string }> {
   return Bun.$`hc server status --json`.quiet().json()
@@ -20,6 +22,7 @@ type Dependencies = {
   open: typeof openTerminal
   close: typeof closeTerminal
   getAgentStatuses: typeof agentStatuses
+  usage: ReturnType<typeof createUsage>
 }
 
 export function createApi(dir: string, overrides: Partial<Dependencies> = {}) {
@@ -33,6 +36,7 @@ export function createApi(dir: string, overrides: Partial<Dependencies> = {}) {
     open = openTerminal,
     close = closeTerminal,
     getAgentStatuses = agentStatuses,
+    usage = createUsage(),
   } = overrides
   const closing = new Set<string>()
   const selectAgent = agentSelector(dir, closing)
@@ -46,6 +50,12 @@ export function createApi(dir: string, overrides: Partial<Dependencies> = {}) {
     .route(
       '/',
       conversationRoutes(dir, selectAgent, { events, getHistory, send, getThreads, stop }),
+    )
+    .get('/usage', (c) => c.json(usage.list()))
+    .post(
+      '/usage/refresh',
+      validator('json', (body: { manual: boolean }) => ({ manual: body?.manual === true })),
+      async (c) => c.json(await usage.refresh(c.req.valid('json').manual)),
     )
     .get('/core', async (c) => {
       try {

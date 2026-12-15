@@ -35,6 +35,7 @@
   --color-link: light-dark(#1d4ed8, #7cacff);
   --color-success: light-dark(#15803d, #4ade80);
   --color-danger: light-dark(#b91c1c, #f87171);
+  --color-warning: light-dark(#a34c0a, #f5a524);
 
   --space-sm: 6px;
   --space-md: 8px;
@@ -98,6 +99,7 @@ pre code {
 }
 
 .app-header {
+  container-type: inline-size;
   padding: 8px 16px;
   background: var(--color-surface);
   border-bottom: 1px solid var(--color-divider);

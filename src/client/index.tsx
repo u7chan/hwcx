@@ -12,6 +12,8 @@ import { StrokeIcon } from './projects/stroke-icon'
 import { Settings } from './settings/settings'
 import { followSystemTheme } from './settings/theme-store'
 import { loadCoreStatus } from './core/core-store'
+import { Usage } from './usage/usage'
+import { watchUsage } from './usage/usage-store'
 import {
   currentHash,
   getSelectedAgent,
@@ -30,6 +32,7 @@ function App() {
       <aside class="sidebar">
         <header class="app-header">
           <h1>HWCX</h1>
+          <Usage />
           <Settings />
         </header>
         <Projects />
@@ -87,6 +90,7 @@ render(
 void checkSession().then((ok) => {
   if (!ok) return
   void loadCoreStatus()
+  watchUsage()
   effect(watchDraftFiles)
   effect(watchHistory)
   effect(watchGit)

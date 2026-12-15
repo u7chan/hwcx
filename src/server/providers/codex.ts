@@ -120,7 +120,7 @@ export function codexMessages(turn: Turn) {
 
 type Call = <T>(method: string, params: object) => Promise<T>
 
-async function withCodex<T>(read: (call: Call) => Promise<T>) {
+export async function withCodex<T>(read: (call: Call) => Promise<T>) {
   const proc = Bun.spawn(['codex', 'app-server', '--stdio'], {
     stdin: 'pipe',
     stdout: 'pipe',

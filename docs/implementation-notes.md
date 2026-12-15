@@ -47,6 +47,14 @@
 - `!` で実行したコマンドは transcript に残らず、`history.jsonl` に `type: "shell"` の行としてコマンドと時刻だけが残る。会話の DB やログにも出力は残らず、取得できない。そのため出力の代わりに、TUI で確認するよう案内する（`src/server/providers/agy.ts`）。
 - `agy models` には、Gemini 4 系のほかに Orchestrator（`gemini-pro-orchestrator…`）と Claude のモデルも並ぶ。選択肢には `gemini-` の後に数字が続くモデルだけを出す（`src/server/providers/models.ts`）。
 
+## 利用枠
+
+- 値は各 CLI の読み取り専用の機能から得る。資格情報ファイルは読まず、内部 API も直接呼ばない。CLI の出力にはアカウント情報が含まれるため、保存・ログ出力・応答への転記をしない（`src/server/usage/`）。
+- CLI を機械的に呼び続けないよう、サーバーに周期タイマーを置かない。ブラウザからの要求時だけ、自動は15分、手動は1分の間隔を空けて取得する。間隔は全端末で共有する（`src/server/usage/usage.ts`）。
+- Claude Code は未ログインでも `/usage` が成功するため、先に `claude auth status --json` で判定する。`--safe-mode` は、取得のたびにユーザーの hook やプラグインが動くのを防ぐ。`/usage` の結果は文章なので、`TZ=UTC` で起動して「Current session」と「Current week (all models)」の行だけを読む（`src/server/usage/claude.ts`）。
+- agy は未ログインで `/usage` を実行するとログイン待ちで止まるおそれがあるため、先に `agy models` で判定する。`3p-` で始まる枠はリセット時刻を持たないため、`gemini-` の枠だけを読む（`src/server/usage/agy.ts`）。
+- Codex の `primary` は5時間枠とは限らない。枠の種類は `windowDurationMins` で見分ける（`src/server/usage/codex.ts`）。
+
 ## xterm.js
 
 - Ctrl+V を `^V` として端末に送り、ブラウザの貼り付けを止める。PC から貼り付けられるよう、Ctrl+V だけは xterm.js に処理させずブラウザに任せる（`src/client/projects/terminal.tsx`）。
@@ -64,3 +72,4 @@
 ## Hono（hono/jsx/dom）
 
 - 並べ替えるリストの項目には `memo` を使わない。再描画を省いた項目には並べ替え前の「次の要素」が残り、後でその項目だけが更新されると、誤った位置に動く（`src/client/projects/projects.tsx`）。
+- 後ろに兄弟要素がある位置のコンポーネントは、1つの要素で囲んで返す。複数の要素を返すと、そのコンポーネントだけが更新されたときに要素が入れ直され、開いているダイアログが最前面から外れる（`src/client/usage/usage.tsx`）。

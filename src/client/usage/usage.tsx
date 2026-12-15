@@ -1,0 +1,95 @@
+import { useRef } from 'hono/jsx'
+import { providerLabels } from '../../shared/project'
+import { Dialog } from '../dialog'
+import { ProviderIcon } from '../projects/provider-icons'
+import { Spinner } from '../projects/status-icon'
+import { showUsage, usageDirection } from '../settings/display-store'
+import { now, refreshUsage, refreshingUsage, usages } from './usage-store'
+import { fetchedText, usageView, type WindowView } from './usage-view'
+import './usage.css'
+
+function UsageBar({ window }: { window: WindowView }) {
+  return (
+    <span class="usage-bar" data-level={window.level} data-stopped={String(window.stopped)}>
+      <span style={{ width: `${window.fill}%` }} />
+    </span>
+  )
+}
+
+function UsageValue({ window }: { window: WindowView }) {
+  return (
+    <span class="usage-value" data-level={window.level}>
+      {window.label}
+    </span>
+  )
+}
+
+function UsageColumn({ title, window }: { title: string; window: WindowView }) {
+  return (
+    <div>
+      <div class="usage-column-heading">
+        {usageDirection.value === 'remaining' ? `${title} 残り` : title}
+        <UsageValue window={window} />
+      </div>
+      <UsageBar window={window} />
+      {window.note}
+    </div>
+  )
+}
+
+export function Usage() {
+  const dialog = useRef<HTMLDialogElement>(null)
+  if (!showUsage.value) return null
+  const rows = usages.value.map((usage) => ({
+    ...usage,
+    ...usageView(usage, now.value, usageDirection.value),
+  }))
+  const fetchedAt = usages.value.flatMap((usage) => usage.fetchedAt ?? [])
+
+  return (
+    <div class="usage">
+      <button
+        type="button"
+        class="usage-summary"
+        disabled={!rows.length}
+        onClick={() => dialog.current?.showModal()}
+      >
+        {rows.map(({ provider, fiveHour, week, outdated }) => (
+          <span key={provider} class="usage-row" data-outdated={String(outdated)}>
+            <ProviderIcon id={provider} />
+            <UsageBar window={fiveHour} />
+            <UsageValue window={fiveHour} />
+            <UsageBar window={week} />
+            <UsageValue window={week} />
+          </span>
+        ))}
+      </button>
+      <Dialog dialogRef={dialog} title="利用枠">
+        {rows.map(({ provider, failed, fiveHour, week, outdated }) => (
+          <div key={provider} class="usage-detail">
+            <div class="usage-provider">
+              <ProviderIcon id={provider} />
+              {providerLabels[provider]}
+              {failed && <small role="alert">取得に失敗</small>}
+            </div>
+            <div class="usage-columns" data-outdated={String(outdated)}>
+              <UsageColumn title="5時間" window={fiveHour} />
+              <UsageColumn title="週" window={week} />
+            </div>
+          </div>
+        ))}
+        <div class="usage-fetched">
+          {fetchedText(fetchedAt, now.value)}
+          <button
+            type="button"
+            disabled={refreshingUsage.value}
+            onClick={() => void refreshUsage(true)}
+          >
+            {refreshingUsage.value && <Spinner />}
+            更新
+          </button>
+        </div>
+      </Dialog>
+    </div>
+  )
+}
