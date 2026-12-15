@@ -14,6 +14,7 @@
   background: transparent;
   color: inherit;
   outline-offset: -2px;
+  overflow: hidden;
 }
 
 .usage-summary:enabled {
@@ -58,6 +59,30 @@
     & .usage-value {
       display: none;
     }
+  }
+}
+
+.usage-skeleton {
+  & > :not(.usage-bar) {
+    height: 8px;
+    border-radius: 4px;
+    background: var(--color-fill-strong);
+  }
+
+  & > :first-child {
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    animation: usage-skeleton-pulse 900ms ease-in-out infinite alternate;
+  }
+}
+
+@keyframes usage-skeleton-pulse {
+  to {
+    opacity: 0.45;
   }
 }
 

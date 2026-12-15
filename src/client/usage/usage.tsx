@@ -37,6 +37,18 @@ function UsageColumn({ title, window }: { title: string; window: WindowView }) {
   )
 }
 
+function UsageSkeleton() {
+  return Object.keys(providerLabels).map((provider) => (
+    <span key={provider} class="usage-row usage-skeleton">
+      <span />
+      <span class="usage-bar" />
+      <span class="usage-value" />
+      <span class="usage-bar" />
+      <span class="usage-value" />
+    </span>
+  ))
+}
+
 export function Usage() {
   const dialog = useRef<HTMLDialogElement>(null)
   if (!showUsage.value) return null
@@ -54,6 +66,7 @@ export function Usage() {
         disabled={!rows.length}
         onClick={() => dialog.current?.showModal()}
       >
+        {!rows.length && refreshingUsage.value && <UsageSkeleton />}
         {rows.map(({ provider, fiveHour, week, outdated }) => (
           <span key={provider} class="usage-row" data-outdated={String(outdated)}>
             <ProviderIcon id={provider} />
