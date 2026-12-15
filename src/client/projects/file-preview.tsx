@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'hono/jsx'
 import type { LinkedFile } from '../../server/conversation/linked-files'
+import { CopyButton } from './copy-button'
 import {
   closeFilePreview,
   csvView,
@@ -146,6 +147,7 @@ export function FilePreview() {
     <dialog class="file-preview" ref={dialog} onClose={closeFilePreview}>
       <header>
         <PreviewTitle />
+        {preview?.text !== undefined && <CopyButton text={preview.text} />}
         {preview?.view === 'text' && (
           <a title="ダウンロード" href={fileUrl(preview.path)} download>
             <StrokeIcon path={downloadIconPath} />
