@@ -23,3 +23,12 @@ test('bare URLs become links without the surrounding punctuation', () => {
   expect(links(`[資料](${url})`)).toEqual([[url, '資料']])
   expect(links('`' + url + '`')).toEqual([])
 })
+
+test('file links show only their label', () => {
+  const html = String(
+    Markdown({
+      text: '- [index.tsx](file:///home/me/app/index.tsx), [`a.css`](file:///home/me/app/a.css#L1-L9): 変更',
+    }),
+  )
+  expect(html).toContain('<li>index.tsx, <code>a.css</code>: 変更</li>')
+})

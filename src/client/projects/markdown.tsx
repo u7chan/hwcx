@@ -3,9 +3,10 @@ import type { Child } from 'hono/jsx'
 const code = /`[^`\n]+`/
 const bold = /\*\*[^*\n]+\*\*/
 const link = /\[[^\]\n]+\]\(https?:\/\/[^\s)]+\)/
+const fileLink = /\[[^\]\n]+\]\(file:\/\/[^\s)]+\)/
 const bareUrl = /https?:\/\/[\w.~:/?#@!$&'()+,;=%-]*[\w~/#@$&+=%-]/
 const inlineSyntax = new RegExp(
-  `(${[code, bold, link, bareUrl].map((syntax) => syntax.source).join('|')})`,
+  `(${[code, bold, link, fileLink, bareUrl].map((syntax) => syntax.source).join('|')})`,
   'g',
 )
 
@@ -18,6 +19,7 @@ function inline(text: string): Child[] {
     const [url, label] = part.startsWith('[')
       ? [part.slice(end + 2, -1), part.slice(1, end)]
       : [part, part]
+    if (url.startsWith('file:')) return <>{inline(label)}</>
     return (
       <a href={url} target="_blank" rel="noreferrer">
         {label}
