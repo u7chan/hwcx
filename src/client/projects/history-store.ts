@@ -51,7 +51,7 @@ export const workingSinceMs = computed(() => {
 export const queuedMessages = signal<HistoryMessage[]>([])
 
 export const currentThread = signal<string | undefined>(undefined)
-export const threads = signal<Awaited<ReturnType<typeof listThreads>> | string>('読み込み中…')
+export const threads = signal<Awaited<ReturnType<typeof listThreads>> | string | null>(null)
 type MatchesThread = (prefix: string) => boolean
 let refreshHistory: ((matches?: MatchesThread) => Promise<void>) | undefined
 
@@ -61,7 +61,7 @@ function query() {
 
 export async function loadThreads() {
   const view = refreshHistory
-  threads.value = '読み込み中…'
+  threads.value = null
   try {
     const response = await api.conversation.threads.$get({ query: query() })
     const data = await response.json()

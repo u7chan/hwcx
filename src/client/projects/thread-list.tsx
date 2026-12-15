@@ -7,6 +7,7 @@ import {
   working,
   sending,
 } from './history-store'
+import { Spinner } from './status-icon'
 import { StrokeIcon } from './stroke-icon'
 
 const date = new Intl.DateTimeFormat('ja-JP', {
@@ -24,6 +25,12 @@ function shortTokens(tokens: number) {
 export function ThreadList({ close }: { close: () => void }) {
   const list = threads.value
   const prefix = currentThread.value
+  if (list === null)
+    return (
+      <div role="status">
+        <Spinner label="読み込み中" size={24} />
+      </div>
+    )
   return (
     <div class="thread-list">
       {typeof list === 'string' ? (
