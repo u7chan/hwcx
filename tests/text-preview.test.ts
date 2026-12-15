@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test'
 import { parseCsv } from '../src/client/projects/csv'
+import { decodeText } from '../src/client/projects/decode-text'
 import { highlightLines } from '../src/client/projects/syntax'
 
 test('CSV keeps commas, quotes and line breaks inside quoted fields', () => {
@@ -44,6 +45,13 @@ test('YAML marks comments and block text without touching plain values', () => {
     "  <key:tag>: <string:'#1'>",
     '  <key:n>: <literal:3> <comment:# three>',
   ])
+})
+
+test('text is read as UTF-8 first, then as Shift_JIS', () => {
+  const decode = (...bytes: number[]) => decodeText(new Uint8Array(bytes).buffer)
+  expect(decode(0xef, 0xbb, 0xbf, 0xe5, 0xa3, 0xb2)).toEqual({ text: '売', encoding: 'UTF-8' })
+  expect(decode(0x94, 0x84, 0x8f, 0xe3)).toEqual({ text: '売上', encoding: 'Shift_JIS' })
+  expect(decode(0x61, 0xff).encoding).toBe('文字コード不明')
 })
 
 test('very long lines stay unhighlighted', () => {

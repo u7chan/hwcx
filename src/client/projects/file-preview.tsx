@@ -76,11 +76,12 @@ function formatSize(bytes: number) {
 function PreviewTitle() {
   const preview = filePreview.value
   if (!preview) return <div class="preview-title" />
-  const { path, text, size } = preview
+  const { path, text, size, encoding } = preview
   const nameStart = path.lastIndexOf('/') + 1
   const details = [
     size !== undefined && formatSize(size),
     text !== undefined && `${textLines(text).length.toLocaleString()}行`,
+    encoding,
     path.slice(0, nameStart),
   ]
   return (
