@@ -1,0 +1,113 @@
+.numbered-lines {
+  --gutter: calc(var(--digits) * 1ch + 20px);
+  counter-reset: line;
+  margin: 0;
+  min-height: 100%;
+  box-sizing: border-box;
+  padding-block: 12px 32px;
+  line-height: 1.6;
+  white-space: pre-wrap;
+  tab-size: 4;
+  overflow-wrap: anywhere;
+  background: linear-gradient(var(--color-fill) 0 0) 0 0 / var(--gutter) 100% no-repeat;
+
+  & .line {
+    counter-increment: line;
+    display: block;
+    position: relative;
+    padding-inline: calc(var(--gutter) + 10px) 12px;
+
+    &::before {
+      content: counter(line);
+      position: absolute;
+      left: 0;
+      width: calc(var(--gutter) - 10px);
+      text-align: right;
+      text-indent: 0;
+      color: var(--color-text-subtle);
+    }
+  }
+
+  &.indent-guides .line {
+    --hang: min(var(--indent, 0) * 1ch, 40cqw);
+    padding-left: calc(var(--gutter) + 10px + var(--hang));
+    text-indent: calc(-1 * var(--hang));
+    background: repeating-linear-gradient(
+        to right,
+        var(--color-border) 0 1px,
+        transparent 1px calc(var(--indent-unit) * 1ch)
+      )
+      calc(var(--gutter) + 10px + 0.5ch - 0.5px) 0 / var(--hang) 100% no-repeat;
+  }
+}
+
+.syntax-key {
+  color: light-dark(#1d4ed8, #7cacff);
+}
+
+.syntax-string {
+  color: light-dark(#15703a, #86d9a0);
+}
+
+.syntax-literal {
+  color: light-dark(#a3360b, #f5a96b);
+}
+
+.syntax-comment {
+  color: var(--color-text-subtle);
+}
+
+.csv-table {
+  counter-reset: row;
+  width: max-content;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: 13px;
+  line-height: 1.5;
+  text-align: left;
+
+  & tbody tr {
+    counter-increment: row;
+  }
+
+  & tbody tr::before {
+    content: counter(row);
+  }
+
+  & tr::before {
+    content: '';
+    display: table-cell;
+    position: sticky;
+    left: 0;
+    text-align: right;
+    background: var(--color-fill);
+    color: var(--color-text-subtle);
+    font-family: var(--font-mono);
+    font-size: 12px;
+  }
+
+  & :is(th, td),
+  & tr::before {
+    padding: 8px 10px;
+    border: solid var(--color-divider);
+    border-width: 0 1px 1px 0;
+    vertical-align: top;
+  }
+
+  & :is(th, td) {
+    max-width: 280px;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+
+  & thead {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+  }
+
+  & th {
+    background: var(--color-fill);
+    font-weight: 600;
+  }
+}

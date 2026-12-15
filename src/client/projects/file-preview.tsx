@@ -21,6 +21,7 @@ import { OptionsMenu } from './options-menu'
 import { Spinner } from './status-icon'
 import { StrokeIcon, fileIconPath } from './stroke-icon'
 import { TextPreview, indentedExtensions, textLines } from './text-preview'
+import './file-preview.css'
 
 const downloadIconPath = 'M12 4v11m-5-5 5 5 5-5 M5 20h14'
 const pageIconPath =

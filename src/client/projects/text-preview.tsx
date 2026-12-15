@@ -4,6 +4,7 @@ import { lineIndents } from './indents'
 import { Markdown } from './markdown'
 import { highlightLines } from './syntax'
 import type { Token } from './syntax'
+import './text-preview.css'
 
 export const indentedExtensions = /\.(?:json|ya?ml)$/i
 const rowsPerChunk = 1000
