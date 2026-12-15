@@ -93,7 +93,7 @@ pre code {
   color: var(--color-text);
 }
 
-.sidebar-content {
+.project-scroll {
   padding: 0 16px 24px;
 }
 
@@ -149,7 +149,7 @@ pre code {
     flex-direction: column;
   }
 
-  .sidebar-content {
+  .project-scroll {
     flex: 1;
     min-height: 0;
     overflow-y: auto;

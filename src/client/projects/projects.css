@@ -10,13 +10,22 @@
 }
 
 .projects-heading {
-  position: sticky;
-  top: 0;
-  z-index: 3;
+  flex: none;
   flex-wrap: wrap;
   row-gap: 4px;
-  padding: 12px 7px 8px 0;
-  background: var(--color-canvas);
+  padding: 12px 23px 8px 16px;
+
+  @media not all and (min-width: 768px) {
+    position: sticky;
+    top: 0;
+    z-index: 3;
+    background: var(--color-canvas);
+  }
+
+  @media (min-width: 768px) {
+    overflow: hidden;
+    scrollbar-gutter: stable;
+  }
 
   & > .project-action {
     margin-left: auto;

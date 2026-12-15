@@ -33,9 +33,7 @@ function App() {
           <CoreStatus />
           <Settings />
         </header>
-        <div class="sidebar-content">
-          <Projects />
-        </div>
+        <Projects />
       </aside>
       <div
         class="sidebar-resizer"

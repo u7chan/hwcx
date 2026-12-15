@@ -78,7 +78,7 @@ function dragProject(handle: HTMLElement, pointerId: number, startY: number) {
     const edgeScroll = pointerY < listTop ? -10 : pointerY > innerHeight - 64 ? 10 : 0
     if (edgeScroll) {
       scrollBy(0, edgeScroll)
-      list.closest('.sidebar-content')?.scrollBy(0, edgeScroll)
+      list.parentElement!.scrollBy(0, edgeScroll)
     }
     const bounds = list.getBoundingClientRect()
     const top = Math.min(
@@ -461,16 +461,30 @@ function ProjectList() {
 }
 
 export function Projects() {
+  const heading = useRef<HTMLDivElement>(null)
+  const scroller = useRef<HTMLDivElement>(null)
+
+  function scrollToFirstProject() {
+    scroller.current!.scrollTop = 0
+    const hiddenHeight =
+      heading.current!.getBoundingClientRect().bottom -
+      scroller.current!.getBoundingClientRect().top
+    scrollBy(0, -hiddenHeight)
+  }
+
   return (
     <>
-      <div class="projects-heading">
+      <div class="projects-heading" ref={heading}>
         <span class="list-scope mode-switch" role="group">
           {listScopes.map(([value, label]) => (
             <button
               key={value}
               type="button"
               aria-pressed={listScope.value === value ? 'true' : 'false'}
-              onClick={() => setListScope(value)}
+              onClick={() => {
+                setListScope(value)
+                scrollToFirstProject()
+              }}
             >
               {label}
             </button>
@@ -478,7 +492,9 @@ export function Projects() {
         </span>
         <AddProject />
       </div>
-      <ProjectList />
+      <div class="project-scroll" ref={scroller}>
+        <ProjectList />
+      </div>
     </>
   )
 }
