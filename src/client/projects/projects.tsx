@@ -1,20 +1,17 @@
 import { defaultBranchName } from '../../shared/project'
 import { gitStates, updateGit } from './git-store'
 import { GitHubIcon } from './github-icon'
-import { OptionsMenu } from './options-menu'
+import { ProjectMenu } from './project-menu'
 import { itemTops, slideItems } from './slide-items'
 import { StrokeIcon } from './stroke-icon'
-import { showMessage } from '../dialog-store'
-import { useRef, useState } from 'hono/jsx'
+import { useRef } from 'hono/jsx'
 import { computed } from 'hono/jsx/signal'
 import { AddProject } from './add-project'
 import { AgentMenu } from './agent-menu'
 import { InfoHint } from './info-hint'
 import { MiddleEllipsis } from './middle-ellipsis'
-import { copyText } from './copy-button'
 import { Elapsed } from './elapsed'
 import { formatFinishedTime } from './clock'
-import { githubRepositoryUrl } from '../../shared/remote'
 import { ProviderIcon } from './provider-icons'
 import { AttentionIcon, Spinner } from './status-icon'
 import { AddAgent } from './add-agent'
@@ -30,7 +27,6 @@ import {
   reorderAgents,
   reorderProjects,
   setListScope,
-  unregisterProject,
 } from './projects-store'
 
 function pressGrip(event: PointerEvent, reorder: (ids: string[]) => Promise<void>) {
@@ -146,32 +142,6 @@ function DragGrip({ reorder }: { reorder?: (ids: string[]) => Promise<void> }) {
     </span>
   )
 }
-
-const copyIconPath =
-  'M15 5V4a1 1 0 0 0-1-1H4a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h1M10 8h9a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-9a2 2 0 0 1-2-2v-9a2 2 0 0 1 2-2Z'
-
-const githubPages = [
-  {
-    path: '',
-    label: 'リポジトリ',
-    icon: 'M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20',
-  },
-  {
-    path: '/issues',
-    label: 'Issue 一覧',
-    icon: 'M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0ZM13 12a1 1 0 1 1-2 0 1 1 0 0 1 2 0Z',
-  },
-  {
-    path: '/pulls',
-    label: 'PR 一覧',
-    icon: 'M9 6a3 3 0 1 1-6 0 3 3 0 0 1 6 0ZM21 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0ZM13 6h3a2 2 0 0 1 2 2v7M6 9v12',
-  },
-  {
-    path: '/actions',
-    label: 'Actions',
-    icon: 'M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0ZM10 8l6 4-6 4Z',
-  },
-]
 
 function card(event: Event) {
   return (event.currentTarget as Element).closest('.project-card')!
@@ -420,12 +390,6 @@ function AgentRow({
 
 function ProjectView({ project, movable }: { project: Project; movable: boolean }) {
   const { repository, agents, worktrees } = project
-  const [removing, setRemoving] = useState(false)
-  const [error, setError] = useState('')
-  const [copied, setCopied] = useState(false)
-  const menu = useRef<HTMLDivElement>(null)
-  const location = repository.kind === 'remote' ? repository.url : repository.path
-  const github = repository.kind === 'remote' ? githubRepositoryUrl(repository.url) : undefined
   const agentGroups = Map.groupBy(agents, (agent) => agent.worktreeId)
   const orderedAgents = [...agentGroups.values()].flat()
   const reorderGroups = (worktreeIds: string[]) =>
@@ -456,72 +420,8 @@ function ProjectView({ project, movable }: { project: Project; movable: boolean 
             </p>
           </div>
         </div>
-        <OptionsMenu
-          triggerClass="project-action agent-options"
-          menuHeight={github ? 296 : 112}
-          menuRef={menu}
-        >
-          {github &&
-            githubPages.map((page) => (
-              <a
-                key={page.path}
-                href={github + page.path}
-                target="_blank"
-                rel="noreferrer"
-                onClick={() => menu.current?.hidePopover()}
-              >
-                <StrokeIcon path={page.icon} />
-                {page.label}
-                <span class="external-mark">
-                  <StrokeIcon
-                    path="M15 3h6v6M10 14 21 3M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"
-                    size={16}
-                  />
-                </span>
-              </a>
-            ))}
-          <button
-            type="button"
-            onClick={async (event) => {
-              if (!(await copyText(location, event.currentTarget as HTMLButtonElement)))
-                return showMessage('コピーできませんでした')
-              setCopied(true)
-              setTimeout(() => {
-                menu.current?.hidePopover()
-                setCopied(false)
-              }, 700)
-            }}
-          >
-            <StrokeIcon path={copied ? 'M4 12 9 17 20 6' : copyIconPath} />
-            {copied
-              ? 'コピーしました'
-              : repository.kind === 'remote'
-                ? 'URL をコピー'
-                : 'パスをコピー'}
-          </button>
-          <button
-            type="button"
-            class="danger"
-            disabled={removing}
-            onClick={() => {
-              menu.current?.hidePopover()
-              showMessage(`「${project.name}」の登録を解除しますか？`, {
-                description: 'リポジトリと作業ファイルは残ります。',
-                label: '解除する',
-                onConfirm: async () => {
-                  setRemoving(true)
-                  setError(await unregisterProject(project.id))
-                  setRemoving(false)
-                },
-              })
-            }}
-          >
-            <StrokeIcon path="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2ZM9 14h6" />
-            登録を解除
-          </button>
-        </OptionsMenu>
+        <ProjectMenu project={project} />
       </div>
-      {error && <small role="alert">{error}</small>}
       <section class="agent-panel">
         <h4>
           <span class="agent-panel-title">
@@ -583,6 +483,7 @@ function IdleProjects({ projects, open }: { projects: Project[]; open: boolean }
             <RepositoryIcon repository={project.repository} />
             <span class="active-project-name">{project.name}</span>
             <AddAgent project={project} />
+            <ProjectMenu project={project} />
           </li>
         ))}
       </ul>
@@ -608,6 +509,7 @@ function ActiveList({ projects }: { projects: Project[] }) {
                 <DefaultBranch project={project} />
               </h3>
               <AddAgent project={project} />
+              <ProjectMenu project={project} />
             </div>
             <ul class="agents">
               {[...Map.groupBy(agents, (agent) => agent.worktreeId).values()]

@@ -95,6 +95,7 @@ pre code {
 }
 
 .project-scroll {
+  container-type: inline-size;
   padding: 0 16px 24px;
 }
 
