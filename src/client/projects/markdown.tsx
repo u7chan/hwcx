@@ -1,12 +1,12 @@
 import type { Child } from 'hono/jsx'
 
-function inline(text: string) {
+function inline(text: string): Child[] {
   return text
     .split(/(`[^`\n]+`|\*\*[^*\n]+\*\*|\[[^\]\n]+\]\(https?:\/\/[^\s)]+\))/g)
     .map((part, i) => {
       if (i % 2 === 0) return part
       if (part.startsWith('`')) return <code>{part.slice(1, -1)}</code>
-      if (part.startsWith('**')) return <strong>{part.slice(2, -2)}</strong>
+      if (part.startsWith('**')) return <strong>{inline(part.slice(2, -2))}</strong>
       const end = part.indexOf('](')
       return (
         <a href={part.slice(end + 2, -1)} target="_blank" rel="noreferrer">
