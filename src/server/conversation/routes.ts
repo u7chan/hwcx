@@ -6,6 +6,7 @@ import { attachmentFiles, imageFile, messageAttachments, withAttachments } from 
 import { applyAgyStops, recordAgyStop } from '../providers/agy'
 import type { agentSelector } from '../projects/routes'
 import type { HistoryEvents } from './events'
+import { MessageQueues } from './queue'
 import type { listThreads, readConversation } from './history'
 import type { sendMessage, stopMessage } from '../terminal/messages'
 import { uuidPattern } from '../uuid'
@@ -29,6 +30,8 @@ export function conversationRoutes(
     stop: typeof stopMessage
   },
 ) {
+  const queues = new MessageQueues()
+
   async function read(agent: Parameters<typeof getHistory>[0]) {
     const history = await getHistory(agent)
     if (history === 'stopped')
@@ -48,9 +51,13 @@ export function conversationRoutes(
         switchable: providers[agent.cli].startsConversationFromGui,
       }
     if (agent.cli === 'agy') await applyAgyStops(dir, history.threadPrefix, history.messages)
+    const queued = queues.waiting(agent.id, history)
     return {
       ...history,
       messages: history.messages.map((message) => messageAttachments(dir, message)),
+      ...(queued.length
+        ? { queued: queued.map((message) => messageAttachments(dir, message)) }
+        : {}),
     }
   }
 
@@ -96,21 +103,24 @@ export function conversationRoutes(
           const { cli } = agent
           const { threadPrefix } = c.req.valid('json')
           const time = Date.now()
-          const result = await stop(agent, threadPrefix)
+          const returnedText = cli === 'agy' ? queues.joinedText(agent.id) : ''
+          const result = await stop(agent, threadPrefix, returnedText)
           if (result === 'changed')
             return c.json({ error: 'この会話はすでに処理中ではありません' }, 409)
           if (result === 'stopped') {
+            const unsent = returnedText ? { unsent: returnedText } : {}
             if (cli === 'agy') {
+              queues.clear(agent.id)
               try {
                 await recordAgyStop(dir, threadPrefix, time)
               } catch {
                 return c.json(
-                  { error: '応答を停止しましたが、中断履歴を保存できませんでした' },
+                  { error: '応答を停止しましたが、中断履歴を保存できませんでした', ...unsent },
                   503,
                 )
               }
             }
-            return c.json({ ok: true }, 200)
+            return c.json({ ok: true, ...unsent }, 200)
           }
         } catch {
         } finally {
@@ -160,10 +170,13 @@ export function conversationRoutes(
           ) {
             return c.json({ error: 'このコマンドはTUIで実行してください' }, 400)
           }
-          const result = await withAttachments(dir, text, input.files, (message) =>
-            send(message, events, input.threadPrefix, agent),
-          )
-          if (result === 'sent') {
+          const result = await withAttachments(dir, text, input.files, async (message) => {
+            const sentAtMs = Date.now()
+            const result = await send(message, events, input.threadPrefix, agent)
+            if (result === 'queued') queues.add(agent.id, message, sentAtMs)
+            return result
+          })
+          if (result === 'sent' || result === 'queued') {
             events.changed()
             return c.json({ ok: true }, 200)
           }

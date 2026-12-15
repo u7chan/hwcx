@@ -4,14 +4,19 @@ import { threadPrefixFromTitle } from '../providers/codex'
 import { providers } from '../providers/providers'
 import { connect, findTerminal } from './terminal'
 
-type SendResult = 'sent' | 'working' | 'blocked' | 'unavailable' | 'changed'
+type SendResult = 'sent' | 'queued' | 'working' | 'blocked' | 'unavailable' | 'changed'
 const delivering = new Set<string>()
 
-export async function stopMessage(agent: Target, expected: string) {
+export async function stopMessage(agent: Target, expected: string, returnedText: string) {
   const target = await findTerminal(agent)
   if (target?.status !== 'working' || target.threadPrefix !== expected) return 'changed'
   const { outcome } = await Bun.$`hc interrupt --json --timeout 5 ${target.address}`.quiet().json()
-  return outcome === 'stopped' ? 'stopped' : 'unconfirmed'
+  if (outcome !== 'stopped') return 'unconfirmed'
+  if (returnedText) {
+    const clearEachLine = returnedText.split('\n').flatMap(() => ['ctrl+u', 'backspace'])
+    await Bun.$`hc keys --json ${target.address} ${clearEachLine}`.quiet()
+  }
+  return 'stopped'
 }
 
 export async function sendMessage(
@@ -37,8 +42,10 @@ async function deliver(
 ): Promise<SendResult> {
   const { cli } = agent
   const target = await findTerminal(agent)
-  if (target?.status === 'working' || target?.status === 'blocked') return target.status
-  if (target?.status !== 'idle' && target?.status !== 'done') return 'unavailable'
+  if (target?.status === 'blocked') return 'blocked'
+  const working = target?.status === 'working'
+  if (working && text.trimStart().startsWith('/')) return 'working'
+  if (!working && target?.status !== 'idle' && target?.status !== 'done') return 'unavailable'
   const switching = text === '/new' || text.startsWith('/resume ')
   if (
     cli !== 'codex' &&
@@ -60,7 +67,10 @@ async function deliver(
     proc.stdin.write(JSON.stringify(request) + '\n')
     await proc.stdin.flush()
     const reply = readSendResult(proc)
-    if (text !== '/clear' && !switching) return await reply
+    if (text !== '/clear' && !switching) {
+      const result = await reply
+      return working && result === 'sent' ? 'queued' : result
+    }
     if (cli !== 'codex') {
       const result = await reply
       if (result !== 'sent') return result

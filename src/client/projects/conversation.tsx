@@ -17,6 +17,7 @@ import {
   loadThreads,
   historyState,
   historyStatus,
+  queuedMessages,
   starting,
   sending,
   sendMessage,
@@ -77,18 +78,32 @@ function AssistantBody({ message }: { message: HistoryMessage }) {
 }
 
 function HistoryEnd({ last }: { last: HistoryMessage }) {
+  const lastMessageEnd = useRef<HTMLDivElement>(null)
   const end = useRef<HTMLDivElement>(null)
   const text = last.content.value
+  const queued = queuedMessages.value
   useEffect(() => {
-    const lastMessage = end.current?.previousElementSibling
+    const lastMessage = lastMessageEnd.current?.previousElementSibling
     const target = last.reveal ? lastMessage : end.current
     target?.scrollIntoView({ block: 'nearest' })
   }, [last, text])
-  return <div ref={end} />
+  useEffect(() => {
+    if (queued.length) end.current?.scrollIntoView({ block: 'nearest' })
+  }, [queued.length])
+  return (
+    <>
+      <div ref={lastMessageEnd} />
+      {queued.map((message, i) => (
+        <MessageItem key={i} message={message} />
+      ))}
+      <div ref={end} />
+    </>
+  )
 }
 
 function messageClass(message: HistoryMessage) {
-  if (message.role === 'user') return 'message user-message'
+  if (message.role === 'user')
+    return message.queued ? 'message user-message queued-message' : 'message user-message'
   if (message.role === 'command')
     return message.ranBy === 'user'
       ? 'message command-message user-command'
@@ -143,7 +158,9 @@ const MessageItem = memo(({ message }: { message: HistoryMessage }) => (
     {message.role !== 'command' && (
       <div class="message-meta">
         <small>
-          {message.timestampMs != null && clock.format(message.timestampMs)}
+          {message.queued
+            ? '待機中'
+            : message.timestampMs != null && clock.format(message.timestampMs)}
           {message.durationMs != null &&
             (message.timestampMs != null
               ? `（${Math.floor(message.durationMs / 1000)}秒）`
@@ -236,7 +253,7 @@ export function Conversation({ agent }: { agent: Agent & { projectId: string } }
   const section = useRef<HTMLElement>(null)
   useKeepAboveSoftKeyboard(section)
   function submit(text: string, files: File[] = []) {
-    if (files.length || text.trim() !== '/resume') return sendMessage(text, files)
+    if (working.value || files.length || text.trim() !== '/resume') return sendMessage(text, files)
     setShowThreads(true)
     dialog.current?.showModal()
     void loadThreads()
@@ -257,7 +274,7 @@ export function Conversation({ agent }: { agent: Agent & { projectId: string } }
   const needsTui = status === 'tui'
   const busy = !!loading || !!sending.value
   const canStop = working.value || stopping.value
-  const sendDisabled = busy || canStop || blocked.value || status !== 'ready'
+  const sendDisabled = busy || stopping.value || blocked.value || status !== 'ready'
   return (
     <section class="conversation" ref={section}>
       <header class="conversation-header">

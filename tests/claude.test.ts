@@ -141,3 +141,35 @@ test('Claude shows slash commands with their output instead of the raw tags', ()
     { role: 'user', text: 'hello', timestampMs: null },
   ])
 })
+
+test('Claude shows messages typed by the user that it read in the middle of a turn', () => {
+  const row = { cwd: sandbox, sessionId: 'active', timestamp: '2026-01-01T00:00:00Z' }
+  const queued = (prompt: string, fields: object = {}) => ({
+    ...row,
+    type: 'attachment',
+    attachment: {
+      type: 'queued_command',
+      commandMode: 'prompt',
+      origin: { kind: 'human' },
+      prompt,
+      ...fields,
+    },
+  })
+  const history = [
+    { ...row, type: 'user', message: { role: 'user', content: 'first' } },
+    queued('added'),
+    queued('finished task', { commandMode: 'task-notification' }),
+    queued('from another agent', { origin: { kind: 'peer' } }),
+    { ...queued('other session'), sessionId: 'other' },
+    { ...queued('subagent'), isSidechain: true },
+    { ...row, type: 'attachment', attachment: { type: 'total_tokens_reminder' } },
+  ]
+  const timestampMs = Date.parse(row.timestamp)
+  expect(
+    parseClaudeHistory(history.map((item) => JSON.stringify(item)).join('\n'), 'active', sandbox)
+      .messages,
+  ).toEqual([
+    { role: 'user', text: 'first', timestampMs },
+    { role: 'user', text: 'added', sentMidTurn: true, timestampMs },
+  ])
+})

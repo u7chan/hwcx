@@ -54,6 +54,24 @@ export function parseClaudeHistory(content: string, id: string, cwd: string) {
       compactedAt = Date.parse(row.timestamp)
       contextTokens = null
     }
+    if (
+      row.type === 'attachment' &&
+      row.attachment?.type === 'queued_command' &&
+      row.attachment.commandMode === 'prompt' &&
+      row.attachment.origin?.kind === 'human' &&
+      typeof row.attachment.prompt === 'string' &&
+      !row.isSidechain &&
+      row.cwd === cwd &&
+      row.sessionId === id
+    ) {
+      messages.push({
+        role: 'user',
+        text: row.attachment.prompt,
+        sentMidTurn: true,
+        timestampMs: Date.parse(row.timestamp) || null,
+      })
+      continue
+    }
     const role = row.type
     if (
       (role !== 'user' && role !== 'assistant') ||
@@ -183,7 +201,7 @@ export async function listClaudeThreads(cwd: string) {
         id,
         title: threadTitle(userMessages[0].text),
         updatedAt: (messages.at(-1)?.timestampMs ?? 0) / 1000,
-        turns: userMessages.length,
+        turns: userMessages.filter((message) => !message.sentMidTurn).length,
         contextTokens,
       })
   }

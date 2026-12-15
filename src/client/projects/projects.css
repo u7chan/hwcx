@@ -728,6 +728,10 @@
   }
 }
 
+.queued-message > :not(.message-meta) {
+  opacity: 0.75;
+}
+
 .command-message {
   margin-block: var(--space-md);
 

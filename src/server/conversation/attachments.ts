@@ -45,7 +45,7 @@ export async function withAttachments<T extends string>(
         .filter(Boolean)
         .join('\n\n'),
     )
-    sent = result === 'sent'
+    sent = result === 'sent' || result === 'queued'
     return result
   } finally {
     if (!sent) await rm(folder, { recursive: true, force: true })

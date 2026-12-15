@@ -4,7 +4,7 @@ import { computed, signal } from 'hono/jsx/signal'
 import type { Message, listThreads } from '../../server/conversation/history'
 import { api } from '../api'
 import { imageTypes } from '../../shared/attachments'
-import { conversationMode, selectedAgentId } from './projects-store'
+import { conversationMode, getSelectedAgent, restoreDraft, selectedAgentId } from './projects-store'
 
 export const contextUsage = signal<ContextUsage | null>(null)
 export const modelInfo = signal<{
@@ -35,8 +35,13 @@ export const canSwitchConversation = computed(() => {
 export const workingSinceMs = computed(() => {
   const history = historyState.value
   if (!working.value || !Array.isArray(history)) return null
-  return history.findLast((message) => message.role === 'user')?.timestampMs ?? null
+  return (
+    history.findLast((message) => message.role === 'user' && !message.sentMidTurn)?.timestampMs ??
+    null
+  )
 })
+
+export const queuedMessages = signal<HistoryMessage[]>([])
 
 export const currentThread = signal<string | undefined>(undefined)
 export const threads = signal<Awaited<ReturnType<typeof listThreads>> | string>('読み込み中…')
@@ -70,6 +75,7 @@ export function watchHistory() {
   blocked.value = false
   starting.value = false
   historyState.value = null
+  queuedMessages.value = []
   sendError.value = ''
   const path = '/api' + api.conversation.events.$path({ query: query() })
   let events: EventSource
@@ -132,8 +138,8 @@ export function watchHistory() {
   }
 }
 
-function toMessage({ text, ...message }: Message, reveal = false) {
-  return { ...message, content: signal(text), reveal }
+function toMessage({ text, ...message }: Message, reveal = false, queued = false) {
+  return { ...message, content: signal(text), reveal, queued }
 }
 export type HistoryMessage = ReturnType<typeof toMessage>
 
@@ -155,6 +161,7 @@ function applyHistory(data: HistoryUpdate) {
     blocked.value = false
     contextUsage.value = null
     modelInfo.value = null
+    queuedMessages.value = []
     historyState.value = data
     return
   }
@@ -168,6 +175,9 @@ function applyHistory(data: HistoryUpdate) {
   currentThread.value = threadPrefix
   working.value = data.working
   blocked.value = data.blocked
+  const queued = data.queued ?? []
+  if (queued.length || queuedMessages.value.length)
+    queuedMessages.value = queued.map((message) => toMessage(message, false, true))
   const history = historyState.value
   const before = Array.isArray(history) ? history : []
   if (append) before[keep - 1].content.value += append
@@ -199,12 +209,14 @@ async function readJson<R extends { status: number; json(): Promise<unknown> }>(
 export async function stopMessage() {
   const view = refreshHistory
   const threadPrefix = currentThread.value
-  if (!view || !threadPrefix || !working.value || stopping.value) return
+  const agent = getSelectedAgent()
+  if (!view || !agent || !threadPrefix || !working.value || stopping.value) return
   stopping.value = true
   sendError.value = ''
   try {
     const response = await api.conversation.stop.$post({ query: query(), json: { threadPrefix } })
     const data = await readJson(response)
+    if ('unsent' in data && data.unsent) restoreDraft(agent.projectId, agent.id, data.unsent)
     if (view !== refreshHistory) return
     if ('error' in data) sendError.value = data.error
     if (Number(response.status) !== 401) await view()
@@ -231,6 +243,11 @@ export async function sendMessage(text: string, files: File[] = []) {
   const command = text.trim() === '/new' ? 'new' : /^\/resume\s/.test(text.trim()) ? 'resume' : null
   if (sending.value || (!text.trim() && !files.length) || (!command && !Array.isArray(history)))
     return false
+  if (working.value && text.trimStart().startsWith('/')) {
+    sendError.value = '処理中はコマンドを送信できません'
+    return false
+  }
+  const queued = working.value
   sending.value = command ?? 'message'
   sendError.value = ''
   try {
@@ -254,17 +271,22 @@ export async function sendMessage(text: string, files: File[] = []) {
         command === 'resume' ? target.startsWith(prefix) : prefix !== previous,
       )
     } else if (Array.isArray(history) && historyState.value === history) {
-      working.value = true
-      historyState.value = [
-        ...history,
-        toMessage({
+      const message = toMessage(
+        {
           role: 'user',
           text,
           ...(images.length ? { images } : {}),
           ...(otherFiles.length ? { files: otherFiles.map((file) => file.name) } : {}),
           timestampMs: Date.now(),
-        }),
-      ]
+        },
+        false,
+        queued,
+      )
+      if (queued) queuedMessages.value = [...queuedMessages.value, message]
+      else {
+        working.value = true
+        historyState.value = [...history, message]
+      }
     }
     return true
   } catch {

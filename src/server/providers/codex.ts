@@ -75,8 +75,14 @@ export function codexMessages(turn: Turn) {
         .filter((part) => part.type === 'text')
         .map((part) => part.text)
         .join('')
+      const sentMidTurn = result.some((message) => message.role === 'user')
       if (text)
-        result.push({ role: 'user', text, timestampMs: item.startedAtMs ?? unixMs(turn.startedAt) })
+        result.push({
+          role: 'user',
+          text,
+          ...(sentMidTurn ? { sentMidTurn } : {}),
+          timestampMs: item.startedAtMs ?? unixMs(turn.startedAt),
+        })
     } else if (item.type === 'commandExecution') {
       result.push({
         role: 'command',

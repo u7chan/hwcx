@@ -1,0 +1,108 @@
+import { afterAll, beforeAll, expect, test } from 'bun:test'
+import { mkdtemp, rm } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { createApi } from '../src/server/api'
+import type { Message } from '../src/server/conversation/history'
+import { messageForm, seedProject, submit } from './helpers'
+
+let dir: string
+beforeAll(async () => {
+  dir = await mkdtemp(tmpdir() + '/hwcx-queue-')
+  await seedProject(dir)
+})
+afterAll(() => rm(dir, { recursive: true }))
+
+const threadPrefix = '11111111-1111-4111-8111-111111111111'
+
+async function openConversation(pin: 'register' | 'login') {
+  const state = { messages: [] as Message[], working: true, returnedTexts: [] as string[] }
+  const app = createApi(dir, {
+    getHistory: async () => ({
+      messages: state.messages,
+      modelInfo: null,
+      threadPrefix,
+      working: state.working,
+      blocked: false,
+    }),
+    send: async () => (state.working ? 'queued' : 'sent'),
+    stop: async (_agent, _thread, returnedText) => {
+      state.returnedTexts.push(returnedText)
+      return returnedText === 'unstoppable' ? 'unconfirmed' : 'stopped'
+    },
+  })
+  const cookie = (await submit(app, pin)).headers.get('set-cookie')!.split(';')[0]!
+  return {
+    state,
+    send: (agentId: string, text: string) =>
+      app.request('/conversation/send?agentId=' + agentId, {
+        method: 'POST',
+        headers: { cookie },
+        body: messageForm({ text }),
+      }),
+    stop: async (agentId: string) =>
+      (
+        await app.request('/conversation/stop?agentId=' + agentId, {
+          method: 'POST',
+          headers: { cookie, origin: 'http://localhost', 'Content-Type': 'application/json' },
+          body: JSON.stringify({ threadPrefix }),
+        })
+      ).json(),
+    queued: async (agentId: string) => {
+      const response = await app.request('/conversation/history?agentId=' + agentId, {
+        headers: { cookie },
+      })
+      const { queued } = (await response.json()) as { queued?: Message[] }
+      return queued?.map((message) => message.text)
+    },
+  }
+}
+
+test('a message sent mid-turn waits until the CLI records it', async () => {
+  const { state, send, queued } = await openConversation('register')
+  state.messages = [{ role: 'user', text: 'second', timestampMs: Date.now() - 60000 }]
+  expect((await send('claude', 'first')).status).toBe(200)
+  expect((await send('claude', 'second')).status).toBe(200)
+  expect(await queued('claude')).toEqual(['first', 'second'])
+  expect(await queued('codex')).toBeUndefined()
+  state.messages.push({ role: 'user', text: 'first', timestampMs: Date.now() })
+  expect(await queued('claude')).toEqual(['second'])
+  state.messages.push({ role: 'user', text: 'second', timestampMs: Date.now() })
+  expect(await queued('claude')).toBeUndefined()
+})
+
+test('messages that Antigravity merges into one turn all stop waiting', async () => {
+  const { state, send, queued } = await openConversation('login')
+  await send('agy', 'first\nline')
+  await send('agy', 'second')
+  state.messages = [{ role: 'user', text: 'first\nline\nsecond', timestampMs: Date.now() }]
+  expect(await queued('agy')).toBeUndefined()
+})
+
+test('nothing waits once the turn has ended', async () => {
+  const { state, send, queued } = await openConversation('login')
+  await send('codex', 'first')
+  state.working = false
+  expect(await queued('codex')).toBeUndefined()
+  await send('codex', 'second')
+  state.working = true
+  expect(await queued('codex')).toBeUndefined()
+})
+
+test('stopping Antigravity hands back the messages it did not read', async () => {
+  const { state, send, stop, queued } = await openConversation('login')
+  await send('agy', 'first')
+  await send('agy', 'second')
+  expect(await stop('agy')).toEqual({ ok: true, unsent: 'first\nsecond' })
+  expect(await queued('agy')).toBeUndefined()
+  expect(await stop('agy')).toEqual({ ok: true })
+  await send('claude', 'first')
+  expect(await stop('claude')).toEqual({ ok: true })
+  expect(state.returnedTexts).toEqual(['first\nsecond', '', ''])
+})
+
+test('an unconfirmed stop keeps the waiting messages', async () => {
+  const { send, stop, queued } = await openConversation('login')
+  await send('agy', 'unstoppable')
+  expect(await stop('agy')).toHaveProperty('error')
+  expect(await queued('agy')).toEqual(['unstoppable'])
+})

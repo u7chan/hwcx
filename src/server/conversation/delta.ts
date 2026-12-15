@@ -1,9 +1,9 @@
-import type { readConversation } from './history'
+import type { Message, readConversation } from './history'
 
 export type History = Exclude<
   Awaited<ReturnType<typeof readConversation>>,
   'stopped' | 'starting' | null
->
+> & { queued?: Message[] }
 
 export function historyDelta(previous: History | undefined, next: History) {
   const { messages, ...state } = next

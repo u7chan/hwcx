@@ -1,4 +1,4 @@
-import { agentHash, restoredFiles, saveDraftFiles } from './projects-store'
+import { agentHash, draftRestorations, restoredFiles, saveDraftFiles } from './projects-store'
 import { readDraft, writeDraft } from './drafts'
 import { ImagePreview } from './image-preview'
 import { imageTypes, maxAttachmentBytes, maxAttachments } from '../../shared/attachments'
@@ -141,7 +141,15 @@ export function Composer(props: Props) {
   const draft = restoredFiles.value
   const hash = agentHash(props.agent.projectId, props.agent.id)
   if (draft?.hash !== hash) return null
-  return <MessageForm {...props} hash={hash} files={draft.files} error={draft.error} />
+  return (
+    <MessageForm
+      key={draftRestorations.value}
+      {...props}
+      hash={hash}
+      files={draft.files}
+      error={draft.error}
+    />
+  )
 }
 
 function MessageForm({
@@ -387,7 +395,7 @@ function MessageForm({
         }}
       />
       <ModelInfo agent={agent} />
-      {stop ? (
+      {stop && empty && !attachments.length ? (
         <button key="stop" type="button" class="send" disabled={stopping} onClick={stop}>
           <svg width="14" height="14" aria-hidden="true">
             <rect width="14" height="14" rx="2" fill="currentColor" />

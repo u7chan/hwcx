@@ -1,4 +1,4 @@
-import { draftFiles, writeDraft } from './drafts'
+import { draftFiles, readDraft, writeDraft } from './drafts'
 import { showMessage } from '../dialog-store'
 import { computed, effect, signal, untracked } from 'hono/jsx/signal'
 import type { AgentStatuses, Project, Provider, Catalog } from '../../shared/project'
@@ -72,6 +72,14 @@ export function watchDraftFiles() {
 export async function saveDraftFiles(hash: string, files: File[]) {
   if (currentHash.value === hash) restoredFiles.value = { hash, files }
   await draftFiles(hash, files)
+}
+
+export const draftRestorations = signal(0)
+
+export function restoreDraft(projectId: string, agentId: string, text: string) {
+  const draft = readDraft(projectId, agentId)
+  writeDraft(projectId, agentId, [text, draft].filter(Boolean).join('\n'))
+  draftRestorations.value++
 }
 
 export function getSelectedAgent() {

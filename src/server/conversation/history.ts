@@ -12,6 +12,7 @@ export type Message = {
   slashCommand?: boolean
   output?: string
   outputUnrecorded?: boolean
+  sentMidTurn?: boolean
   timestampMs: number | null
   durationMs?: number
   turnEndStatus?: 'working' | 'completed' | 'interrupted' | 'failed'

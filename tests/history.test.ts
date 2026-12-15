@@ -80,3 +80,16 @@ test('Codex shows user and agent shell commands without the login shell wrapper'
   expect(codexCommandText('git status')).toBe('git status')
   expect(codexCommandText("/bin/bash -lc 'unterminated")).toBe("/bin/bash -lc 'unterminated")
 })
+
+test('Codex marks only the messages added after the one that started the turn', () => {
+  const added = { type: 'userMessage' as const, content: [{ type: 'text', text: 'added' }] }
+  const messages = codexMessages({
+    ...turn,
+    status: 'completed',
+    items: [...turn.items, { ...added, startedAtMs: 2000 }],
+  })
+  expect(messages.map((message) => [message.text, message.sentMidTurn])).toEqual([
+    ['question', undefined],
+    ['added', true],
+  ])
+})
