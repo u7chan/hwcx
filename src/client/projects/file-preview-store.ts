@@ -6,16 +6,15 @@ import { readStorage, writeStorage } from '../storage'
 import { decodeText } from './decode-text'
 import { selectedAgentId } from './projects-store'
 
-export const filePreview = signal<
-  | (LinkedFile & {
-      url?: string
-      text?: string
-      size?: number
-      encoding?: string
-      error?: string
-    })
-  | null
->(null)
+export type FilePreviewState = LinkedFile & {
+  url?: string
+  text?: string
+  size?: number
+  encoding?: string
+  error?: string
+}
+
+export const filePreview = signal<FilePreviewState | null>(null)
 
 export const filePreviewShown = signal(false)
 
@@ -66,7 +65,7 @@ export function openFilePreview(file: LinkedFile) {
 export async function loadFilePreview({ path, view }: LinkedFile) {
   const opening = { path, view }
   filePreview.value = opening
-  let result: Omit<NonNullable<typeof filePreview.value>, keyof LinkedFile>
+  let result: Omit<FilePreviewState, keyof LinkedFile>
   try {
     const load = view === 'page' ? loadPageWithSource : loadText
     result = (await load(path)) ?? { error: '再ログインしてください' }

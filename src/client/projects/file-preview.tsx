@@ -6,6 +6,7 @@ import {
   closeFilePreview,
   fileUrl,
   filePreview,
+  type FilePreviewState,
   filePreviewShown,
   indentGuides,
   loadFilePreview,
@@ -14,6 +15,7 @@ import {
   setIndentGuides,
 } from './file-preview-store'
 import { MiddleEllipsis } from './middle-ellipsis'
+import { OptionsMenu } from './options-menu'
 import { Spinner } from './status-icon'
 import { StrokeIcon, fileIconPath } from './stroke-icon'
 import { TextPreview, indentedExtensions, textLines } from './text-preview'
@@ -79,28 +81,40 @@ function formatSize(bytes: number) {
   return `${(bytes / 1024 / 1024).toFixed(1)} MB`
 }
 
-function PreviewTitle() {
-  const preview = filePreview.value
-  if (!preview) return <div class="preview-title" />
-  const { path, text, size, encoding } = preview
+function splitPath(path: string) {
   const nameStart = path.lastIndexOf('/') + 1
+  return { folder: path.slice(0, nameStart), name: path.slice(nameStart) }
+}
+
+function PreviewTitle() {
+  const path = filePreview.value?.path ?? ''
+  return (
+    <strong class="preview-title" title={path}>
+      {path && <FilePath key={path} path={splitPath(path).name} />}
+    </strong>
+  )
+}
+
+function PreviewDetails({ preview }: { preview: FilePreviewState }) {
+  const { path, text, size, encoding } = preview
   const details = [
     size !== undefined && formatSize(size),
     text !== undefined && `${textLines(text).length.toLocaleString()}行`,
     encoding,
-    path.slice(0, nameStart),
-  ]
+  ].filter(Boolean)
+  const { folder } = splitPath(path)
+  if (!details.length && !folder) return null
   return (
-    <div class="preview-title" title={path}>
-      <strong>
-        <FilePath path={path.slice(nameStart)} />
-      </strong>
-      <small>
-        {details.filter(Boolean).map((detail) => (
-          <span>{detail}</span>
-        ))}
-      </small>
-    </div>
+    <small class="preview-details">
+      {!!details.length && (
+        <span>
+          {details.map((detail) => (
+            <span>{detail}</span>
+          ))}
+        </span>
+      )}
+      {folder && <span>{folder}</span>}
+    </small>
   )
 }
 
@@ -129,13 +143,19 @@ function Choice({
   )
 }
 
-function PreviewOptions() {
-  const path = filePreview.value?.path ?? ''
+function PreviewOptions({ path, onChoose }: { path: string; onChoose: () => void }) {
   if (indentedExtensions.test(path))
     return (
       <div class="preview-options">
         <span>インデント線</span>
-        <Choice labels={['OFF', 'ON']} second={indentGuides.value} onChange={setIndentGuides} />
+        <Choice
+          labels={['OFF', 'ON']}
+          second={indentGuides.value}
+          onChange={(shown) => {
+            setIndentGuides(shown)
+            onChoose()
+          }}
+        />
       </div>
     )
   if (!/\.(?:csv|md|html?)$/i.test(path)) return null
@@ -144,8 +164,40 @@ function PreviewOptions() {
       <Choice
         labels={[/\.csv$/i.test(path) ? '表' : 'プレビュー', 'Raw']}
         second={rawPreview.value}
-        onChange={(raw) => (rawPreview.value = raw)}
+        onChange={(raw) => {
+          rawPreview.value = raw
+          onChoose()
+        }}
       />
+    </div>
+  )
+}
+
+function PreviewMenu({ preview }: { preview: FilePreviewState }) {
+  const menu = useRef<HTMLDivElement>(null)
+  const close = () => menu.current?.hidePopover()
+  const loading = !preview.url && preview.text === undefined && !preview.error
+  return (
+    <div class="preview-menu">
+      <OptionsMenu triggerClass="agent-options" menuHeight={200} menuRef={menu}>
+        <PreviewOptions path={preview.path} onChoose={close} />
+        <a href={fileUrl(preview.path)} download onClick={close}>
+          <StrokeIcon path={downloadIconPath} />
+          ダウンロード
+        </a>
+        <button
+          type="button"
+          disabled={loading}
+          onClick={() => {
+            close()
+            void loadFilePreview(preview)
+          }}
+        >
+          <StrokeIcon path="M20 5v5h-5 M19.5 10a8 8 0 1 0 .5 4" />
+          再読み込み
+        </button>
+        <PreviewDetails preview={preview} />
+      </OptionsMenu>
     </div>
   )
 }
@@ -228,7 +280,6 @@ function resizePreview(left: number, handle: HTMLElement) {
 export function FilePreview() {
   const dialog = useRef<HTMLDialogElement>(null)
   const preview = filePreview.value
-  const loading = !preview?.url && preview?.text === undefined && !preview?.error
   useSideBySideWhenWide(dialog, filePreviewShown.value)
   return (
     <dialog
@@ -244,26 +295,26 @@ export function FilePreview() {
       }}
     >
       <header>
-        <PreviewTitle />
-        {preview?.text !== undefined && <CopyButton text={preview.text} />}
-        {preview && (
-          <a title="ダウンロード" href={fileUrl(preview.path)} download>
-            <StrokeIcon path={downloadIconPath} />
-          </a>
-        )}
         <button
           type="button"
-          title="再読み込み"
-          disabled={loading}
-          onClick={() => preview && void loadFilePreview(preview)}
+          class="preview-back"
+          title="戻る"
+          onClick={() => dialog.current?.close()}
         >
-          <StrokeIcon path="M20 5v5h-5 M19.5 10a8 8 0 1 0 .5 4" />
+          <StrokeIcon path="M20 12H4m7-7-7 7 7 7" />
         </button>
-        <button type="button" title="閉じる" onClick={() => dialog.current?.close()}>
+        <PreviewTitle />
+        {preview?.text !== undefined && <CopyButton text={preview.text} />}
+        {preview && <PreviewMenu preview={preview} />}
+        <button
+          type="button"
+          class="preview-close"
+          title="閉じる"
+          onClick={() => dialog.current?.close()}
+        >
           <StrokeIcon path="M6 6l12 12M18 6 6 18" />
         </button>
       </header>
-      <PreviewOptions />
       <PreviewBody />
       <Resizer onResize={resizePreview} />
     </dialog>
