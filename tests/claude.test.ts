@@ -180,3 +180,51 @@ test('Claude shows messages typed by the user that it read in the middle of a tu
     { role: 'user', text: 'added', sentMidTurn: true, timestampMs },
   ])
 })
+
+test('Claude shows background task notifications instead of treating them as user messages', () => {
+  const notification = (content: string) =>
+    JSON.stringify({
+      type: 'user',
+      cwd: sandbox,
+      sessionId: 'active',
+      origin: { kind: 'task-notification' },
+      message: {
+        role: 'user',
+        content: `<task-notification>\n<task-id>b1</task-id>\n${content}\n</task-notification>`,
+      },
+      timestamp: '2026-01-01T00:00:00Z',
+    })
+  const content = [
+    notification(
+      '<status>failed</status>\n<summary>Background command "echo "a"\nexit 1" failed with exit code 1</summary>',
+    ),
+    notification('<summary>Monitor event: "CI"</summary>\n<event>verify: completed</event>'),
+    notification(
+      "<status>stopped</status>\n<summary>Background shell command didn't finish</summary>\n<note>No record.</note>",
+    ),
+  ].join('\n')
+  const timestampMs = Date.parse('2026-01-01T00:00:00Z')
+  expect(parseClaudeHistory(content, 'active', sandbox).messages).toEqual([
+    {
+      role: 'notification',
+      text: 'echo "a"\nexit 1',
+      taskStatus: 'failed',
+      output: 'failed with exit code 1',
+      timestampMs,
+    },
+    {
+      role: 'notification',
+      text: 'CI',
+      taskStatus: undefined,
+      output: 'verify: completed',
+      timestampMs,
+    },
+    {
+      role: 'notification',
+      text: "Background shell command didn't finish",
+      taskStatus: 'stopped',
+      output: 'No record.',
+      timestampMs,
+    },
+  ])
+})

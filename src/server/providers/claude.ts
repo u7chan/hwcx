@@ -38,6 +38,24 @@ const userSlashCommand =
   /^<command-name>(\/[^<]+)<\/command-name>\s*<command-message>[\s\S]*?<\/command-message>\s*<command-args>([\s\S]*)<\/command-args>$/
 const userSlashOutput = /^<local-command-stdout>([\s\S]*)<\/local-command-stdout>$/
 
+const taskNotification =
+  /^<task-notification>([\s\S]*?)<summary>([\s\S]*)<\/summary>([\s\S]*)<\/task-notification>$/
+const summaryWithQuotedTaskName = /^[^"]*"([\s\S]*)"([^"]*)$/
+
+function parseTaskNotification(body: string): Pick<Message, 'text' | 'taskStatus' | 'output'> {
+  const [, header, summary, details] = taskNotification.exec(body.trim()) ?? []
+  if (!header || !summary) return { text: body, output: '' }
+  const [, taskName, outcome] = summaryWithQuotedTaskName.exec(summary) ?? []
+  return {
+    text: taskName || summary,
+    taskStatus: /<status>(\w+)<\/status>/.exec(header)?.[1],
+    output: [outcome, details?.replace(/<\/?(?:event|note|result)>/g, '')]
+      .map((part) => part?.trim())
+      .filter(Boolean)
+      .join('\n\n'),
+  }
+}
+
 export function parseClaudeHistory(content: string, id: string, cwd: string) {
   const messages: Message[] = []
   const agentCommands = new Map<string, Message>()
@@ -95,6 +113,10 @@ export function parseClaudeHistory(content: string, id: string, cwd: string) {
     const body = row.message.content
     const timestampMs = Date.parse(row.timestamp) || null
     if (role === 'user' && isClearCommandOpeningSession(body)) continue
+    if (role === 'user' && row.origin?.kind === 'task-notification' && typeof body === 'string') {
+      messages.push({ role: 'notification', ...parseTaskNotification(body), timestampMs })
+      continue
+    }
     const shellInput = typeof body === 'string' ? userShellInput.exec(body) : null
     if (role === 'user' && shellInput) {
       messages.push({

@@ -1024,6 +1024,11 @@
     }
   }
 
+  & .task-status {
+    margin-right: var(--space-sm);
+    font-weight: 600;
+  }
+
   & details[data-failed] {
     border-color: light-dark(#fca5a5, #963c46);
     background: light-dark(#fef2f2, #301c29);

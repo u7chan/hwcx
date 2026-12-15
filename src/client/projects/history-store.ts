@@ -43,8 +43,10 @@ export const workingSinceMs = computed(() => {
   const history = historyState.value
   if (!working.value || !Array.isArray(history)) return null
   return (
-    history.findLast((message) => message.role === 'user' && !message.sentMidTurn)?.timestampMs ??
-    null
+    history.findLast(
+      (message) =>
+        (message.role === 'user' && !message.sentMidTurn) || message.role === 'notification',
+    )?.timestampMs ?? null
   )
 })
 

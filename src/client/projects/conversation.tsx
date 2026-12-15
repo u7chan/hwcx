@@ -131,12 +131,19 @@ function messageClass(message: HistoryMessage) {
     return message.ranBy === 'user'
       ? 'message command-message user-command'
       : 'message command-message'
+  if (message.role === 'notification') return 'message command-message'
   return 'message'
+}
+
+const taskStatusLabels: Record<string, string | undefined> = {
+  completed: 'タスク完了',
+  failed: 'タスク失敗',
+  stopped: 'タスク停止',
 }
 
 function CommandBody({ message }: { message: HistoryMessage }) {
   return (
-    <details data-failed={message.commandFailed}>
+    <details data-failed={message.commandFailed || message.taskStatus === 'failed' || undefined}>
       <summary
         onClick={(event) => {
           if (!event.detail || !(event.currentTarget instanceof HTMLElement)) return
@@ -150,7 +157,13 @@ function CommandBody({ message }: { message: HistoryMessage }) {
         }}
       >
         <StrokeIcon path="m9 6 6 6-6 6" size={14} strokeWidth={2.2} />
-        {!message.slashCommand && '$ '}
+        {message.role === 'notification' ? (
+          <span class="task-status">
+            {taskStatusLabels[message.taskStatus ?? ''] ?? 'タスク通知'}
+          </span>
+        ) : (
+          !message.slashCommand && '$ '
+        )}
         {message.content.value}
       </summary>
       {message.output && <pre>{message.output}</pre>}
@@ -176,7 +189,7 @@ const MessageItem = memo(({ message }: { message: HistoryMessage }) => (
   <article class={messageClass(message)}>
     {message.role === 'compaction' ? (
       <div class="turn-notice history-divider">コンテキストを圧縮しました</div>
-    ) : message.role === 'command' ? (
+    ) : message.role === 'command' || message.role === 'notification' ? (
       <CommandBody message={message} />
     ) : message.role === 'user' ? (
       <>
@@ -202,7 +215,7 @@ const MessageItem = memo(({ message }: { message: HistoryMessage }) => (
     ) : (
       <AssistantBody message={message} />
     )}
-    {message.role !== 'command' && message.role !== 'compaction' && (
+    {(message.role === 'user' || message.role === 'assistant') && (
       <div class="message-meta">
         <small>
           {message.queued
@@ -264,7 +277,8 @@ const History = memo(function History() {
   return (
     <>
       {history.map((message, i) => {
-        if (!showTools && message.ranBy === 'agent') return <TurnNotice key={i} message={message} />
+        if (!showTools && (message.ranBy === 'agent' || message.role === 'notification'))
+          return <TurnNotice key={i} message={message} />
         return <MessageItem key={i} message={message} />
       })}
       <HistoryEnd last={history[history.length - 1]} />

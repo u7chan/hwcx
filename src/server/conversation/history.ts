@@ -8,11 +8,12 @@ export type Message = {
   images?: string[]
   files?: string[]
   links?: LinkedFile[]
-  role: 'user' | 'assistant' | 'command' | 'compaction'
+  role: 'user' | 'assistant' | 'command' | 'notification' | 'compaction'
   text: string
   ranBy?: 'user' | 'agent'
   slashCommand?: boolean
   commandFailed?: boolean
+  taskStatus?: string
   output?: string
   outputUnrecorded?: boolean
   sentMidTurn?: boolean
