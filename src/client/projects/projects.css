@@ -69,7 +69,6 @@
 }
 
 .project-card {
-  --drop-line-offset: -8px;
   container-type: inline-size;
   margin-bottom: 12px;
   padding: 12px 14px 14px;
@@ -114,41 +113,38 @@
 
   &.dragging {
     z-index: 1;
-    background: var(--color-surface);
     box-shadow: 0 12px 32px rgb(0 0 0 / 18%);
   }
+}
 
-  &[data-drop='before']::before,
-  &[data-drop='after']::after {
-    content: '';
-    position: absolute;
-    left: 8px;
-    right: 8px;
-    height: 3px;
-    border-radius: 2px;
-    background: var(--color-primary);
+.reordering > :not(.dragging) {
+  opacity: 0.45;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .project-list > .project-card,
+  .agent-group,
+  .agents > li {
+    transition: opacity 200ms;
   }
 
-  &[data-drop='before']::before {
-    top: var(--drop-line-offset);
-  }
-
-  &[data-drop='after']::after {
-    bottom: var(--drop-line-offset);
+  .reordering > :not(.dragging) {
+    transition:
+      opacity 200ms,
+      transform 200ms cubic-bezier(0.2, 0.9, 0.3, 1);
   }
 }
 
 .agent-group {
-  --drop-line-offset: -5px;
   border-radius: var(--radius-md);
+
+  &.dragging {
+    background: var(--color-surface);
+  }
 }
 
-.agent-group,
-.agents > li {
-  &::before,
-  &::after {
-    z-index: 2;
-  }
+.agents > li.dragging {
+  background: var(--color-hover);
 }
 
 .drag-grip {
@@ -259,7 +255,6 @@
 }
 
 .agents {
-  --drop-line-offset: 0px;
   list-style: none;
   padding: 0;
   margin: 0;

@@ -81,6 +81,12 @@ function dragItem(
   const others = items.filter((item) => item !== dragged)
   const start = items.indexOf(dragged)
   const grabOffset = startY - dragged.getBoundingClientRect().top
+  const bottomOf = (item: HTMLElement) => item.offsetTop + item.offsetHeight
+  const vacatedHeight =
+    start < others.length
+      ? others[start]!.offsetTop - dragged.offsetTop
+      : bottomOf(dragged) - bottomOf(others[start - 1]!)
+  const centers = others.map((item) => item.offsetTop - items[0]!.offsetTop + item.offsetHeight / 2)
   let pointerY = startY
   let shift = 0
   let target = start
@@ -107,21 +113,22 @@ function dragItem(
     )
     shift = top - (dragged.getBoundingClientRect().top - shift)
     dragged.style.transform = `translateY(${shift}px)`
-    const center = pointerY - grabOffset + dragged.offsetHeight / 2
-    target = others.filter((item) => {
-      const rect = item.getBoundingClientRect()
-      return rect.top + rect.height / 2 < center
-    }).length
-    const dropAt = target === start ? -1 : target
+    const draggedTop = top - bounds.top
+    const draggedBottom = draggedTop + dragged.offsetHeight
+    target = centers.filter((center, i) =>
+      i < start ? center <= draggedTop : center < draggedBottom,
+    ).length
     others.forEach((item, i) => {
-      item.dataset.drop =
-        i === dropAt ? 'before' : i === others.length - 1 && dropAt === others.length ? 'after' : ''
+      const makeRoom =
+        i < start ? (i >= target ? vacatedHeight : 0) : i < target ? -vacatedHeight : 0
+      item.style.transform = `translateY(${makeRoom}px)`
     })
     frame = requestAnimationFrame(follow)
   }
 
   handle.setPointerCapture(pointerId)
   dragged.classList.add('dragging')
+  list.classList.add('reordering')
   frame = requestAnimationFrame(follow)
   handle.onpointermove = (move) => {
     pointerY = move.clientY
@@ -133,8 +140,8 @@ function dragItem(
     const tops = new Map(
       items.map((item) => [item.dataset.dragId, item.getBoundingClientRect().top]),
     )
-    for (const item of others) item.dataset.drop = ''
-    dragged.style.transform = ''
+    list.classList.remove('reordering')
+    for (const item of items) item.style.transform = ''
     const ids = others.map((item) => item.dataset.dragId!)
     ids.splice(target, 0, dragged.dataset.dragId!)
     if (target !== start) void reorder(ids)
