@@ -39,7 +39,14 @@ export function InfoHint({
         type="button"
         class="model-trigger"
         aria-expanded={String(open)}
-        onClick={() => setOpen(!open)}
+        onClick={(event) => {
+          const trigger = event.currentTarget as HTMLButtonElement
+          if (!open && root.current)
+            root.current.dataset.below = String(
+              trigger.getBoundingClientRect().top < innerHeight / 2,
+            )
+          setOpen(!open)
+        }}
       >
         {children()}
       </button>

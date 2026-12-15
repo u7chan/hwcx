@@ -222,67 +222,84 @@ function GitCount({ projectId, treeId }: { projectId: string; treeId?: string })
   )
 }
 
+function BranchHint({
+  projectId,
+  tree,
+  branch,
+}: {
+  projectId: string
+  tree?: Worktree
+  branch: string
+}) {
+  const state = gitStates.value[projectId]
+  const sync = tree
+    ? state?.branches?.find((item) => item.id === tree.id)?.sync
+    : state?.defaultSync
+  return (
+    <InfoHint
+      copyValue={branch}
+      details={() =>
+        !state?.hasRemote && !state?.error ? (
+          <span class="git-actions">
+            <span>
+              {state?.hasRemote === false ? 'Local repository' : <Spinner label="更新中" />}
+            </span>
+          </span>
+        ) : (
+          <span class="git-actions">
+            <span>
+              {state?.busy ? (
+                <Spinner label="更新中" />
+              ) : (
+                (state?.error ??
+                (sync
+                  ? sync.upstream +
+                    (sync.gone ? '（参照なし）' : '  ↑' + sync.ahead + ' ↓' + sync.behind)
+                  : 'No upstream branch'))
+              )}
+            </span>
+            <button
+              type="button"
+              disabled={state?.busy}
+              onClick={() => void updateGit(projectId, 'fetch')}
+            >
+              <StrokeIcon
+                size={16}
+                path="M6 16a4.5 4.5 0 0 1-.8-8.9A7 7 0 0 1 18.5 8a4 4 0 0 1-.5 8M12 11v10m-4-4 4 4 4-4"
+              />
+              Fetch
+            </button>
+            <button
+              type="button"
+              disabled={!tree?.available || state?.busy || !sync || sync.gone || !sync.behind}
+              onClick={() => tree && void updateGit(projectId, 'pull', { ...tree, branch })}
+            >
+              <StrokeIcon size={16} path="M12 3v13m-5-5 5 5 5-5M5 21h14" />
+              Pull
+            </button>
+          </span>
+        )
+      }
+    >
+      {() => (
+        <>
+          <BranchIcon />
+          <BranchName branch={branch} />
+          <GitCount projectId={projectId} treeId={tree?.id} />
+        </>
+      )}
+    </InfoHint>
+  )
+}
+
 function Location({ tree, projectId }: { tree: Worktree; projectId: string }) {
   const state = gitStates.value[projectId]
   const status = state?.branches?.find((item) => item.id === tree.id)
   const branch = status?.branch ?? tree.branch
-  const sync = status?.sync
   const folder = tree.path.split('/').filter(Boolean).at(-1) ?? '/'
   return (
     <div class="agent-location">
-      <InfoHint
-        copyValue={branch}
-        details={() =>
-          !state?.hasRemote && !state?.error ? (
-            <span class="git-actions">
-              <span>
-                {state?.hasRemote === false ? 'Local repository' : <Spinner label="更新中" />}
-              </span>
-            </span>
-          ) : (
-            <span class="git-actions">
-              <span>
-                {state?.busy ? (
-                  <Spinner label="更新中" />
-                ) : (
-                  (state?.error ??
-                  (sync
-                    ? sync.upstream +
-                      (sync.gone ? '（参照なし）' : '  ↑' + sync.ahead + ' ↓' + sync.behind)
-                    : 'No upstream branch'))
-                )}
-              </span>
-              <button
-                type="button"
-                disabled={state?.busy}
-                onClick={() => void updateGit(projectId, 'fetch')}
-              >
-                <StrokeIcon
-                  size={16}
-                  path="M6 16a4.5 4.5 0 0 1-.8-8.9A7 7 0 0 1 18.5 8a4 4 0 0 1-.5 8M12 11v10m-4-4 4 4 4-4"
-                />
-                Fetch
-              </button>
-              <button
-                type="button"
-                disabled={state?.busy || !sync || sync.gone || !sync.behind}
-                onClick={() => void updateGit(projectId, 'pull', { ...tree, branch })}
-              >
-                <StrokeIcon size={16} path="M12 3v13m-5-5 5 5 5-5M5 21h14" />
-                Pull
-              </button>
-            </span>
-          )
-        }
-      >
-        {() => (
-          <>
-            <BranchIcon />
-            <BranchName branch={branch} />
-            <GitCount projectId={projectId} treeId={tree.id} />
-          </>
-        )}
-      </InfoHint>
+      <BranchHint projectId={projectId} tree={tree} branch={branch} />
       <InfoHint copyValue={tree.path}>
         {() => (
           <>
@@ -495,13 +512,9 @@ function DefaultBranch({ project }: { project: Project }) {
   const state = gitStates.value[project.id]
   const branch = state?.defaultBranch ?? defaultBranchName(project)
   if (!branch || branch === 'detached HEAD') return null
-  return (
-    <span class="agent-branch">
-      <BranchIcon />
-      <BranchName branch={branch} />
-      <GitCount projectId={project.id} />
-    </span>
-  )
+  const target = state?.branches?.find((item) => item.branch === branch)
+  const tree = project.worktrees.find((item) => item.id === target?.id)
+  return <BranchHint projectId={project.id} branch={branch} tree={tree} />
 }
 
 function ActiveList({ projects }: { projects: Project[] }) {

@@ -320,6 +320,7 @@
   color: var(--color-text-strong);
 
   & h3 {
+    position: relative;
     display: flex;
     align-items: center;
     gap: 8px;
@@ -334,7 +335,11 @@
     white-space: nowrap;
   }
 
-  & h3 .agent-branch {
+  & h3 .model-hint {
+    position: static;
+    display: flex;
+    min-width: 0;
+    color: var(--color-text-subtle);
     flex: none;
     max-width: 65%;
     margin-left: auto;
@@ -342,7 +347,26 @@
     font-weight: 400;
   }
 
-  & h3 svg {
+  & .model-trigger {
+    max-width: 100%;
+    gap: 4px;
+  }
+
+  & .model-panel {
+    left: auto;
+    right: 0;
+    max-width: 100%;
+    transform-origin: right bottom;
+  }
+
+  & .model-hint[data-below='true'] .model-panel {
+    top: 100%;
+    bottom: auto;
+    transform-origin: right top;
+  }
+
+  & h3 > svg,
+  & h3 .model-trigger svg {
     flex: none;
     width: 16px;
     height: 16px;
@@ -2295,7 +2319,7 @@ button > .spinner {
   color: light-dark(#a34a00, #ffb366);
 }
 
-.agent-location .model-panel:has(.git-actions) {
+.model-panel:has(.git-actions) {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   width: min(260px, 100%);
