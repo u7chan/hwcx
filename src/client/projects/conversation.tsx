@@ -147,7 +147,18 @@ function messageClass(message: HistoryMessage) {
 function CommandBody({ message }: { message: HistoryMessage }) {
   return (
     <details data-failed={message.commandFailed}>
-      <summary>
+      <summary
+        onClick={(event) => {
+          if (!event.detail || !(event.currentTarget instanceof HTMLElement)) return
+          const selection = window.getSelection()
+          if (
+            selection &&
+            !selection.isCollapsed &&
+            selection.containsNode(event.currentTarget, true)
+          )
+            event.preventDefault()
+        }}
+      >
         <StrokeIcon path="m9 6 6 6-6 6" size={14} strokeWidth={2.2} />
         {!message.slashCommand && '$ '}
         {message.content.value}
