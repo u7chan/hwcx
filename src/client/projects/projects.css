@@ -716,7 +716,7 @@
 .conversation-header {
   display: flex;
   align-items: center;
-  padding: 6px clamp(6px, 2vw, 16px);
+  padding: 6px max(clamp(6px, 2vw, 16px), var(--chat-gutter));
   border-bottom: 1px solid var(--color-divider);
   color: var(--color-text);
 
