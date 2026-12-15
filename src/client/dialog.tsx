@@ -1,4 +1,5 @@
 import type { Child } from 'hono/jsx'
+import './dialog.css'
 
 function isOutside(element: HTMLElement, { clientX, clientY }: MouseEvent) {
   const { left, right, top, bottom } = element.getBoundingClientRect()

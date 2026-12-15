@@ -6,6 +6,7 @@ import { ProviderIcon } from './provider-icons'
 import { createAgent, catalog, loadModels } from './projects-store'
 import { ModeSwitch } from '../mode-switch'
 import { readStorage, writeStorage } from '../storage'
+import './add-agent.css'
 
 export function AddAgent({ project }: { project: Project }) {
   const dialog = useRef<HTMLDialogElement>(null)

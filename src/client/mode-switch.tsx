@@ -1,3 +1,5 @@
+import './mode-switch.css'
+
 export type ModeOption<T> = [value: T, label: string, disabled?: boolean]
 
 export const onOff: ModeOption<boolean>[] = [

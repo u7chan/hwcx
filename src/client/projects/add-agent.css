@@ -1,0 +1,109 @@
+.provider-options {
+  margin-top: var(--space-sm);
+  display: grid;
+  gap: 4px;
+
+  & button {
+    display: flex;
+    gap: 10px;
+    align-items: center;
+    background: var(--color-surface);
+    color: inherit;
+    border: 1px solid var(--color-border);
+  }
+
+  & button > svg + svg {
+    margin-left: auto;
+  }
+
+  & button[aria-pressed='true'] {
+    background: var(--color-active);
+    border-color: var(--color-primary);
+  }
+}
+
+.effort-control {
+  & strong {
+    float: right;
+    text-transform: capitalize;
+  }
+}
+
+.effort-slider {
+  position: relative;
+  margin-top: 6px;
+
+  & input[type='range'] {
+    position: relative;
+    display: block;
+    appearance: none;
+    width: 100%;
+    height: 48px;
+    padding: 0;
+    margin: 0;
+    background: transparent;
+    border: none;
+    cursor: pointer;
+  }
+
+  & input::-webkit-slider-thumb {
+    appearance: none;
+    width: 42px;
+    height: 42px;
+    border-radius: 50%;
+    background: white;
+    box-shadow:
+      0 2px 7px #0003,
+      0 0 1px #0004;
+  }
+
+  & input::-moz-range-thumb {
+    width: 42px;
+    height: 42px;
+    border: none;
+    border-radius: 50%;
+    background: white;
+    box-shadow:
+      0 2px 7px #0003,
+      0 0 1px #0004;
+  }
+}
+
+.effort-track {
+  position: absolute;
+  inset: 7px 21px;
+  &::before {
+    content: '';
+    position: absolute;
+    inset: 0 -17px;
+    border-radius: 20px;
+    background: light-dark(#e3e3e7, #334155);
+  }
+  box-shadow:
+    17px 0 light-dark(#e3e3e7, #334155),
+    -17px 0 light-dark(#e3e3e7, #334155);
+  border-radius: 20px;
+
+  & div {
+    height: 100%;
+    position: relative;
+    background: #0874df;
+    &[data-max='true'] {
+      background: linear-gradient(105deg, #315edf, #996aff);
+    }
+    padding-left: 17px;
+    margin-left: -17px;
+    box-sizing: content-box;
+    border-radius: 20px 0 0 20px;
+  }
+
+  & i {
+    position: absolute;
+    top: 50%;
+    translate: -50% -50%;
+    background: light-dark(#0002, #fff3);
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+  }
+}

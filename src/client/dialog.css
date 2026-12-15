@@ -1,0 +1,164 @@
+.agent-menu,
+.attach-menu,
+.agent-dialog {
+  border: 1px solid var(--color-border);
+  border-radius: 12px;
+  background: var(--color-surface);
+  color: var(--color-text);
+  box-shadow: 0 6px 24px rgb(0 0 0 / 14%);
+
+  & button {
+    border: 0;
+    border-radius: var(--radius-md);
+    padding-inline: 14px;
+    min-height: 44px;
+    background: var(--color-surface);
+    color: inherit;
+    cursor: pointer;
+    font-size: 16px;
+
+    @media (hover: hover) and (pointer: fine) {
+      &:hover {
+        background: var(--color-hover);
+      }
+    }
+  }
+}
+
+.agent-dialog {
+  width: min(80vw, 320px);
+  padding: 20px;
+
+  &::backdrop {
+    background: rgb(0 0 0 / 30%);
+
+    @supports (-webkit-touch-callout: none) {
+      background: light-dark(rgb(255 255 255 / 65%), rgb(0 0 0 / 50%));
+      -webkit-backdrop-filter: blur(4px);
+      backdrop-filter: blur(4px);
+    }
+  }
+
+  & form {
+    display: grid;
+    gap: 16px;
+    overflow-wrap: anywhere;
+  }
+
+  & input,
+  & select {
+    min-width: 0;
+    font-size: 16px;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+    padding: 12px;
+    background: var(--color-surface);
+    color: inherit;
+  }
+
+  & footer {
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+  }
+
+  & footer button:last-child {
+    background: var(--color-primary);
+    color: white;
+
+    &:enabled:active {
+      background: var(--color-primary-pressed);
+    }
+
+    &.danger {
+      background: #c62828;
+      &:enabled:active {
+        background: #991b1b;
+      }
+    }
+
+    @media (hover: hover) and (pointer: fine) {
+      &:enabled:hover {
+        background: var(--color-primary-pressed);
+      }
+
+      &.danger:enabled:hover {
+        background: #991b1b;
+      }
+    }
+  }
+
+  & [role='alert'] {
+    color: var(--color-danger);
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    &:not([open]) {
+      opacity: 0;
+      transform: scale(0.94);
+      transition:
+        opacity 160ms ease-in,
+        transform 160ms ease-in,
+        display 160ms allow-discrete,
+        overlay 160ms allow-discrete;
+    }
+
+    &::backdrop {
+      transition:
+        opacity 160ms ease-in,
+        display 160ms allow-discrete,
+        overlay 160ms allow-discrete;
+    }
+
+    &:not([open])::backdrop {
+      opacity: 0;
+    }
+
+    &[open] {
+      animation: agent-bounce 280ms ease-out;
+    }
+  }
+}
+
+@keyframes agent-bounce {
+  from {
+    opacity: 0;
+    transform: scale(0.9);
+  }
+  60% {
+    transform: scale(1.035);
+  }
+  82% {
+    transform: scale(0.99);
+  }
+  to {
+    transform: scale(1);
+  }
+}
+
+.create-agent {
+  font-size: 16px;
+  font-weight: normal;
+
+  & label,
+  & .worktree-picker {
+    display: grid;
+    gap: var(--space-sm);
+    min-width: 0;
+  }
+
+  & button {
+    min-height: 44px;
+    cursor: pointer;
+  }
+
+  & footer button:first-child {
+    background: var(--color-surface);
+    color: inherit;
+  }
+
+  & select {
+    background: var(--color-surface);
+    color: inherit;
+  }
+}

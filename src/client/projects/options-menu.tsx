@@ -1,5 +1,6 @@
 import { useId } from 'hono/jsx'
 import type { Child, RefObject } from 'hono/jsx'
+import './options-menu.css'
 
 export function OptionsMenu({
   triggerClass,
