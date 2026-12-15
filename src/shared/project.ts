@@ -45,3 +45,8 @@ export type BranchSync = {
   ahead: number
   behind: number
 }
+
+export function defaultBranchName(project: Project) {
+  const base = project.worktreeBase
+  return base && base !== 'HEAD' ? base.replace(/^origin\//, '') : project.worktrees[0]?.branch
+}

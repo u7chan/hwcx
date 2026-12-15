@@ -5,6 +5,8 @@ import type { BranchSync, Worktree } from '../../shared/project'
 import { projectsState } from './projects-store'
 
 type GitState = {
+  defaultBranch?: string
+  defaultSync?: BranchSync | null
   hasRemote?: boolean
   busy?: boolean
   error?: string

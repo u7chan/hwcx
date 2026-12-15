@@ -1,3 +1,4 @@
+import { defaultBranchName } from '../../shared/project'
 import { gitStates, updateGit } from './git-store'
 import { GitHubIcon } from './github-icon'
 import { OptionsMenu } from './options-menu'
@@ -198,6 +199,7 @@ function BranchName({ branch }: { branch: string }) {
   const characters = Array.from(branch)
   return (
     <MiddleEllipsis
+      key={branch}
       class="branch-name"
       head={characters.slice(0, -5).join('')}
       tail={characters.slice(-5).join('')}
@@ -205,9 +207,11 @@ function BranchName({ branch }: { branch: string }) {
   )
 }
 
-function GitCount({ projectId, treeId }: { projectId: string; treeId: string }) {
+function GitCount({ projectId, treeId }: { projectId: string; treeId?: string }) {
   const state = gitStates.value[projectId]
-  const sync = state?.branches?.find((item) => item.id === treeId)?.sync
+  const sync = treeId
+    ? state?.branches?.find((item) => item.id === treeId)?.sync
+    : state?.defaultSync
   if (state?.error || sync?.gone) return <span class="git-behind">!</span>
   if (!sync) return null
   return (
@@ -487,30 +491,49 @@ const ProjectView = memo(function ProjectView({
   )
 })
 
+function DefaultBranch({ project }: { project: Project }) {
+  const state = gitStates.value[project.id]
+  const branch = state?.defaultBranch ?? defaultBranchName(project)
+  if (!branch || branch === 'detached HEAD') return null
+  return (
+    <span class="agent-branch">
+      <BranchIcon />
+      <BranchName branch={branch} />
+      <GitCount projectId={project.id} />
+    </span>
+  )
+}
+
 function ActiveList({ projects }: { projects: Project[] }) {
   const active = projects.filter((project) => project.agents.length)
   if (!active.length) return <p>エージェントはありません</p>
 
   return (
     <>
-      {active.map(({ id, name, repository, agents, worktrees }) => (
-        <section key={id} class="active-band">
-          <h3>
-            <RepositoryIcon repository={repository} />
-            {name}
-          </h3>
-          <ul class="agents">
-            {[...Map.groupBy(agents, (agent) => agent.worktreeId).values()].flat().map((agent) => (
-              <AgentRow
-                key={agent.id}
-                agent={agent}
-                projectId={id}
-                branch={worktrees.find((tree) => tree.id === agent.worktreeId)?.branch}
-              />
-            ))}
-          </ul>
-        </section>
-      ))}
+      {active.map((project) => {
+        const { id, name, repository, agents, worktrees } = project
+        return (
+          <section key={id} class="active-band">
+            <h3>
+              <RepositoryIcon repository={repository} />
+              <span class="active-project-name">{name}</span>
+              <DefaultBranch project={project} />
+            </h3>
+            <ul class="agents">
+              {[...Map.groupBy(agents, (agent) => agent.worktreeId).values()]
+                .flat()
+                .map((agent) => (
+                  <AgentRow
+                    key={agent.id}
+                    agent={agent}
+                    projectId={id}
+                    branch={worktrees.find((tree) => tree.id === agent.worktreeId)?.branch}
+                  />
+                ))}
+            </ul>
+          </section>
+        )
+      })}
     </>
   )
 }

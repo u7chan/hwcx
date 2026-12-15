@@ -51,6 +51,12 @@ test('fetch shares tracking refs and pull fast-forwards only the requested workt
     expect(await sync('fetch')).toMatchObject({
       branches: [{ sync: { behind: 3 } }, { sync: { ahead: 1, behind: 1 } }],
     })
+    await Bun.$`git -C ${repo} switch -q -c other`
+    expect(await sync('auto')).toMatchObject({
+      defaultBranch: 'main',
+      defaultSync: { ahead: 0, behind: 3 },
+      branches: [{ branch: 'other', sync: null }, { branch: 'topic' }],
+    })
     await Bun.$`git -C ${repo} remote rename origin team`
     expect(await sync('auto')).toMatchObject({ hasRemote: true })
     await Bun.$`git -C ${repo} remote remove team`

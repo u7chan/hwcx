@@ -1,3 +1,4 @@
+import { defaultBranchName } from '../../shared/project'
 import { gitSync } from './repositories'
 import { registeredProject } from './registry'
 import type { BranchSync, Worktree } from '../../shared/project'
@@ -22,12 +23,13 @@ async function runGit(path: string, ...args: string[]) {
   return (await proc.exited) === 0
 }
 
-function branchStatus(path: string, trees: Worktree[]) {
+function branchStatus(path: string, trees: Worktree[], defaultBranch: string) {
   const refs = Bun.spawnSync(
     [
       'git',
       'for-each-ref',
       '--format=%(refname:lstrip=2) %(upstream:short) %(upstream:track)',
+      'refs/heads/' + defaultBranch,
       ...trees.map((tree) => 'refs/heads/' + tree.branch),
     ],
     {
@@ -49,11 +51,14 @@ function branchStatus(path: string, trees: Worktree[]) {
       behind: Number(track.match(/behind (\d+)/)?.[1] ?? 0),
     })
   }
-  return trees.map((tree) => ({
-    id: tree.id,
-    branch: tree.branch,
-    sync: branches.get(tree.branch) ?? null,
-  }))
+  return {
+    defaultSync: branches.get(defaultBranch) ?? null,
+    branches: trees.map((tree) => ({
+      id: tree.id,
+      branch: tree.branch,
+      sync: branches.get(tree.branch) ?? null,
+    })),
+  }
 }
 
 export async function syncProject(
@@ -66,6 +71,7 @@ export async function syncProject(
   const project = registeredProject(dir, id)
   const root = project?.worktrees[0]?.path
   if (!project || !root) return { error: 'リポジトリが見つかりません' }
+  const defaultBranch = defaultBranchName(project)!
   if (running.has(root)) return { error: 'Git 操作中です' }
   running.add(root)
   try {
@@ -74,6 +80,8 @@ export async function syncProject(
     if (!remotes.stdout.length)
       return {
         hasRemote: false,
+        defaultBranch,
+        defaultSync: null,
         branches: project.worktrees.map(({ id, branch }) => ({ id, branch, sync: null })),
       }
     if (action === 'pull') {
@@ -89,7 +97,11 @@ export async function syncProject(
         return { error: 'Fetch できませんでした。接続とアクセス権を確認してください' }
       fetchedAt.set(root, Date.now())
     }
-    return { hasRemote: true, branches: branchStatus(root, project.worktrees) }
+    return {
+      hasRemote: true,
+      defaultBranch,
+      ...branchStatus(root, project.worktrees, defaultBranch),
+    }
   } catch {
     return { error: 'Git の状態を取得できませんでした' }
   } finally {
