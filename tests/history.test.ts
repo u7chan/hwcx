@@ -93,3 +93,28 @@ test('Codex marks only the messages added after the one that started the turn', 
     ['added', true],
   ])
 })
+
+test('Codex keeps standalone and mid-turn compaction boundaries in order', () => {
+  const boundary = { type: 'contextCompaction' as const }
+  const messages = codexHistoryMessages(
+    [
+      { ...turn, status: 'completed', items: [boundary] },
+      {
+        ...turn,
+        status: 'completed',
+        items: [
+          ...turn.items,
+          boundary,
+          { type: 'agentMessage', phase: 'final_answer', text: 'done' },
+        ],
+      },
+    ],
+    false,
+  )
+  expect(messages.map((message) => message.role)).toEqual([
+    'compaction',
+    'user',
+    'compaction',
+    'assistant',
+  ])
+})

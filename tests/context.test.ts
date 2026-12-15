@@ -53,10 +53,22 @@ test('Claude keeps the compaction time of the main conversation only', () => {
     timestamp: '2026-01-01T00:00:00Z',
   }
   const rows = [boundary, { ...boundary, isSidechain: true, timestamp: '2026-01-02T00:00:00Z' }]
-  expect(
-    parseClaudeHistory(rows.map((row) => JSON.stringify(row)).join('\n'), 'active', '/test/repo')
-      .compactedAt,
-  ).toBe(Date.parse(boundary.timestamp))
+  const summary = {
+    type: 'user',
+    sessionId: 'active',
+    cwd: '/test/repo',
+    isCompactSummary: true,
+    message: { role: 'user', content: 'summary' },
+  }
+  const history = parseClaudeHistory(
+    [...rows, summary].map((row) => JSON.stringify(row)).join('\n'),
+    'active',
+    '/test/repo',
+  )
+  expect(history.compactedAt).toBe(Date.parse(boundary.timestamp))
+  expect(history.messages).toEqual([
+    { role: 'compaction', text: '', timestampMs: history.compactedAt },
+  ])
 })
 
 test('Codex thread stats count started turns and the latest context', () => {

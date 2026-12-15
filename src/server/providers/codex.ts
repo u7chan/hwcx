@@ -23,6 +23,7 @@ type Turn = {
         startedAtMs?: number | null
         content: { type: string; text?: string }[]
       }
+    | { type: 'contextCompaction' }
     | { type: 'agentMessage'; completedAtMs?: number | null; phase: string; text: string }
     | {
         type: 'commandExecution'
@@ -83,6 +84,8 @@ export function codexMessages(turn: Turn) {
           ...(sentMidTurn ? { sentMidTurn } : {}),
           timestampMs: item.startedAtMs ?? unixMs(turn.startedAt),
         })
+    } else if (item.type === 'contextCompaction') {
+      result.push({ role: 'compaction', text: '', timestampMs: null })
     } else if (item.type === 'commandExecution') {
       result.push({
         role: 'command',

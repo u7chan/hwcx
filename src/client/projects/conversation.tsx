@@ -151,7 +151,9 @@ function CommandBody({ message }: { message: HistoryMessage }) {
 
 const MessageItem = memo(({ message }: { message: HistoryMessage }) => (
   <article class={messageClass(message)}>
-    {message.role === 'command' ? (
+    {message.role === 'compaction' ? (
+      <div class="turn-notice history-divider">コンテキストを圧縮しました</div>
+    ) : message.role === 'command' ? (
       <CommandBody message={message} />
     ) : message.role === 'user' ? (
       <>
@@ -177,7 +179,7 @@ const MessageItem = memo(({ message }: { message: HistoryMessage }) => (
     ) : (
       <AssistantBody message={message} />
     )}
-    {message.role !== 'command' && (
+    {message.role !== 'command' && message.role !== 'compaction' && (
       <div class="message-meta">
         <small>
           {message.queued
@@ -192,7 +194,7 @@ const MessageItem = memo(({ message }: { message: HistoryMessage }) => (
       </div>
     )}
     {message.turnEndStatus === 'interrupted' && (
-      <div class="turn-notice stop-divider">停止しました</div>
+      <div class="turn-notice history-divider">停止しました</div>
     )}
     {message.turnEndStatus === 'failed' && <div class="turn-notice">応答に失敗しました</div>}
   </article>

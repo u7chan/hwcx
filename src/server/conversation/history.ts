@@ -6,7 +6,7 @@ import { providers } from '../providers/providers'
 export type Message = {
   images?: string[]
   files?: string[]
-  role: 'user' | 'assistant' | 'command'
+  role: 'user' | 'assistant' | 'command' | 'compaction'
   text: string
   ranBy?: 'user' | 'agent'
   slashCommand?: boolean

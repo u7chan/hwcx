@@ -52,6 +52,7 @@ export function parseClaudeHistory(content: string, id: string, cwd: string) {
       !row.isSidechain
     ) {
       compactedAt = Date.parse(row.timestamp)
+      messages.push({ role: 'compaction', text: '', timestampMs: compactedAt || null })
       contextTokens = null
     }
     if (
@@ -76,6 +77,7 @@ export function parseClaudeHistory(content: string, id: string, cwd: string) {
     if (
       (role !== 'user' && role !== 'assistant') ||
       row.isMeta ||
+      row.isCompactSummary ||
       row.isSidechain ||
       row.cwd !== cwd ||
       row.sessionId !== id ||
