@@ -27,7 +27,7 @@
 - 作業中に送った発言は、同じターンの2件目以降の `userMessage` になる（`src/server/providers/codex.ts`）。
 - シェルコマンドは `/bin/bash -lc '…'` のようにログインシェルで包んだ形で記録される。`commandActions` は分割のされ方が一定しないため使わず、包んでいる引数のクォートを外して表示する（`src/server/providers/codex.ts`）。
 - 生成した画像は `~/.codex/generated_images/<会話の ID>/` に保存され、パスは返信の本文ではなく `imageGeneration` の `savedPath` に入る。画像は同じターンの次の返信に付け、返信がまだなければ画像だけを表示する（`src/server/providers/codex.ts`）。
-- 保存先を受け取り損ねると、同じターンで画像を作り直すことがある。使われなかった画像も `imageGeneration` に残り、記録からは見分けられない。そのため返信に画像のパスがあれば、生成した画像の代わりにそのパスの画像だけを表示する。ファイル名だけや相対パスは、ソースコードの話題でも出てくるため、画像を生成した返信に限って対象にする（`src/server/conversation/mentioned-images.ts`）。
+- 保存先を受け取り損ねると、同じターンで画像を作り直すことがある。使われなかった画像も `imageGeneration` に残り、記録からは見分けられない。そのため返信に画像のパスがあれば、生成した画像の代わりにそのパスの画像だけを表示する。ファイル名だけや相対パスは、ソースコードの話題でも出てくるため、画像を生成した返信に限って対象にする（`src/server/conversation/mentioned-files.ts`）。
 
 ## Claude Code
 
@@ -50,6 +50,12 @@
 - `!` で実行したコマンドは transcript に残らず、`history.jsonl` に `type: "shell"` の行としてコマンドと時刻だけが残る。会話の DB やログにも出力は残らず、取得できない。そのため出力の代わりに、TUI で確認するよう案内する（`src/server/providers/agy.ts`）。
 - 生成した画像は `brain/<会話の ID>/` の直下に保存される。サブエージェントが作った画像も親の会話のフォルダーに入り、親の transcript には `SYSTEM_MESSAGE` の本文としてパスが届く。そのため行の種類を問わず、自分の会話のフォルダー直下を指す画像のパスが最初に出た時点で生成されたとみなし、次の返信に付ける。作業用の画像が入る `scratch/` は対象にしない（`src/server/providers/agy.ts`）。
 - `agy models` には、Gemini 4 系のほかに Orchestrator（`gemini-pro-orchestrator…`）と Claude のモデルも並ぶ。選択肢には `gemini-` の後に数字が続くモデルだけを出す（`src/server/providers/models.ts`）。
+
+## HTML プレビュー
+
+- エージェントが作ったページのスクリプトに hwcx の API を操作させないため、`allow-same-origin` を付けない sandbox を iframe と CSP ヘッダーの両方で指定する。この状態ではログインの Cookie（`SameSite=Strict`・`/api` 限定）が届かないため、CSS や画像は URL に含めたトークンで許可する（`src/server/conversation/page-previews.ts`）。
+- sandbox 内のページはオリジンを持たず、フォントと ES モジュールの読み込みに CORS の許可が要る。トークンを知らなければ読めないため、`Access-Control-Allow-Origin: *` を返す（`src/server/conversation/page-previews.ts`）。
+- CLI はページ内の画像を `file://` で指定することがある。ブラウザーでは読めないため、`<img>` に限り、配信時にプレビューの URL へ置き換える（`src/server/conversation/page-previews.ts`）。
 
 ## 利用枠
 

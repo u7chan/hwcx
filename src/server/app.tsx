@@ -3,6 +3,7 @@ import { streamSSE } from 'hono/streaming'
 import { TerminalSession, websocket } from './terminal/websocket'
 import { Hono } from 'hono'
 import { createApi } from './api'
+import { PagePreviews, previewRoutes } from './conversation/page-previews'
 import { maxAttachmentBytes, maxAttachments } from '../shared/attachments'
 import type { AuthBindings } from './auth/auth'
 
@@ -29,7 +30,9 @@ export function createServer(dir: string) {
     )
 
   app.get('/health', (c) => c.json({ status: 'ok' }))
-  app.route('/api', createApi(dir))
+  const previews = new PagePreviews()
+  app.route('/api', createApi(dir, { previews }))
+  app.route('/preview', previewRoutes(previews))
   app.get('/static/index.js', () => new Response(Bun.file('static/index.js')))
   app.get('/static/index.css', () => new Response(Bun.file('static/index.css')))
   const noto = '/static/noto-' + notoVersion

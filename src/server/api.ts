@@ -2,6 +2,7 @@ import { validator } from 'hono/validator'
 import { createAuth } from './auth/auth'
 import { HistoryEvents } from './conversation/events'
 import { listThreads, readConversation } from './conversation/history'
+import { PagePreviews } from './conversation/page-previews'
 import { conversationRoutes } from './conversation/routes'
 import { agentSelector, projectRoutes } from './projects/routes'
 import { sendMessage, stopMessage } from './terminal/messages'
@@ -24,6 +25,7 @@ type Dependencies = {
   restart: typeof restartTerminal
   getAgentStatuses: typeof agentStatuses
   usage: ReturnType<typeof createUsage>
+  previews: PagePreviews
 }
 
 export function createApi(dir: string, overrides: Partial<Dependencies> = {}) {
@@ -39,6 +41,7 @@ export function createApi(dir: string, overrides: Partial<Dependencies> = {}) {
     restart = restartTerminal,
     getAgentStatuses = agentStatuses,
     usage = createUsage(),
+    previews = new PagePreviews(),
   } = overrides
   const closing = new Set<string>()
   const selectAgent = agentSelector(dir, closing)
@@ -51,7 +54,14 @@ export function createApi(dir: string, overrides: Partial<Dependencies> = {}) {
     .route('/', projectRoutes(dir, closing, { open, close, restart, events, getAgentStatuses }))
     .route(
       '/',
-      conversationRoutes(dir, selectAgent, { events, getHistory, send, getThreads, stop }),
+      conversationRoutes(dir, selectAgent, {
+        events,
+        getHistory,
+        send,
+        getThreads,
+        stop,
+        previews,
+      }),
     )
     .get('/usage', (c) => c.json(usage.list()))
     .post(

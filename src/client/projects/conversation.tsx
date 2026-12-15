@@ -3,6 +3,7 @@ import { Dialog } from '../dialog'
 import { memo } from 'hono/jsx/dom'
 import { AgentMenu } from './agent-menu'
 import { ImagePreview } from './image-preview'
+import { PageButtons, PagePreview } from './page-preview'
 import { Composer } from './composer'
 import { ThreadList } from './thread-list'
 import { Markdown } from './markdown'
@@ -85,6 +86,7 @@ function AssistantBody({ message }: { message: HistoryMessage }) {
           ))}
         </div>
       )}
+      {!!message.pages?.length && <PageButtons paths={message.pages} />}
     </>
   )
 }
@@ -396,6 +398,7 @@ export function Conversation({ agent }: { agent: Agent & { projectId: string } }
       >
         {showThreads && <ThreadList close={() => dialog.current?.close()} />}
       </Dialog>
+      <PagePreview />
       <div class="chat" hidden={mode !== 'GUI'}>
         <div class="messages">
           {loading ? (

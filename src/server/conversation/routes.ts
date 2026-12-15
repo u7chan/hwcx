@@ -2,10 +2,18 @@ import { historyDelta, type History } from './delta'
 import { Hono } from 'hono'
 import type { AuthBindings } from '../auth/auth'
 import { validator } from 'hono/validator'
-import { attachmentFiles, imageFile, messageAttachments, withAttachments } from './attachments'
+import {
+  attachmentFiles,
+  imageExtensionPattern,
+  imageFile,
+  messageAttachments,
+  withAttachments,
+} from './attachments'
 import { applyAgyStops, recordAgyStop } from '../providers/agy'
 import { generatedImageFile } from './generated-images'
-import { preferMentionedImages, workspaceImage } from './mentioned-images'
+import { withMentionedFiles } from './mentioned-files'
+import { workspacePage, type PagePreviews } from './page-previews'
+import { workspaceFile } from './workspace-files'
 import type { agentSelector } from '../projects/routes'
 import type { HistoryEvents } from './events'
 import { MessageQueues } from './queue'
@@ -31,12 +39,14 @@ export function conversationRoutes(
     send,
     getThreads,
     stop,
+    previews,
   }: {
     events: HistoryEvents
     getHistory: typeof readConversation
     send: typeof sendMessage
     getThreads: typeof listThreads
     stop: typeof stopMessage
+    previews: PagePreviews
   },
 ) {
   const queues = new MessageQueues()
@@ -65,7 +75,7 @@ export function conversationRoutes(
       ...history,
       messages: await Promise.all(
         history.messages.map((message) =>
-          preferMentionedImages(agent, messageAttachments(dir, message)),
+          withMentionedFiles(agent, messageAttachments(dir, message)),
         ),
       ),
       ...(queued.length
@@ -214,9 +224,25 @@ export function conversationRoutes(
       return (await imageResponse(generatedImageFile(cli, threadId, name))) ?? c.notFound()
     })
     .get('/conversation/workspace-images', selectAgent, async (c) => {
-      const image = await workspaceImage(c.env.target!.cwd, c.req.query('path') ?? '')
+      const path = c.req.query('path') ?? ''
+      const image = await workspaceFile(c.env.target!.cwd, path, imageExtensionPattern)
       return (await imageResponse(image && Bun.file(image.file))) ?? c.notFound()
     })
+    .post(
+      '/conversation/previews',
+      selectAgent,
+      validator('json', (body: { path: string }, c) =>
+        typeof body?.path === 'string'
+          ? { path: body.path }
+          : c.json({ error: 'ファイルを指定してください' }, 400),
+      ),
+      async (c) => {
+        const { session, target } = c.env
+        const page = await workspacePage(target!.cwd, c.req.valid('json').path)
+        if (!page) return c.json({ error: 'ファイルが見つかりません' }, 404)
+        return c.json({ url: previews.open(session!, target!, page.path) }, 200)
+      },
+    )
     .get('/conversation/history', selectAgent, async (c) => {
       try {
         const agent = c.env.target!
