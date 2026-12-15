@@ -13,6 +13,7 @@ import {
   openFilePreview,
   rawPreview,
   setIndentGuides,
+  setRawPreview,
 } from './file-preview-store'
 import { MiddleEllipsis } from './middle-ellipsis'
 import { OptionsMenu } from './options-menu'
@@ -165,7 +166,7 @@ function PreviewOptions({ path, onChoose }: { path: string; onChoose: () => void
         labels={[/\.csv$/i.test(path) ? '表' : 'プレビュー', 'Raw']}
         second={rawPreview.value}
         onChange={(raw) => {
-          rawPreview.value = raw
+          setRawPreview(raw)
           onChoose()
         }}
       />

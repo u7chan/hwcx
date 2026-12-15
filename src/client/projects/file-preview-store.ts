@@ -20,6 +20,10 @@ export const filePreviewShown = signal(false)
 
 export const rawPreview = signal(false)
 
+export function setRawPreview(raw: boolean) {
+  rawPreview.value = raw
+}
+
 export const indentGuides = signal(readStorage('indent-guides') !== 'off')
 
 export function setIndentGuides(shown: boolean) {
@@ -57,7 +61,7 @@ async function loadPageWithSource(path: string) {
 }
 
 export function openFilePreview(file: LinkedFile) {
-  rawPreview.value = false
+  setRawPreview(false)
   filePreviewShown.value = true
   return loadFilePreview(file)
 }
