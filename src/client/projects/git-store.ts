@@ -5,6 +5,7 @@ import type { BranchSync, Worktree } from '../../shared/project'
 import { projectsState } from './projects-store'
 
 type GitState = {
+  hasRemote?: boolean
   busy?: boolean
   error?: string
   branches?: { id: string; branch: string; sync: BranchSync | null }[]
@@ -30,7 +31,7 @@ export async function updateGit(
     })
     const result = await response.json()
     if ('error' in result) throw new Error(result.error)
-    set({ branches: result.branches })
+    set(result)
   } catch (err) {
     const error = err instanceof Error ? err.message : 'Git の状態を取得できませんでした'
     set({ ...current, busy: false, error })

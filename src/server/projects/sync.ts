@@ -1,3 +1,4 @@
+import { gitSync } from './repositories'
 import { registeredProject } from './registry'
 import type { BranchSync, Worktree } from '../../shared/project'
 
@@ -68,6 +69,13 @@ export async function syncProject(
   if (running.has(root)) return { error: 'Git 操作中です' }
   running.add(root)
   try {
+    const remotes = gitSync(root, 'remote')
+    if (!remotes.success) throw new Error()
+    if (!remotes.stdout.length)
+      return {
+        hasRemote: false,
+        branches: project.worktrees.map(({ id, branch }) => ({ id, branch, sync: null })),
+      }
     if (action === 'pull') {
       const tree = project.worktrees.find((item) => item.id === worktreeId)
       if (!tree?.available || tree.branch !== branch || branch === 'detached HEAD')
@@ -81,7 +89,7 @@ export async function syncProject(
         return { error: 'Fetch できませんでした。接続とアクセス権を確認してください' }
       fetchedAt.set(root, Date.now())
     }
-    return { branches: branchStatus(root, project.worktrees) }
+    return { hasRemote: true, branches: branchStatus(root, project.worktrees) }
   } catch {
     return { error: 'Git の状態を取得できませんでした' }
   } finally {
