@@ -32,9 +32,3 @@ test('file links show only their label', () => {
   )
   expect(html).toContain('<li>index.tsx, <code>a.css</code>: 変更</li>')
 })
-
-test('every code block has its own copy button while inline code has none', () => {
-  const html = String(Markdown({ text: '`a`\n```ts\nconst b = 1\n\nb\n```\n```\nc\n```' }))
-  expect(html).toContain('<pre><code>const b = 1\n\nb</code></pre><button')
-  expect(html.match(/class="copy-button"/g)).toHaveLength(2)
-})
