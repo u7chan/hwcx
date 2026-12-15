@@ -1370,7 +1370,9 @@
 
 .terminal-keys {
   display: flex;
-  gap: var(--space-md);
+  gap: var(--space-sm);
+  padding: var(--space-md);
+  background: black;
 
   @media (min-width: 768px) {
     display: none;
@@ -1379,6 +1381,18 @@
   & button {
     flex: 1;
     min-height: 44px;
+    border: 1px solid #334155;
+    border-radius: var(--radius-md);
+    background: #1e293b;
+    color: #e2e8f0;
+    font-family: var(--font-mono);
+    font-size: 15px;
+    -webkit-tap-highlight-color: transparent;
+    cursor: pointer;
+
+    &:active {
+      background: #334155;
+    }
   }
 }
 
