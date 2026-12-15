@@ -2238,6 +2238,11 @@
   color: var(--color-danger);
 }
 
+.core-status {
+  font-size: 12px;
+  color: var(--color-text-subtle);
+}
+
 .agent-dialog .project-modes {
   display: grid;
   grid-template-columns: 1fr 1fr;

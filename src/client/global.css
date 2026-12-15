@@ -111,12 +111,6 @@ pre code {
   align-items: center;
   gap: var(--space-lg);
 
-  & > small {
-    font-size: 12px;
-    color: var(--color-text-subtle);
-    overflow-wrap: anywhere;
-  }
-
   & > .project-action {
     margin-left: auto;
     flex-shrink: 0;

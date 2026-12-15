@@ -1,5 +1,6 @@
 import { useRef } from 'hono/jsx'
 import { Dialog } from '../dialog'
+import { CoreStatus } from '../core/core-status'
 import { logout } from '../auth/auth-store'
 import { StrokeIcon } from '../projects/stroke-icon'
 import { setTheme, theme, themes } from './theme-store'
@@ -34,6 +35,7 @@ export function Settings() {
         <button type="button" class="logout" onClick={logout}>
           ログアウト
         </button>
+        <CoreStatus />
       </Dialog>
     </>
   )

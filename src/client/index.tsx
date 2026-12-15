@@ -5,7 +5,6 @@ import { checkSession } from './auth/auth-store'
 import { effect } from 'hono/jsx/signal'
 import { watchHistory } from './projects/history-store'
 import { render } from 'hono/jsx/dom'
-import { CoreStatus } from './core/core-status'
 import { Conversation } from './projects/conversation'
 import { Projects } from './projects/projects'
 import { StrokeIcon } from './projects/stroke-icon'
@@ -30,7 +29,6 @@ function App() {
       <aside class="sidebar">
         <header class="app-header">
           <h1>HWCX</h1>
-          <CoreStatus />
           <Settings />
         </header>
         <Projects />
