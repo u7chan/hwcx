@@ -1327,6 +1327,31 @@
   font-size: 0.875rem;
 }
 
+.live-label {
+  @media (prefers-reduced-motion: no-preference) {
+    background: linear-gradient(
+      90deg,
+      var(--color-text-subtle) 40%,
+      var(--color-text-strong) 50%,
+      var(--color-text-subtle) 60%
+    );
+    background-size: 250% 100%;
+    background-clip: text;
+    color: transparent;
+    animation: live-label-shimmer 2s linear infinite;
+  }
+}
+
+@keyframes live-label-shimmer {
+  from {
+    background-position: 100% 0;
+  }
+
+  to {
+    background-position: 0% 0;
+  }
+}
+
 .typing {
   display: inline-flex;
   gap: 4px;

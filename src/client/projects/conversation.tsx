@@ -318,7 +318,7 @@ export function Conversation({ agent }: { agent: Agent & { projectId: string } }
               <span />
               <span />
             </span>
-            {stopping.value ? '停止中…' : '処理中…'}
+            <span class="live-label">{stopping.value ? '停止中…' : '処理中…'}</span>
             {workingSinceMs.value != null && <Elapsed sinceMs={workingSinceMs.value} />}
           </div>
         )}
