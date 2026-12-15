@@ -637,9 +637,6 @@
   border-radius: 50%;
   background: transparent;
   color: var(--color-text);
-}
-
-.project-action {
   cursor: pointer;
 
   @media (hover: hover) and (pointer: fine) {
