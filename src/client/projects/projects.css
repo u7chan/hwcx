@@ -459,6 +459,26 @@
   }
 }
 
+.agent-time {
+  flex: none;
+  color: var(--color-text-subtle);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+
+  &[data-status='working'] {
+    color: light-dark(#2563eb, #60a5fa);
+  }
+
+  &[data-status='done'] {
+    color: light-dark(#08783d, #4ade80);
+  }
+
+  @container (width < 200px) {
+    display: none;
+  }
+}
+
 .agent-status {
   display: flex;
   align-items: center;

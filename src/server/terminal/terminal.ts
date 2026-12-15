@@ -1,4 +1,4 @@
-import type { Agent, AgentStatuses, Provider } from '../../shared/project'
+import type { Agent, AgentStatus, AgentStatuses, Provider } from '../../shared/project'
 import type { Target } from '../projects/agents'
 import { providers } from '../providers/providers'
 import { matchesCommand, prepareCommand } from '../providers/commands'
@@ -23,16 +23,20 @@ async function listTerminals() {
 async function terminalStatus(
   terminal: Awaited<ReturnType<typeof listTerminals>>[number] | undefined,
   provider: Provider,
-) {
-  if (!terminal) return 'stopped'
-  const status = terminal.status ?? null
-  if (status && status !== 'idle') return status
+): Promise<AgentStatus> {
+  if (!terminal) return { state: 'stopped' }
+  const state = terminal.status ?? null
+  if (state && !['idle', 'working', 'done'].includes(state)) return { state }
   try {
     const info = await Bun.$`hc get --json ${terminal.address}`.quiet().json()
+    if (state === 'working' || state === 'done')
+      return info.status?.state === state && info.status_ms
+        ? { state, sinceMs: info.status_ms }
+        : { state }
     if (!(await providers[provider].session(info, info.cwd)))
-      return isStarting(info) ? 'starting' : 'confirm'
+      return { state: isStarting(info) ? 'starting' : 'confirm' }
   } catch {}
-  return status
+  return { state }
 }
 
 export async function agentStatuses(agents: Agent[]): Promise<AgentStatuses> {
@@ -42,7 +46,7 @@ export async function agentStatuses(agents: Agent[]): Promise<AgentStatuses> {
       agents.map(async ({ id, provider }) => [
         id,
         isRestarting(id)
-          ? 'starting'
+          ? { state: 'starting' }
           : await terminalStatus(
               terminals.find((t) => t.name === 'hwcx-' + id),
               provider,

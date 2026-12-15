@@ -10,6 +10,7 @@
 - スラッシュコマンドはモデルのターンを始めないため、hc の応答は5秒待たないと返らない。そこで `/clear` や `/resume` では、端末の会話が実際に切り替わったかどうかで送信完了を判断する。Codex は hc の応答より先に端末タイトルの変化を検知した時点で完了とし、それ以外は hc の応答後に切り替えを確かめる（`src/server/terminal/messages.ts`）。
 - 端末の画面は、モデル情報と権限モードを読み取るために CLI のフッター行だけを解析する。端末の行をそのままクライアントに渡してはならない（`src/server/providers/model-info.ts`）。
 - 権限モードを shift+tab で切り替えても、hc のイベントは出ない。GUI の表示は、端末の状態・ターン・タイトルが次に変わったときか、会話画面を開き直したときに更新される（`src/server/conversation/events.ts`）。
+- `hc get` の `status_ms` は、状態（working・done など）が最後に変わった時刻を表し、作業内容の表示（`status.msg`）が変わっても動かない。画面を閉じている間の変化も反映されるため、一覧の経過時間と終わった時刻にはこの値を使い、hwcx では記録しない。`hc ls` には含まれない（`src/server/terminal/terminal.ts`）。
 
 ## CLI の起動
 

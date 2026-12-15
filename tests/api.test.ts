@@ -340,7 +340,13 @@ test('agent status events send only changed statuses and clear them when reading
     }
     return proc
   })
-  const statuses = [{ codex: 'idle' }, { codex: 'idle' }, undefined, { codex: 'working' }]
+  const statuses = [
+    { codex: { state: 'done', sinceMs: 1 } },
+    { codex: { state: 'done', sinceMs: 1 } },
+    undefined,
+    { codex: { state: 'working', sinceMs: 2 } },
+    { codex: { state: 'working', sinceMs: 3 } },
+  ]
   const readAgentIds: string[][] = []
   let read = Promise.withResolvers<void>()
   const app = createApi(dir, {
@@ -360,15 +366,17 @@ test('agent status events send only changed statuses and clear them when reading
   const received = async () => (await reader.read()).value
   try {
     expect(await received()).toContain(': connected')
-    expect(await received()).toBe('data: {"codex":"idle"}\n\n')
+    expect(await received()).toBe('data: {"codex":{"state":"done","sinceMs":1}}\n\n')
     read = Promise.withResolvers()
     emit()
     await read.promise
     emit()
     expect(await received()).toBe('data: {}\n\n')
     emit()
-    expect(await received()).toBe('data: {"codex":"working"}\n\n')
-    expect(readAgentIds).toEqual(Array(4).fill(['codex', 'claude', 'agy']))
+    expect(await received()).toBe('data: {"codex":{"state":"working","sinceMs":2}}\n\n')
+    emit()
+    expect(await received()).toBe('data: {"codex":{"state":"working","sinceMs":3}}\n\n')
+    expect(readAgentIds).toEqual(Array(5).fill(['codex', 'claude', 'agy']))
   } finally {
     await reader.cancel()
   }

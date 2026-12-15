@@ -11,6 +11,8 @@ import { useEffect, useRef, useState } from 'hono/jsx'
 import { TerminalView } from './terminal'
 import { StrokeIcon, fileIconPath } from './stroke-icon'
 import { CopyButton } from './copy-button'
+import { Elapsed } from './elapsed'
+import { formatClock } from './clock'
 import { AttentionIcon } from './status-icon'
 import type { Agent } from '../../shared/project'
 import { conversationMode, restartingAgentIds, setConversationMode } from './projects-store'
@@ -48,31 +50,6 @@ const actions = [
 const modeIconPaths = {
   GUI: 'M5 4h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H9l-6 4V6a2 2 0 0 1 2-2Z M8 9h8 M8 13h5',
   TUI: 'M5 4h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2Z M7 9l3 3-3 3 M13 15h4',
-}
-
-const clock = new Intl.DateTimeFormat('ja-JP', {
-  hour: '2-digit',
-  minute: '2-digit',
-  hourCycle: 'h23',
-})
-
-function formatElapsed(ms: number) {
-  const total = Math.max(0, Math.floor(ms / 1000))
-  const seconds = total % 60
-  const minutes = Math.floor(total / 60) % 60
-  const hours = Math.floor(total / 3600)
-  if (hours > 0) return `${hours}h ${minutes}m`
-  if (minutes > 0) return `${minutes}m ${seconds}s`
-  return `${seconds}s`
-}
-
-function Elapsed({ sinceMs }: { sinceMs: number }) {
-  const [now, setNow] = useState(Date.now())
-  useEffect(() => {
-    const timer = setInterval(() => setNow(Date.now()), 1000)
-    return () => clearInterval(timer)
-  }, [])
-  return <span class="elapsed">{formatElapsed(now - sinceMs)}</span>
 }
 
 function AssistantBody({ message }: { message: HistoryMessage }) {
@@ -230,7 +207,7 @@ const MessageItem = memo(({ message }: { message: HistoryMessage }) => (
         <small>
           {message.queued
             ? '待機中'
-            : message.timestampMs != null && clock.format(message.timestampMs)}
+            : message.timestampMs != null && formatClock(message.timestampMs)}
           {message.durationMs != null &&
             (message.timestampMs != null
               ? `（${Math.floor(message.durationMs / 1000)}秒）`

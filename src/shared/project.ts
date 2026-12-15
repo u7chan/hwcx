@@ -25,7 +25,8 @@ export type Agent = {
   worktreeId: Worktree['id']
 }
 
-export type AgentStatuses = Record<string, string | null>
+export type AgentStatus = { state: string | null; sinceMs?: number }
+export type AgentStatuses = Record<string, AgentStatus>
 
 export type Project = {
   id: string

@@ -326,7 +326,8 @@ export function projectRoutes(
         try {
           next = await getAgentStatuses(savedAgents(dir))
         } catch {}
-        if (Object.values(next).includes('starting')) events.recheckAfterStartup()
+        if (Object.values(next).some(({ state }) => state === 'starting'))
+          events.recheckAfterStartup()
         if (Bun.deepEquals(previous, next)) return
         previous = next
         return next

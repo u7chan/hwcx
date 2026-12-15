@@ -145,7 +145,7 @@ export const agentStatuses = computed(() => {
   return Object.fromEntries(
     Object.entries(fetchedAgentStatuses.value).map(([id, status]) => [
       id,
-      status === 'done' && seen.has(id) ? 'idle' : status,
+      status.state === 'done' && seen.has(id) ? { ...status, state: 'idle' } : status,
     ]),
   )
 })
@@ -155,9 +155,9 @@ export function watchAgentStatuses(sidebar: Element) {
     const statuses = fetchedAgentStatuses.value
     const openedId = selectedAgentId.value
     const seenIds = [...untracked(() => seenDoneAgentIds.value)].filter(
-      (id) => statuses[id] === 'done',
+      (id) => statuses[id]?.state === 'done',
     )
-    if (openedId && statuses[openedId] === 'done') seenIds.push(openedId)
+    if (openedId && statuses[openedId]?.state === 'done') seenIds.push(openedId)
     seenDoneAgentIds.value = new Set(seenIds)
   })
 

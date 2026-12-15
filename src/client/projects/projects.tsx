@@ -12,6 +12,8 @@ import { AgentMenu } from './agent-menu'
 import { InfoHint } from './info-hint'
 import { MiddleEllipsis } from './middle-ellipsis'
 import { copyText } from './copy-button'
+import { Elapsed } from './elapsed'
+import { formatFinishedTime } from './clock'
 import { githubRepositoryUrl } from '../../shared/remote'
 import { ProviderIcon } from './provider-icons'
 import { AttentionIcon, Spinner } from './status-icon'
@@ -350,6 +352,7 @@ function AgentRow({
   projectId,
   branch,
   movable,
+  showTime,
   first,
   last,
 }: {
@@ -357,12 +360,13 @@ function AgentRow({
   projectId: string
   branch?: string
   movable?: boolean
+  showTime?: boolean
   first: boolean
   last: boolean
 }) {
   const href = agentHash(projectId, agent.id)
   const name = agent.name
-  const status = computed(() => agentStatuses.value[agent.id]).value
+  const { state: status, sinceMs } = computed(() => agentStatuses.value[agent.id]).value ?? {}
   return (
     <li data-drag-id={agent.id}>
       {movable && <DragGrip reorder={(ids) => reorderAgents(projectId, ids)} />}
@@ -387,6 +391,11 @@ function AgentRow({
             </span>
           )}
         </span>
+        {showTime && sinceMs && (
+          <span class="agent-time" data-status={status}>
+            {status === 'working' ? <Elapsed sinceMs={sinceMs} /> : formatFinishedTime(sinceMs)}
+          </span>
+        )}
         {status && visibleStatuses.has(status) && (
           <span class="agent-status" data-status={status} title={statusLabels[status]}>
             {status === 'working' && <Spinner size={14} />}
@@ -585,6 +594,7 @@ function ActiveList({ projects }: { projects: Project[] }) {
                     agent={agent}
                     projectId={id}
                     branch={worktrees.find((tree) => tree.id === agent.worktreeId)?.branch}
+                    showTime
                     first={index === 0}
                     last={index === agents.length - 1}
                   />
