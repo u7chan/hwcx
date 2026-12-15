@@ -7,6 +7,13 @@ import { connect, findTerminal } from './terminal'
 type SendResult = 'sent' | 'queued' | 'working' | 'blocked' | 'unavailable' | 'changed'
 const delivering = new Set<string>()
 
+export async function sendQueuedNow(agent: Target, expected: string) {
+  const target = await findTerminal(agent)
+  if (target?.status !== 'working' || target.threadPrefix !== expected) return false
+  await Bun.$`hc keys --json ${target.address} ctrl+enter`.quiet()
+  return true
+}
+
 export async function stopMessage(agent: Target, expected: string, returnedText: string) {
   const target = await findTerminal(agent)
   if (target?.status !== 'working' || target.threadPrefix !== expected) return 'changed'

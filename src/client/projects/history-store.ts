@@ -148,6 +148,7 @@ export function watchHistory() {
   return () => {
     refreshHistory = undefined
     sending.value = null
+    sendingNow.value = false
     stopping.value = false
     events.close()
     controller?.abort()
@@ -236,6 +237,47 @@ async function readJson<R extends { status: number; json(): Promise<unknown> }>(
 ): Promise<Awaited<ReturnType<R['json']>> | { error: string }> {
   if (Number(response.status) === 401) return { error: '再ログインしてください' }
   return (await response.json()) as Awaited<ReturnType<R['json']>>
+}
+
+export const sendingNow = signal(false)
+export const canSendNow = computed(
+  () =>
+    getSelectedAgent()?.provider === 'claude' &&
+    working.value &&
+    !blocked.value &&
+    queuedMessages.value.length > 0,
+)
+
+export async function sendQueuedNow() {
+  const view = refreshHistory
+  const threadPrefix = currentThread.value
+  const timestampMs = queuedMessages.value.at(-1)?.timestampMs
+  if (
+    !view ||
+    !threadPrefix ||
+    !timestampMs ||
+    !canSendNow.value ||
+    sendingNow.value ||
+    stopping.value ||
+    sending.value
+  )
+    return
+  sendingNow.value = true
+  sendError.value = ''
+  try {
+    const response = await api.conversation['send-now'].$post({
+      query: query(),
+      json: { threadPrefix, timestampMs },
+    })
+    const data = await readJson(response)
+    if (view !== refreshHistory) return
+    if ('error' in data) sendError.value = data.error
+    if (Number(response.status) !== 401) await view()
+  } catch {
+    if (view === refreshHistory) sendError.value = '割り込みを確認できません。TUIを確認してください'
+  } finally {
+    if (view === refreshHistory) sendingNow.value = false
+  }
 }
 
 export async function stopMessage() {

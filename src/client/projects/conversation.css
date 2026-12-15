@@ -339,3 +339,18 @@
     }
   }
 }
+
+.send-now {
+  display: block;
+  margin-left: auto;
+  min-height: 44px;
+  padding-inline: 14px;
+  border-radius: var(--radius-md);
+  background: var(--color-fill);
+  color: var(--color-primary);
+  font-weight: 600;
+  &:active,
+  &:disabled {
+    opacity: 0.6;
+  }
+}

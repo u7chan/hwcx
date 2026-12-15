@@ -5,7 +5,7 @@ import { listThreads, readConversation } from './conversation/history'
 import { PagePreviews } from './conversation/page-previews'
 import { conversationRoutes } from './conversation/routes'
 import { agentSelector, projectRoutes } from './projects/routes'
-import { sendMessage, stopMessage } from './terminal/messages'
+import { sendQueuedNow, sendMessage, stopMessage } from './terminal/messages'
 import { agentStatuses, closeTerminal, openTerminal, restartTerminal } from './terminal/terminal'
 import { createUsage } from './usage/usage'
 
@@ -19,6 +19,7 @@ type Dependencies = {
   send: typeof sendMessage
   events: HistoryEvents
   getThreads: typeof listThreads
+  sendNow: typeof sendQueuedNow
   stop: typeof stopMessage
   open: typeof openTerminal
   close: typeof closeTerminal
@@ -35,6 +36,7 @@ export function createApi(dir: string, overrides: Partial<Dependencies> = {}) {
     send = sendMessage,
     events = new HistoryEvents(),
     getThreads = listThreads,
+    sendNow = sendQueuedNow,
     stop = stopMessage,
     open = openTerminal,
     close = closeTerminal,
@@ -59,6 +61,7 @@ export function createApi(dir: string, overrides: Partial<Dependencies> = {}) {
         getHistory,
         send,
         getThreads,
+        sendNow,
         stop,
         previews,
       }),

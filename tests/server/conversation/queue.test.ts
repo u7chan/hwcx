@@ -15,7 +15,12 @@ afterAll(() => rm(dir, { recursive: true }))
 const threadPrefix = '11111111-1111-4111-8111-111111111111'
 
 async function openConversation(pin: 'register' | 'login') {
-  const state = { messages: [] as Message[], working: true, returnedTexts: [] as string[] }
+  const state = {
+    interrupts: 0,
+    messages: [] as Message[],
+    working: true,
+    returnedTexts: [] as string[],
+  }
   const app = createApi(dir, {
     getHistory: async () => ({
       messages: state.messages,
@@ -25,6 +30,10 @@ async function openConversation(pin: 'register' | 'login') {
       blocked: false,
     }),
     send: async () => (state.working ? 'queued' : 'sent'),
+    sendNow: async () => {
+      state.interrupts++
+      return true
+    },
     stop: async (_agent, _thread, returnedText) => {
       state.returnedTexts.push(returnedText)
       return returnedText === 'unstoppable' ? 'unconfirmed' : 'stopped'
@@ -39,6 +48,19 @@ async function openConversation(pin: 'register' | 'login') {
         headers: { cookie },
         body: messageForm({ text }),
       }),
+    sendNow: async (agentId: string, expected = threadPrefix) => {
+      const response = await app.request('/conversation/history?agentId=' + agentId, {
+        headers: { cookie },
+      })
+      const { queued } = (await response.json()) as { queued: Message[] }
+      const timestampMs = queued.at(-1)!.timestampMs
+      return () =>
+        app.request('/conversation/send-now?agentId=' + agentId, {
+          method: 'POST',
+          headers: { cookie, origin: 'http://localhost', 'Content-Type': 'application/json' },
+          body: JSON.stringify({ threadPrefix: expected, timestampMs }),
+        })
+    },
     stop: async (agentId: string) =>
       (
         await app.request('/conversation/stop?agentId=' + agentId, {
@@ -105,4 +127,19 @@ test('an unconfirmed stop keeps the waiting messages', async () => {
   await send('agy', 'unstoppable')
   expect(await stop('agy')).toHaveProperty('error')
   expect(await queued('agy')).toEqual(['unstoppable'])
+})
+
+test('only a pending Claude queue in the same thread can interrupt work', async () => {
+  const { state, send, sendNow } = await openConversation('login')
+  await send('codex', 'wait')
+  const other = await sendNow('codex')
+  expect((await other()).status).toBe(400)
+  await send('claude', 'pause')
+  const stale = await sendNow('claude', 'other')
+  expect((await stale()).status).toBe(409)
+  const interrupt = await sendNow('claude')
+  expect((await interrupt()).status).toBe(200)
+  state.messages.push({ role: 'user', text: 'pause', timestampMs: Date.now() })
+  expect((await interrupt()).status).toBe(409)
+  expect(state.interrupts).toBe(1)
 })

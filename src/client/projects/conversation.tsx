@@ -19,6 +19,9 @@ import {
   historyState,
   historyStatus,
   queuedMessages,
+  canSendNow,
+  sendingNow,
+  sendQueuedNow,
   starting,
   sending,
   sendMessage,
@@ -90,6 +93,16 @@ function HistoryEnd({ last }: { last: HistoryMessage }) {
       {queued.map((message, i) => (
         <MessageItem key={i} message={message} />
       ))}
+      {canSendNow.value && (
+        <button
+          type="button"
+          class="send-now"
+          disabled={sendingNow.value || stopping.value || !!sending.value}
+          onClick={sendQueuedNow}
+        >
+          中断して今すぐ送信
+        </button>
+      )}
       <div ref={end} />
       <div class="jump-to-bottom">
         <button
@@ -209,7 +222,8 @@ export function Conversation({ agent }: { agent: Agent & { projectId: string } }
   const needsTui = status === 'tui'
   const busy = !!loading || !!sending.value
   const canStop = working.value || stopping.value
-  const sendDisabled = busy || stopping.value || blocked.value || status !== 'ready'
+  const sendDisabled =
+    sendingNow.value || busy || stopping.value || blocked.value || status !== 'ready'
   return (
     <section class="conversation" ref={section}>
       <header class="conversation-header">
@@ -302,7 +316,7 @@ export function Conversation({ agent }: { agent: Agent & { projectId: string } }
           hidden={!!loading || needsTui}
           busy={busy || blocked.value}
           stop={canStop ? stopMessage : undefined}
-          stopping={stopping.value}
+          stopping={stopping.value || sendingNow.value}
           disabled={sendDisabled}
           submit={submit}
         />

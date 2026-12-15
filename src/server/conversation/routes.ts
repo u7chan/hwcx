@@ -19,7 +19,7 @@ import type { agentSelector } from '../projects/routes'
 import type { HistoryEvents } from './events'
 import { MessageQueues } from './queue'
 import type { listThreads, readConversation } from './history'
-import type { sendMessage, stopMessage } from '../terminal/messages'
+import type { sendQueuedNow, sendMessage, stopMessage } from '../terminal/messages'
 import { uuidPattern } from '../uuid'
 import { providers } from '../providers/providers'
 import { providerLabels } from '../../shared/project'
@@ -39,6 +39,7 @@ export function conversationRoutes(
     getHistory,
     send,
     getThreads,
+    sendNow,
     stop,
     previews,
   }: {
@@ -46,6 +47,7 @@ export function conversationRoutes(
     getHistory: typeof readConversation
     send: typeof sendMessage
     getThreads: typeof listThreads
+    sendNow: typeof sendQueuedNow
     stop: typeof stopMessage
     previews: PagePreviews
   },
@@ -113,6 +115,40 @@ export function conversationRoutes(
         }
       })
     })
+    .post(
+      '/conversation/send-now',
+      selectAgent,
+      validator('json', (body: { threadPrefix: string; timestampMs: number }, c) => {
+        if (
+          !body?.threadPrefix ||
+          typeof body.threadPrefix !== 'string' ||
+          !Number.isInteger(body.timestampMs)
+        )
+          return c.json({ error: '会話を確認してください' }, 400)
+        return body
+      }),
+      async (c) => {
+        const agent = c.env.target!
+        const { threadPrefix, timestampMs } = c.req.valid('json')
+        if (agent.cli !== 'claude') return c.json({ error: 'Claude Code 専用の操作です' }, 400)
+        try {
+          const history = await getHistory(agent)
+          if (
+            history &&
+            typeof history === 'object' &&
+            history.threadPrefix === threadPrefix &&
+            history.working &&
+            !history.blocked &&
+            queues.waiting(agent.id, history).at(-1)?.timestampMs === timestampMs &&
+            (await sendNow(agent, threadPrefix))
+          )
+            return c.json({ ok: true }, 200)
+          return c.json({ error: '送信待ちの状態が変わりました' }, 409)
+        } catch {
+          return c.json({ error: '割り込みを確認できません。TUIを確認してください' }, 503)
+        }
+      },
+    )
     .post(
       '/conversation/stop',
       selectAgent,
