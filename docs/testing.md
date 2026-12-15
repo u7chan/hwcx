@@ -17,6 +17,11 @@
 | Claude Code           | Haiku        | low〜medium |
 | Antigravity（Gemini） | `hydrogen`   | low〜medium |
 
+## 確かめる画面
+
+- スマホ幅（390px 前後）と、PC でサイドバーを最小幅（240px）にした状態の両方で、崩れや折り返しがないか確かめる。サイドバーの幅は、`.workspace` の `--sidebar-width` で変えられる。
+- ライトとダークの両方のテーマで確かめる。テーマは `<html>` の `data-theme`（`light` / `dark`）で切り替えられる。
+
 ## ログイン
 
 - PIN は、ログインするときだけ `~/.local/state/hwcx/auth.json` から読む。値は標準入力やコマンド置換で渡し、コマンド・出力・会話・リポジトリに出さない。
