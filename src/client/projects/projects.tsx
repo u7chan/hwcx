@@ -668,7 +668,7 @@ export function Projects() {
   return (
     <>
       <div class="projects-heading" ref={heading}>
-        <span class="list-scope mode-switch" role="group">
+        <span class="list-scope view-switch mode-switch" role="group">
           {listScopes.map(([value, label, icon]) => (
             <button
               key={value}

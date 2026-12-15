@@ -112,7 +112,7 @@ function Choice({
   onChange: (second: boolean) => void
 }) {
   return (
-    <div class="project-modes mode-switch" role="group">
+    <div class="view-switch mode-switch" role="group">
       {labels.map((label, i) => (
         <button
           key={label}
