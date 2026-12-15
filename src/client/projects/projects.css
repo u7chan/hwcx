@@ -192,10 +192,11 @@
 
   & .model-hint:has(.branch-name) {
     flex: none;
-    max-width: 48%;
+    max-width: calc(100% - 56px);
   }
 
   & .model-trigger {
+    gap: 3px;
     max-width: 100%;
     justify-content: flex-start;
     white-space: nowrap;
@@ -2269,5 +2270,50 @@
   & [aria-pressed='true'] {
     color: var(--color-link);
     font-weight: 600;
+  }
+}
+
+.git-ahead,
+.git-behind {
+  flex: none;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--color-success);
+}
+
+.git-behind {
+  color: light-dark(#a34a00, #ffb366);
+}
+
+.agent-location .model-panel:has(.git-actions) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  width: min(260px, 100%);
+  padding: 0 8px 8px;
+}
+
+.git-actions {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+
+  & span {
+    grid-column: 1 / -1;
+    overflow-wrap: anywhere;
+  }
+
+  & button {
+    min-height: 44px;
+    border: 1px solid var(--color-border);
+    border-radius: 8px;
+  }
+
+  & button:disabled {
+    opacity: 0.5;
+  }
+
+  & button:active:enabled {
+    background: var(--color-border);
   }
 }

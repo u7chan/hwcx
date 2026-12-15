@@ -38,3 +38,10 @@ export type Project = {
 
 export type Model = { id: string; name: string; efforts: string[]; defaultEffort?: string }
 export type Catalog = Record<Provider, Model[]>
+
+export type BranchSync = {
+  upstream: string
+  gone: boolean
+  ahead: number
+  behind: number
+}

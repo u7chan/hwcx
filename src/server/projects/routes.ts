@@ -1,3 +1,4 @@
+import { syncProject } from './sync'
 import { createWorktree, isClean, removeWorktree } from './repositories'
 import { cloneProject } from './clone'
 import { initializeProject } from './initialize'
@@ -66,6 +67,24 @@ export function projectRoutes(
       },
     )
     .get('/projects', (c) => c.json(projectList(dir)))
+    .post(
+      '/projects/:projectId/git',
+      validator(
+        'json',
+        (body: { action: 'auto' | 'fetch' | 'pull'; worktreeId?: string; branch?: string }, c) => {
+          if (!['auto', 'fetch', 'pull'].includes(body?.action))
+            return c.json({ error: '不明な Git 操作です' }, 400)
+          return body
+        },
+      ),
+      async (c) => {
+        const { action, worktreeId, branch } = c.req.valid('json')
+        return c.json(
+          await syncProject(dir, c.req.param('projectId'), action, worktreeId, branch),
+          200,
+        )
+      },
+    )
     .delete('/projects/:projectId', (c) => {
       const id = c.req.param('projectId')
       if (savedAgents(dir).some((agent) => agent.projectId === id))

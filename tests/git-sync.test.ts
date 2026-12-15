@@ -1,0 +1,57 @@
+import { expect, test } from 'bun:test'
+import { mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { createApi } from '../src/server/api'
+import { submit } from './helpers'
+
+test('fetch shares tracking refs and pull fast-forwards only the requested worktree', async () => {
+  const dir = mkdtempSync(tmpdir() + '/hwcx-sync-')
+  try {
+    const remote = dir + '/remote'
+    const repo = dir + '/repo'
+    const linked = dir + '/linked'
+    const commit = (path: string, message: string) =>
+      Bun.$`git -C ${path} -c user.name=test -c user.email=test@example.org commit -qm ${message} --allow-empty`
+    await Bun.$`git init -q -b main ${remote}`
+    await commit(remote, 'init')
+    await Bun.$`git clone -q ${remote} ${repo}`
+    await Bun.$`git -C ${repo} worktree add -q -b topic ${linked} origin/main`
+    await Bun.write(dir + '/projects.json', JSON.stringify([{ id: 'tmp', path: repo }]))
+    const app = createApi(dir)
+    const headers = {
+      'Content-Type': 'application/json',
+      cookie: (await submit(app, 'register')).headers.get('set-cookie')!.split(';')[0]!,
+    }
+    const sync = async (action: string, branch = 'topic') => {
+      const response = await app.request('/projects/tmp/git', {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({ action, worktreeId: linked, branch }),
+      })
+      return response.json()
+    }
+    await commit(remote, 'next')
+    expect(await sync('auto')).toMatchObject({
+      branches: [{ sync: { behind: 1 } }, { sync: { behind: 1 } }],
+    })
+    await commit(remote, 'again')
+    expect(await sync('auto')).toMatchObject({
+      branches: [{ sync: { behind: 1 } }, { sync: { behind: 1 } }],
+    })
+    expect(await sync('fetch')).toMatchObject({
+      branches: [{ sync: { behind: 2 } }, { sync: { behind: 2 } }],
+    })
+    expect(await sync('pull', 'main')).toHaveProperty('error')
+    expect(await sync('pull')).toMatchObject({
+      branches: [{ sync: { behind: 2 } }, { sync: { behind: 0 } }],
+    })
+    await commit(linked, 'local')
+    await commit(remote, 'upstream')
+    expect(await sync('pull')).toHaveProperty('error')
+    expect(await sync('fetch')).toMatchObject({
+      branches: [{ sync: { behind: 3 } }, { sync: { ahead: 1, behind: 1 } }],
+    })
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})

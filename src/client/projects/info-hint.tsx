@@ -49,9 +49,8 @@ export function InfoHint({
             <code>{copyValue}</code>
             <CopyButton text={copyValue} tabIndex={open ? 0 : -1} />
           </>
-        ) : (
-          details?.()
-        )}
+        ) : null}
+        {details?.()}
       </span>
     </span>
   )

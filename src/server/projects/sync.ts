@@ -1,0 +1,90 @@
+import { registeredProject } from './registry'
+import type { BranchSync, Worktree } from '../../shared/project'
+
+const fetchedAt = new Map<string, number>()
+const running = new Set<string>()
+
+async function runGit(path: string, ...args: string[]) {
+  const proc = Bun.spawn(['git', '-c', 'core.hooksPath=/dev/null', ...args], {
+    cwd: path,
+    stdin: 'ignore',
+    stdout: 'ignore',
+    stderr: 'ignore',
+    timeout: 60000,
+    env: {
+      ...process.env,
+      GIT_ALLOW_PROTOCOL: 'https:ssh:file',
+      GIT_TERMINAL_PROMPT: '0',
+      GIT_SSH_COMMAND: 'ssh -o BatchMode=yes -o ConnectTimeout=10',
+    },
+  })
+  return (await proc.exited) === 0
+}
+
+function branchStatus(path: string, trees: Worktree[]) {
+  const refs = Bun.spawnSync(
+    [
+      'git',
+      'for-each-ref',
+      '--format=%(refname:lstrip=2) %(upstream:short) %(upstream:track)',
+      ...trees.map((tree) => 'refs/heads/' + tree.branch),
+    ],
+    {
+      cwd: path,
+      env: { ...process.env, LC_ALL: 'C' },
+      stderr: 'ignore',
+    },
+  )
+  if (!refs.success) throw new Error()
+  const branches = new Map<string, BranchSync>()
+  for (const line of refs.stdout.toString().split('\n')) {
+    const [branch, upstream, ...parts] = line.split(' ')
+    if (!branch || !upstream) continue
+    const track = parts.join(' ')
+    branches.set(branch, {
+      upstream,
+      gone: track === '[gone]',
+      ahead: Number(track.match(/ahead (\d+)/)?.[1] ?? 0),
+      behind: Number(track.match(/behind (\d+)/)?.[1] ?? 0),
+    })
+  }
+  return trees.map((tree) => ({
+    id: tree.id,
+    branch: tree.branch,
+    sync: branches.get(tree.branch) ?? null,
+  }))
+}
+
+export async function syncProject(
+  dir: string,
+  id: string,
+  action: string,
+  worktreeId?: string,
+  branch?: string,
+) {
+  const project = registeredProject(dir, id)
+  const root = project?.worktrees[0]?.path
+  if (!project || !root) return { error: 'リポジトリが見つかりません' }
+  if (running.has(root)) return { error: 'Git 操作中です' }
+  running.add(root)
+  try {
+    if (action === 'pull') {
+      const tree = project.worktrees.find((item) => item.id === worktreeId)
+      if (!tree?.available || tree.branch !== branch || branch === 'detached HEAD')
+        return { error: '作業先が変わりました。再読み込みしてください' }
+      if (!(await runGit(tree.path, 'pull', '--ff-only', '--no-rebase')))
+        return {
+          error: 'Pull できませんでした。ブランチの分岐、作業中の変更、接続を確認してください',
+        }
+    } else if (action === 'fetch' || Date.now() - (fetchedAt.get(root) ?? 0) >= 60000) {
+      if (!(await runGit(root, 'fetch', '--all')))
+        return { error: 'Fetch できませんでした。接続とアクセス権を確認してください' }
+      fetchedAt.set(root, Date.now())
+    }
+    return { branches: branchStatus(root, project.worktrees) }
+  } catch {
+    return { error: 'Git の状態を取得できませんでした' }
+  } finally {
+    running.delete(root)
+  }
+}

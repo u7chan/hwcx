@@ -1,3 +1,4 @@
+import { watchGit } from './projects/git-store'
 import './global.css'
 import { MessageDialog } from './message-dialog'
 import { AuthGate } from './auth/auth-gate'
@@ -88,6 +89,7 @@ void checkSession().then((ok) => {
   void loadCoreStatus()
   effect(watchDraftFiles)
   effect(watchHistory)
+  effect(watchGit)
   void loadProjects()
   void loadModels()
   watchAgentStatuses(document.querySelector('.sidebar')!)

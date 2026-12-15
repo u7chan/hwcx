@@ -1,3 +1,4 @@
+import { gitStates, updateGit } from './git-store'
 import { GitHubIcon } from './github-icon'
 import { OptionsMenu } from './options-menu'
 import { StrokeIcon } from './stroke-icon'
@@ -204,15 +205,62 @@ function BranchName({ branch }: { branch: string }) {
   )
 }
 
-function Location({ tree }: { tree: Worktree }) {
+function GitCount({ projectId, treeId }: { projectId: string; treeId: string }) {
+  const state = gitStates.value[projectId]
+  const sync = state?.branches?.find((item) => item.id === treeId)?.sync
+  if (state?.error || sync?.gone) return <span class="git-behind">!</span>
+  if (!sync) return null
+  return (
+    <>
+      {sync.ahead > 0 && <span class="git-ahead">↑{sync.ahead}</span>}
+      {sync.behind > 0 && <span class="git-behind">↓{sync.behind}</span>}
+    </>
+  )
+}
+
+function Location({ tree, projectId }: { tree: Worktree; projectId: string }) {
+  const state = gitStates.value[projectId]
+  const status = state?.branches?.find((item) => item.id === tree.id)
+  const branch = status?.branch ?? tree.branch
+  const sync = status?.sync
   const folder = tree.path.split('/').filter(Boolean).at(-1) ?? '/'
   return (
     <div class="agent-location">
-      <InfoHint copyValue={tree.branch}>
+      <InfoHint
+        copyValue={branch}
+        details={() => (
+          <span class="git-actions">
+            <span>
+              {state?.busy
+                ? '更新中…'
+                : (state?.error ??
+                  (sync
+                    ? sync.upstream +
+                      (sync.gone ? '（参照なし）' : '  ↑' + sync.ahead + ' ↓' + sync.behind)
+                    : '上流未設定'))}
+            </span>
+            <button
+              type="button"
+              disabled={state?.busy}
+              onClick={() => void updateGit(projectId, 'fetch')}
+            >
+              Fetch
+            </button>
+            <button
+              type="button"
+              disabled={state?.busy || !sync || sync.gone || !sync.behind}
+              onClick={() => void updateGit(projectId, 'pull', { ...tree, branch })}
+            >
+              Pull
+            </button>
+          </span>
+        )}
+      >
         {() => (
           <>
             <BranchIcon />
-            <BranchName branch={tree.branch} />
+            <BranchName branch={branch} />
+            <GitCount projectId={projectId} treeId={tree.id} />
           </>
         )}
       </InfoHint>
@@ -255,7 +303,14 @@ const AgentRow = memo(
             {branch && (
               <span class="agent-branch">
                 <BranchIcon />
-                <BranchName branch={branch} />
+                <BranchName
+                  branch={
+                    gitStates.value[projectId]?.branches?.find(
+                      (item) => item.id === agent.worktreeId,
+                    )?.branch ?? branch
+                  }
+                />
+                <GitCount projectId={projectId} treeId={agent.worktreeId} />
               </span>
             )}
           </span>
@@ -401,7 +456,7 @@ const ProjectView = memo(function ProjectView({
             const tree = worktrees.find((item) => item.id === id)
             return (
               <div key={id}>
-                {tree ? <Location tree={tree} /> : '作業先が見つかりません'}
+                {tree ? <Location tree={tree} projectId={project.id} /> : '作業先が見つかりません'}
                 <ul class="agents">
                   {group.map((agent) => (
                     <AgentRow key={agent.id} agent={agent} projectId={project.id} />
