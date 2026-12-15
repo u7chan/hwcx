@@ -270,6 +270,9 @@
   & li {
     display: flex;
   }
+  & .drag-grip {
+    margin-left: 0;
+  }
   & .agent-options {
     align-self: center;
     height: 44px;
