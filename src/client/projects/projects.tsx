@@ -570,21 +570,45 @@ function DefaultBranch({ project }: { project: Project }) {
   return <BranchHint projectId={project.id} branch={branch} tree={tree} />
 }
 
+function IdleProjects({ projects, open }: { projects: Project[]; open: boolean }) {
+  return (
+    <details class="idle-projects" open={open}>
+      <summary>
+        <StrokeIcon path="m9 6 6 6-6 6" size={16} />
+        ほかのプロジェクト
+      </summary>
+      <ul>
+        {projects.map((project) => (
+          <li key={project.id}>
+            <RepositoryIcon repository={project.repository} />
+            <span class="active-project-name">{project.name}</span>
+            <AddAgent project={project} />
+          </li>
+        ))}
+      </ul>
+    </details>
+  )
+}
+
 function ActiveList({ projects }: { projects: Project[] }) {
   const active = projects.filter((project) => project.agents.length)
-  if (!active.length) return <p>エージェントはいません</p>
+  const idle = projects.filter((project) => !project.agents.length)
 
   return (
     <>
+      {!active.length && <p>エージェントはいません</p>}
       {active.map((project) => {
         const { id, name, repository, agents, worktrees } = project
         return (
           <section key={id} class="active-band">
-            <h3>
-              <RepositoryIcon repository={repository} />
-              <span class="active-project-name">{name}</span>
-              <DefaultBranch project={project} />
-            </h3>
+            <div class="active-heading">
+              <h3>
+                <RepositoryIcon repository={repository} />
+                <span class="active-project-name">{name}</span>
+                <DefaultBranch project={project} />
+              </h3>
+              <AddAgent project={project} />
+            </div>
             <ul class="agents">
               {[...Map.groupBy(agents, (agent) => agent.worktreeId).values()]
                 .flat()
@@ -603,6 +627,7 @@ function ActiveList({ projects }: { projects: Project[] }) {
           </section>
         )
       })}
+      {idle.length > 0 && <IdleProjects projects={idle} open={!active.length} />}
     </>
   )
 }

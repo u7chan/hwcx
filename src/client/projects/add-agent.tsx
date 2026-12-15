@@ -77,7 +77,7 @@ export function AddAgent({ project }: { project: Project }) {
             if (!message) dialog.current?.close()
           }}
         >
-          <strong>エージェントを追加</strong>
+          <strong>{project.name} にエージェントを追加</strong>
           <div>
             プロバイダー
             <div class="provider-options" role="group">
