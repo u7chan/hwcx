@@ -804,6 +804,7 @@
   background: black;
   overflow: hidden;
   min-width: 0;
+  touch-action: pinch-zoom;
 }
 
 .conversation {

@@ -24,6 +24,49 @@ function tryWebglRenderer(terminal: Terminal) {
   } catch {}
 }
 
+function scrollByRows(terminal: Terminal, rows: number, { clientX, clientY }: Touch) {
+  const appHandlesScroll =
+    terminal.modes.mouseTrackingMode !== 'none' || terminal.buffer.active.type === 'alternate'
+  if (!appHandlesScroll) return terminal.scrollLines(rows)
+  for (let sent = 0; sent < Math.abs(rows); sent++)
+    terminal.element!.dispatchEvent(
+      new WheelEvent('wheel', {
+        deltaMode: WheelEvent.DOM_DELTA_LINE,
+        deltaY: Math.sign(rows),
+        clientX,
+        clientY,
+        cancelable: true,
+      }),
+    )
+}
+
+function scrollWithFinger(terminal: Terminal, element: HTMLElement) {
+  let scrolledToY = 0
+  element.addEventListener(
+    'touchstart',
+    (event) => {
+      scrolledToY = event.touches[0]!.clientY
+    },
+    { passive: true },
+  )
+  element.addEventListener(
+    'touchmove',
+    (event) => {
+      const touch = event.touches[0]!
+      if (event.touches.length > 1) {
+        scrolledToY = touch.clientY
+        return
+      }
+      const rowHeight = element.querySelector('.xterm-screen')!.clientHeight / terminal.rows
+      const rows = Math.trunc((scrolledToY - touch.clientY) / rowHeight)
+      if (!rows) return
+      scrolledToY -= rows * rowHeight
+      scrollByRows(terminal, rows, touch)
+    },
+    { passive: true },
+  )
+}
+
 function whenNerdFontLoaded(apply: () => void) {
   void document.fonts.load('14px ' + nerdFont).then(
     (faces) => {
@@ -48,6 +91,7 @@ export function TerminalView({ agentId }: { agentId: string }) {
     terminal.loadAddon(fit)
     terminal.open(element)
     tryWebglRenderer(terminal)
+    scrollWithFinger(terminal, element)
     const url = new URL('/api/terminal', location.href)
     url.searchParams.set('agentId', agentId)
     url.protocol = location.protocol === 'https:' ? 'wss:' : 'ws:'
