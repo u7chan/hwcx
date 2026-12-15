@@ -5,6 +5,7 @@ import {
   closeFilePreview,
   fileUrl,
   filePreview,
+  filePreviewShown,
   indentGuides,
   loadFilePreview,
   openFilePreview,
@@ -179,13 +180,18 @@ function useSideBySideWhenWide(dialog: { current: HTMLDialogElement | null }, op
     const preview = dialog.current
     const conversation = preview?.parentElement
     if (!open || !preview || !conversation) return
-    const observer = new ResizeObserver(() => {
+    const place = () => {
       const sideBySide = conversation.clientWidth >= minSideBySideWidth
       const alreadyPlaced = preview.open && sideBySide === !preview.matches(':modal')
       if (alreadyPlaced) return
       preview.close()
+      preview.classList.toggle('side-by-side', sideBySide)
       if (sideBySide) preview.show()
       else preview.showModal()
+    }
+    place()
+    const observer = new ResizeObserver(() => {
+      if (preview.open) place()
     })
     observer.observe(conversation)
     return () => observer.disconnect()
@@ -196,14 +202,17 @@ export function FilePreview() {
   const dialog = useRef<HTMLDialogElement>(null)
   const preview = filePreview.value
   const loading = !preview?.url && preview?.text === undefined && !preview?.error
-  useSideBySideWhenWide(dialog, !!preview)
+  useSideBySideWhenWide(dialog, filePreviewShown.value)
   return (
     <dialog
       class="file-preview"
       ref={dialog}
       closedby="closerequest"
       onClose={() => {
-        if (!dialog.current?.open) closeFilePreview()
+        const element = dialog.current
+        if (!element || element.open) return
+        const slides = element.getAnimations().map((animation) => animation.finished)
+        void closeFilePreview(Promise.allSettled(slides))
       }}
     >
       <header>

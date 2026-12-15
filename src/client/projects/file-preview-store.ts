@@ -17,6 +17,8 @@ export const filePreview = signal<
   | null
 >(null)
 
+export const filePreviewShown = signal(false)
+
 export const rawPreview = signal(false)
 
 export const indentGuides = signal(readStorage('indent-guides') !== 'off')
@@ -57,6 +59,7 @@ async function loadPageWithSource(path: string) {
 
 export function openFilePreview(file: LinkedFile) {
   rawPreview.value = false
+  filePreviewShown.value = true
   return loadFilePreview(file)
 }
 
@@ -73,11 +76,13 @@ export async function loadFilePreview({ path, view }: LinkedFile) {
   if (filePreview.value === opening) filePreview.value = { ...opening, ...result }
 }
 
-export function closeFilePreview() {
-  filePreview.value = null
+export async function closeFilePreview(slideOut?: Promise<unknown>) {
+  filePreviewShown.value = false
+  await slideOut
+  if (!filePreviewShown.value) filePreview.value = null
 }
 
 export function closeFilePreviewOnAgentChange() {
   void selectedAgentId.value
-  closeFilePreview()
+  void closeFilePreview()
 }
