@@ -8,9 +8,11 @@ export const refreshingUsage = signal(false)
 export const now = signal(Date.now())
 
 const minuteMs = 60_000
+const oneSpinnerTurnMs = 800
 
 export async function refreshUsage(manual: boolean) {
   refreshingUsage.value = true
+  const oneSpinnerTurn = new Promise((resolve) => setTimeout(resolve, oneSpinnerTurnMs))
   try {
     if (!manual) {
       const cached = await api.usage.$get()
@@ -20,6 +22,7 @@ export async function refreshUsage(manual: boolean) {
     if (refreshed.ok) usages.value = await refreshed.json()
   } catch {
   } finally {
+    await oneSpinnerTurn
     now.value = Date.now()
     refreshingUsage.value = false
   }

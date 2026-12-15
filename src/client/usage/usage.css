@@ -176,15 +176,22 @@
   font-size: 13px;
 
   & button {
-    display: flex;
-    align-items: center;
-    gap: 6px;
+    display: grid;
+    place-items: center;
     margin-left: auto;
     background: var(--color-fill);
-  }
 
-  & button:disabled {
-    opacity: 0.5;
-    cursor: default;
+    & > * {
+      grid-area: 1 / 1;
+      margin: 0;
+    }
+
+    &:disabled {
+      cursor: default;
+
+      & > span {
+        visibility: hidden;
+      }
+    }
   }
 }

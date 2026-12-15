@@ -86,7 +86,7 @@ export function Usage() {
             onClick={() => void refreshUsage(true)}
           >
             {refreshingUsage.value && <Spinner />}
-            更新
+            <span>更新</span>
           </button>
         </div>
       </Dialog>
