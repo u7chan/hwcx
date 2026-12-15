@@ -60,3 +60,7 @@
 
 - ワークツリー間でリモート追跡ブランチを共有するため、Fetch はリポジトリ単位で実行する。Pull は作業ファイルも更新するため、選択したワークツリーでのみ実行する。
 - `git for-each-ref` の `%(upstream:track)` はロケールによって表記が変わる。`LC_ALL=C` を指定して `ahead`、`behind`、`[gone]` を読み取る。
+
+## Hono（hono/jsx/dom）
+
+- 並べ替えるリストの項目には `memo` を使わない。再描画を省いた項目には並べ替え前の「次の要素」が残り、後でその項目だけが更新されると、誤った位置に動く（`src/client/projects/projects.tsx`）。

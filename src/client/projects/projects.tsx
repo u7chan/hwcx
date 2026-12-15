@@ -6,7 +6,6 @@ import { StrokeIcon } from './stroke-icon'
 import { showMessage } from '../dialog-store'
 import { useRef, useState } from 'hono/jsx'
 import { computed } from 'hono/jsx/signal'
-import { memo } from 'hono/jsx/dom'
 import { AddProject } from './add-project'
 import { AgentMenu } from './agent-menu'
 import { InfoHint } from './info-hint'
@@ -359,75 +358,70 @@ function Location({ tree, projectId }: { tree?: Worktree; projectId: string }) {
   )
 }
 
-const AgentRow = memo(
-  ({
-    agent,
-    projectId,
-    branch,
-    movable,
-  }: {
-    agent: Agent
-    projectId: string
-    branch?: string
-    movable?: boolean
-  }) => {
-    const href = agentHash(projectId, agent.id)
-    const name = agent.name
-    const status = computed(() => agentStatuses.value[agent.id]).value
-    return (
-      <li data-drag-id={agent.id}>
-        {movable && <DragGrip reorder={(ids) => reorderAgents(projectId, ids)} />}
-        <a
-          class="agent"
-          href={href}
-          aria-current={computed(() => currentHash.value === href).value ? 'page' : undefined}
-        >
-          <ProviderIcon id={agent.provider} />
-          <span class="agent-label">
-            <span class="agent-name">{name}</span>
-            {branch && (
-              <span class="agent-branch">
-                <BranchIcon />
-                <BranchName
-                  branch={
-                    gitStates.value[projectId]?.branches?.find(
-                      (item) => item.id === agent.worktreeId,
-                    )?.branch ?? branch
-                  }
-                />
-                <GitCount projectId={projectId} treeId={agent.worktreeId} />
-              </span>
-            )}
-          </span>
-          {status && visibleStatuses.has(status) && (
-            <span class="agent-status" data-status={status} title={statusLabels[status]}>
-              {status === 'working' && <Spinner size={14} />}
-              {(status === 'blocked' || status === 'confirm') && <AttentionIcon />}
-              {statusLabels[status] && (
-                <span class="agent-status-label">{statusLabels[status]}</span>
-              )}
+function AgentRow({
+  agent,
+  projectId,
+  branch,
+  movable,
+  first,
+  last,
+}: {
+  agent: Agent
+  projectId: string
+  branch?: string
+  movable?: boolean
+  first: boolean
+  last: boolean
+}) {
+  const href = agentHash(projectId, agent.id)
+  const name = agent.name
+  const status = computed(() => agentStatuses.value[agent.id]).value
+  return (
+    <li data-drag-id={agent.id}>
+      {movable && <DragGrip reorder={(ids) => reorderAgents(projectId, ids)} />}
+      <a
+        class="agent"
+        href={href}
+        aria-current={computed(() => currentHash.value === href).value ? 'page' : undefined}
+      >
+        <ProviderIcon id={agent.provider} />
+        <span class="agent-label">
+          <span class="agent-name">{name}</span>
+          {branch && (
+            <span class="agent-branch">
+              <BranchIcon />
+              <BranchName
+                branch={
+                  gitStates.value[projectId]?.branches?.find((item) => item.id === agent.worktreeId)
+                    ?.branch ?? branch
+                }
+              />
+              <GitCount projectId={projectId} treeId={agent.worktreeId} />
             </span>
           )}
-        </a>
-        <AgentMenu
-          worktreeId={agent.worktreeId}
-          projectId={projectId}
-          agentId={agent.id}
-          name={name}
-          busy={status === 'working'}
-        />
-      </li>
-    )
-  },
-)
+        </span>
+        {status && visibleStatuses.has(status) && (
+          <span class="agent-status" data-status={status} title={statusLabels[status]}>
+            {status === 'working' && <Spinner size={14} />}
+            {(status === 'blocked' || status === 'confirm') && <AttentionIcon />}
+            {statusLabels[status] && <span class="agent-status-label">{statusLabels[status]}</span>}
+          </span>
+        )}
+      </a>
+      <AgentMenu
+        worktreeId={agent.worktreeId}
+        projectId={projectId}
+        agentId={agent.id}
+        name={name}
+        busy={status === 'working'}
+        first={first}
+        last={last}
+      />
+    </li>
+  )
+}
 
-const ProjectView = memo(function ProjectView({
-  project,
-  movable,
-}: {
-  project: Project
-  movable: boolean
-}) {
+function ProjectView({ project, movable }: { project: Project; movable: boolean }) {
   const { repository, agents, worktrees } = project
   const [removing, setRemoving] = useState(false)
   const [error, setError] = useState('')
@@ -436,6 +430,7 @@ const ProjectView = memo(function ProjectView({
   const location = repository.kind === 'remote' ? repository.url : repository.path
   const github = repository.kind === 'remote' ? githubRepositoryUrl(repository.url) : undefined
   const agentGroups = Map.groupBy(agents, (agent) => agent.worktreeId)
+  const orderedAgents = [...agentGroups.values()].flat()
   const reorderGroups = (worktreeIds: string[]) =>
     reorderAgents(
       project.id,
@@ -532,9 +527,16 @@ const ProjectView = memo(function ProjectView({
       {error && <small role="alert">{error}</small>}
       <section class="agent-panel">
         <h4>
-          エージェント <AddAgent project={project} />
+          <span class="agent-panel-title">
+            <StrokeIcon
+              path="M12 8V4H8M6 8h12a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2ZM2 14h2M20 14h2M15 13v2M9 13v2"
+              size={18}
+            />
+            エージェント
+          </span>
+          <AddAgent project={project} />
         </h4>
-        {agents.length === 0 && <p>エージェントはありません</p>}
+        {agents.length === 0 && <p>エージェントはいません</p>}
         <div>
           {Array.from(agentGroups, ([id, group]) => (
             <div key={id} class="agent-group" data-drag-id={id}>
@@ -549,6 +551,8 @@ const ProjectView = memo(function ProjectView({
                     agent={agent}
                     projectId={project.id}
                     movable={group.length > 1}
+                    first={agent === orderedAgents[0]}
+                    last={agent === orderedAgents.at(-1)}
                   />
                 ))}
               </ul>
@@ -558,7 +562,7 @@ const ProjectView = memo(function ProjectView({
       </section>
     </article>
   )
-})
+}
 
 function DefaultBranch({ project }: { project: Project }) {
   const state = gitStates.value[project.id]
@@ -571,7 +575,7 @@ function DefaultBranch({ project }: { project: Project }) {
 
 function ActiveList({ projects }: { projects: Project[] }) {
   const active = projects.filter((project) => project.agents.length)
-  if (!active.length) return <p>エージェントはありません</p>
+  if (!active.length) return <p>エージェントはいません</p>
 
   return (
     <>
@@ -587,12 +591,14 @@ function ActiveList({ projects }: { projects: Project[] }) {
             <ul class="agents">
               {[...Map.groupBy(agents, (agent) => agent.worktreeId).values()]
                 .flat()
-                .map((agent) => (
+                .map((agent, index) => (
                   <AgentRow
                     key={agent.id}
                     agent={agent}
                     projectId={id}
                     branch={worktrees.find((tree) => tree.id === agent.worktreeId)?.branch}
+                    first={index === 0}
+                    last={index === agents.length - 1}
                   />
                 ))}
             </ul>

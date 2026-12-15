@@ -324,6 +324,34 @@ export async function reorderAgents(projectId: string, movedIds: string[]) {
   projectsState.value = state
 }
 
+export type MoveDestination = 'top' | 'up' | 'down' | 'bottom'
+
+function moved<T>(items: T[], item: T, destination: MoveDestination) {
+  const index = items.indexOf(item)
+  const target = { top: 0, up: index - 1, down: index + 1, bottom: items.length - 1 }[destination]
+  return items.toSpliced(index, 1).toSpliced(target, 0, item)
+}
+
+export async function moveAgent(projectId: string, agentId: string, destination: MoveDestination) {
+  const state = projectsState.value
+  if (state.status !== 'ready') return
+  const agents = state.projects.find((item) => item.id === projectId)?.agents ?? []
+  const groups = [...Map.groupBy(agents, (agent) => agent.worktreeId).values()]
+  const group = groups.find((item) => item.some((agent) => agent.id === agentId))
+  if (!group) return
+  const agent = group.find((item) => item.id === agentId)!
+  const toEnd = destination === 'top' || destination === 'bottom'
+  const hasNeighbor = destination === 'up' ? group[0] !== agent : group.at(-1) !== agent
+  const movesWithinGroup = toEnd || hasNeighbor
+  const movesGroup = toEnd || !hasNeighbor
+  const orderedGroup = movesWithinGroup ? moved(group, agent, destination) : group
+  const orderedGroups = movesGroup ? moved(groups, group, destination) : groups
+  await reorderAgents(
+    projectId,
+    orderedGroups.flatMap((item) => (item === group ? orderedGroup : item)).map((item) => item.id),
+  )
+}
+
 export async function reorderProjects(ids: string[]) {
   const state = projectsState.value
   if (state.status !== 'ready') return

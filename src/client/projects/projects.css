@@ -209,9 +209,25 @@
   }
 
   & > p {
-    margin: 0;
+    display: grid;
+    place-items: center;
+    min-height: 48px;
+    margin: 6px 0 0;
+    border: var(--line);
+    border-radius: var(--radius-md);
     color: var(--color-text-subtle);
     font-size: 13px;
+  }
+}
+
+.agent-panel-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+
+  & svg {
+    flex: none;
+    color: var(--color-text-muted);
   }
 }
 
@@ -2109,7 +2125,13 @@ button > .spinner {
     }
   }
 
-  & .external-mark {
+  & button:disabled {
+    background: transparent;
+    opacity: 0.5;
+    cursor: default;
+  }
+
+  & :is(.external-mark, .submenu-mark) {
     display: flex;
     margin-left: auto;
     color: var(--color-text-subtle);
