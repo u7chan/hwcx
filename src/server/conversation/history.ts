@@ -9,6 +9,7 @@ export type Message = {
   role: 'user' | 'assistant' | 'command'
   text: string
   ranBy?: 'user' | 'agent'
+  slashCommand?: boolean
   output?: string
   outputUnrecorded?: boolean
   timestampMs: number | null

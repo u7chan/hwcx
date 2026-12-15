@@ -99,7 +99,9 @@ function CommandBody({ message }: { message: HistoryMessage }) {
   return (
     <details>
       <summary>
-        <StrokeIcon path="m9 6 6 6-6 6" size={14} strokeWidth={2.2} />$ {message.content.value}
+        <StrokeIcon path="m9 6 6 6-6 6" size={14} strokeWidth={2.2} />
+        {!message.slashCommand && '$ '}
+        {message.content.value}
       </summary>
       {message.output && <pre>{message.output}</pre>}
       {message.outputUnrecorded && (

@@ -34,6 +34,9 @@ function toolOutput(content: unknown) {
 const userShellInput = /^<bash-input>([\s\S]*)<\/bash-input>$/
 const userShellOutput =
   /^<bash-stdout>([\s\S]*)<\/bash-stdout><bash-stderr>([\s\S]*)<\/bash-stderr>$/
+const userSlashCommand =
+  /^<command-name>(\/[^<]+)<\/command-name>\s*<command-message>[\s\S]*?<\/command-message>\s*<command-args>([\s\S]*)<\/command-args>$/
+const userSlashOutput = /^<local-command-stdout>([\s\S]*)<\/local-command-stdout>$/
 
 export function parseClaudeHistory(content: string, id: string, cwd: string) {
   const messages: Message[] = []
@@ -88,6 +91,24 @@ export function parseClaudeHistory(content: string, id: string, cwd: string) {
       const last = messages.at(-1)
       if (last?.role === 'command' && last.ranBy === 'user')
         last.output = [shellOutput[1], shellOutput[2]].filter(Boolean).join('\n')
+      continue
+    }
+    const slashCommand = typeof body === 'string' ? userSlashCommand.exec(body) : null
+    if (role === 'user' && slashCommand) {
+      messages.push({
+        role: 'command',
+        text: [slashCommand[1], slashCommand[2]!.trim()].filter(Boolean).join(' '),
+        ranBy: 'user',
+        slashCommand: true,
+        output: '',
+        timestampMs,
+      })
+      continue
+    }
+    const slashOutput = typeof body === 'string' ? userSlashOutput.exec(body) : null
+    if (role === 'user' && slashOutput) {
+      const last = messages.at(-1)
+      if (last?.slashCommand) last.output = Bun.stripANSI(slashOutput[1]!).trim()
       continue
     }
     const text =

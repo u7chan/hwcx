@@ -105,3 +105,39 @@ test('Claude shows user shell commands and Bash tool calls with their output', (
     { role: 'assistant', text: 'ok', timestampMs: null },
   ])
 })
+
+test('Claude shows slash commands with their output instead of the raw tags', () => {
+  const row = (role: string, content: unknown) =>
+    JSON.stringify({ type: role, cwd: sandbox, sessionId: 'active', message: { role, content } })
+  const slash = (name: string, args: string) =>
+    `<command-name>/${name}</command-name>\n            <command-message>${name}</command-message>\n            <command-args>${args}</command-args>`
+  const history = [
+    row('user', slash('login', '')),
+    row('user', '<local-command-stdout>Login successful</local-command-stdout>'),
+    row('user', slash('model', 'opus')),
+    row(
+      'user',
+      '<local-command-stdout>\u001b[2mSet model to `Opus 5.5`\u001b[22m</local-command-stdout>',
+    ),
+    row('user', 'hello'),
+  ]
+  expect(parseClaudeHistory(history.join('\n'), 'active', sandbox).messages).toEqual([
+    {
+      role: 'command',
+      text: '/login',
+      ranBy: 'user',
+      slashCommand: true,
+      output: 'Login successful',
+      timestampMs: null,
+    },
+    {
+      role: 'command',
+      text: '/model opus',
+      ranBy: 'user',
+      slashCommand: true,
+      output: 'Set model to `Opus 5.5`',
+      timestampMs: null,
+    },
+    { role: 'user', text: 'hello', timestampMs: null },
+  ])
+})
