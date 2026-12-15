@@ -1,6 +1,7 @@
 import { Spinner } from './status-icon'
 import { useRef, useState } from 'hono/jsx'
 import { remoteName } from '../../shared/remote'
+import { ModeSwitch } from '../mode-switch'
 import { GitHubIcon } from './github-icon'
 import { ActionIcon } from './action-icon'
 import { StrokeIcon } from './stroke-icon'
@@ -79,22 +80,18 @@ export function AddProject() {
           }}
         >
           <strong>プロジェクトを追加</strong>
-          <div class="project-modes mode-switch" role="group">
-            {['ローカル', 'リモート'].map((label, i) => (
-              <button
-                key={label}
-                type="button"
-                disabled={saving}
-                aria-pressed={remote === (i === 1) ? 'true' : 'false'}
-                onClick={() => {
-                  setRemote(i === 1)
-                  setError('')
-                }}
-              >
-                {label}
-              </button>
-            ))}
-          </div>
+          <ModeSwitch
+            value={remote}
+            options={[
+              [false, 'ローカル'],
+              [true, 'リモート'],
+            ]}
+            disabled={saving}
+            onChange={(cloning) => {
+              setRemote(cloning)
+              setError('')
+            }}
+          />
           {remote && (
             <label>
               リポジトリ URL

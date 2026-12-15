@@ -4,6 +4,7 @@ import { useRef, useState } from 'hono/jsx'
 import { providerLabels as providers, type Project, type Provider } from '../../shared/project'
 import { ProviderIcon } from './provider-icons'
 import { createAgent, catalog, loadModels } from './projects-store'
+import { ModeSwitch } from '../mode-switch'
 import { readStorage, writeStorage } from '../storage'
 
 export function AddAgent({ project }: { project: Project }) {
@@ -180,23 +181,19 @@ export function AddAgent({ project }: { project: Project }) {
           </label>
           <div class="worktree-picker">
             作業先
-            <div class="project-modes mode-switch" role="group">
-              {['新規作成', '既存'].map((label, i) => (
-                <button
-                  key={label}
-                  type="button"
-                  disabled={saving || !available || (i === 0 && !project.worktreeBase)}
-                  aria-pressed={newTree === (i === 0) ? 'true' : 'false'}
-                  onClick={() => {
-                    setPreferNewTree(i === 0)
-                    save('worktree-mode', i === 0 ? 'new' : 'existing')
-                    setError('')
-                  }}
-                >
-                  {label}
-                </button>
-              ))}
-            </div>
+            <ModeSwitch
+              value={newTree}
+              options={[
+                [true, '新規作成', !project.worktreeBase],
+                [false, '既存'],
+              ]}
+              disabled={saving || !available}
+              onChange={(createTree) => {
+                setPreferNewTree(createTree)
+                save('worktree-mode', createTree ? 'new' : 'existing')
+                setError('')
+              }}
+            />
             <select hidden={newTree} ref={tree} disabled={saving || !available}>
               {project.worktrees.map((t) => (
                 <option key={t.id} value={t.id} disabled={!t.available}>

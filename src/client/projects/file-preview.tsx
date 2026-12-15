@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'hono/jsx'
 import type { LinkedFile } from '../../server/conversation/linked-files'
+import { ModeSwitch, onOff } from '../mode-switch'
 import { Resizer } from '../resizer'
 import { CopyButton } from './copy-button'
 import {
@@ -119,41 +120,17 @@ function PreviewDetails({ preview }: { preview: FilePreviewState }) {
   )
 }
 
-function Choice({
-  labels,
-  second,
-  onChange,
-}: {
-  labels: [string, string]
-  second: boolean
-  onChange: (second: boolean) => void
-}) {
-  return (
-    <div class="view-switch mode-switch" role="group">
-      {labels.map((label, i) => (
-        <button
-          key={label}
-          type="button"
-          aria-pressed={second === (i === 1) ? 'true' : 'false'}
-          onClick={() => onChange(i === 1)}
-        >
-          {label}
-        </button>
-      ))}
-    </div>
-  )
-}
-
 function PreviewOptions({ path, onChoose }: { path: string; onChoose: () => void }) {
   if (indentedExtensions.test(path))
     return (
       <div class="preview-options">
         <span>インデント線</span>
-        <Choice
-          labels={['ON', 'OFF']}
-          second={!indentGuides.value}
-          onChange={(hidden) => {
-            setIndentGuides(!hidden)
+        <ModeSwitch
+          look="view-switch"
+          value={indentGuides.value}
+          options={onOff}
+          onChange={(shown) => {
+            setIndentGuides(shown)
             onChoose()
           }}
         />
@@ -162,9 +139,13 @@ function PreviewOptions({ path, onChoose }: { path: string; onChoose: () => void
   if (!/\.(?:csv|md|html?)$/i.test(path)) return null
   return (
     <div class="preview-options">
-      <Choice
-        labels={[/\.csv$/i.test(path) ? '表' : 'プレビュー', 'Raw']}
-        second={rawPreview.value}
+      <ModeSwitch
+        look="view-switch"
+        value={rawPreview.value}
+        options={[
+          [false, /\.csv$/i.test(path) ? '表' : 'プレビュー'],
+          [true, 'Raw'],
+        ]}
         onChange={(raw) => {
           setRawPreview(raw)
           onChoose()
