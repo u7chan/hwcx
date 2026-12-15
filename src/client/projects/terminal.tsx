@@ -40,31 +40,73 @@ function scrollByRows(terminal: Terminal, rows: number, { clientX, clientY }: To
     )
 }
 
+const coastSpeedKeptPerMs = 0.998
+const minCoastSpeed = 0.15
+const maxCoastSpeed = 4
+const longestPauseBeforeCoastMs = 100
+
 function scrollWithFinger(terminal: Terminal, element: HTMLElement) {
-  let scrolledToY = 0
+  let finger: Touch
+  let movedAt = 0
+  let pixelsPerMs = 0
+  let unscrolledPixels = 0
+  let coastFrame = 0
+
+  function scrollByPixels(pixels: number) {
+    unscrolledPixels += pixels
+    const rowHeight = element.querySelector('.xterm-screen')!.clientHeight / terminal.rows
+    const rows = Math.trunc(unscrolledPixels / rowHeight)
+    if (!rows) return
+    unscrolledPixels -= rows * rowHeight
+    scrollByRows(terminal, rows, finger)
+  }
+  function coast(previousFrameAt: number) {
+    coastFrame = requestAnimationFrame((now) => {
+      const elapsed = Math.max(0, now - previousFrameAt)
+      scrollByPixels(pixelsPerMs * elapsed)
+      pixelsPerMs *= coastSpeedKeptPerMs ** elapsed
+      if (Math.abs(pixelsPerMs) > minCoastSpeed) coast(now)
+      else pixelsPerMs = 0
+    })
+  }
+  function stopAtFinger(event: TouchEvent) {
+    cancelAnimationFrame(coastFrame)
+    finger = event.touches[0] ?? finger
+    movedAt = event.timeStamp
+    pixelsPerMs = 0
+    unscrolledPixels = 0
+  }
+
   element.addEventListener(
     'touchstart',
     (event) => {
-      scrolledToY = event.touches[0]!.clientY
+      const tapOnlyStopsCoasting = event.touches.length === 1 && pixelsPerMs !== 0
+      if (tapOnlyStopsCoasting) event.preventDefault()
+      stopAtFinger(event)
     },
-    { passive: true },
+    { passive: false },
   )
   element.addEventListener(
     'touchmove',
     (event) => {
-      const touch = event.touches[0]!
-      if (event.touches.length > 1) {
-        scrolledToY = touch.clientY
-        return
-      }
-      const rowHeight = element.querySelector('.xterm-screen')!.clientHeight / terminal.rows
-      const rows = Math.trunc((scrolledToY - touch.clientY) / rowHeight)
-      if (!rows) return
-      scrolledToY -= rows * rowHeight
-      scrollByRows(terminal, rows, touch)
+      if (event.touches.length > 1) return stopAtFinger(event)
+      const moved = finger.clientY - event.touches[0]!.clientY
+      const elapsed = Math.max(1, event.timeStamp - movedAt)
+      pixelsPerMs = 0.3 * pixelsPerMs + 0.7 * (moved / elapsed)
+      finger = event.touches[0]!
+      movedAt = event.timeStamp
+      scrollByPixels(moved)
     },
     { passive: true },
   )
+  element.addEventListener('touchend', (event) => {
+    if (event.touches.length || event.timeStamp - movedAt > longestPauseBeforeCoastMs)
+      return stopAtFinger(event)
+    pixelsPerMs = Math.max(-maxCoastSpeed, Math.min(maxCoastSpeed, pixelsPerMs))
+    coast(performance.now())
+  })
+  element.addEventListener('touchcancel', stopAtFinger)
+  return () => cancelAnimationFrame(coastFrame)
 }
 
 function whenNerdFontLoaded(apply: () => void) {
@@ -91,7 +133,7 @@ export function TerminalView({ agentId }: { agentId: string }) {
     terminal.loadAddon(fit)
     terminal.open(element)
     tryWebglRenderer(terminal)
-    scrollWithFinger(terminal, element)
+    const stopCoasting = scrollWithFinger(terminal, element)
     const url = new URL('/api/terminal', location.href)
     url.searchParams.set('agentId', agentId)
     url.protocol = location.protocol === 'https:' ? 'wss:' : 'ws:'
@@ -117,6 +159,7 @@ export function TerminalView({ agentId }: { agentId: string }) {
     })
     terminal.focus()
     return () => {
+      stopCoasting()
       observer.disconnect()
       socket.onopen = socket.onmessage = socket.onclose = null
       socket.close()
