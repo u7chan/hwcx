@@ -640,17 +640,19 @@ export function Projects() {
     <>
       <div class="projects-heading" ref={heading}>
         <span class="list-scope mode-switch" role="group">
-          {listScopes.map(([value, label]) => (
+          {listScopes.map(([value, label, icon]) => (
             <button
               key={value}
               type="button"
+              title={label}
               aria-pressed={listScope.value === value ? 'true' : 'false'}
               onClick={() => {
                 setListScope(value)
                 scrollToFirstProject()
               }}
             >
-              {label}
+              <StrokeIcon path={icon} />
+              <span>{label}</span>
             </button>
           ))}
         </span>

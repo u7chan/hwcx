@@ -10,6 +10,7 @@
 }
 
 .projects-heading {
+  container-type: inline-size;
   flex: none;
   flex-wrap: wrap;
   row-gap: 4px;
@@ -62,6 +63,21 @@
     white-space: nowrap;
     outline-offset: -3px;
     cursor: pointer;
+  }
+
+  & svg {
+    display: none;
+    margin: auto;
+  }
+
+  @container (width < 240px) {
+    & svg {
+      display: block;
+    }
+
+    & span {
+      display: none;
+    }
   }
 
   & [aria-pressed='true'] {
@@ -318,6 +334,16 @@
 
 .drag-grip + .agent {
   padding-left: 4px;
+}
+
+@container (width < 220px) {
+  .agents .drag-grip {
+    display: none;
+  }
+
+  .drag-grip + .agent {
+    padding-left: 12px;
+  }
 }
 
 .agent > svg {
