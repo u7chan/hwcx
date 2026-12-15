@@ -1,5 +1,6 @@
 import type { Child } from 'hono/jsx'
 import { CopyButton } from './copy-button'
+import './markdown.css'
 
 const code = /`[^`\n]+`/
 const bold = /\*\*[^*\n]+\*\*/
