@@ -30,11 +30,13 @@ function ModeSwitch<T extends string | boolean>({
   label,
   value,
   options,
+  disabled = false,
   onChange,
 }: {
   label: string
   value: T
   options: [T, string][]
+  disabled?: boolean
   onChange: (value: T) => void
 }) {
   return (
@@ -46,6 +48,7 @@ function ModeSwitch<T extends string | boolean>({
             type="button"
             key={String(option)}
             aria-pressed={value === option ? 'true' : 'false'}
+            disabled={disabled}
             onClick={() => onChange(option)}
           >
             {optionLabel}
@@ -92,14 +95,13 @@ export function Settings() {
           options={onOff}
           onChange={setShowUsage}
         />
-        {showUsage.value && (
-          <ModeSwitch
-            label="利用枠の向き"
-            value={usageDirection.value}
-            options={usageDirections}
-            onChange={setUsageDirection}
-          />
-        )}
+        <ModeSwitch
+          label="利用枠の向き"
+          value={usageDirection.value}
+          options={usageDirections}
+          disabled={!showUsage.value}
+          onChange={setUsageDirection}
+        />
         <button type="button" class="logout" onClick={logout}>
           ログアウト
         </button>
