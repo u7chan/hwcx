@@ -67,7 +67,7 @@ export function Settings() {
       <button type="button" class="project-action" onClick={() => dialog.current?.showModal()}>
         <StrokeIcon path={gearIconPath} size={22} />
       </button>
-      <Dialog dialogRef={dialog} title="設定">
+      <Dialog dialogRef={dialog} title="設定" closesOnOutsideTap>
         <div class="settings-group">
           <span>テーマ</span>
           <div class="theme-options" role="group">

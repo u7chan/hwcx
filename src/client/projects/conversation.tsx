@@ -374,7 +374,12 @@ export function Conversation({ agent }: { agent: Agent & { projectId: string } }
           />
         </div>
       </header>
-      <Dialog dialogRef={dialog} title="会話履歴" onClose={() => setShowThreads(false)}>
+      <Dialog
+        dialogRef={dialog}
+        title="会話履歴"
+        closesOnOutsideTap
+        onClose={() => setShowThreads(false)}
+      >
         {showThreads && <ThreadList close={() => dialog.current?.close()} />}
       </Dialog>
       <div class="chat" hidden={mode !== 'GUI'}>

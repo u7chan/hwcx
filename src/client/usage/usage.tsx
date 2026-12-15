@@ -64,7 +64,7 @@ export function Usage() {
           </span>
         ))}
       </button>
-      <Dialog dialogRef={dialog} title="利用枠">
+      <Dialog dialogRef={dialog} title="利用枠" closesOnOutsideTap>
         {rows.map(({ provider, failed, fiveHour, week, outdated }) => (
           <div key={provider} class="usage-detail">
             <div class="usage-provider">
