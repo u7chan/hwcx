@@ -54,6 +54,39 @@ export function conversationRoutes(
 ) {
   const queues = new MessageQueues()
 
+  const interrupting = new Set<string>()
+
+  async function interruptQueue(
+    agent: Parameters<typeof getHistory>[0],
+    threadPrefix: string,
+    timestampMs: number,
+  ) {
+    if (interrupting.has(agent.id)) return false
+    interrupting.add(agent.id)
+    try {
+      const history = await getHistory(agent)
+      if (
+        !history ||
+        typeof history !== 'object' ||
+        history.threadPrefix !== threadPrefix ||
+        !history.working ||
+        history.blocked ||
+        queues.waiting(agent.id, history).at(-1)?.timestampMs !== timestampMs
+      )
+        return false
+      const time = Date.now()
+      if (!(await sendNow(agent, threadPrefix))) return false
+      if (agent.cli === 'agy') {
+        queues.clear(agent.id)
+        await recordAgyStop(dir, threadPrefix, time)
+      }
+      return true
+    } finally {
+      interrupting.delete(agent.id)
+      events.changed()
+    }
+  }
+
   async function read(agent: Parameters<typeof getHistory>[0]) {
     const history = await getHistory(agent)
     if (history === 'stopped')
@@ -130,18 +163,10 @@ export function conversationRoutes(
       async (c) => {
         const agent = c.env.target!
         const { threadPrefix, timestampMs } = c.req.valid('json')
-        if (agent.cli !== 'claude') return c.json({ error: 'Claude Code 専用の操作です' }, 400)
+        if (agent.cli === 'codex')
+          return c.json({ error: 'Codex は作業中に指示を受け取ります' }, 400)
         try {
-          const history = await getHistory(agent)
-          if (
-            history &&
-            typeof history === 'object' &&
-            history.threadPrefix === threadPrefix &&
-            history.working &&
-            !history.blocked &&
-            queues.waiting(agent.id, history).at(-1)?.timestampMs === timestampMs &&
-            (await sendNow(agent, threadPrefix))
-          )
+          if (await interruptQueue(agent, threadPrefix, timestampMs))
             return c.json({ ok: true }, 200)
           return c.json({ error: '送信待ちの状態が変わりました' }, 409)
         } catch {
@@ -163,6 +188,7 @@ export function conversationRoutes(
           const { cli } = agent
           const { threadPrefix } = c.req.valid('json')
           const time = Date.now()
+          if (interrupting.has(agent.id)) return c.json({ error: '割り込み中です' }, 409)
           const returnedText = cli === 'agy' ? queues.joinedText(agent.id) : ''
           const result = await stop(agent, threadPrefix, returnedText)
           if (result === 'changed')
@@ -192,7 +218,7 @@ export function conversationRoutes(
     .post(
       '/conversation/send',
       selectAgent,
-      validator('form', ({ text, threadPrefix, files }, c) => {
+      validator('form', ({ text, threadPrefix, files, autoInterrupt }, c) => {
         const attachments = attachmentFiles(files)
         if (
           typeof text !== 'string' ||
@@ -206,6 +232,7 @@ export function conversationRoutes(
           text: text.replaceAll('\r\n', '\n'),
           threadPrefix: threadPrefix || undefined,
           files: attachments,
+          autoInterrupt: autoInterrupt === 'on',
         }
       }),
       async (c) => {
@@ -213,6 +240,7 @@ export function conversationRoutes(
           const input = c.req.valid('form')
           const agent = c.env.target!
           const { cli } = agent
+          if (interrupting.has(agent.id)) return c.json({ error: '割り込み中です' }, 409)
           let text = input.text
           if (input.files.length && text.trimStart().startsWith('/'))
             return c.json({ error: 'コマンドにはファイルを添付できません' }, 400)
@@ -230,14 +258,31 @@ export function conversationRoutes(
           ) {
             return c.json({ error: 'このコマンドはTUIで実行してください' }, 400)
           }
+          let sentAtMs = 0
           const result = await withAttachments(dir, text, input.files, async (message) => {
-            const sentAtMs = Date.now()
+            sentAtMs = Date.now()
             const result = await send(message, events, input.threadPrefix, agent)
             if (result === 'queued') queues.add(agent.id, message, sentAtMs)
             return result
           })
+          if (result === 'queued' && input.autoInterrupt && input.threadPrefix && cli !== 'codex') {
+            try {
+              await interruptQueue(agent, input.threadPrefix, sentAtMs)
+              return c.json({ ok: true, refresh: true }, 200)
+            } catch {
+              return c.json(
+                {
+                  ok: true,
+                  refresh: true,
+                  warning: '割り込みを確認できません。再送前にTUIを確認してください',
+                },
+                200,
+              )
+            }
+          }
           if (result === 'sent' || result === 'queued') {
             events.changed()
+            if (result === 'queued') return c.json({ ok: true, queuedAtMs: sentAtMs }, 200)
             return c.json({ ok: true }, 200)
           }
           const errors = {

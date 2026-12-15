@@ -2,6 +2,7 @@ import type { HistoryUpdate } from '../../server/conversation/delta'
 import type { ContextUsage } from '../../server/conversation/context'
 import { computed, signal } from 'hono/jsx/signal'
 import type { Message, listThreads } from '../../server/conversation/history'
+import { autoInterrupt } from '../settings/display-store'
 import { api } from '../api'
 import { imageTypes } from '../../shared/attachments'
 import {
@@ -242,7 +243,7 @@ async function readJson<R extends { status: number; json(): Promise<unknown> }>(
 export const sendingNow = signal(false)
 export const canSendNow = computed(
   () =>
-    getSelectedAgent()?.provider === 'claude' &&
+    getSelectedAgent()?.provider !== 'codex' &&
     working.value &&
     !blocked.value &&
     queuedMessages.value.length > 0,
@@ -334,13 +335,23 @@ export async function sendMessage(text: string, files: File[] = []) {
     if (view !== refreshHistory) return false
     const response = await api.conversation.send.$post({
       query: query(),
-      form: { text: command ? text.trim() : text, threadPrefix: previous ?? '', files },
+      form: {
+        text: command ? text.trim() : text,
+        threadPrefix: previous ?? '',
+        files,
+        autoInterrupt: autoInterrupt.value && queued ? 'on' : 'off',
+      },
     })
     const data = await readJson(response)
     if (view !== refreshHistory) return response.ok
     if ('error' in data) {
       sendError.value = data.error
       return false
+    }
+    if ('refresh' in data) {
+      if ('warning' in data && typeof data.warning === 'string') sendError.value = data.warning
+      await view?.()
+      return true
     }
     if (compact) return true
     if (command) {
@@ -349,18 +360,22 @@ export async function sendMessage(text: string, files: File[] = []) {
         command === 'resume' ? target.startsWith(prefix) : prefix !== previous,
       )
     } else if (Array.isArray(history) && historyState.value === history) {
+      const queuedAtMs =
+        'queuedAtMs' in data && typeof data.queuedAtMs === 'number' ? data.queuedAtMs : undefined
+      if (queuedAtMs && queuedMessages.value.some((item) => item.timestampMs === queuedAtMs))
+        return true
       const message = toMessage(
         {
           role: 'user',
           text,
           ...(images.length ? { images } : {}),
           ...(otherFiles.length ? { files: otherFiles.map((file) => file.name) } : {}),
-          timestampMs: Date.now(),
+          timestampMs: queuedAtMs ?? Date.now(),
         },
         false,
-        queued,
+        !!queuedAtMs,
       )
-      if (queued) queuedMessages.value = [...queuedMessages.value, message]
+      if (queuedAtMs) queuedMessages.value = [...queuedMessages.value, message]
       else {
         working.value = true
         historyState.value = [...history, message]

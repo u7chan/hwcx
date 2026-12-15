@@ -17,6 +17,7 @@ const threadPrefix = '11111111-1111-4111-8111-111111111111'
 async function openConversation(pin: 'register' | 'login') {
   const state = {
     interrupts: 0,
+    failInterrupt: false,
     messages: [] as Message[],
     working: true,
     returnedTexts: [] as string[],
@@ -32,6 +33,7 @@ async function openConversation(pin: 'register' | 'login') {
     send: async () => (state.working ? 'queued' : 'sent'),
     sendNow: async () => {
       state.interrupts++
+      if (state.failInterrupt) throw new Error('unconfirmed')
       return true
     },
     stop: async (_agent, _thread, returnedText) => {
@@ -42,11 +44,11 @@ async function openConversation(pin: 'register' | 'login') {
   const cookie = (await submit(app, pin)).headers.get('set-cookie')!.split(';')[0]!
   return {
     state,
-    send: (agentId: string, text: string) =>
+    send: (agentId: string, text: string, autoInterrupt = 'off') =>
       app.request('/conversation/send?agentId=' + agentId, {
         method: 'POST',
         headers: { cookie },
-        body: messageForm({ text }),
+        body: messageForm({ text, autoInterrupt, threadPrefix }),
       }),
     sendNow: async (agentId: string, expected = threadPrefix) => {
       const response = await app.request('/conversation/history?agentId=' + agentId, {
@@ -142,4 +144,37 @@ test('only a pending Claude queue in the same thread can interrupt work', async 
   state.messages.push({ role: 'user', text: 'pause', timestampMs: Date.now() })
   expect((await interrupt()).status).toBe(409)
   expect(state.interrupts).toBe(1)
+})
+
+test('auto interrupt applies only to queued Claude and Antigravity messages', async () => {
+  const { state, send, queued } = await openConversation('login')
+  await send('codex', 'one', 'on')
+  await send('claude', 'two')
+  expect(state.interrupts).toBe(0)
+  await send('claude', 'three', 'on')
+  expect(state.interrupts).toBe(1)
+  await send('agy', 'four', 'on')
+  expect(state.interrupts).toBe(2)
+  expect(await queued('agy')).toBeUndefined()
+  state.working = false
+  await send('agy', 'five', 'on')
+  expect(state.interrupts).toBe(2)
+})
+
+test('manual Antigravity interrupt consumes the queue only once', async () => {
+  const { state, send, sendNow } = await openConversation('login')
+  await send('agy', 'first')
+  await send('agy', 'second')
+  const interrupt = await sendNow('agy')
+  expect((await interrupt()).status).toBe(200)
+  expect((await interrupt()).status).toBe(409)
+  expect(state.interrupts).toBe(1)
+})
+
+test('an unconfirmed interrupt warns without treating the queued message as unsent', async () => {
+  const { state, send, queued } = await openConversation('login')
+  state.failInterrupt = true
+  const response = await send('agy', 'wait', 'on')
+  expect(await response.json()).toMatchObject({ ok: true, warning: expect.any(String) })
+  expect(await queued('agy')).toEqual(['wait'])
 })

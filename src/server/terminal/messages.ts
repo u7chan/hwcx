@@ -10,7 +10,22 @@ const delivering = new Set<string>()
 export async function sendQueuedNow(agent: Target, expected: string) {
   const target = await findTerminal(agent)
   if (target?.status !== 'working' || target.threadPrefix !== expected) return false
-  await Bun.$`hc keys --json ${target.address} ctrl+enter`.quiet()
+  if (agent.cli === 'agy') {
+    const { outcome } = await Bun.$`hc interrupt --json --timeout 5 ${target.address}`
+      .quiet()
+      .json()
+    if (outcome !== 'stopped') throw new Error('Interrupt unconfirmed')
+    const current = await findTerminal(agent)
+    if (
+      current?.address !== target.address ||
+      current.threadPrefix !== expected ||
+      current.status !== 'idle'
+    )
+      throw new Error('Draft unavailable')
+    await Bun.$`hc keys --json ${target.address} enter`.quiet()
+  } else if (agent.cli === 'claude') {
+    await Bun.$`hc keys --json ${target.address} ctrl+enter`.quiet()
+  } else return false
   return true
 }
 

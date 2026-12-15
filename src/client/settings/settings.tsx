@@ -6,6 +6,8 @@ import { logout } from '../auth/auth-store'
 import { StrokeIcon } from '../projects/stroke-icon'
 import type { UsageDirection } from '../usage/usage-view'
 import {
+  autoInterrupt,
+  setAutoInterrupt,
   setShowToolCalls,
   setShowUsage,
   setUsageDirection,
@@ -51,6 +53,21 @@ export function Settings() {
         <div class="settings-group">
           <span>ツールコールを表示</span>
           <ModeSwitch value={showToolCalls.value} options={onOff} onChange={setShowToolCalls} />
+        </div>
+        <div class="settings-group">
+          <span>追加メッセージの割り込み</span>
+          <ModeSwitch
+            value={autoInterrupt.value}
+            options={[
+              [false, '手動'],
+              [true, '自動'],
+            ]}
+            onChange={setAutoInterrupt}
+          />
+          <small>
+            Claude Code と Antigravity では、自動にすると追加送信時に作業を中断します。Codex
+            はそのまま指示を受け取ります。
+          </small>
         </div>
         <div class="settings-group">
           <span>利用枠を表示</span>

@@ -24,3 +24,10 @@ export function setUsageDirection(direction: UsageDirection) {
   usageDirection.value = direction
   writeStorage('usageDirection', direction === 'remaining' ? direction : '')
 }
+
+export const autoInterrupt = signal(readStorage('autoInterrupt') === 'on')
+
+export function setAutoInterrupt(enabled: boolean) {
+  autoInterrupt.value = enabled
+  writeStorage('autoInterrupt', enabled ? 'on' : '')
+}

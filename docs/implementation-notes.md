@@ -46,6 +46,7 @@
 - `/new` は、最初の発言で transcript が作られる前に lock を取る。transcript がない lock も、進行中の会話として扱う（`src/server/providers/agy.ts`）。
 - フッター右下の先頭の項目（`auto · Gemini 4 Hydrogen · low` の `auto`）は、`--mode` で指定する実行モード（accept-edits・auto・plan）を表す（`src/server/providers/model-info.ts`）。
 - 作業中に送った発言は、ターンが終わるまで transcript に残らない。複数あれば改行でつないだ1件の発言になる（`src/server/conversation/queue.ts`）。
+- 割り込み送信では、停止を確認し、同じ端末・会話が idle に戻ったときだけ Enter を押す。待機中の発言はまとめて入力欄に戻るため、本文を貼り直すと重複する（`src/server/terminal/messages.ts`）。
 - 待機中の発言があるときに中断すると、発言は送信されずに TUI の入力欄へ戻る。残しておくと次の送信とつながるため、行数分の Ctrl+U と Backspace で消す。Esc の2連打でも消えるが、入力欄が空だと巻き戻しメニューが開き、次の送信が捨てられる。Ctrl+C は2回で CLI が終了する（`src/server/terminal/messages.ts`）。
 - ツールのキャンセルは、ターンの中断を意味しない。そのため GUI から停止を確認した時刻を別ファイルに記録し、中断の表示に使う（`src/server/providers/agy.ts`）。
 - `run_command` の引数は、JSON 文字列としてもう一度エンコードされている。結果は ID を持たない `GENERIC` 行として、呼び出しと同じ順に続く（`src/server/providers/agy.ts`）。
