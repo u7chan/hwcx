@@ -1081,14 +1081,14 @@
 
 .model-info {
   display: flex;
-  flex-wrap: wrap;
   justify-content: flex-end;
   align-items: center;
-  gap: 4px 2px;
+  gap: 2px;
   color: light-dark(#55647a, #8494aa);
   font-size: 12px;
   line-height: 18px;
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 
   & > span {
     display: flex;
@@ -1097,9 +1097,20 @@
   }
 
   & > span:first-child {
+    min-width: 0;
     color: light-dark(#384860, #b4c0d0);
     font-size: 13px;
     font-weight: 500;
+  }
+
+  & .context-hint {
+    flex-shrink: 0;
+  }
+
+  & .model-name {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
 
   & .effort {
@@ -1149,7 +1160,8 @@
   }
 
   & .model-trigger {
-    padding-inline: 10px;
+    gap: 4px;
+    padding-inline: 4px;
     border-radius: 22px;
   }
 

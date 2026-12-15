@@ -76,7 +76,7 @@ function ModelInfo({ agent }: { agent: Agent }) {
                 </span>
               )}
               <ProviderIcon id={agent.provider} />
-              {info.model}
+              <span class="model-name">{info.model}</span>
               <span class="effort" data-effort={info.effort.toLowerCase()}>
                 {info.effort}
               </span>
@@ -86,7 +86,7 @@ function ModelInfo({ agent }: { agent: Agent }) {
       ) : (
         <span>
           <ProviderIcon id={agent.provider} />
-          {agent.name}
+          <span class="model-name">{agent.name}</span>
         </span>
       )}
       <ContextMeter />
