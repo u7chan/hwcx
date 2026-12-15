@@ -456,24 +456,21 @@ function ProjectList() {
 export function Projects() {
   return (
     <>
-      <h2 class="projects-heading">
-        プロジェクト
-        <span class="projects-actions">
-          <span class="list-scope mode-switch" role="group">
-            {listScopes.map(([value, label]) => (
-              <button
-                key={value}
-                type="button"
-                aria-pressed={listScope.value === value ? 'true' : 'false'}
-                onClick={() => setListScope(value)}
-              >
-                {label}
-              </button>
-            ))}
-          </span>
-          <AddProject />
+      <div class="projects-heading">
+        <span class="list-scope mode-switch" role="group">
+          {listScopes.map(([value, label]) => (
+            <button
+              key={value}
+              type="button"
+              aria-pressed={listScope.value === value ? 'true' : 'false'}
+              onClick={() => setListScope(value)}
+            >
+              {label}
+            </button>
+          ))}
         </span>
-      </h2>
+        <AddProject />
+      </div>
       <ProjectList />
     </>
   )
