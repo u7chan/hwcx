@@ -33,6 +33,7 @@
 }
 
 .list-scope {
+  flex: 1 0 auto;
   position: relative;
   isolation: isolate;
   display: grid;
