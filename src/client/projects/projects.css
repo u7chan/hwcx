@@ -695,6 +695,18 @@
     box-shadow: 0 2px 8px light-dark(#0f172a24, #0006);
     cursor: pointer;
 
+    &:disabled {
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+    }
+
+    @media (prefers-reduced-motion: no-preference) {
+      transition:
+        opacity 150ms ease-out,
+        visibility 150ms;
+    }
+
     @media (hover: hover) and (pointer: fine) {
       &:hover {
         background: var(--color-hover);

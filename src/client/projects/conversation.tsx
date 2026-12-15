@@ -83,12 +83,23 @@ function HistoryEnd({ last }: { last: HistoryMessage }) {
   const [showJump, setShowJump] = useState(false)
   useEffect(() => {
     const target = end.current!
-    const observer = new IntersectionObserver(([entry]) => setShowJump(!entry!.isIntersecting), {
-      root: target.parentElement,
-      rootMargin: '0px 0px 48px',
-    })
+    let timer: number | undefined
+    const observer = new IntersectionObserver(
+      (entries) => {
+        const visible = !entries.at(-1)!.isIntersecting
+        window.clearTimeout(timer)
+        timer = window.setTimeout(() => setShowJump(visible), 90)
+      },
+      {
+        root: target.parentElement,
+        rootMargin: '0px 0px 48px',
+      },
+    )
     observer.observe(target)
-    return () => observer.disconnect()
+    return () => {
+      window.clearTimeout(timer)
+      observer.disconnect()
+    }
   }, [])
   const text = last.content.value
   const queued = queuedMessages.value
@@ -107,18 +118,17 @@ function HistoryEnd({ last }: { last: HistoryMessage }) {
         <MessageItem key={i} message={message} />
       ))}
       <div ref={end} />
-      {showJump && (
-        <div class="jump-to-bottom">
-          <button
-            type="button"
-            title="一番下へ"
-            onMouseDown={(event) => event.preventDefault()}
-            onClick={() => end.current?.scrollIntoView({ block: 'end' })}
-          >
-            <StrokeIcon path="M12 4v16m-7-7 7 7 7-7" size={22} />
-          </button>
-        </div>
-      )}
+      <div class="jump-to-bottom">
+        <button
+          type="button"
+          disabled={!showJump}
+          title="一番下へ"
+          onMouseDown={(event) => event.preventDefault()}
+          onClick={() => end.current?.scrollIntoView({ block: 'end' })}
+        >
+          <StrokeIcon path="M12 4v16m-7-7 7 7 7-7" size={22} />
+        </button>
+      </div>
     </>
   )
 }
