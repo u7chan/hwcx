@@ -150,6 +150,29 @@ function usesTouchKeyboard() {
   return matchMedia('(pointer: coarse)').matches
 }
 
+function bounceHeight(form: HTMLFormElement, resize: () => void) {
+  const from = form.offsetHeight
+  resize()
+  requestAnimationFrame(() => {
+    form.getAnimations().forEach((animation) => animation.cancel())
+    const to = form.offsetHeight
+    if (!from || !to || matchMedia('(prefers-reduced-motion: reduce)').matches) return
+    const marginTop = parseFloat(getComputedStyle(form).marginTop)
+    const overshoot = Math.sign(to - from) * 12
+    const frame = (height: number, offset: number) => ({
+      height: `${height}px`,
+      marginTop: `${marginTop + to - height}px`,
+      zIndex: 1,
+      offset,
+      easing: 'ease-out',
+    })
+    form.animate(
+      [frame(from, 0), frame(to + overshoot, 0.55), frame(to - overshoot / 3, 0.8), frame(to, 1)],
+      { duration: 340 },
+    )
+  })
+}
+
 type Props = {
   agent: Agent & { projectId: string }
   hidden: boolean
@@ -296,7 +319,7 @@ function MessageForm({
             writeDraft(agent.projectId, agent.id, '')
           field.value = ''
           setEmpty(true)
-          setExpanded(false)
+          if (expanded && field.form) bounceHeight(field.form, () => setExpanded(false))
         }
       }}
     >
@@ -367,8 +390,9 @@ function MessageForm({
         class="expand"
         aria-expanded={expanded}
         onPointerDown={(event) => event.preventDefault()}
-        onClick={() => {
-          setExpanded(!expanded)
+        onClick={(event) => {
+          const { form } = event.currentTarget as HTMLButtonElement
+          if (form) bounceHeight(form, () => setExpanded(!expanded))
           input.current?.focus({ preventScroll: true })
         }}
       >
