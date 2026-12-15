@@ -3,8 +3,8 @@ import {
   codexCommandText,
   codexHistoryMessages,
   codexMessages,
-  generatedImageFile,
 } from '../src/server/providers/codex'
+import { generatedImageFile } from '../src/server/conversation/generated-images'
 
 const turn = {
   startedAt: 1,
@@ -140,7 +140,7 @@ test('Codex attaches generated images to the next reply or shows them alone unti
     image(null),
     image(`/home/me/.codex/${threadId}/auth.png`),
   ]
-  const images = [`/api/conversation/generated-images/${threadId}/exec-1.png`]
+  const images = [`/api/conversation/generated-images/codex/${threadId}/exec-1.png`]
   expect(codexMessages({ ...turn, status: 'inProgress', items }).slice(1)).toMatchObject([
     { role: 'assistant', text: '', images, timestampMs: 1800 },
   ])
@@ -161,12 +161,16 @@ test('Codex attaches generated images to the next reply or shows them alone unti
   ])
 })
 
-test('only image names inside a Codex thread folder resolve to a generated image', () => {
+test('only image names inside a thread folder resolve to a generated image', () => {
   const threadId = crypto.randomUUID()
-  expect(generatedImageFile(threadId, 'exec-1.png', '/codex')?.name).toBe(
-    `/codex/generated_images/${threadId}/exec-1.png`,
+  expect(generatedImageFile('codex', threadId, 'exec-1.png')?.name).toEndWith(
+    `/generated_images/${threadId}/exec-1.png`,
+  )
+  expect(generatedImageFile('agy', threadId, 'cat_1.jpg')?.name).toEndWith(
+    `/brain/${threadId}/cat_1.jpg`,
   )
   for (const name of ['../auth.png', '..', 'auth.json', '.png', 'a/b.png'])
-    expect(generatedImageFile(threadId, name)).toBeNull()
-  expect(generatedImageFile('..', 'exec-1.png')).toBeNull()
+    expect(generatedImageFile('agy', threadId, name)).toBeNull()
+  expect(generatedImageFile('codex', '..', 'exec-1.png')).toBeNull()
+  expect(generatedImageFile('claude', threadId, 'exec-1.png')).toBeNull()
 })

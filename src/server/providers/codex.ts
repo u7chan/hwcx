@@ -1,13 +1,8 @@
-import { homedir } from 'node:os'
-import { join } from 'node:path'
 import type { Message } from '../conversation/history'
 import { contextUsage } from '../conversation/context'
+import { generatedImageUrl } from '../conversation/generated-images'
 import { maxThreads, threadTitle } from '../conversation/threads'
-import { uuidPattern } from '../uuid'
 import { completeRecords } from './records'
-
-const root = process.env.CODEX_HOME || homedir() + '/.codex'
-const generatedImageNamePattern = /^[\w-]+\.(?:png|jpe?g|webp|gif)$/
 
 type Page<T> = { data: T[]; nextCursor: string | null }
 type Thread = {
@@ -77,15 +72,9 @@ export function codexCommandText(command: string) {
   return (script && unquoteShellWord(script)) || command
 }
 
-export function generatedImageFile(threadId: string, name: string, codexHome = root) {
-  if (!uuidPattern.test(threadId) || !generatedImageNamePattern.test(name)) return null
-  return Bun.file(join(codexHome, 'generated_images', threadId, name))
-}
-
-function generatedImageUrl(savedPath: string) {
+function savedImageUrl(savedPath: string) {
   const [name = '', threadId = '', folder] = savedPath.split('/').reverse()
-  if (folder !== 'generated_images' || !generatedImageFile(threadId, name)) return
-  return `/api/conversation/generated-images/${threadId}/${name}`
+  if (folder === 'generated_images') return generatedImageUrl('codex', threadId, name)
 }
 
 export function codexMessages(turn: Turn) {
@@ -109,7 +98,7 @@ export function codexMessages(turn: Turn) {
     } else if (item.type === 'contextCompaction') {
       result.push({ role: 'compaction', text: '', timestampMs: null })
     } else if (item.type === 'imageGeneration') {
-      const url = item.savedPath && generatedImageUrl(item.savedPath)
+      const url = item.savedPath && savedImageUrl(item.savedPath)
       if (!url) continue
       unansweredImages.push(url)
       imagesCompletedAtMs = item.completedAtMs ?? null

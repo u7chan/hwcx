@@ -2,6 +2,7 @@ import { appendFile, readdir, readlink } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import type { Message } from '../conversation/history'
 import { contextUsage } from '../conversation/context'
+import { generatedImageUrl } from '../conversation/generated-images'
 import { uuidPattern as uuid } from '../uuid'
 import { maxThreads, threadTitle, type ThreadSummary } from '../conversation/threads'
 import { completeRecords } from './records'
@@ -108,11 +109,40 @@ function decodeToolArgument(value: string) {
   }
 }
 
-export function parseAgyMessages(content: string) {
+const conversationImagePattern = /\/brain\/([0-9a-f-]{36})\/([\w-]+\.(?:png|jpe?g|webp|gif))/g
+
+function conversationImages(content: unknown, id: string) {
+  if (typeof content !== 'string') return []
+  return [...content.matchAll(conversationImagePattern)].flatMap(([, threadId, name]) =>
+    threadId === id ? (generatedImageUrl('agy', id, name!) ?? []) : [],
+  )
+}
+
+export function parseAgyMessages(content: string, id = '') {
   const messages: Message[] = []
   let awaitingResults: (Message | undefined)[] = []
+  const foundImages = new Set<string>()
+  let unansweredImages: string[] = []
+  let imagesFoundAtMs: number | null = null
+  const showUnansweredImages = () => {
+    if (!unansweredImages.length) return
+    messages.push({
+      role: 'assistant',
+      text: '',
+      images: unansweredImages,
+      timestampMs: imagesFoundAtMs,
+    })
+    unansweredImages = []
+  }
   for (const row of completeRecords(content)) {
     const timestampMs = Date.parse(row?.created_at) || null
+    if (row?.source !== 'USER_EXPLICIT')
+      for (const url of conversationImages(row?.content, id)) {
+        if (foundImages.has(url)) continue
+        foundImages.add(url)
+        unansweredImages.push(url)
+        imagesFoundAtMs = timestampMs
+      }
     if (row?.type === 'GENERIC') {
       const command = awaitingResults.shift()
       if (command && typeof row.content === 'string') {
@@ -124,10 +154,18 @@ export function parseAgyMessages(content: string) {
       const text =
         typeof row.content === 'string' &&
         /^<USER_REQUEST>\n([\s\S]*?)\n<\/USER_REQUEST>/.exec(row.content)?.[1]
+      showUnansweredImages()
       if (text) messages.push({ role: 'user', text, timestampMs })
     } else if (row?.type === 'PLANNER_RESPONSE' && row.source === 'MODEL') {
-      if (typeof row.content === 'string' && row.content)
-        messages.push({ role: 'assistant', text: row.content, timestampMs })
+      if (typeof row.content === 'string' && row.content) {
+        messages.push({
+          role: 'assistant',
+          text: row.content,
+          ...(unansweredImages.length ? { images: unansweredImages } : {}),
+          timestampMs,
+        })
+        unansweredImages = []
+      }
       awaitingResults = (Array.isArray(row.tool_calls) ? row.tool_calls : []).map(
         (call: { name?: string; args?: { CommandLine?: string } }) => {
           if (call.name !== 'run_command' || typeof call.args?.CommandLine !== 'string') return
@@ -144,6 +182,7 @@ export function parseAgyMessages(content: string) {
       )
     }
   }
+  showUnansweredImages()
   return messages
 }
 
@@ -186,7 +225,7 @@ export async function readAgyHistory(id: string) {
   const file = transcript(id)
   const history = Bun.file(root + '/history.jsonl')
   return insertByTime(
-    (await file.exists()) ? parseAgyMessages(await file.text()) : [],
+    (await file.exists()) ? parseAgyMessages(await file.text(), id) : [],
     (await history.exists()) ? parseAgyUserShellCommands(await history.text(), id) : [],
   )
 }

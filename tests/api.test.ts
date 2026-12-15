@@ -619,7 +619,7 @@ test('all CLI histories expose authenticated image URLs above user text', async 
       blocked: false,
     }),
   })
-  const generatedUrl = `/conversation/generated-images/${batch}/exec-1.png`
+  const generatedUrl = `/conversation/generated-images/codex/${batch}/exec-1.png`
   expect((await app.request(url)).status).toBe(401)
   expect((await app.request(generatedUrl)).status).toBe(401)
   const register = await submit(app, 'register')

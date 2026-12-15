@@ -128,3 +128,48 @@ test('Antigravity shows run_command calls with output and user shell commands by
     'ok',
   ])
 })
+
+test('Antigravity attaches each generated image once to the reply that follows it', () => {
+  const id = crypto.randomUUID()
+  const created_at = '2026-01-01T12:00:00Z'
+  const timestampMs = Date.parse(created_at)
+  const path = (name: string, threadId = id) =>
+    `/home/me/.gemini/antigravity-cli/brain/${threadId}/${name}`
+  const url = (name: string) => `/api/conversation/generated-images/agy/${id}/${name}`
+  const request = (text: string) => ({
+    type: 'USER_INPUT',
+    source: 'USER_EXPLICIT',
+    content: `<USER_REQUEST>\n${text}\n</USER_REQUEST>`,
+  })
+  const reply = (content: string) => ({ type: 'PLANNER_RESPONSE', source: 'MODEL', content })
+  const transcript = [
+    request('cat ' + path('mine.png')),
+    reply('generating'),
+    {
+      type: 'SYSTEM_MESSAGE',
+      source: 'SYSTEM',
+      content: `content=${path('cat_1.jpg')}\nShows a cat`,
+    },
+    reply(`[cat_1.jpg](file://${path('cat_1.jpg')})`),
+    reply(`${path('cat_1.jpg')} ${path('scratch/e2e.png')} ${path('x.png', crypto.randomUUID())}`),
+    request('dog'),
+    {
+      type: 'GENERIC',
+      source: 'MODEL',
+      content: `Generated image is saved at ${path('dog_2.jpg')}.`,
+    },
+  ]
+  const parse = (rows: object[]) =>
+    parseAgyMessages(rows.map((row) => JSON.stringify({ ...row, created_at })).join('\n'), id)
+  const images = (rows: object[]) => parse(rows).map((message) => message.images)
+  const cat = [undefined, undefined, [url('cat_1.jpg')], undefined, undefined]
+  expect(images(transcript)).toEqual([...cat, [url('dog_2.jpg')]])
+  expect(parse(transcript).at(-1)).toEqual({
+    role: 'assistant',
+    text: '',
+    images: [url('dog_2.jpg')],
+    timestampMs,
+  })
+  expect(images([...transcript, reply('done')])).toEqual([...cat, [url('dog_2.jpg')]])
+  expect(images([...transcript, request('next')])).toEqual([...cat, [url('dog_2.jpg')], undefined])
+})
