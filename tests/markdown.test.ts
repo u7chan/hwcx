@@ -6,3 +6,20 @@ test('bold text renders inline code while code keeps literal Markdown', () => {
   expect(html).toContain('<strong>個人的には <code>4px</code> がいい。</strong>')
   expect(html).toContain('<code>**8px**</code>')
 })
+
+test('bare URLs become links without the surrounding punctuation', () => {
+  const links = (text: string) =>
+    [...String(Markdown({ text })).matchAll(/<a href="([^"]*)"[^>]*>([^<]*)<\/a>/g)].map(
+      ([, url, label]) => [url, label],
+    )
+  const url = 'https://example.com/a-b/c_1?x=1#top'
+  for (const text of [
+    `**モック:** ${url}（今はあなただけが見られます）`,
+    `詳細は ${url}。`,
+    `See (${url}).`,
+    `**${url}**`,
+  ])
+    expect(links(text)).toEqual([[url, url]])
+  expect(links(`[資料](${url})`)).toEqual([[url, '資料']])
+  expect(links('`' + url + '`')).toEqual([])
+})

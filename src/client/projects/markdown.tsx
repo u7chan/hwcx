@@ -1,19 +1,29 @@
 import type { Child } from 'hono/jsx'
 
+const code = /`[^`\n]+`/
+const bold = /\*\*[^*\n]+\*\*/
+const link = /\[[^\]\n]+\]\(https?:\/\/[^\s)]+\)/
+const bareUrl = /https?:\/\/[\w.~:/?#@!$&'()+,;=%-]*[\w~/#@$&+=%-]/
+const inlineSyntax = new RegExp(
+  `(${[code, bold, link, bareUrl].map((syntax) => syntax.source).join('|')})`,
+  'g',
+)
+
 function inline(text: string): Child[] {
-  return text
-    .split(/(`[^`\n]+`|\*\*[^*\n]+\*\*|\[[^\]\n]+\]\(https?:\/\/[^\s)]+\))/g)
-    .map((part, i) => {
-      if (i % 2 === 0) return part
-      if (part.startsWith('`')) return <code>{part.slice(1, -1)}</code>
-      if (part.startsWith('**')) return <strong>{inline(part.slice(2, -2))}</strong>
-      const end = part.indexOf('](')
-      return (
-        <a href={part.slice(end + 2, -1)} target="_blank" rel="noreferrer">
-          {part.slice(1, end)}
-        </a>
-      )
-    })
+  return text.split(inlineSyntax).map((part, i) => {
+    if (i % 2 === 0) return part
+    if (part.startsWith('`')) return <code>{part.slice(1, -1)}</code>
+    if (part.startsWith('**')) return <strong>{inline(part.slice(2, -2))}</strong>
+    const end = part.indexOf('](')
+    const [url, label] = part.startsWith('[')
+      ? [part.slice(end + 2, -1), part.slice(1, end)]
+      : [part, part]
+    return (
+      <a href={url} target="_blank" rel="noreferrer">
+        {label}
+      </a>
+    )
+  })
 }
 
 const revealFadeMs = 560
