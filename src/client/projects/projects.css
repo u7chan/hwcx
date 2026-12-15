@@ -1527,9 +1527,18 @@
     font-size: 15px;
     cursor: pointer;
 
-    &:active,
-    &[aria-pressed='true'] {
+    &:active {
       background: #334155;
+    }
+
+    &[aria-pressed='true'] {
+      border-color: var(--color-primary);
+      background: var(--color-primary);
+      color: white;
+
+      &:active {
+        background: var(--color-primary-pressed);
+      }
     }
   }
 }
