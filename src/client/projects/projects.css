@@ -10,8 +10,41 @@
 }
 
 .projects-heading {
+  flex-wrap: wrap;
+  row-gap: 4px;
   margin: 12px 7px 8px 0;
   font-size: 18px;
+}
+
+.projects-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+}
+
+.list-scope {
+  display: flex;
+  padding: 2px;
+  border-radius: 12px;
+  background: var(--color-fill-strong);
+
+  & button {
+    height: 40px;
+    padding: 0 12px;
+    border: 0;
+    border-radius: 10px;
+    background: transparent;
+    color: var(--color-text-muted);
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+
+  & [aria-pressed='true'] {
+    background: var(--color-primary);
+    color: white;
+  }
 }
 
 .project-card {
@@ -98,8 +131,12 @@
   cursor: grabbing;
 }
 
-.agent-panel {
+.agent-panel,
+.active-band {
   --line: 1px solid light-dark(#dfe7f3, #1e293b);
+}
+
+.agent-panel {
   margin-top: 12px;
   border-top: var(--line);
   padding-top: 4px;
@@ -223,13 +260,56 @@
   height: 1em;
 }
 
-.agent-name {
+.agent-label {
   flex: 1;
   min-width: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.agent-name {
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
   font-weight: 500;
+}
+
+.agent-branch {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--color-text-subtle);
+
+  & svg {
+    flex: none;
+    width: 12px;
+    height: 12px;
+  }
+}
+
+.active-band {
+  margin-bottom: 16px;
+  color: var(--color-text-strong);
+
+  & h3 {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 0 4px 6px;
+    font-size: 15px;
+    overflow-wrap: anywhere;
+  }
+
+  & h3 svg {
+    flex: none;
+    width: 16px;
+    height: 16px;
+    color: var(--color-text-subtle);
+  }
+
+  & .agents {
+    background: var(--color-surface);
+  }
 }
 
 .agent-status {

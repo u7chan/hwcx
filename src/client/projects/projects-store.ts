@@ -3,11 +3,28 @@ import { showMessage } from '../dialog-store'
 import { computed, effect, signal, untracked } from 'hono/jsx/signal'
 import type { AgentStatuses, Project, Provider, Catalog } from '../../shared/project'
 import { api } from '../api'
+import { readStorage, writeStorage } from '../storage'
 
 type ProjectsState =
   { status: 'loading' } | { status: 'ready'; projects: Project[] } | { status: 'error' }
 
 export const projectsState = signal<ProjectsState>({ status: 'loading' })
+
+export const listScopes = [
+  ['all', 'すべて'],
+  ['active', 'アクティブ'],
+] as const
+
+type ListScope = (typeof listScopes)[number][0]
+
+export const listScope = signal<ListScope>(
+  listScopes.find(([value]) => value === readStorage('list-scope'))?.[0] ?? 'all',
+)
+
+export function setListScope(value: ListScope) {
+  listScope.value = value
+  writeStorage('list-scope', value === 'all' ? '' : value)
+}
 
 export async function loadProjects() {
   projectsState.value = { status: 'loading' }

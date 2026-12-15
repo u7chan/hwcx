@@ -15,13 +15,16 @@ import { ProviderIcon } from './provider-icons'
 import { AttentionIcon } from './status-icon'
 import { AddAgent } from './add-agent'
 import './projects.css'
-import type { Project, Worktree, Agent } from '../../shared/project'
+import type { GitRepository, Project, Worktree, Agent } from '../../shared/project'
 import {
   agentStatuses,
   agentHash,
   currentHash,
+  listScope,
+  listScopes,
   projectsState,
   reorderProjects,
+  setListScope,
   unregisterProject,
 } from './projects-store'
 
@@ -156,31 +159,53 @@ function GitPath({ value }: { value: string }) {
 
 const visibleStatuses = new Set(['working', 'blocked', 'confirm', 'stopped', 'done'])
 
+function RepositoryIcon({ repository }: { repository: GitRepository }) {
+  if (repository.kind === 'remote') return <GitHubIcon />
+  return (
+    <svg role="img" viewBox="0 .113 91.887 91.887" fill="currentColor">
+      <title>ローカル Git</title>
+      <path d="M90.156 41.965 50.036 1.848a5.92 5.92 0 0 0-8.372 0l-8.328 8.332 10.566 10.566a7.03 7.03 0 0 1 7.23 1.684 7.03 7.03 0 0 1 1.669 7.277l10.187 10.184a7.03 7.03 0 0 1 7.278 1.672 7.04 7.04 0 0 1 0 9.957 7.05 7.05 0 0 1-9.965 0 7.04 7.04 0 0 1-1.528-7.66l-9.5-9.497V59.36a7.04 7.04 0 0 1 1.86 11.29 7.04 7.04 0 0 1-9.957 0 7.04 7.04 0 0 1 0-9.958 7.1 7.1 0 0 1 2.304-1.539V33.926a7.05 7.05 0 0 1-3.82-9.234l-10.418-10.42L1.73 41.777a5.925 5.925 0 0 0 0 8.371L41.852 90.27a5.925 5.925 0 0 0 8.37 0l39.934-39.934a5.925 5.925 0 0 0 0-8.371" />
+    </svg>
+  )
+}
+
+function BranchIcon() {
+  return (
+    <svg
+      aria-hidden="true"
+      viewBox="0 0 16 16"
+      fill="none"
+      stroke="currentColor"
+      stroke-width="1.4"
+    >
+      <circle cx="4" cy="3" r="1.5" />
+      <circle cx="4" cy="13" r="1.5" />
+      <circle cx="12" cy="5" r="1.5" />
+      <path d="M4 4.5v7M12 6.5c0 3-8 2-8 5" />
+    </svg>
+  )
+}
+
+function BranchName({ branch }: { branch: string }) {
+  const characters = Array.from(branch)
+  return (
+    <MiddleEllipsis
+      class="branch-name"
+      head={characters.slice(0, -5).join('')}
+      tail={characters.slice(-5).join('')}
+    />
+  )
+}
+
 function Location({ tree }: { tree: Worktree }) {
-  const branch = Array.from(tree.branch)
   const folder = tree.path.split('/').filter(Boolean).at(-1) ?? '/'
   return (
     <div class="agent-location">
       <InfoHint copyValue={tree.branch}>
         {() => (
           <>
-            <svg
-              aria-hidden="true"
-              viewBox="0 0 16 16"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="1.4"
-            >
-              <circle cx="4" cy="3" r="1.5" />
-              <circle cx="4" cy="13" r="1.5" />
-              <circle cx="12" cy="5" r="1.5" />
-              <path d="M4 4.5v7M12 6.5c0 3-8 2-8 5" />
-            </svg>
-            <MiddleEllipsis
-              class="branch-name"
-              head={branch.slice(0, -5).join('')}
-              tail={branch.slice(-5).join('')}
-            />
+            <BranchIcon />
+            <BranchName branch={tree.branch} />
           </>
         )}
       </InfoHint>
@@ -205,38 +230,48 @@ function Location({ tree }: { tree: Worktree }) {
   )
 }
 
-const AgentRow = memo(({ agent, projectId }: { agent: Agent; projectId: string }) => {
-  const href = agentHash(projectId, agent.id)
-  const name = agent.name
-  const status = computed(() => agentStatuses.value[agent.id]).value
-  return (
-    <li>
-      <a
-        class="agent"
-        href={href}
-        aria-current={computed(() => currentHash.value === href).value ? 'page' : undefined}
-      >
-        <ProviderIcon id={agent.provider} />
-        <span class="agent-name">{name}</span>
-        {status && visibleStatuses.has(status) && (
-          <span class="agent-status" data-status={status}>
-            {(status === 'blocked' || status === 'confirm') && <AttentionIcon />}
-            {status === 'blocked' && '入力待ち'}
-            {status === 'confirm' && 'TUI確認'}
-            {status === 'stopped' && '未起動'}
+const AgentRow = memo(
+  ({ agent, projectId, branch }: { agent: Agent; projectId: string; branch?: string }) => {
+    const href = agentHash(projectId, agent.id)
+    const name = agent.name
+    const status = computed(() => agentStatuses.value[agent.id]).value
+    return (
+      <li>
+        <a
+          class="agent"
+          href={href}
+          aria-current={computed(() => currentHash.value === href).value ? 'page' : undefined}
+        >
+          <ProviderIcon id={agent.provider} />
+          <span class="agent-label">
+            <span class="agent-name">{name}</span>
+            {branch && (
+              <span class="agent-branch">
+                <BranchIcon />
+                <BranchName branch={branch} />
+              </span>
+            )}
           </span>
-        )}
-      </a>
-      <AgentMenu
-        worktreeId={agent.worktreeId}
-        projectId={projectId}
-        agentId={agent.id}
-        name={name}
-        busy={status === 'working'}
-      />
-    </li>
-  )
-})
+          {status && visibleStatuses.has(status) && (
+            <span class="agent-status" data-status={status}>
+              {(status === 'blocked' || status === 'confirm') && <AttentionIcon />}
+              {status === 'blocked' && '入力待ち'}
+              {status === 'confirm' && 'TUI確認'}
+              {status === 'stopped' && '未起動'}
+            </span>
+          )}
+        </a>
+        <AgentMenu
+          worktreeId={agent.worktreeId}
+          projectId={projectId}
+          agentId={agent.id}
+          name={name}
+          busy={status === 'working'}
+        />
+      </li>
+    )
+  },
+)
 
 const ProjectView = memo(function ProjectView({
   project,
@@ -275,14 +310,7 @@ const ProjectView = memo(function ProjectView({
           <div class="project-name">
             <h3>{project.name}</h3>
             <p class="repository">
-              {repository.kind === 'remote' ? (
-                <GitHubIcon />
-              ) : (
-                <svg role="img" viewBox="0 .113 91.887 91.887" fill="currentColor">
-                  <title>ローカル Git</title>
-                  <path d="M90.156 41.965 50.036 1.848a5.92 5.92 0 0 0-8.372 0l-8.328 8.332 10.566 10.566a7.03 7.03 0 0 1 7.23 1.684 7.03 7.03 0 0 1 1.669 7.277l10.187 10.184a7.03 7.03 0 0 1 7.278 1.672 7.04 7.04 0 0 1 0 9.957 7.05 7.05 0 0 1-9.965 0 7.04 7.04 0 0 1-1.528-7.66l-9.5-9.497V59.36a7.04 7.04 0 0 1 1.86 11.29 7.04 7.04 0 0 1-9.957 0 7.04 7.04 0 0 1 0-9.958 7.1 7.1 0 0 1 2.304-1.539V33.926a7.05 7.05 0 0 1-3.82-9.234l-10.418-10.42L1.73 41.777a5.925 5.925 0 0 0 0 8.371L41.852 90.27a5.925 5.925 0 0 0 8.37 0l39.934-39.934a5.925 5.925 0 0 0 0-8.371" />
-                </svg>
-              )}
+              <RepositoryIcon repository={repository} />
               <GitPath
                 value={repository.kind === 'remote' ? repository.url : repository.displayPath}
               />
@@ -381,11 +409,40 @@ const ProjectView = memo(function ProjectView({
   )
 })
 
+function ActiveList({ projects }: { projects: Project[] }) {
+  const active = projects.filter((project) => project.agents.length)
+  if (!active.length) return <p>エージェントはありません</p>
+
+  return (
+    <>
+      {active.map(({ id, name, repository, agents, worktrees }) => (
+        <section key={id} class="active-band">
+          <h3>
+            <RepositoryIcon repository={repository} />
+            {name}
+          </h3>
+          <ul class="agents">
+            {[...Map.groupBy(agents, (agent) => agent.worktreeId).values()].flat().map((agent) => (
+              <AgentRow
+                key={agent.id}
+                agent={agent}
+                projectId={id}
+                branch={worktrees.find((tree) => tree.id === agent.worktreeId)?.branch}
+              />
+            ))}
+          </ul>
+        </section>
+      ))}
+    </>
+  )
+}
+
 function ProjectList() {
   const state = projectsState.value
   if (state.status === 'loading') return <p>読み込み中…</p>
   if (state.status === 'error') return <p>プロジェクトを取得できません</p>
   if (!state.projects.length) return <p>プロジェクトはありません</p>
+  if (listScope.value === 'active') return <ActiveList projects={state.projects} />
 
   return (
     <div class="project-list">
@@ -400,7 +457,22 @@ export function Projects() {
   return (
     <>
       <h2 class="projects-heading">
-        プロジェクト <AddProject />
+        プロジェクト
+        <span class="projects-actions">
+          <span class="list-scope" role="group">
+            {listScopes.map(([value, label]) => (
+              <button
+                key={value}
+                type="button"
+                aria-pressed={listScope.value === value ? 'true' : 'false'}
+                onClick={() => setListScope(value)}
+              >
+                {label}
+              </button>
+            ))}
+          </span>
+          <AddProject />
+        </span>
       </h2>
       <ProjectList />
     </>
