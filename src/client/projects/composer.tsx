@@ -9,6 +9,7 @@ import { Spinner } from './status-icon'
 import { contextUsage, modelInfo, compacting, sendMessage, canCompact } from './history-store'
 import { ProviderIcon } from './provider-icons'
 import { StrokeIcon, fileIconPath } from './stroke-icon'
+import './composer.css'
 
 function ContextMeter({ provider }: { provider: Agent['provider'] }) {
   const usage = contextUsage.value
