@@ -2223,12 +2223,16 @@
   line-height: 1.5;
   text-align: left;
 
-  & tr {
+  & tbody tr {
     counter-increment: row;
   }
 
-  & tr::before {
+  & tbody tr::before {
     content: counter(row);
+  }
+
+  & tr::before {
+    content: '';
     display: table-cell;
     position: sticky;
     left: 0;
