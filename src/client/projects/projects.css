@@ -1442,23 +1442,53 @@
     padding-left: 1.5rem;
   }
 
+  & code:not(pre code) {
+    padding-inline: 0.2em;
+    border-radius: 4px;
+    background: var(--color-fill);
+  }
+}
+
+.code-block {
+  display: flex;
+  align-items: flex-start;
+  background: var(--color-fill);
+  border-radius: var(--radius-md);
+
   & pre {
+    flex: 1;
+    min-width: 0;
+    margin: 0;
     overflow-x: auto;
     padding: var(--space-lg);
   }
 
-  & pre,
-  & code {
-    background: var(--color-fill);
+  & .copy-button {
+    display: grid;
+    place-items: center;
+    flex: none;
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    border: 0;
     border-radius: var(--radius-md);
-  }
+    background: transparent;
+    color: var(--color-text-subtle);
+    cursor: pointer;
 
-  & code {
-    padding-inline: 0.2em;
-  }
+    &:active {
+      background: var(--color-active);
+    }
 
-  & code:not(pre code) {
-    border-radius: 4px;
+    @media (hover: hover) and (pointer: fine) {
+      &:hover {
+        color: var(--color-link);
+      }
+    }
+
+    &[data-copied='true'] {
+      color: var(--color-success);
+    }
   }
 }
 

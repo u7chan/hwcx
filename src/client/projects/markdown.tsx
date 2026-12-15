@@ -1,4 +1,5 @@
 import type { Child } from 'hono/jsx'
+import { CopyButton } from './copy-button'
 
 const code = /`[^`\n]+`/
 const bold = /\*\*[^*\n]+\*\*/
@@ -65,10 +66,14 @@ export function Markdown({ text, reveal = false }: { text: string; reveal?: bool
     if (line.startsWith('```')) {
       const start = i
       while (i < lines.length && lines[i].trim() !== '```') i++
+      const codeText = lines.slice(start, i).join('\n')
       blocks.push(
-        <pre style={style}>
-          <code>{lines.slice(start, i).join('\n')}</code>
-        </pre>,
+        <div class="code-block" style={style}>
+          <pre>
+            <code>{codeText}</code>
+          </pre>
+          <CopyButton text={codeText} />
+        </div>,
       )
       i++
       continue
