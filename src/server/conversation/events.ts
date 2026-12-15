@@ -99,7 +99,8 @@ export class HistoryEvents {
   }
 
   recheckAfterStartup() {
-    this.startupTimer ??= setTimeout(() => {
+    if (this.startupTimer) return
+    this.startupTimer = setTimeout(() => {
       this.startupTimer = undefined
       this.changed()
     }, startupMs)
