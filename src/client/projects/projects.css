@@ -84,7 +84,7 @@
   }
 
   & .project-heading > .project-action,
-  & .agent-panel > h4 > .project-action {
+  & .agent-panel > h4 .project-action {
     flex: none;
     margin-right: -8px;
   }

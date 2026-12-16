@@ -37,7 +37,7 @@ export function AddAgent({ project }: { project: Project }) {
   const available = project.worktrees.find((t) => t.available)
   const tree = useRef<HTMLSelectElement>(null)
   return (
-    <>
+    <span class="add-agent">
       <button
         type="button"
         class="project-action"
@@ -223,6 +223,6 @@ export function AddAgent({ project }: { project: Project }) {
           </footer>
         </form>
       </dialog>
-    </>
+    </span>
   )
 }

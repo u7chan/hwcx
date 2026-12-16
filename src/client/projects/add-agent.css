@@ -1,3 +1,7 @@
+.add-agent {
+  display: contents;
+}
+
 .provider-options {
   margin-top: var(--space-sm);
   display: grid;
