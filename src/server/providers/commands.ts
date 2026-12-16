@@ -1,3 +1,4 @@
+import type { permissionModes, Provider, PermissionMode } from '../../shared/project'
 import type { Target } from '../projects/agents'
 import { dirname } from 'node:path'
 import { mkdir } from 'node:fs/promises'
@@ -13,14 +14,51 @@ const claudeOptions = [
   pluginDirAsLaunchedFromSrcServer,
 ]
 const resumeFlags = { codex: 'resume', agy: '--conversation', claude: '--resume' }
-export function launchCommand({ cli, model, effort }: Target) {
+
+const permissionArgs: { [P in Provider]: Record<(typeof permissionModes)[P][number], string[]> } = {
+  codex: {
+    ask: ['--sandbox', 'workspace-write', '--ask-for-approval', 'on-request'],
+    auto: ['--approve-for-me'],
+    'read-only': ['--sandbox', 'read-only', '--ask-for-approval', 'on-request'],
+    bypass: ['--sandbox', 'danger-full-access', '--ask-for-approval', 'never'],
+  },
+  claude: {
+    ask: ['--permission-mode', 'default'],
+    edits: ['--permission-mode', 'acceptEdits'],
+    auto: ['--permission-mode', 'auto'],
+    plan: ['--permission-mode', 'plan'],
+    bypass: ['--permission-mode', 'bypassPermissions'],
+  },
+  agy: {
+    edits: ['--mode', 'accept-edits'],
+    auto: ['--mode', 'auto'],
+    plan: ['--mode', 'plan'],
+    bypass: ['--dangerously-skip-permissions'],
+  },
+}
+
+export function launchCommand(agent: Target) {
+  const { cli, model, effort } = agent
+  const modes: Partial<Record<PermissionMode, string[]>> = permissionArgs[cli]
+  const permissions = agent.permissionMode ? modes[agent.permissionMode] : []
+  if (!permissions) throw new Error('Unsupported permission mode')
   if (cli === 'agy')
-    return model ? ['agy', '--model', model + (effort ? '-' + effort : '')] : ['agy']
+    return [
+      'agy',
+      ...permissions,
+      ...(model ? ['--model', model + (effort ? '-' + effort : '')] : []),
+    ]
   if (cli === 'claude')
-    return ['claude', ...(model ? ['--model', model] : []), ...(effort ? ['--effort', effort] : [])]
+    return [
+      'claude',
+      ...permissions,
+      ...(model ? ['--model', model] : []),
+      ...(effort ? ['--effort', effort] : []),
+    ]
   return [
     'codex',
     '--no-daemon',
+    ...permissions,
     ...(model ? ['-m', model] : []),
     ...(effort ? ['-c', `model_reasoning_effort="${effort}"`] : []),
     '-c',

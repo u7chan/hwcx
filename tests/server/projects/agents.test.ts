@@ -124,9 +124,15 @@ test('created agents persist and route requests to distinct terminals in the sel
     })
   expect((await post()).status).toBe(401)
   headers.cookie = (await submit(app, 'register')).headers.get('set-cookie')!.split(';')[0]!
-  for (const invalid of [{ name: ' ' }, { worktreeId: '/tmp' }, { provider: 'other' }])
+  for (const invalid of [
+    { name: ' ' },
+    { worktreeId: '/tmp' },
+    { provider: 'other' },
+    { permissionMode: 'plan' },
+    { permissionMode: 'unknown' },
+  ])
     expect((await post(invalid)).status).toBe(400)
-  const a = await (await post()).json()
+  const a = await (await post({ permissionMode: 'bypass' })).json()
   const b = await (await post()).json()
   expect(a).toMatchObject({ provider: 'codex', name: '開発', worktreeId: 'main' })
   expect(a.id).not.toBe(b.id)
@@ -136,6 +142,7 @@ test('created agents persist and route requests to distinct terminals in the sel
     getHistory: async (target) => {
       expect(target.cwd).toBe(dir + '/sandbox')
       expect(target.cli).toBe('codex')
+      expect(target.permissionMode).toBe(target.id === a.id ? 'bypass' : undefined)
       expect(target.name.length).toBeLessThanOrEqual(32)
       calls.push(target.name)
       return null

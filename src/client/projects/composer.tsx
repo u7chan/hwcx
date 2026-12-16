@@ -4,7 +4,7 @@ import { ImagePreview } from './image-preview'
 import { imageTypes, maxAttachmentBytes, maxAttachments } from '../../shared/attachments'
 import { useEffect, useId, useRef, useState } from 'hono/jsx'
 import { InfoHint } from './info-hint'
-import type { Agent } from '../../shared/project'
+import { permissionLabels, type Agent } from '../../shared/project'
 import { Spinner } from './status-icon'
 import { contextUsage, modelInfo, compacting, sendMessage, canCompact } from './history-store'
 import { ProviderIcon } from './provider-icons'
@@ -84,17 +84,14 @@ function ContextMeter({ provider }: { provider: Agent['provider'] }) {
 
 function ModelInfo({ agent }: { agent: Agent }) {
   const info = modelInfo.value
+  const forcedBypass = agent.provider === 'agy' && agent.permissionMode === 'bypass'
+  const mode = forcedBypass ? 'bypass' : (info?.permissionMode ?? agent.permissionMode)
   return (
     <div class="model-info">
       {info ? (
         <InfoHint key={info.id} copyValue={info.id}>
           {() => (
             <>
-              {info.permissionMode && (
-                <span class="permission-mode" data-permission-mode={info.permissionMode}>
-                  {info.permissionMode}
-                </span>
-              )}
               <ProviderIcon id={agent.provider} />
               <span class="model-name">{info.model}</span>
               <span class="effort" data-effort={info.effort.toLowerCase()}>
@@ -109,7 +106,33 @@ function ModelInfo({ agent }: { agent: Agent }) {
           <span class="model-name">{agent.name}</span>
         </span>
       )}
-      <ContextMeter provider={agent.provider} />
+      {mode && (
+        <span class="permission-mode" data-permission-mode={mode}>
+          <InfoHint
+            details={() => (
+              <span>
+                {forcedBypass || !info?.permissionMode ? '起動時の指定' : '現在の権限モード'}　
+                {permissionLabels[mode]}
+                <br />
+                権限の変更は TUI で行います。
+              </span>
+            )}
+          >
+            {() => (
+              <>
+                {mode === 'bypass' && (
+                  <StrokeIcon
+                    size={16}
+                    path="M7 11V7a5 5 0 0 1 10 0M6 11h12a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2Z"
+                  />
+                )}
+                {permissionLabels[mode]}
+                <StrokeIcon size={14} path="m6 9 6 6 6-6" />
+              </>
+            )}
+          </InfoHint>
+        </span>
+      )}
     </div>
   )
 }
@@ -189,13 +212,16 @@ export function Composer(props: Props) {
   const hash = agentHash(props.agent.projectId, props.agent.id)
   if (draft?.hash !== hash) return null
   return (
-    <MessageForm
-      key={draftRestorations.value}
-      {...props}
-      hash={hash}
-      files={draft.files}
-      error={draft.error}
-    />
+    <>
+      <MessageForm
+        key={draftRestorations.value}
+        {...props}
+        hash={hash}
+        files={draft.files}
+        error={draft.error}
+      />
+      {!props.hidden && <ModelInfo key={hash} agent={props.agent} />}
+    </>
   )
 }
 
@@ -445,7 +471,9 @@ function MessageForm({
           picker.value = ''
         }}
       />
-      <ModelInfo agent={agent} />
+      <div class="context-meter">
+        <ContextMeter provider={agent.provider} />
+      </div>
       {stop && empty && !attachments.length ? (
         <button key="stop" type="button" class="send" disabled={stopping} onClick={stop}>
           <svg width="14" height="14" aria-hidden="true">

@@ -2,6 +2,10 @@
   display: contents;
 }
 
+.permission-warning {
+  color: var(--color-danger);
+}
+
 .provider-options {
   margin-top: var(--space-sm);
   display: grid;

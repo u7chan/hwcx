@@ -156,3 +156,33 @@ test('restarted terminals resume the thread and are still recognized', async () 
     expect(matchesCommand(agent, command)).toBe(true)
   }
 })
+
+test('permission flags are provider-specific and retained when resuming', async () => {
+  const thread = '00000000-0000-4000-8000-000000000001'
+  for (const [cli, flags] of [
+    ['codex', ['--sandbox', 'danger-full-access', '--ask-for-approval', 'never']],
+    ['claude', ['--permission-mode', 'bypassPermissions']],
+    ['agy', ['--dangerously-skip-permissions']],
+  ] as const) {
+    const agent = { ...target, cli, permissionMode: 'bypass' as const }
+    const command = await prepareCommand(agent, thread)
+    expect(
+      command.slice(command.indexOf(flags[0]), command.indexOf(flags[0]) + flags.length),
+    ).toEqual([...flags])
+    expect(matchesCommand(agent, command)).toBe(true)
+    expect(matchesCommand({ ...target, cli }, command)).toBe(false)
+  }
+  expect(launchCommand({ ...target, cli: 'codex', permissionMode: 'auto' })).toContain(
+    '--approve-for-me',
+  )
+  expect(launchCommand({ ...target, cli: 'claude', permissionMode: 'edits' })).toEqual([
+    'claude',
+    '--permission-mode',
+    'acceptEdits',
+  ])
+  expect(launchCommand({ ...target, cli: 'agy', permissionMode: 'edits' })).toEqual([
+    'agy',
+    '--mode',
+    'accept-edits',
+  ])
+})

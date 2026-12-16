@@ -16,7 +16,30 @@ export const providerLabels: Record<Provider, string> = {
   agy: 'Antigravity',
 }
 
+export const permissionLabels = {
+  ask: '確認する',
+  edits: '編集を許可',
+  auto: '自動承認',
+  plan: 'プラン',
+  'read-only': '読み取り専用',
+  bypass: 'フルアクセス',
+  custom: 'カスタム',
+}
+
+export type PermissionMode = Exclude<keyof typeof permissionLabels, 'custom'>
+
+export const permissionModes = {
+  codex: ['ask', 'auto', 'read-only', 'bypass'],
+  claude: ['ask', 'edits', 'auto', 'plan', 'bypass'],
+  agy: ['edits', 'auto', 'plan', 'bypass'],
+} as const satisfies Record<Provider, readonly PermissionMode[]>
+
+export function isPermissionMode(provider: Provider, mode: unknown): mode is PermissionMode {
+  return permissionModes[provider].some((value) => value === mode)
+}
+
 export type Agent = {
+  permissionMode?: PermissionMode
   provider: Provider
   model?: string
   effort?: string

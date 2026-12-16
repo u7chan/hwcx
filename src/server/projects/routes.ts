@@ -18,7 +18,7 @@ import {
   restartTerminal,
 } from '../terminal/terminal'
 import type { HistoryEvents } from '../conversation/events'
-import type { AgentStatuses, Provider } from '../../shared/project'
+import { isPermissionMode, type Agent, type AgentStatuses } from '../../shared/project'
 import { randomBytes } from 'node:crypto'
 import {
   removableWorktreeRoot,
@@ -160,36 +160,26 @@ export function projectRoutes(
     )
     .post(
       '/projects/:projectId/agents',
-      validator(
-        'json',
-        async (
-          body: {
-            model?: string
-            effort?: string
-            provider: Provider
-            name: string
-            worktreeId: string
-          },
-          c,
-        ) => {
-          const name = agentName(body?.name)
-          if (!name) return c.json({ error: nameError }, 400)
-          if (!Object.hasOwn(providers, body.provider))
-            return c.json({ error: 'プロバイダーを選択してください' }, 400)
-          const { provider, model, effort, worktreeId } = body
-          if (model !== undefined || effort !== undefined) {
-            const selected = (await getCatalog())[provider].find((m) => m.id === model)
-            if (
-              !selected ||
-              (selected.efforts.length
-                ? !effort || !selected.efforts.includes(effort)
-                : effort !== undefined)
-            )
-              return c.json({ error: 'モデルとエフォートを選び直してください' }, 400)
-          }
-          return { name, provider, worktreeId, model, effort }
-        },
-      ),
+      validator('json', async (body: Omit<Agent, 'id'>, c) => {
+        const name = agentName(body?.name)
+        if (!name) return c.json({ error: nameError }, 400)
+        if (!Object.hasOwn(providers, body.provider))
+          return c.json({ error: 'プロバイダーを選択してください' }, 400)
+        const { provider, model, effort, worktreeId, permissionMode } = body
+        if (permissionMode !== undefined && !isPermissionMode(provider, permissionMode))
+          return c.json({ error: '権限モードを選び直してください' }, 400)
+        if (model !== undefined || effort !== undefined) {
+          const selected = (await getCatalog())[provider].find((m) => m.id === model)
+          if (
+            !selected ||
+            (selected.efforts.length
+              ? !effort || !selected.efforts.includes(effort)
+              : effort !== undefined)
+          )
+            return c.json({ error: 'モデルとエフォートを選び直してください' }, 400)
+        }
+        return { name, provider, worktreeId, model, effort, permissionMode }
+      }),
       async (c) => {
         const projectId = c.req.param('projectId')
         const project = projectList(dir).find((item) => item.id === projectId)

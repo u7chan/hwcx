@@ -44,6 +44,7 @@
 
 - agy は Linux では、進行中の会話の presence lock ファイルを開いたままにする。プロセスが開いているファイルから、進行中の会話 ID を特定する（`src/server/providers/agy.ts`）。
 - `/new` は、最初の発言で transcript が作られる前に lock を取る。transcript がない lock も、進行中の会話として扱う（`src/server/providers/agy.ts`）。
+- `--dangerously-skip-permissions` は `--mode` と独立している。フルアクセスを指定した場合はフッターの実行モードより起動時の指定を優先して表示する。
 - フッター右下の先頭の項目（`auto · Gemini 4 Hydrogen · low` の `auto`）は、`--mode` で指定する実行モード（accept-edits・auto・plan）を表す（`src/server/providers/model-info.ts`）。
 - 作業中に送った発言は、ターンが終わるまで transcript に残らない。複数あれば改行でつないだ1件の発言になる（`src/server/conversation/queue.ts`）。
 - 割り込み送信では、停止を確認し、同じ端末・会話が idle に戻ったときだけ Enter を押す。待機中の発言はまとめて入力欄に戻るため、本文を貼り直すと重複する（`src/server/terminal/messages.ts`）。

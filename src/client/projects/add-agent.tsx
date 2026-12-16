@@ -1,7 +1,15 @@
 import { ActionIcon } from './action-icon'
 import { StatusIcon, Spinner } from './status-icon'
 import { useRef, useState } from 'hono/jsx'
-import { providerLabels as providers, type Project, type Provider } from '../../shared/project'
+import {
+  providerLabels as providers,
+  permissionLabels,
+  permissionModes,
+  isPermissionMode,
+  type PermissionMode,
+  type Project,
+  type Provider,
+} from '../../shared/project'
 import { ProviderIcon } from './provider-icons'
 import { createAgent, catalog, loadModels } from './projects-store'
 import { ModeSwitch } from '../mode-switch'
@@ -11,6 +19,7 @@ import './add-agent.css'
 export function AddAgent({ project }: { project: Project }) {
   const dialog = useRef<HTMLDialogElement>(null)
   const [provider, setProvider] = useState<Provider>('codex')
+  const [permissionMode, setPermissionMode] = useState<PermissionMode | undefined>(undefined)
   const [modelId, setModelId] = useState('')
   const [level, setLevel] = useState('')
   const models = catalog.value?.[provider]
@@ -26,6 +35,7 @@ export function AddAgent({ project }: { project: Project }) {
   }
   function selectProvider(id: Provider) {
     setProvider(id)
+    if (id !== provider) setPermissionMode(undefined)
     selectModel(id, read('model:' + id))
   }
   const waitingForModel = !!modelId && catalog.value === undefined
@@ -45,6 +55,7 @@ export function AddAgent({ project }: { project: Project }) {
           setPreferNewTree(read('worktree-mode') !== 'existing')
           const saved = read('provider')
           const id = saved === 'claude' || saved === 'agy' ? saved : 'codex'
+          setPermissionMode(undefined)
           selectProvider(id)
           setName(providers[id])
           setError('')
@@ -70,6 +81,7 @@ export function AddAgent({ project }: { project: Project }) {
             const message = await createAgent(project.id, {
               name: name.trim(),
               provider,
+              permissionMode,
               model: model?.id,
               effort,
               worktreeId: newTree ? 'new' : tree.current.value,
@@ -170,6 +182,32 @@ export function AddAgent({ project }: { project: Project }) {
               )}
             </div>
           )}
+          <label>
+            権限モード
+            <select
+              key={provider}
+              disabled={saving}
+              value={permissionMode ?? ''}
+              onChange={(e) => {
+                const mode = (e.target as HTMLSelectElement).value
+                setPermissionMode(isPermissionMode(provider, mode) ? mode : undefined)
+              }}
+            >
+              <option value="">CLI の設定を使う</option>
+              {permissionModes[provider].map((mode) => (
+                <option key={mode} value={mode}>
+                  {permissionLabels[mode]}
+                </option>
+              ))}
+            </select>
+            {permissionMode === 'bypass' && (
+              <small class="permission-warning">
+                {provider === 'codex'
+                  ? 'サンドボックスを無効にし、確認なしで実行します。'
+                  : 'ツールの使用を確認なしで許可します。'}
+              </small>
+            )}
+          </label>
           <label>
             エージェント名
             <input

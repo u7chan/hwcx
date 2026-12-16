@@ -1,4 +1,4 @@
-import type { Provider } from '../../shared/project'
+import type { Provider, permissionLabels } from '../../shared/project'
 
 const patterns = {
   claude: /^((?:Haiku|Sonnet|Opus|Fable) [\d.]+) (low|medium|high|xhigh|max)\s*(?:│|\||$)/i,
@@ -13,7 +13,7 @@ const permissionModePatterns = {
   agy: /(?:^|\s)(accept-edits|auto|plan) · /i,
 }
 
-const permissionModeLabels: Record<string, string> = {
+const permissionModeLabels: Record<string, keyof typeof permissionLabels> = {
   manual: 'ask',
   'ask for approval': 'ask',
   'accept edits': 'edits',

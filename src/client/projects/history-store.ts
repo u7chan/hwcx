@@ -1,3 +1,4 @@
+import type { permissionLabels } from '../../shared/project'
 import type { HistoryUpdate } from '../../server/conversation/delta'
 import type { ContextUsage } from '../../server/conversation/context'
 import { computed, signal } from 'hono/jsx/signal'
@@ -18,7 +19,7 @@ export const modelInfo = signal<{
   id: string
   model: string
   effort: string
-  permissionMode?: string
+  permissionMode?: keyof typeof permissionLabels
 } | null>(null)
 export const working = signal(false)
 const compactThread = signal<string | undefined>(undefined)

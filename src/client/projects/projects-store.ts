@@ -1,7 +1,7 @@
 import { draftFiles, readDraft, writeDraft } from './drafts'
 import { showMessage } from '../dialog-store'
 import { computed, effect, signal, untracked } from 'hono/jsx/signal'
-import type { AgentStatuses, Project, Provider, Catalog } from '../../shared/project'
+import type { AgentStatuses, Project, Provider, Catalog, Agent } from '../../shared/project'
 import { api } from '../api'
 import { readStorage, writeStorage } from '../storage'
 
@@ -233,6 +233,7 @@ export async function createAgent(
   input: {
     model: string | undefined
     effort: string | undefined
+    permissionMode: Agent['permissionMode']
     name: string
     provider: Provider
     worktreeId: string
