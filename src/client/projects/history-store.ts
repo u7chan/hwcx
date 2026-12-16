@@ -160,7 +160,7 @@ export function watchHistory() {
 function toMessage({ text, ...message }: Message, reveal = false, queued = false) {
   return { ...message, content: signal(text), reveal, queued }
 }
-export type HistoryMessage = ReturnType<typeof toMessage>
+export type HistoryMessage = ReturnType<typeof toMessage> & { pending?: boolean }
 
 function applyHistory(data: HistoryUpdate) {
   if (!sending.value && !('working' in data && data.working)) compactThread.value = undefined
@@ -201,6 +201,9 @@ function applyHistory(data: HistoryUpdate) {
   const history = historyState.value
   const before = Array.isArray(history) ? history : []
   if (append) before[keep - 1].content.value += append
+  const last = before.at(-1)
+  const pending = sameThread && last?.pending && keep + messages.length === before.length - 1
+  if (pending && !messages.length) return
   if (!Array.isArray(history) || before.length !== keep || messages.length) {
     const arrivedWhileViewing = Array.isArray(history) && sameThread
     historyState.value = [
@@ -210,6 +213,7 @@ function applyHistory(data: HistoryUpdate) {
         const reveal = replaced ? replaced.reveal : message.role === 'assistant'
         return toMessage(message, arrivedWhileViewing && reveal)
       }),
+      ...(pending ? [last] : []),
     ]
   }
 }
@@ -384,7 +388,7 @@ export async function sendMessage(text: string, files: File[] = []) {
       if (queuedAtMs) queuedMessages.value = [...queuedMessages.value, message]
       else {
         working.value = true
-        historyState.value = [...history, message]
+        historyState.value = [...history, { ...message, pending: true }]
       }
     }
     return true
