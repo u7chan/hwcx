@@ -134,7 +134,8 @@ export function conversationRoutes(
     .get('/conversation/threads', selectAgent, async (c) => {
       try {
         return c.json({ threads: await getThreads(c.env.target!) }, 200)
-      } catch {
+      } catch (error) {
+        console.error(c.req.path, error)
         return c.json({ error: '履歴一覧を取得できません' }, 503)
       }
     })
@@ -152,7 +153,8 @@ export function conversationRoutes(
           const update = historyDelta(previous ?? undefined, next)
           previous = next
           return update
-        } catch {
+        } catch (error) {
+          console.error(c.req.path, error)
           previous = null
           return { error: '会話履歴を取得できません' }
         }
@@ -179,7 +181,8 @@ export function conversationRoutes(
           if (await interruptQueue(agent, threadPrefix, timestampMs))
             return c.json({ ok: true }, 200)
           return c.json({ error: '中断できませんでした。もう一度お試しください' }, 409)
-        } catch {
+        } catch (error) {
+          console.error(c.req.path, error)
           return c.json({ error: '割り込みを確認できません。TUIを確認してください' }, 503)
         }
       },
@@ -209,7 +212,8 @@ export function conversationRoutes(
               queues.clear(agent.id)
               try {
                 await recordAgyStop(dir, threadPrefix, time)
-              } catch {
+              } catch (error) {
+                console.error(c.req.path, error)
                 return c.json(
                   { error: '応答を停止しましたが、中断履歴を保存できませんでした', ...unsent },
                   503,
@@ -218,7 +222,8 @@ export function conversationRoutes(
             }
             return c.json({ ok: true, ...unsent }, 200)
           }
-        } catch {
+        } catch (error) {
+          console.error(c.req.path, error)
         } finally {
           events.changed()
         }
@@ -291,7 +296,8 @@ export function conversationRoutes(
             try {
               const interrupted = await interruptQueue(agent, input.threadPrefix, sentAtMs)
               return c.json({ ok: true, retryAtMs: interrupted ? null : sentAtMs }, 200)
-            } catch {
+            } catch (error) {
+              console.error(c.req.path, error)
               return c.json(
                 {
                   ok: true,
@@ -315,7 +321,8 @@ export function conversationRoutes(
             unknownCommand: 'CLIにないコマンドです。' + plainTextHint,
           }
           return c.json({ error: errors[result] }, 409)
-        } catch {
+        } catch (error) {
+          console.error(c.req.path, error)
           return c.json({ error: '送信結果を確認できません。TUIを確認してください' }, 503)
         }
       },
@@ -341,7 +348,8 @@ export function conversationRoutes(
     .get('/conversation/workspace-tree', selectAgent, async (c) => {
       try {
         return c.json({ files: await workspaceFiles(c.env.target!.cwd) }, 200)
-      } catch {
+      } catch (error) {
+        console.error(c.req.path, error)
         return c.json({ error: 'ファイルの一覧を取得できません' }, 503)
       }
     })
@@ -363,7 +371,8 @@ export function conversationRoutes(
             'Cache-Control': 'private, no-store',
             'X-Content-Type-Options': 'nosniff',
           })
-        } catch {
+        } catch (error) {
+          console.error(c.req.path, error)
           return c.json({ error: '差分を取得できません' }, 503)
         }
       },
@@ -393,7 +402,8 @@ export function conversationRoutes(
           if (zip === 'tooLarge')
             return c.json({ error: 'フォルダーが1GBを超えるためダウンロードできません' }, 413)
           return zip ?? c.notFound()
-        } catch {
+        } catch (error) {
+          console.error(c.req.path, error)
           return c.json({ error: 'フォルダーを取得できません' }, 503)
         }
       },
@@ -421,7 +431,8 @@ export function conversationRoutes(
       try {
         const agent = c.env.target!
         return c.json(await read(agent), 200)
-      } catch {
+      } catch (error) {
+        console.error(c.req.path, error)
         return c.json({ error: '会話履歴を取得できません' }, 503)
       }
     })

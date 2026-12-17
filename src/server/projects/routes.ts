@@ -207,7 +207,9 @@ export function projectRoutes(
         writeSettings(dir + '/agents.json', [...savedAgents(dir), { ...agent, projectId }])
         try {
           await open(findTarget(dir, agent.id)!)
-        } catch {}
+        } catch (error) {
+          console.error(c.req.path, error)
+        }
         return c.json(agent, 201)
       },
     )
@@ -285,7 +287,8 @@ export function projectRoutes(
           }
           removeAgent(dir, id)
           return c.json({ projects: projectList(dir) }, 200)
-        } catch {
+        } catch (error) {
+          console.error(c.req.path, error)
           return c.json({ error: 'エージェントを閉じられませんでした' }, 503)
         } finally {
           closing.delete(id)
@@ -303,7 +306,8 @@ export function projectRoutes(
         if ((await result) === 'busy')
           return c.json({ error: '作業中・入力待ち・起動中のエージェントは再起動できません' }, 409)
         return c.json({ ok: true }, 200)
-      } catch {
+      } catch (error) {
+        console.error(c.req.path, error)
         return c.json({ error: 'エージェントを再起動できませんでした' }, 503)
       } finally {
         events.changed()
@@ -315,7 +319,9 @@ export function projectRoutes(
         let next: AgentStatuses = {}
         try {
           next = await getAgentStatuses(savedAgents(dir))
-        } catch {}
+        } catch (error) {
+          console.error(c.req.path, error)
+        }
         if (Object.values(next).some(({ state }) => state === 'starting'))
           events.recheckAfterStartup()
         if (Bun.deepEquals(previous, next)) return

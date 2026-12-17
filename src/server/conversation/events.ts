@@ -129,7 +129,9 @@ export class HistoryEvents {
           this.changed()
       }
       if (this.watcher !== proc) return
-    } catch {}
+    } catch (error) {
+      console.error('hc events', error)
+    }
     for (const listener of this.listeners) listener.close()
   }
 }

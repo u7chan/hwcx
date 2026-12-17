@@ -76,7 +76,8 @@ export function createApi(dir: string, overrides: Partial<Dependencies> = {}) {
       try {
         const status = await getStatus()
         return c.json({ name: status.core.name, version: status.version }, 200)
-      } catch {
+      } catch (error) {
+        console.error(c.req.path, error)
         return c.json({ error: 'herdr-core の状態を取得できません' }, 503)
       }
     })
