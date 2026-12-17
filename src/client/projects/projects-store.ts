@@ -330,30 +330,43 @@ export async function unregisterProject(projectId: string) {
   }
 }
 
+function updateProjects(update: (projects: Project[]) => Project[]) {
+  const state = projectsState.value
+  if (state.status === 'ready')
+    projectsState.value = { status: 'ready', projects: update(state.projects) }
+}
+
+function inOrder<T extends { id: string }>(items: T[], ids: string[]) {
+  const rank = ({ id }: T) => (ids.includes(id) ? ids.indexOf(id) : ids.length)
+  return items.toSorted((a, b) => rank(a) - rank(b))
+}
+
 export async function reorderAgents(projectId: string, movedIds: string[]) {
   const state = projectsState.value
   if (state.status !== 'ready') return
   const project = state.projects.find((item) => item.id === projectId)
   if (!project) return
-  const moved = movedIds.flatMap((id) => project.agents.filter((agent) => agent.id === id))
-  const agents = project.agents.map((agent) =>
-    movedIds.includes(agent.id) ? moved.shift()! : agent,
-  )
-  projectsState.value = {
-    status: 'ready',
-    projects: state.projects.map((item) => (item === project ? { ...item, agents } : item)),
-  }
+  const previousIds = project.agents.map((agent) => agent.id)
+  const moved = movedIds.filter((id) => previousIds.includes(id))
+  const ids = previousIds.map((id) => (movedIds.includes(id) ? moved.shift()! : id))
+  const showInOrder = (order: string[]) =>
+    updateProjects((projects) =>
+      projects.map((item) =>
+        item.id === projectId ? { ...item, agents: inOrder(item.agents, order) } : item,
+      ),
+    )
+  showInOrder(ids)
   try {
     const response = await api.projects[':projectId'].agents.order.$put({
       param: { projectId },
-      json: { ids: agents.map((agent) => agent.id) },
+      json: { ids },
     })
     if (response.ok) return
     showMessage((await response.json()).error)
   } catch {
     showMessage('並び順を保存できませんでした')
   }
-  projectsState.value = state
+  showInOrder(previousIds)
 }
 
 export type MoveDestination = 'top' | 'up' | 'down' | 'bottom'
@@ -387,10 +400,9 @@ export async function moveAgent(projectId: string, agentId: string, destination:
 export async function reorderProjects(ids: string[]) {
   const state = projectsState.value
   if (state.status !== 'ready') return
-  projectsState.value = {
-    status: 'ready',
-    projects: ids.flatMap((id) => state.projects.filter((project) => project.id === id)),
-  }
+  const previousIds = state.projects.map((project) => project.id)
+  const showInOrder = (order: string[]) => updateProjects((projects) => inOrder(projects, order))
+  showInOrder(ids)
   try {
     const response = await api.projects.order.$put({ json: { ids } })
     if (response.ok) return
@@ -398,5 +410,5 @@ export async function reorderProjects(ids: string[]) {
   } catch {
     showMessage('並び順を保存できませんでした')
   }
-  projectsState.value = state
+  showInOrder(previousIds)
 }
