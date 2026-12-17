@@ -1,4 +1,4 @@
-import { Fragment, useLayoutEffect, useRef } from 'hono/jsx'
+import { useLayoutEffect, useRef } from 'hono/jsx'
 import type { WorkspaceFile } from '../../server/conversation/workspace-tree'
 import { FileIcon, FolderIcon } from './file-icon'
 import { fileUrl, filePreviewKind, type PreviewFile } from './file-preview-store'
@@ -99,7 +99,7 @@ function Highlighted({ text }: { text: string }) {
 function FolderRows({ folder, depth, open }: { folder: Folder; depth: number; open: OpenFile }) {
   const expanded = openFolders.value.has(folder.path)
   return (
-    <>
+    <div>
       <button
         type="button"
         class="tree-row"
@@ -115,7 +115,7 @@ function FolderRows({ folder, depth, open }: { folder: Folder; depth: number; op
       <FolderContent open={expanded}>
         <Rows {...folder} depth={depth + 1} open={open} />
       </FolderContent>
-    </>
+    </div>
   )
 }
 
@@ -161,13 +161,13 @@ function FoundRows({ open }: { open: OpenFile }) {
 function ChangedRows({ open }: { open: OpenFile }) {
   if (!changedFiles.value.length) return null
   return (
-    <>
+    <div>
       <h3 class="rows-heading">
         変更したファイル
         <span>{changedFiles.value.length.toLocaleString()}</span>
       </h3>
       {changedFolders.value.map((folder) => (
-        <Fragment key={folder.path}>
+        <div key={folder.path}>
           {folder.path && (
             <button
               type="button"
@@ -186,10 +186,10 @@ function ChangedRows({ open }: { open: OpenFile }) {
               <FileRow key={file.path} file={file} open={open} look="changed" />
             ))}
           </FolderContent>
-        </Fragment>
+        </div>
       ))}
       <h3 class="rows-heading">すべてのファイル</h3>
-    </>
+    </div>
   )
 }
 
