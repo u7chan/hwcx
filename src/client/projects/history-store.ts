@@ -5,6 +5,7 @@ import { computed, signal } from 'hono/jsx/signal'
 import type { Message, listThreads } from '../../server/conversation/history'
 import { autoInterrupt } from '../settings/display-store'
 import { api } from '../api'
+import { openUpdateStream } from '../update-stream'
 import { imageTypes } from '../../shared/attachments'
 import { isShellCommand } from '../../shared/shell-command'
 import { isSlashCommand, plainTextHint } from '../../shared/slash-command'
@@ -98,24 +99,16 @@ export function watchHistory() {
   retryAtMs.value = null
   sendError.value = ''
   const path = '/api' + api.conversation.events.$path({ query: query() })
-  let events: EventSource
+  let disconnect: () => void
   let controller: AbortController | undefined
   function connect() {
-    events = new EventSource(path)
-    events.onmessage = (event) => {
-      const update: HistoryUpdate = JSON.parse(event.data)
-      applyHistory(update)
-    }
-    events.onerror = () => {
-      if (events.readyState === EventSource.CLOSED) {
-        working.value = false
-        compactThread.value = undefined
-        blocked.value = false
-        if (historyState.value === null)
-          historyState.value = '接続できません。再読み込みしてください'
-        else sendError.value = '接続できません。再読み込みしてください'
-      }
-    }
+    disconnect = openUpdateStream<HistoryUpdate>(path, applyHistory, () => {
+      working.value = false
+      compactThread.value = undefined
+      blocked.value = false
+      if (historyState.value === null) historyState.value = '接続できません。再読み込みしてください'
+      else sendError.value = '接続できません。再読み込みしてください'
+    })
   }
   async function waitForSwitchedThread(matches: MatchesThread, signal: AbortSignal) {
     let attempts = 6
@@ -139,7 +132,7 @@ export function watchHistory() {
       sendError.value = '切り替え先の会話を確認できません。もう一度お試しください'
   }
   async function refresh(matches?: MatchesThread) {
-    events.close()
+    disconnect()
     controller?.abort()
     controller = new AbortController()
     const { signal } = controller
@@ -157,9 +150,10 @@ export function watchHistory() {
     refreshHistory = undefined
     sending.value = null
     sendingMessage.value = null
+    waitingForTuiDraft.value = false
     sendingNow.value = false
     stopping.value = false
-    events.close()
+    disconnect()
     controller?.abort()
   }
 }
@@ -169,6 +163,8 @@ function toMessage({ text, ...message }: Message, reveal = false, queued = false
 }
 export type HistoryMessage = ReturnType<typeof toMessage> & { pending?: boolean; sending?: boolean }
 export const sendingMessage = signal<HistoryMessage | null>(null)
+export const waitingForTuiDraft = signal(false)
+const tuiDraftSuspectedMs = 3000
 
 function hideArrivedSendingMessage(messages: Message[]) {
   const text = sendingMessage.value?.content.value.trim()
@@ -357,6 +353,7 @@ export async function sendMessage(text: string, files: File[] = []) {
   compactThread.value = compact ? previous : undefined
   sending.value = command ?? 'message'
   sendError.value = ''
+  let draftTimer: number | undefined
   try {
     const imageFiles = files.filter((file) => imageTypes.includes(file.type))
     const otherFiles = files.filter((file) => !imageTypes.includes(file.type))
@@ -378,6 +375,10 @@ export async function sendMessage(text: string, files: File[] = []) {
         !!queuedAtMs,
       )
     if (!command && !compact) sendingMessage.value = { ...outgoing(), sending: true }
+    if (!files.length && !isSlashCommand(text))
+      draftTimer = window.setTimeout(() => {
+        if (view === refreshHistory) waitingForTuiDraft.value = true
+      }, tuiDraftSuspectedMs)
     const response = await api.conversation.send.$post({
       query: query(),
       form: {
@@ -422,9 +423,11 @@ export async function sendMessage(text: string, files: File[] = []) {
     if (view === refreshHistory) sendError.value = '送信結果を確認できません。TUIを確認してください'
     return false
   } finally {
+    window.clearTimeout(draftTimer)
     if (view === refreshHistory) {
       sending.value = null
       sendingMessage.value = null
+      waitingForTuiDraft.value = false
       if (sendError.value) compactThread.value = undefined
     }
   }

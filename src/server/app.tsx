@@ -1,12 +1,15 @@
 import { logo } from './logo'
 import { version as notoVersion } from '@fontsource-variable/noto-sans-jp/package.json'
 import { streamSSE } from 'hono/streaming'
-import { TerminalSession, websocket } from './terminal/websocket'
+import { TerminalSession, websocket, type SocketData } from './terminal/websocket'
+import { UpdateStream } from './update-stream'
 import { Hono } from 'hono'
 import { createApi } from './api'
 import { PagePreviews, previewRoutes } from './conversation/page-previews'
 import { maxAttachmentBytes, maxAttachments } from '../shared/attachments'
 import type { AuthBindings } from './auth/auth'
+
+const updatePaths = ['/api/conversation/events', '/api/agents/statuses', '/dev/reload']
 
 export function createServer(dir: string) {
   const app = new Hono<{ Bindings: AuthBindings }>()
@@ -24,7 +27,7 @@ export function createServer(dir: string) {
     app.get('/dev/reload', (c) =>
       streamSSE(c, async (stream) => {
         while (!stream.aborted) {
-          await stream.writeSSE({ data: version(), retry: 500 })
+          await stream.writeSSE({ data: version() })
           await stream.sleep(500)
         }
       }),
@@ -95,13 +98,17 @@ export function createServer(dir: string) {
             <script
               dangerouslySetInnerHTML={{
                 __html: `
-              const reload = new EventSource('/dev/reload')
-              reload.onmessage = ({data}) => {
-                if (data !== '${version()}') {
-                  reload.close()
-                  location.reload()
+              function watchVersion() {
+                const socket = new WebSocket(location.origin.replace('http', 'ws') + '/dev/reload')
+                socket.onmessage = ({data}) => {
+                  if (data !== '${version()}') {
+                    socket.onclose = null
+                    location.reload()
+                  }
                 }
+                socket.onclose = () => setTimeout(watchVersion, 500)
               }
+              watchVersion()
             `,
               }}
             />
@@ -111,10 +118,11 @@ export function createServer(dir: string) {
     ),
   )
 
-  const sockets = new Set<Bun.ServerWebSocket<TerminalSession>>()
+  const sockets = new Set<Bun.ServerWebSocket<SocketData>>()
   function disconnect(id: string) {
     for (const ws of sockets) {
-      if (ws.data.session.id === id) ws.close(1008, 'Logged out')
+      if (ws.data instanceof TerminalSession && ws.data.session.id === id)
+        ws.close(1008, 'Logged out')
     }
   }
 
@@ -123,14 +131,18 @@ export function createServer(dir: string) {
     port: 3000,
     maxRequestBodySize: maxAttachments * maxAttachmentBytes + 1024 * 1024,
     websocket: websocket(sockets),
-    async fetch(req: Request, server: Bun.Server<TerminalSession>) {
+    async fetch(req: Request, server: Bun.Server<SocketData>) {
       const path = new URL(req.url).pathname
       if (path === '/api/projects/clone') server.timeout(req, 150)
-      if (path === '/api/conversation/events' || path === '/api/agents/statuses')
-        server.timeout(req, 30)
       if (path === '/api/conversation/send') server.timeout(req, 75)
       const env: AuthBindings = { disconnect }
       const response = await app.fetch(req, env)
+      if (
+        updatePaths.includes(path) &&
+        req.headers.get('upgrade') === 'websocket' &&
+        server.upgrade(req, { data: new UpdateStream(response) })
+      )
+        return
       if (env.session && response.status === 204 && path === '/api/terminal') {
         if (
           server.upgrade(req, {

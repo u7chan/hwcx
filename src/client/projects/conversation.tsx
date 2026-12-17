@@ -33,6 +33,7 @@ import {
   stopping,
   stopMessage,
   sendingMessage,
+  waitingForTuiDraft,
 } from './history-store'
 import './conversation.css'
 
@@ -309,6 +310,15 @@ export function Conversation({ agent }: { agent: Agent & { projectId: string } }
               <AttentionIcon />
               入力待ち
             </span>
+            <button type="button" class="open-tui" onClick={() => setConversationMode('TUI')}>
+              <StrokeIcon path={modeIconPaths.TUI} size={18} />
+              確認
+            </button>
+          </div>
+        )}
+        {!loading && waitingForTuiDraft.value && (
+          <div class="live-status" role="status">
+            <span>TUI の書きかけを確認してください</span>
             <button type="button" class="open-tui" onClick={() => setConversationMode('TUI')}>
               <StrokeIcon path={modeIconPaths.TUI} size={18} />
               確認

@@ -1,6 +1,7 @@
 import type { Target } from '../projects/agents'
 import type { Session } from '../auth/auth'
 import type { ServerWebSocket } from 'bun'
+import { UpdateStream } from '../update-stream'
 import { connect, openTerminal } from './terminal'
 
 const DATA = 0,
@@ -10,6 +11,8 @@ const DATA = 0,
 
 const maxTimerDelayMs = 2_147_483_647
 
+export type SocketData = TerminalSession | UpdateStream
+
 export class TerminalSession {
   constructor(
     readonly session: Session,
@@ -17,7 +20,7 @@ export class TerminalSession {
   ) {}
   private timer?: ReturnType<typeof setTimeout>
 
-  watchExpiry(ws: ServerWebSocket<TerminalSession>) {
+  watchExpiry(ws: ServerWebSocket<SocketData>) {
     const remaining = this.session.expires - Date.now()
     if (this.session.revoked || remaining <= 0) {
       ws.close(1008, 'Session expired')
@@ -74,7 +77,7 @@ export class TerminalSession {
     this.proc = undefined
   }
 
-  async attach(ws: ServerWebSocket<TerminalSession>) {
+  async attach(ws: ServerWebSocket<SocketData>) {
     const terminal = await openTerminal(this.agent)
     if (ws.readyState !== 1) return
     const proc = connect({ framed: true })
@@ -124,19 +127,24 @@ export class TerminalSession {
 }
 
 export function websocket(
-  sockets: Set<ServerWebSocket<TerminalSession>>,
-): Bun.WebSocketHandler<TerminalSession> {
+  sockets: Set<ServerWebSocket<SocketData>>,
+): Bun.WebSocketHandler<SocketData> {
   return {
     idleTimeout: 0,
     maxPayloadLength: 1024 * 1024,
     closeOnBackpressureLimit: true,
     open(ws) {
+      if (ws.data instanceof UpdateStream) {
+        void ws.data.forward(ws).catch(() => ws.close(1011))
+        return
+      }
       sockets.add(ws)
       ws.data.watchExpiry(ws)
       if (ws.readyState !== 1) return
       void ws.data.attach(ws).catch(() => ws.close(1011))
     },
     message(ws, message) {
+      if (ws.data instanceof UpdateStream) return
       if (ws.data.session.revoked || ws.data.session.expires <= Date.now())
         return ws.close(1008, 'Session expired')
       ws.data.acceptKeysOrSize(message)

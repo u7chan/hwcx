@@ -3,6 +3,7 @@ import { showMessage } from '../dialog-store'
 import { computed, effect, signal, untracked } from 'hono/jsx/signal'
 import type { AgentStatuses, Project, Provider, Catalog, Agent } from '../../shared/project'
 import { api } from '../api'
+import { openUpdateStream } from '../update-stream'
 import { readStorage, writeStorage } from '../storage'
 
 type ProjectsState =
@@ -176,13 +177,15 @@ export function watchAgentStatuses() {
     if (icon.href !== href) icon.href = href
   })
 
-  const connection = new EventSource('/api' + api.agents.statuses.$path())
-  connection.onmessage = ({ data }) => {
-    fetchedAgentStatuses.value = JSON.parse(data)
-  }
-  connection.onerror = () => {
-    if (connection.readyState === EventSource.CLOSED) fetchedAgentStatuses.value = {}
-  }
+  openUpdateStream<AgentStatuses>(
+    '/api' + api.agents.statuses.$path(),
+    (statuses) => {
+      fetchedAgentStatuses.value = statuses
+    },
+    () => {
+      fetchedAgentStatuses.value = {}
+    },
+  )
 }
 
 export async function closeAgent(
