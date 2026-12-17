@@ -40,6 +40,9 @@ function App() {
           <Settings />
         </header>
         <Projects />
+        <footer class="sidebar-usage">
+          <Usage />
+        </footer>
       </aside>
       <Resizer
         onResize={(left, handle) =>

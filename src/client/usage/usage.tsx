@@ -42,8 +42,10 @@ function UsageSkeleton() {
   return Object.keys(providerLabels).map((provider) => (
     <span key={provider} class="usage-row usage-skeleton">
       <span />
+      <span class="usage-window" />
       <span class="usage-bar" />
       <span class="usage-value" />
+      <span class="usage-window" />
       <span class="usage-bar" />
       <span class="usage-value" />
     </span>
@@ -111,8 +113,10 @@ export function Usage() {
         {rows.map(({ provider, fiveHour, week, outdated }) => (
           <span key={provider} class="usage-row" data-outdated={String(outdated)}>
             <ProviderIcon id={provider} />
+            <span class="usage-window">5h</span>
             <UsageBar window={fiveHour} />
             <UsageValue window={fiveHour} />
+            <span class="usage-window">7d</span>
             <UsageBar window={week} />
             <UsageValue window={week} />
           </span>
