@@ -63,7 +63,7 @@
   }
 
   & .conversation-actions button,
-  & .agent-controls > button,
+  & .agent-options,
   & button[aria-pressed] {
     display: grid;
     place-items: center;
