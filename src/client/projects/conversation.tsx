@@ -286,7 +286,7 @@ export function Conversation({ agent }: { agent: Agent & { projectId: string } }
         <div class="messages">
           {loading ? (
             <div class="working history-notice" role="status">
-              {loading}
+              <span class="live-label">{loading}</span>
             </div>
           ) : (
             <History />
@@ -340,7 +340,7 @@ export function Conversation({ agent }: { agent: Agent & { projectId: string } }
       {mode === 'TUI' &&
         (restarting ? (
           <div class="working history-notice" role="status">
-            再起動中…
+            <span class="live-label">再起動中…</span>
           </div>
         ) : (
           <TerminalView key={agent.id} agentId={agent.id} />
