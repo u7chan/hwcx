@@ -4,100 +4,100 @@
 
 ## ブラウザ
 
-- ブラウザは、HTTP/1.1 の同じサーバーに同時に6本までしか接続しない。この本数はタブをまたいで数えるため、会話と状態の更新を EventSource で受け取ると、2タブ開いただけで上限に達し、送信が待たされたままになる。そのため、常時つなぐ更新は上限の対象外である WebSocket で受け取る（`src/client/update-stream.ts`、`src/server/update-stream.ts`）。
-- WebSocket の接続を HTTP のエラーで拒否しても、ブラウザからは状態コードが見えず、通信断と区別できない。そのため、ログイン切れなどでは接続を受け入れてから 1008 で閉じ、再接続させない（`src/server/update-stream.ts`）。
-- iPhone では、スリープから復帰したとき、`filter: blur()` を動かしていた文字がぼけたまま残ることがある。そのため、返答を順に表示する演出では `filter` を使わない（`src/client/projects/markdown.css`）。
-- スマホでは、タップで `:hover` が一瞬かかったり残ったりして、ちらつきに見える。そのため、ホバーの見た目はマウスで操作する端末だけに付ける。
+- ブラウザは、HTTP/1.1 では同じサーバーに対して同時に6本までしか接続しない。この本数はタブをまたいで数えるため、会話と状態の更新を EventSource で受け取ると、2タブ開いただけで上限に達し、送信が待たされたままになる。そのため、常時接続で受け取る更新は、上限の対象外である WebSocket を使う（`src/client/update-stream.ts`、`src/server/update-stream.ts`）。
+- WebSocket の接続を HTTP のエラーで拒否しても、ブラウザからはステータスコードが見えず、通信断と区別できない。そのため、ログイン切れなどでは接続を受け入れてから 1008 で閉じ、再接続させない（`src/server/update-stream.ts`）。
+- iPhone では、スリープから復帰したとき、`filter: blur()` でアニメーションしていた文字がぼけたまま残ることがある。そのため、返答を順に表示する演出では `filter` を使わない（`src/client/projects/markdown.css`）。
+- スマホでは、タップ時に `:hover` が一瞬当たったり残ったりしてちらついて見える。そのため、ホバーの見た目はマウスで操作する端末だけに付ける。
 - スマホでは、タップした後のボタンやリンクにフォーカスリングが残る。そのため、タッチ操作の端末ではリングをまとめて消す（`src/client/global.css` の `(hover: none)`）。
-- `overflow: hidden` の要素の中では、外側に描いたフォーカスリングが切れる。そのため、`outline-offset` を負にして内側に描く。
+- `overflow: hidden` を指定した要素の中では、外側に描いたフォーカスリングが切れる。そのため、`outline-offset` に負の値を指定して内側に描く。
 
 ## hc（herdr-core）
 
 - `hc connect` のフレームは、channel（u32 LE）、kind（u8）、payload の長さ（u32 LE）、payload の順に並ぶ（`src/server/terminal/websocket.ts`）。
 - `terminal.send` の送信条件に指定できるのは idle と working だけ。確認待ち（blocked）の端末への送信は、force を付けない限り hc が拒否する（`src/server/terminal/messages.ts`）。
 - 作業中の端末にも `terminal.send` で送れる。送った内容を待ち行列に入れるか、進行中のターンに渡すかは CLI が決める（`src/server/terminal/messages.ts`）。
-- スラッシュコマンドはモデルのターンを始めないため、hc の応答は5秒待たないと返らない。そこで `/clear` や `/resume` では、端末の会話が実際に切り替わったかどうかで送信完了を判断する。Codex は hc の応答より先に端末タイトルの変化を検知した時点で完了とし、Antigravity の初回の `/new` は hc の応答を待つ時間を200ミリ秒に限り、それ以外は hc の応答後に切り替えを確かめる。返答が終わった直後（done）の端末では、hc の応答が切り替わりより先に約0.25秒で返るため、切り替わるまで約5秒間確かめ直す（`src/server/terminal/messages.ts`）。
-- `terminal.send` は、人が端末を操作すると、手が約3秒止まるまで入力を待つ。xterm.js が出すフォーカスの合図（`ESC[I`・`ESC[O`）も操作と数えるため、TUI から GUI に戻った直後の送信が遅れる。そのため、合図は端末に送らない（`src/client/projects/terminal.tsx`）。TUI の入力欄に書きかけの文があるときは最長60秒待ち、その文につなげて送る。
+- スラッシュコマンドはモデルのターンを始めないため、hc の応答は5秒待たないと返らない。そこで `/clear` や `/resume` では、端末の会話が実際に切り替わったかどうかで送信完了を判断する。Codex は hc の応答より先に端末タイトルの変化を検知した時点で完了とし、Antigravity の初回の `/new` は hc の応答の待ち時間を200ミリ秒に制限し、それ以外は hc の応答後に切り替えを確かめる。返答が終わった直後（done）の端末では、hc の応答が切り替わりより先に約0.25秒で返るため、切り替わるまで最長約5秒間、繰り返し確かめる（`src/server/terminal/messages.ts`）。
+- `terminal.send` は、人が端末を操作すると、操作が約3秒止まるまで送信を待つ。xterm.js が出すフォーカス通知（`ESC[I`・`ESC[O`）も操作とみなされるため、TUI から GUI に戻った直後の送信が遅れる。そのため、この通知は端末に送らない（`src/client/projects/terminal.tsx`）。TUI の入力欄に書きかけの文があるときは最長60秒待ち、その文につなげて送る。
 - `/` で始まる文の扱いは CLI ごとに違う。Codex は、パス以外の `/…` を知らないコマンドとみなして送信せず、入力欄に残す。残った文は次の送信とつながる。先頭に空白があれば文章として受け取るため、コマンドの形でない文には空白を足して送る。ただし、Claude Code と Antigravity は空白を足した ` /new` もコマンドとして実行する。そのため、コマンドかどうかは先頭の空白を無視して判定する（`src/shared/slash-command.ts`、`src/server/conversation/routes.ts`）。
-- 知らないコマンドを受け取っても、hc の応答は成功になる。Codex は文を入力欄に残すため、画面のエラー文と入力欄の両方で判定し、Ctrl+C を1回送って消す。入力欄が空のときの Ctrl+C は終了の操作になるため、文が残っていると確かめてから送る。Claude Code は文を捨て、会話の記録に `Unknown command: /…` という `system` 行を残す。この行は hc の応答より0.1〜0.2秒遅れて書かれるため、0.5秒待ってから読む（`src/server/terminal/messages.ts`）。
-- 端末の画面は、モデル情報と権限モードを読み取るために CLI のフッター行だけを解析する。端末の行をそのままクライアントに渡してはならない（`src/server/providers/model-info.ts`）。
+- 知らないコマンドを受け取っても、hc の応答は成功になる。Codex は文を入力欄に残すため、画面のエラー文と入力欄の両方で判定し、Ctrl+C を1回送って消す。入力欄が空のときの Ctrl+C は終了の操作になるため、文が残っていることを確かめてから送る。Claude Code は文を捨て、会話の記録に `Unknown command: /…` という `system` 行を残す。この行は hc の応答より0.1〜0.2秒遅れて書かれるため、0.5秒待ってから読む（`src/server/terminal/messages.ts`）。
+- 端末の画面からは、モデル情報と権限モードを読み取るために CLI のフッター行だけを解析する。端末の行をそのままクライアントに渡してはならない（`src/server/providers/model-info.ts`）。
 - 権限モードを shift+tab で切り替えても、hc のイベントは出ない。GUI の表示は、端末の状態・ターン・タイトルが次に変わったときか、会話画面を開き直したときに更新される（`src/server/conversation/events.ts`）。
-- `hc get` の `status_ms` は、状態（working・done など）が最後に変わった時刻を表し、作業内容の表示（`status.msg`）が変わっても動かない。画面を閉じている間の変化も反映されるため、一覧の経過時間と終わった時刻にはこの値を使い、hwcx では記録しない。`hc ls` には含まれない（`src/server/terminal/terminal.ts`）。
+- `hc get` の `status_ms` は、状態（working・done など）が最後に変わった時刻を表し、作業内容の表示（`status.msg`）が変わっても更新されない。画面を閉じている間の変化も反映されるため、一覧の経過時間と終わった時刻にはこの値を使い、hwcx 側では記録しない。なお、`status_ms` は `hc ls` には含まれない（`src/server/terminal/terminal.ts`）。
 
 ## CLI の起動
 
-- 再起動では、終了する前に再開する会話の ID を確定させる。Codex の端末タイトルに出る ID は途中で切れることがあるため、app-server の一覧から完全な ID を引く。発言のない会話は CLI が保存しておらず再開できないため、ID を渡さずに起動する（`src/server/terminal/terminal.ts`）。
+- 再起動時は、終了する前に再開対象の会話 ID を確定させる。Codex の端末タイトルに出る ID は途中で切れることがあるため、app-server の一覧から完全な ID を引く。発言のない会話は CLI が保存しておらず再開できないため、ID を渡さずに起動する（`src/server/terminal/terminal.ts`）。
 - 起動してから会話を特定できるまで、Codex は2秒ほど、Claude Code は1秒弱かかる。この間を確認待ちと区別するため、端末の起動から5秒間は「起動中」として扱う（`src/server/terminal/terminal.ts`）。
-- フォルダーの信頼確認が出ている間、Claude Code と Antigravity の状態は blocked になるが、Codex の状態は空のままで、hc のイベントも出ない。そのため5秒後に読み直し、会話がなければ TUI での確認を案内する（`src/server/conversation/events.ts`）。
-- Codex と Claude Code は、信頼済みリポジトリから作ったワークツリーでは信頼確認を出さない。Antigravity はワークツリーごとに出す。新規作成時は起動した端末が idle で会話 ID がないときだけ `/new` を1回送る。blocked なら送らず、GUI から TUI での確認を案内する（`src/server/terminal/messages.ts`）。
+- フォルダーの信頼確認が出ている間、Claude Code と Antigravity の状態は blocked になるが、Codex の状態は空のままで、hc のイベントも出ない。そのため5秒後に状態を読み直し、会話が見つからなければ TUI での確認を案内する（`src/server/conversation/events.ts`）。
+- Codex と Claude Code は、信頼済みリポジトリから作ったワークツリーでは信頼確認を出さない。Antigravity はワークツリーごとに出す。新規作成時は、起動した端末が idle かつ会話 ID がないときだけ `/new` を1回送る。blocked なら送らず、GUI から TUI での確認を案内する（`src/server/terminal/messages.ts`）。
 
 ## Codex
 
 - 同じ会話を2つの Codex で開くと、片方に「This conversation is open in another app」と表示される。hc の状態は idle でも、この画面では `/resume` が効かない。履歴から別の会話を選んだときは、ロック画面の端末だけを `codex resume <ID>` で起動し直す。再開時は更新確認で止まらないよう `check_for_update_on_startup=false` を起動引数で渡す（`src/server/terminal/messages.ts`、`src/server/providers/commands.ts`）。
 - 別に起動した app-server からは、CLI で進行中のターンが「中断」と報告されることがある。端末が作業中なら、最後のターンを進行中として扱う（`src/server/providers/codex.ts`）。
-- `/new` 直後のスレッドは、最初の発言まで保存されない。スレッドが見つからなければ、空の履歴として扱う（`src/server/providers/codex.ts`）。
-- `codex debug models` は、`gpt-6.3-astra` のように「バージョン-系統」の ID を持つモデルを新しい順（`priority` 順）に返す。同じ系統の旧バージョンも並ぶため、選択肢には系統ごとに最初の1件だけを出す。表示名は `GPT-6.1 Terra` のように区切りがスペースのものが混ざるため、ハイフンにそろえる（`src/server/providers/models.ts`）。
+- `/new` 直後のスレッドは、最初の発言があるまで保存されない。スレッドが見つからなければ、空の履歴として扱う（`src/server/providers/codex.ts`）。
+- `codex debug models` は、`gpt-6.3-astra` のように「バージョン-系統」の ID を持つモデルを新しい順（`priority` 順）に返す。同じ系統の旧バージョンも並ぶため、選択肢には系統ごとに最初の1件だけを出す。表示名には `GPT-6.1 Terra` のようにスペース区切りのものが混ざるため、ハイフンにそろえる（`src/server/providers/models.ts`）。
 - ステータス行の項目は設定で並べ替えられる。権限モードは位置ではなく、`Ask for approval`・`Approve for me`・`Full Access`・`Read Only` などの表示名との一致で読み取る（`src/server/providers/model-info.ts`）。
 - 作業中に送った発言は、同じターンの2件目以降の `userMessage` になる（`src/server/providers/codex.ts`）。
-- シェルコマンドは `/bin/bash -lc '…'` のようにログインシェルで包んだ形で記録される。`commandActions` は分割のされ方が一定しないため使わず、包んでいる引数のクォートを外して表示する（`src/server/providers/codex.ts`）。
+- シェルコマンドは `/bin/bash -lc '…'` のようにログインシェルでラップされた形で記録される。`commandActions` は分割のされ方が一定しないため使わず、`-lc` に渡された引数のクォートを外して表示する（`src/server/providers/codex.ts`）。
 - 生成した画像は `~/.codex/generated_images/<会話の ID>/` に保存され、パスは返信の本文ではなく `imageGeneration` の `savedPath` に入る。画像は同じターンの次の返信に付け、返信がまだなければ画像だけを表示する（`src/server/providers/codex.ts`）。
-- 保存先を受け取り損ねると、同じターンで画像を作り直すことがある。使われなかった画像も `imageGeneration` に残り、記録からは見分けられない。そのため返信に画像のパスがあれば、生成した画像の代わりにそのパスの画像だけを表示する。ファイル名だけや相対パスは、ソースコードの話題でも出てくるため、画像を生成した返信に限って対象にする（`src/server/conversation/mentioned-files.ts`）。
+- 保存先を受け取り損ねると、同じターンで画像を作り直すことがある。使われなかった画像も `imageGeneration` に残り、記録からは見分けられない。そのため返信に画像のパスがあれば、生成した画像の代わりにそのパスの画像だけを表示する。ファイル名のみの記述や相対パスは、ソースコードの話題でも出てくるため、画像を生成した返信に限って対象とする（`src/server/conversation/mentioned-files.ts`）。
 
 ## Claude Code
 
 - プラグインディレクトリの引数は、既存の端末と照合するため `src/server` から見た相対表記のまま渡す。表記を変えると、起動済みの端末を同じエージェントの端末と判定できなくなる（`src/server/providers/commands.ts`）。
-- 権限モードはモデル行の下の行に `⏸ manual mode on` や `⏵⏵ auto mode on (shift+tab to cycle)` の形で出る。manual のときも行は出る（`src/server/providers/model-info.ts`）。
+- 権限モードはモデル行のすぐ下に `⏸ manual mode on` や `⏵⏵ auto mode on (shift+tab to cycle)` の形で表示される。manual のときもこの行は出る（`src/server/providers/model-info.ts`）。
 - `!` で実行したコマンドは、`<bash-input>` と、続く `<bash-stdout>`・`<bash-stderr>` で囲まれたユーザー発言として記録される（`src/server/providers/claude.ts`）。
 - スラッシュコマンドは、`<command-name>`・`<command-message>`・`<command-args>` を並べたユーザー発言として記録される。出力は続く `<local-command-stdout>` に入り、ANSI エスケープを含むことがある（`src/server/providers/claude.ts`）。
-- 作業中に送った発言は、ツールの実行の合間に読み取られると、ユーザー発言ではなく `attachment` 行の `queued_command` として記録される。応答の後に読み取られたときは、通常のユーザー発言になる。`queued_command` にはタスクの完了通知や別のエージェントからの連絡も入るため、`origin.kind` が `human` のものだけを表示する（`src/server/providers/claude.ts`）。
-- 返答が始まる前に中断すると、送った発言が TUI の入力欄へ戻り、残しておくと次の送信とつながる。複数行や長い文は `[Pasted text #1 +3 lines]` のように略されるため、本文は会話の記録から取って GUI に返し、入力欄は Ctrl+C 1回で消す。入力欄が空のときの Ctrl+C は終了の操作になるため、記録の最後の発言が残っていると確かめてから送る。待機中の発言があるときは、入力欄に戻さず続けて読み取る（`src/server/providers/claude.ts`、`src/server/terminal/messages.ts`）。
-- 応答を終えたあとに届いたバックグラウンドタスクの通知は、`origin.kind` が `task-notification` のユーザー発言として記録され、エージェントの次のターンを始める。本文は `<task-notification>` で囲まれ、タスク名は `<summary>` の引用符の中に入る（`src/server/providers/claude.ts`）。
+- 作業中に送った発言は、ツール実行の合間に読み取られると、ユーザー発言ではなく `attachment` 行の `queued_command` として記録される。応答の後に読み取られたときは、通常のユーザー発言になる。`queued_command` にはタスクの完了通知や別のエージェントからの連絡も入るため、`origin.kind` が `human` のものだけを表示する（`src/server/providers/claude.ts`）。
+- 返答が始まる前に中断すると、送った発言が TUI の入力欄へ戻り、残しておくと次の送信内容とつながってしまう。複数行や長い文は `[Pasted text #1 +3 lines]` のように略されるため、本文は会話の記録から取得して GUI に返し、入力欄は Ctrl+C 1回で消す。入力欄が空のときの Ctrl+C は終了の操作になるため、記録上の最後の発言が入力欄に残っていることを確かめてから送る。なお、待機中の発言があるときは、入力欄に戻さず続けて読み取る（`src/server/providers/claude.ts`、`src/server/terminal/messages.ts`）。
+- 応答を終えた後に届いたバックグラウンドタスクの通知は、`origin.kind` が `task-notification` のユーザー発言として記録され、エージェントの次のターンを始める。本文は `<task-notification>` で囲まれ、タスク名は `<summary>` の引用符の中に入る（`src/server/providers/claude.ts`）。
 - 初期化応答のモデル一覧では、最新版を指す別名（`opus`・`sonnet`・`fable`・`haiku`）の後ろに、旧バージョンが `claude-` で始まる ID で並ぶ。選択肢には `claude-` で始まらない別名だけを出す。別名の並びはグレード順ではないため、カタログの説明（Fable が最難関向け、Haiku が最速）に沿って Fable・Opus・Sonnet・Haiku の順に並べ替える（`src/server/providers/models.ts`）。
 
 ## Antigravity（agy）
 
-- agy は Linux では、進行中の会話の presence lock ファイルを開いたままにする。プロセスが開いているファイルから、進行中の会話 ID を特定する（`src/server/providers/agy.ts`）。
+- Linux では、agy は進行中の会話の presence lock ファイルを開いたままにする。プロセスが開いているファイルから、進行中の会話 ID を特定する（`src/server/providers/agy.ts`）。
 - `/new` は、最初の発言で transcript が作られる前に lock を取る。transcript がない lock も、進行中の会話として扱う（`src/server/providers/agy.ts`）。
 - `--dangerously-skip-permissions` は `--mode` と独立している。フルアクセスを指定した場合はフッターの実行モードより起動時の指定を優先して表示する。
 - フッター右下の先頭の項目（`auto · Gemini 4 Hydrogen · low` の `auto`）は、`--mode` で指定する実行モード（accept-edits・auto・plan）を表す（`src/server/providers/model-info.ts`）。
 - 作業中に送った発言は、ターンが終わるまで transcript に残らない。複数あれば改行でつないだ1件の発言になる（`src/server/conversation/queue.ts`）。
 - 割り込み送信では、停止を確認し、同じ端末・会話が idle に戻ったときだけ Enter を押す。待機中の発言はまとめて入力欄に戻るため、本文を貼り直すと重複する（`src/server/terminal/messages.ts`）。
-- 待機中の発言があるときに中断すると、発言は送信されずに TUI の入力欄へ戻る。残しておくと次の送信とつながるため、行数分の Ctrl+U と Backspace で消す。Esc の2連打でも消えるが、入力欄が空だと巻き戻しメニューが開き、次の送信が捨てられる。Ctrl+C は2回で CLI が終了する（`src/server/terminal/messages.ts`）。
-- ツールのキャンセルは、ターンの中断を意味しない。そのため GUI から停止を確認した時刻を別ファイルに記録し、中断の表示に使う（`src/server/providers/agy.ts`）。
-- `run_command` の引数は、JSON 文字列としてもう一度エンコードされている。結果は ID を持たない `GENERIC` 行として、呼び出しと同じ順に続く（`src/server/providers/agy.ts`）。
+- 待機中の発言があるときに中断すると、発言は送信されずに TUI の入力欄へ戻る。残しておくと次の送信内容とつながるため、行数分の Ctrl+U と Backspace で消す。Esc の2連打でも消えるが、入力欄が空だと巻き戻しメニューが開き、次の送信が捨てられる。Ctrl+C は2回で CLI が終了する（`src/server/terminal/messages.ts`）。
+- ツールをキャンセルしてもターンの中断にはならない。そのため GUI から停止を確認した時刻を別ファイルに記録し、中断の表示に使う（`src/server/providers/agy.ts`）。
+- `run_command` の引数は、JSON 文字列としてさらにエンコードされている。結果は ID を持たない `GENERIC` 行として、呼び出しと同じ順に続く（`src/server/providers/agy.ts`）。
 - `!` で実行したコマンドは transcript に残らず、`history.jsonl` に `type: "shell"` の行としてコマンドと時刻だけが残る。会話の DB やログにも出力は残らず、取得できない。そのため出力の代わりに、TUI で確認するよう案内する（`src/server/providers/agy.ts`）。
-- 貼り付けた文が `!` で始まっていても、シェルモードにはならず、普通の発言としてモデルに渡る。モデルが自分の判断で実行することがあるため、動いているように見える。`hc keys` では `!` を打てないので、GUI のシェルモードは Codex と Claude Code だけで使える（`src/shared/shell-command.ts`）。
+- 貼り付けた文が `!` で始まっていても、シェルモードにはならず、通常の発言としてモデルに渡る。モデルが自分の判断で実行することがあるため、動いているように見える。`hc keys` では `!` を打てないため、GUI のシェルモードは Codex と Claude Code だけで使える（`src/shared/shell-command.ts`）。
 - 生成した画像は `brain/<会話の ID>/` の直下に保存される。サブエージェントが作った画像も親の会話のフォルダーに入り、親の transcript には `SYSTEM_MESSAGE` の本文としてパスが届く。そのため行の種類を問わず、自分の会話のフォルダー直下を指す画像のパスが最初に出た時点で生成されたとみなし、次の返信に付ける。作業用の画像が入る `scratch/` は対象にしない（`src/server/providers/agy.ts`）。
 - `agy models` には、Gemini 4 系のほかに Orchestrator（`gemini-pro-orchestrator…`）と Claude のモデルも並ぶ。選択肢には `gemini-` の後に数字が続くモデルだけを出す（`src/server/providers/models.ts`）。
 
 ## HTML プレビュー
 
 - エージェントが作ったページのスクリプトに hwcx の API を操作させないため、`allow-same-origin` を付けない sandbox を iframe と CSP ヘッダーの両方で指定する。この状態ではログインの Cookie（`SameSite=Strict`・`/api` 限定）が届かないため、CSS や画像は URL に含めたトークンで許可する（`src/server/conversation/page-previews.ts`）。
-- sandbox 内のページはオリジンを持たず、フォントと ES モジュールの読み込みに CORS の許可が要る。トークンを知らなければ読めないため、`Access-Control-Allow-Origin: *` を返す（`src/server/conversation/page-previews.ts`）。
-- CLI はページ内の画像を `file://` で指定することがある。ブラウザーでは読めないため、`<img>` に限り、配信時にプレビューの URL へ置き換える（`src/server/conversation/page-previews.ts`）。
-- ページの元の文字やダウンロードは `/api` から返す。ここで HTML がページとして開かれると sandbox の外でスクリプトが動くため、必ず `attachment` を付ける（`src/server/conversation/linked-files.ts`）。
+- sandbox 内のページはオリジンを持たず、フォントと ES モジュールの読み込みに CORS の許可が必要になる。トークンを知らなければ読めないため、`Access-Control-Allow-Origin: *` を返す（`src/server/conversation/page-previews.ts`）。
+- CLI はページ内の画像を `file://` で指定することがある。ブラウザでは読み込めないため、`<img>` に限り、配信時にプレビューの URL へ置き換える（`src/server/conversation/page-previews.ts`）。
+- ページの元のテキストやダウンロードは `/api` から返す。ここで HTML がページとして開かれると sandbox の外でスクリプトが動くため、必ず `attachment` を付ける（`src/server/conversation/linked-files.ts`）。
 
 ## 全画面のファイルプレビュー
 
-- 「戻る」の操作で会話に戻れるよう、開くときに同じ URL の履歴を1つ積む。×ボタンなどで閉じたときは、その履歴を自分で戻す（`src/client/projects/file-preview.tsx`）。
+- 「戻る」の操作で会話に戻れるよう、開くときに同じ URL の履歴を1つ積む。×ボタンなどで閉じたときは、その履歴をアプリ側から戻す（`src/client/projects/file-preview.tsx`）。
 - ファイル一覧からファイルを開いたときや、一覧経由のプレビューを閉じた状態から開き直したときは、一覧に戻れるよう履歴を2段積む。何段目かは `history.state.filePreview` に持ち、×ボタンではその段数だけまとめて戻す（`src/client/projects/file-preview.tsx`）。
-- `popstate` は、「戻る」だけでなく `#` のリンクを押したときにも届く。会話の横に並べているときにこれで閉じると、エージェントを切り替えるたびに閉じてしまうため、全画面のときだけ閉じる（`src/client/projects/file-preview.tsx`）。
-- 画面端からのスワイプで戻ると、ブラウザーが画面の動きを付けることがある。二重に動かないよう、`hasUAVisualTransition` が `false` と分かるとき以外は、戻る操作で閉じる動きを付けない（`src/client/projects/file-preview.tsx`）。
+- `popstate` は、「戻る」だけでなく `#` のリンクを押したときにも発生する。会話の横に並べているときにそのたびに閉じると、エージェントを切り替えるたびに閉じてしまうため、全画面のときだけ閉じる（`src/client/projects/file-preview.tsx`）。
+- 画面端からのスワイプで戻ると、ブラウザ側で遷移アニメーションが付くことがある。二重に動かないよう、`hasUAVisualTransition` が `false` と分かる場合以外は、戻る操作で閉じるアニメーションを付けない（`src/client/projects/file-preview.tsx`）。
 - ファイル一覧のアイコンは、同梱の Nerd Font（`src/client/fonts/jetbrains-mono-nerd.woff2`）の字形を文字コードで指定する。字形とコードは [Nerd Fonts の一覧](https://www.nerdfonts.com/cheat-sheet)で探せる（`src/client/projects/file-icon.tsx`）。
 
 ## 利用枠
 
-- 値は各 CLI の読み取り専用の機能から得る。資格情報ファイルは読まず、内部 API も直接呼ばない。CLI の出力にはアカウント情報が含まれるため、保存・ログ出力・応答への転記をしない（`src/server/usage/`）。
+- 値は各 CLI の読み取り専用の機能から得る。資格情報ファイルは読まず、内部 API も直接呼ばない。CLI の出力にはアカウント情報が含まれるため、保存・ログ出力・応答への転記はしない（`src/server/usage/`）。
 - CLI を機械的に呼び続けないよう、サーバーに周期タイマーを置かない。ブラウザからの要求時だけ、自動は15分、手動は1分の間隔を空けて取得する。間隔は全端末で共有する（`src/server/usage/usage.ts`）。
-- Claude Code は未ログインでも `/usage` が成功するため、先に `claude auth status --json` で判定する。`--safe-mode` は、取得のたびにユーザーの hook やプラグインが動くのを防ぐ。`/usage` の結果は文章なので、`TZ=UTC` で起動して「Current session」と「Current week (all models)」の行だけを読む（`src/server/usage/claude.ts`）。
+- Claude Code は未ログインでも `/usage` が成功するため、先に `claude auth status --json` で判定する。`--safe-mode` を付けることで、取得のたびにユーザーの hook やプラグインが動くのを防いでいる。`/usage` の出力はテキスト形式のため、`TZ=UTC` で起動して「Current session」と「Current week (all models)」の行だけを読む（`src/server/usage/claude.ts`）。
 - agy は未ログインで `/usage` を実行するとログイン待ちで止まるおそれがあるため、先に `agy models` で判定する。`3p-` で始まる枠はリセット時刻を持たないため、`gemini-` の枠だけを読む（`src/server/usage/agy.ts`）。
 - Codex の `primary` は5時間枠とは限らない。枠の種類は `windowDurationMins` で見分ける（`src/server/usage/codex.ts`）。
 
 ## xterm.js
 
-- Ctrl+V を `^V` として端末に送り、ブラウザの貼り付けを止める。PC から貼り付けられるよう、Ctrl+V だけは xterm.js に処理させずブラウザに任せる（`src/client/projects/terminal.tsx`）。
-- スマホから HTTP で IP アドレスを開くと安全なコンテキストにならず、`navigator.clipboard` が使えない。そのため TUI の貼り付けボタンは、OS の貼り付けメニューを使える入力欄を出す（`src/client/projects/terminal.tsx`）。
-- xterm.js 6.0.0 は指でのスクロールに対応していないため、指の動きを行数に直してスクロールさせる。Claude Code と Codex は代替画面で動き、マウスのホイールを自分で処理するので、1行につき1回のホイール操作として送る。Antigravity は通常画面で動くので、xterm.js に残る履歴をスクロールする（`src/client/projects/terminal.tsx`）。
+- xterm.js は既定で Ctrl+V を `^V` として端末に送り、ブラウザの貼り付けを止める。PC から貼り付けられるよう、Ctrl+V だけは xterm.js に処理させずブラウザに任せる（`src/client/projects/terminal.tsx`）。
+- スマホから HTTP で IP アドレスを開くと安全なコンテキストにならず、`navigator.clipboard` が使えない。そのため TUI の貼り付けボタンは、OS の貼り付けメニューが使える入力欄を表示する（`src/client/projects/terminal.tsx`）。
+- xterm.js 6.0.0 は指でのスクロールに対応していないため、指の動きを行数に換算してスクロールさせる。Claude Code と Codex は代替画面で動き、マウスのホイールを自分で処理するため、1行につき1回のホイール操作として送る。Antigravity は通常画面で動くため、xterm.js に残る履歴をスクロールする（`src/client/projects/terminal.tsx`）。
 
 ## 認証
 
@@ -105,22 +105,22 @@
 
 ## Git
 
-- `git status` は索引を更新するためにロックを取ることがあり、エージェントの Git 操作とぶつかる。そのため、ファイル一覧では `--no-optional-locks` を付ける（`src/server/conversation/workspace-tree.ts`）。
-- `git diff` は `@@` の行に直前の見出しや関数名を添えるが、80バイトで切るため日本語が途中で壊れ、文字コードを判定できなくなる。そのため、差分を返すときに取り除く（`src/server/conversation/workspace-tree.ts`）。
-- `.env` などをうっかり見せないよう、隠しファイルは Git に登録済みのものだけを一覧に出し、中身も返す（`src/server/conversation/workspace-tree.ts`、`src/server/conversation/linked-files.ts`）。
+- `git status` はインデックスを更新するためにロックを取ることがあり、エージェントの Git 操作と競合する。そのため、ファイル一覧では `--no-optional-locks` を付ける（`src/server/conversation/workspace-tree.ts`）。
+- `git diff` は `@@` の行に直前の見出しや関数名を添えるが、80バイトで切り詰めるため日本語が途中で壊れ、文字コードを判定できなくなる。そのため、差分を返すときにこの部分を取り除く（`src/server/conversation/workspace-tree.ts`）。
+- `.env` などを誤って表示しないよう、隠しファイルは Git に登録済みのものだけを一覧に出し、中身もその対象に限って返す（`src/server/conversation/workspace-tree.ts`、`src/server/conversation/linked-files.ts`）。
 - ワークツリー間でリモート追跡ブランチを共有するため、Fetch はリポジトリ単位で実行する。Pull は作業ファイルも更新するため、選択したワークツリーでのみ実行する。
 - `git for-each-ref` の `%(upstream:track)` はロケールによって表記が変わる。`LC_ALL=C` を指定して `ahead`、`behind`、`[gone]` を読み取る。
 
 ## Hono（hono/jsx/dom）
 
-- 並べ替えるリストの項目には `memo` を使わない。再描画を省いた項目には並べ替え前の「次の要素」が残り、後でその項目だけが更新されると、誤った位置に動く（`src/client/projects/projects.tsx`）。
-- 後ろに兄弟要素がある位置のコンポーネントは、1つの要素で囲んで返す。複数の要素を返すと、そのコンポーネントだけが更新されたときに要素が入れ直され、開いているダイアログが最前面から外れたり（`src/client/usage/usage.tsx`）、ホバーの背景がちらついたりする（`src/client/projects/file-tree.tsx`）。
-- `useEffect` の処理は `requestAnimationFrame` で遅れて動く。タブが裏にある間などに、部品が表示されてすぐ消えると、消えた後で処理が始まり、後始末もされない。そこでタイマーを始めると、消えた部品が画面に戻る。経過時間は、部品ごとにタイマーを持たず、共有の Signal を読んで表示する（`src/client/projects/elapsed.tsx`）。
-- 会話を切り替えたときのスクロール位置の復元は `useEffect` で行う。`useLayoutEffect` の時点では、履歴と同時に表示する入力欄のレイアウトがまだ決まっておらず、会話の表示領域が一時的に高い。そのため、下端に近い位置を復元すると、実際の高さに合わずに下へ丸められる（`src/client/projects/conversation.tsx`）。
+- 並べ替えるリストの項目には `memo` を使わない。再描画を省いた項目には並べ替え前の「次の要素」が残り、後でその項目だけが更新されると、誤った位置に移動してしまう（`src/client/projects/projects.tsx`）。
+- 後ろに兄弟要素が続くコンポーネントは、1つの要素で囲んで返す。複数の要素を返すと、そのコンポーネントだけが更新されたときに要素が入れ直され、開いているダイアログが最前面から外れたり（`src/client/usage/usage.tsx`）、ホバーの背景がちらついたりする（`src/client/projects/file-tree.tsx`）。
+- `useEffect` の処理は `requestAnimationFrame` で遅れて動く。タブが裏にある間などにコンポーネントが表示されてすぐ消えると、消えた後で処理が始まり、クリーンアップも実行されない。その中でタイマーを開始すると、消えたコンポーネントが画面に戻ってしまう。そのため経過時間は、コンポーネントごとにタイマーを持たず、共有の Signal を読んで表示する（`src/client/projects/elapsed.tsx`）。
+- 会話を切り替えたときのスクロール位置の復元は `useEffect` で行う。`useLayoutEffect` の時点では、履歴と同時に表示する入力欄のレイアウトがまだ決まっておらず、会話の表示領域が一時的に高くなる。そのため、下端に近い位置を復元すると、実際の高さに合わずに下へ丸められる（`src/client/projects/conversation.tsx`）。
 
 ## Prism
 
-- 言語ごとのファイルは、グローバル変数の `Prism` に文法を登録する。そのため、`prism-global.ts` を言語のファイルより先に読み込む。ほかの言語を土台にする文法は、読み込む順番も関係する（`src/client/projects/prism.ts`）。
+- 言語ごとのファイルは、グローバル変数の `Prism` に文法を登録する。そのため、`prism-global.ts` を言語のファイルより先に読み込む。ほかの言語を土台にする文法は、読み込む順番も影響する（`src/client/projects/prism.ts`）。
 - `Prism.tokenize` だけでは、JSX の本文がコードとして扱われ、PHP も解析できない。`before-tokenize` と `after-tokenize` のフックも実行する（`src/client/projects/syntax.ts`）。
-- YAML の標準の文法は、`http://x/#y` の `#y` をコメントとして扱い、`|` の複数行の文字列を空行で打ち切る。この2つは自前のパターンに差し替える（`src/client/projects/prism.ts`）。
-- 差分は、まとまりごとに変更前と変更後を別々に解析する。複数行のコメントや文字列の途中から始まるまとまりは、色がずれることがある（`src/client/projects/diff.ts`）。
+- YAML の標準文法は、`http://x/#y` の `#y` をコメントとして扱い、`|` による複数行文字列を空行で打ち切る。この2つは自前のパターンに差し替える（`src/client/projects/prism.ts`）。
+- 差分は、まとまりごとに変更前と変更後を別々に解析する。複数行のコメントや文字列の途中から始まるまとまりでは、色分けがずれることがある（`src/client/projects/diff.ts`）。
