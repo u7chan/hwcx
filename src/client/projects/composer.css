@@ -371,12 +371,12 @@
     }
 
     &::-webkit-progress-value {
-      background: #3976e8;
+      background: currentColor;
       border-radius: inherit;
     }
 
     &::-moz-progress-bar {
-      background: #3976e8;
+      background: currentColor;
       border-radius: inherit;
     }
   }

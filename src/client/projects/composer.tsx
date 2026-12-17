@@ -16,12 +16,18 @@ function ContextMeter({ provider }: { provider: Agent['provider'] }) {
   if (!usage) return null
   const { tokens, window, compactPercent } = usage
   const percent = Math.round(compactPercent ?? (tokens / window) * 100)
+  const color =
+    percent >= 90
+      ? 'light-dark(#dc2626, #ff7070)'
+      : percent >= 70
+        ? 'light-dark(#d97706, #fbbf24)'
+        : 'light-dark(#3976e8, #639bff)'
   return (
     <InfoHint
       details={() => (
         <>
           <strong>コンテキストウィンドウ</strong>
-          <progress value={percent} max={100} />
+          <progress style={{ color }} value={percent} max={100} />
           {compactPercent != null && <strong>自動圧縮のしきい値の {percent}%</strong>}
           <span>使用中</span>
           <span>{tokens.toLocaleString('ja-JP')} tokens</span>
@@ -69,7 +75,7 @@ function ContextMeter({ provider }: { provider: Agent['provider'] }) {
               cx="10"
               cy="10"
               r="8"
-              stroke="#3976e8"
+              style={{ stroke: color }}
               pathLength="100"
               stroke-dasharray={Math.min(100, percent) + ' 100'}
               transform="rotate(-90 10 10)"
