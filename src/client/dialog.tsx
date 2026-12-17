@@ -44,14 +44,16 @@ export function DialogForm({
   children,
   footerNote,
   confirmLabel,
+  coveredBySubpage = false,
 }: {
   title: string
   children: Child
   footerNote?: Child
   confirmLabel?: string
+  coveredBySubpage?: boolean
 }) {
   return (
-    <form method="dialog">
+    <form method="dialog" data-covered={String(coveredBySubpage)}>
       <strong>{title}</strong>
       <div class="dialog-body">{children}</div>
       <footer>

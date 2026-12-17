@@ -70,6 +70,7 @@ export function SelfRestartForm({ onBack }: { onBack: () => void }) {
 
   return (
     <form
+      class="dialog-subpage"
       onSubmit={async (event) => {
         event.preventDefault()
         if (!saving && (await saveSelfRestartDraft())) onBack()

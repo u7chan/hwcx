@@ -79,67 +79,70 @@ export function Settings() {
         closesOnOutsideTap={!configuringSelfRestart}
         onClose={() => setSettingsOpen(false)}
       >
-        {configuringSelfRestart ? (
+        <DialogForm
+          title="設定"
+          footerNote={<CoreStatus />}
+          coveredBySubpage={configuringSelfRestart}
+        >
+          <div class="settings-group">
+            <span>テーマ</span>
+            <ThreeChoices value={theme.value} options={themes} onChange={setTheme} />
+          </div>
+          <div class="settings-group">
+            <span>利用枠</span>
+            <ThreeChoices
+              value={usageDisplay.value}
+              options={usageDisplays}
+              onChange={setUsageDisplay}
+            />
+          </div>
+          <div class="settings-group">
+            <div class="settings-label">
+              <span>作業中に送ったとき</span>
+              <InfoHint
+                details={() => (
+                  <span>
+                    「中断して送る」を選んだとき
+                    <br />
+                    ・Claude Code / Antigravity: 作業を中断して送信
+                    <br />
+                    ・Codex: 中断せずそのまま受け取る
+                  </span>
+                )}
+              >
+                {() => <StrokeIcon path={infoIconPath} size={18} />}
+              </InfoHint>
+            </div>
+            <ModeSwitch
+              value={autoInterrupt.value}
+              options={[
+                [false, '待つ'],
+                [true, '中断して送る'],
+              ]}
+              onChange={setAutoInterrupt}
+            />
+          </div>
+          <ToggleSwitch
+            label="実行したコマンドを表示"
+            on={showToolCalls.value}
+            onChange={setShowToolCalls}
+          />
+          <SelfRestartRow
+            onOpen={() => {
+              startSelfRestartDraft()
+              slideMenu(dialog.current!, 'submenu', () => setConfiguringSelfRestart(true))
+            }}
+          />
+          <button type="button" class="logout" onClick={logout}>
+            ログアウト
+          </button>
+        </DialogForm>
+        {configuringSelfRestart && (
           <SelfRestartForm
             onBack={() =>
               slideMenu(dialog.current!, 'parent', () => setConfiguringSelfRestart(false))
             }
           />
-        ) : (
-          <DialogForm title="設定" footerNote={<CoreStatus />}>
-            <div class="settings-group">
-              <span>テーマ</span>
-              <ThreeChoices value={theme.value} options={themes} onChange={setTheme} />
-            </div>
-            <div class="settings-group">
-              <span>利用枠</span>
-              <ThreeChoices
-                value={usageDisplay.value}
-                options={usageDisplays}
-                onChange={setUsageDisplay}
-              />
-            </div>
-            <div class="settings-group">
-              <div class="settings-label">
-                <span>作業中に送ったとき</span>
-                <InfoHint
-                  details={() => (
-                    <span>
-                      「中断して送る」を選んだとき
-                      <br />
-                      ・Claude Code / Antigravity: 作業を中断して送信
-                      <br />
-                      ・Codex: 中断せずそのまま受け取る
-                    </span>
-                  )}
-                >
-                  {() => <StrokeIcon path={infoIconPath} size={18} />}
-                </InfoHint>
-              </div>
-              <ModeSwitch
-                value={autoInterrupt.value}
-                options={[
-                  [false, '待つ'],
-                  [true, '中断して送る'],
-                ]}
-                onChange={setAutoInterrupt}
-              />
-            </div>
-            <ToggleSwitch
-              label="実行したコマンドを表示"
-              on={showToolCalls.value}
-              onChange={setShowToolCalls}
-            />
-            <SelfRestartRow
-              onOpen={() => {
-                startSelfRestartDraft()
-                slideMenu(dialog.current!, 'submenu', () => setConfiguringSelfRestart(true))
-              }}
-            />
-            <button type="button" class="logout" onClick={logout}>
-              ログアウト
-            </button>
-          </DialogForm>
         )}
       </DialogFrame>
     </span>
