@@ -6,6 +6,7 @@ import type { Message, listThreads } from '../../server/conversation/history'
 import { autoInterrupt } from '../settings/display-store'
 import { api } from '../api'
 import { imageTypes } from '../../shared/attachments'
+import { isSlashCommand, plainTextHint } from '../../shared/slash-command'
 import {
   conversationMode,
   getSelectedAgent,
@@ -331,8 +332,8 @@ export async function sendMessage(text: string, files: File[] = []) {
   const command = text.trim() === '/new' ? 'new' : /^\/resume\s/.test(text.trim()) ? 'resume' : null
   if (sending.value || (!text.trim() && !files.length) || (!command && !Array.isArray(history)))
     return false
-  if (working.value && text.trimStart().startsWith('/')) {
-    sendError.value = '処理中はコマンドを送信できません'
+  if (working.value && isSlashCommand(text)) {
+    sendError.value = '処理中はコマンドを送信できません。' + plainTextHint
     return false
   }
   const compact = text.trim() === '/compact'

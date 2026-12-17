@@ -35,6 +35,32 @@ test('conversation send accepts only authenticated same-origin valid messages', 
   expect(received).toEqual([message, '/clear'])
 })
 
+test('text that only starts with a slash is delivered as a message, not a command', async () => {
+  const received: string[] = []
+  const app = createApi(dir, {
+    send: async (text) => {
+      received.push(text)
+      return 'sent' as const
+    },
+  })
+  const cookie = (await submit(app, 'register')).headers.get('set-cookie')!.split(';')[0]!
+  const post = async (text: string, files: File[] = []) =>
+    (
+      await app.request('/conversation/send?agentId=agy', {
+        method: 'POST',
+        headers: { cookie },
+        body: messageForm({ text, threadPrefix: 'active', files }),
+      })
+    ).status
+  const messages = ['/tmp/a.png を見て', '/設定画面を直して', '/notes.txt', '/', '/ から始める']
+  for (const text of messages) expect(await post(text)).toBe(200)
+  expect(received).toEqual(messages.map((text) => ' ' + text))
+  expect(await post('/tmp/a.png と比べて', [new File(['note'], 'b.txt')])).toBe(200)
+  for (const text of ['/model', ' /model', '/plugin:run now', '/model\nopus'])
+    expect(await post(text)).toBe(400)
+  expect(received).toHaveLength(messages.length + 1)
+})
+
 test('compact targets the current Codex or Claude thread and respects the agy restriction', async () => {
   const sent: string[][] = []
   const app = createApi(dir, {

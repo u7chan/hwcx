@@ -2,6 +2,7 @@ import type { Target } from '../projects/agents'
 import type { HistoryEvents } from '../conversation/events'
 import { codexConversationLocked, threadPrefixFromTitle } from '../providers/codex'
 import { providers } from '../providers/providers'
+import { isSlashCommand } from '../../shared/slash-command'
 import { connect, findTerminal, restartTerminal } from './terminal'
 
 type SendResult = 'sent' | 'queued' | 'working' | 'blocked' | 'unavailable' | 'changed'
@@ -66,7 +67,7 @@ async function deliver(
   const target = await findTerminal(agent)
   if (target?.status === 'blocked') return 'blocked'
   const working = target?.status === 'working'
-  if (working && text.trimStart().startsWith('/')) return 'working'
+  if (working && isSlashCommand(text)) return 'working'
   if (!working && target?.status !== 'idle' && target?.status !== 'done') return 'unavailable'
   const switching = text === '/new' || text.startsWith('/resume ')
   if (
