@@ -382,8 +382,8 @@ export function Conversation({ agent }: { agent: Agent & { projectId: string } }
           </div>
           {!loading && (
             <>
-              <History agentId={agent.id} />
               {operatedByMouse && <SelectionToolbar canQuote={!busy && !blocked.value} />}
+              <History agentId={agent.id} />
             </>
           )}
         </div>
