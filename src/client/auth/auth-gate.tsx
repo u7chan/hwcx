@@ -6,6 +6,7 @@ import {
   clearPinError,
   registered,
   submitPin,
+  submittingPin,
   wrongPin,
 } from './auth-store'
 
@@ -16,10 +17,11 @@ export function AuthGate({ children }: { children: Child }) {
   return (
     <form
       class="login"
-      onSubmit={(event) => {
+      onSubmit={async (event) => {
         event.preventDefault()
+        if (submittingPin.value) return
         const form = event.currentTarget as HTMLFormElement
-        void submitPin(String(new FormData(form).get('pin')))
+        await submitPin(String(new FormData(form).get('pin')))
         form.reset()
         setLength(0)
       }}
@@ -34,6 +36,7 @@ export function AuthGate({ children }: { children: Child }) {
           inputMode="numeric"
           pattern="[0-9]{6}"
           maxLength={6}
+          readOnly={submittingPin.value}
           required
           autoComplete={registered.value ? 'current-password' : 'new-password'}
           onInput={(event) => {
@@ -41,6 +44,7 @@ export function AuthGate({ children }: { children: Child }) {
             const input = event.currentTarget as HTMLInputElement
             input.value = input.value.replace(/[^0-9]/g, '')
             setLength(input.value.length)
+            if (registered.value && input.value.length === 6) input.form?.requestSubmit()
           }}
           onClick={(event) => {
             const input = event.currentTarget as HTMLInputElement
@@ -55,7 +59,11 @@ export function AuthGate({ children }: { children: Child }) {
           />
         ))}
       </div>
-      <button type="submit">{registered.value ? 'ログイン' : 'PINを登録'}</button>
+      {!registered.value && (
+        <button type="submit" disabled={submittingPin.value}>
+          PINを登録
+        </button>
+      )}
       <p role="alert">{authError.value}</p>
     </form>
   )

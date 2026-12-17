@@ -5,6 +5,7 @@ import { api } from '../api'
 export const authenticated = signal<boolean | null>(null)
 export const registered = signal(true)
 export const authError = signal('')
+export const submittingPin = signal(false)
 export const wrongPin = signal(false)
 
 export function clearPinError() {
@@ -26,6 +27,7 @@ export async function checkSession() {
 }
 
 export async function submitPin(pin: string) {
+  submittingPin.value = true
   try {
     const endpoint = registered.value ? api.auth.login : api.auth.register
     const response = await endpoint.$post({ json: { pin } })
@@ -40,6 +42,7 @@ export async function submitPin(pin: string) {
   } catch {
     authError.value = 'BFF に接続できません'
   }
+  submittingPin.value = false
 }
 
 export async function logout() {
