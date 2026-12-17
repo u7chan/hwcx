@@ -17,15 +17,20 @@ import { StrokeIcon, fileIconPath, unlockIconPath } from './stroke-icon'
 import { ComposerUsage } from '../usage/usage'
 import './composer.css'
 
+const approximateTokens = (tokens: number) =>
+  `約 ${(Math.round(tokens / 1000) * 1000).toLocaleString('ja-JP')} tokens`
+
 function ContextMeter({ provider }: { provider: Agent['provider'] }) {
   const usage = contextUsage.value
   if (!usage) return null
-  const { tokens, window, compactPercent } = usage
+  const { tokens, window, compactAt, compactPercent } = usage
   const percent = Math.round(compactPercent ?? (tokens / window) * 100)
+  const percentToCompaction = compactAt ? (tokens / compactAt) * 100 : percent
+  const compactLinePercent = compactAt && (compactAt / window) * 100
   const color =
-    percent >= 90
+    percentToCompaction >= 90
       ? 'light-dark(#dc2626, #ff7070)'
-      : percent >= 70
+      : percentToCompaction >= 70
         ? 'light-dark(#d97706, #fbbf24)'
         : 'light-dark(#3976e8, #639bff)'
   return (
@@ -33,13 +38,26 @@ function ContextMeter({ provider }: { provider: Agent['provider'] }) {
       details={() => (
         <>
           <strong>コンテキストウィンドウ</strong>
-          <progress style={{ color }} value={percent} max={100} />
+          <div class="context-bar">
+            <progress style={{ color }} value={percent} max={100} />
+            {compactLinePercent && (
+              <div class="compact-line" style={{ left: `${compactLinePercent}%` }} />
+            )}
+          </div>
           {compactPercent != null && <strong>自動圧縮のしきい値の {percent}%</strong>}
           <span>使用中</span>
           <span>{tokens.toLocaleString('ja-JP')} tokens</span>
+          {compactAt && (
+            <>
+              <span>自動圧縮</span>
+              <span>{approximateTokens(compactAt)}</span>
+              <span>圧縮まで</span>
+              <span>{approximateTokens(Math.max(0, compactAt - tokens))}</span>
+            </>
+          )}
           <span>{compactPercent == null ? '上限' : 'モデル上限'}</span>
           <span>{window.toLocaleString('ja-JP')} tokens</span>
-          {compactPercent == null && (
+          {compactPercent == null && !compactAt && (
             <>
               <span>残り</span>
               <span>{Math.max(0, window - tokens).toLocaleString('ja-JP')} tokens</span>
@@ -86,6 +104,17 @@ function ContextMeter({ provider }: { provider: Agent['provider'] }) {
               stroke-dasharray={Math.min(100, percent) + ' 100'}
               transform="rotate(-90 10 10)"
             />
+            {compactLinePercent && (
+              <line
+                x1="10"
+                y1="0"
+                x2="10"
+                y2="5"
+                stroke-width="2"
+                style={{ stroke: 'var(--color-text)' }}
+                transform={`rotate(${compactLinePercent * 3.6} 10 10)`}
+              />
+            )}
           </svg>
           <span>{percent}%</span>
         </>

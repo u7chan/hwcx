@@ -365,10 +365,11 @@
     transform-origin: right bottom;
     display: grid;
     grid-template-columns: auto 1fr;
+    column-gap: 12px;
     padding: 10px;
 
     & strong,
-    & progress {
+    & .context-bar {
       grid-column: 1 / -1;
     }
 
@@ -398,6 +399,21 @@
     & span:nth-last-of-type(odd) {
       text-align: right;
     }
+  }
+
+  & .context-bar {
+    position: relative;
+    display: flex;
+    align-items: center;
+  }
+
+  & .compact-line {
+    position: absolute;
+    width: 2px;
+    height: 12px;
+    border-radius: 1px;
+    background: var(--color-text);
+    transform: translateX(-50%);
   }
 
   & progress {

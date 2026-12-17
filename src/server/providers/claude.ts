@@ -236,7 +236,10 @@ export async function readClaudeHistory(id: string, cwd: string) {
   const usage = await Bun.file(contextDir + '/' + id + '.json')
     .json()
     .catch(() => null)
-  const context = usage?.at > history.compactedAt ? contextUsage(usage.tokens, usage.window) : null
+  const context =
+    usage?.at > history.compactedAt
+      ? contextUsage(usage.tokens, usage.window, usage.compactAt)
+      : null
   return { ...history, context }
 }
 
