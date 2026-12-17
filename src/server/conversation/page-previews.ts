@@ -1,3 +1,4 @@
+import { basename, isAbsolute } from 'node:path'
 import { randomBytes } from 'node:crypto'
 import { Hono } from 'hono'
 import type { Session } from '../auth/auth'
@@ -18,10 +19,14 @@ const isolationHeaders = {
   'X-Content-Type-Options': 'nosniff',
 }
 
-type Preview = Pick<Target, 'cli' | 'cwd'> & { session: Session; expires: number }
+type Preview = Pick<Target, 'cli' | 'cwd'> & {
+  session: Session
+  expires: number
+  temporaryPage?: string
+}
 
-export function workspacePage(cwd: string, path: string) {
-  return visibleWorkspaceFile(cwd, path, pageExtensions)
+export function workspacePage(cwd: string, path: string, temporaryPaths?: ReadonlySet<string>) {
+  return visibleWorkspaceFile(cwd, path, pageExtensions, temporaryPaths)
 }
 
 function previewUrl(token: string, path: string) {
@@ -36,7 +41,12 @@ async function localImageUrl({ cli, cwd }: Preview, token: string, path: string)
   return image && previewUrl(token, image.path)
 }
 
-async function previewFile({ cli, cwd }: Preview, path: string) {
+async function previewFile({ cli, cwd, temporaryPage }: Preview, path: string) {
+  if (temporaryPage) {
+    if (path !== basename(temporaryPage)) return null
+    const found = await workspacePage(cwd, temporaryPage, new Set([temporaryPage]))
+    return found && Bun.file(found.file)
+  }
   if (path.startsWith(generatedPrefix)) {
     const [threadId = '', name = ''] = path.slice(generatedPrefix.length).split('/')
     const file = generatedImageFile(cli, threadId, name)
@@ -52,8 +62,9 @@ export class PagePreviews {
   open(session: Session, { cli, cwd }: Target, path: string) {
     for (const token of this.previews.keys()) this.find(token)
     const token = randomBytes(32).toString('base64url')
-    this.previews.set(token, { cli, cwd, session, expires: Date.now() + lifetimeMs })
-    return previewUrl(token, path)
+    const temporaryPage = isAbsolute(path) ? path : undefined
+    this.previews.set(token, { cli, cwd, session, temporaryPage, expires: Date.now() + lifetimeMs })
+    return previewUrl(token, temporaryPage ? basename(path) : path)
   }
 
   find(token: string) {
@@ -74,7 +85,7 @@ export function previewRoutes(previews: PagePreviews) {
     const file = await previewFile(preview, path)
     if (!file) return c.text('ファイルが見つかりません', 404, isolationHeaders)
     const response = new Response(file, { headers: isolationHeaders })
-    if (!pageExtensions.test(path)) return response
+    if (preview.temporaryPage || !pageExtensions.test(path)) return response
     return new HTMLRewriter()
       .on('img[src^="file://"]', {
         async element(image) {

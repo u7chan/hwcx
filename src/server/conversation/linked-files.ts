@@ -9,8 +9,12 @@ const linkedExtensions = /\.(?:html?|md|txt|csv|json|ya?ml|log|zip|xlsx|docx|ppt
 
 export type LinkedFile = { path: string; view: 'page' | 'text' | 'pdf' | 'download' }
 
-export async function linkedFile(cwd: string, path: string): Promise<LinkedFile | null> {
-  const found = await visibleWorkspaceFile(cwd, path, linkedExtensions)
+export async function linkedFile(
+  cwd: string,
+  path: string,
+  temporaryPaths?: ReadonlySet<string>,
+): Promise<LinkedFile | null> {
+  const found = await visibleWorkspaceFile(cwd, path, linkedExtensions, temporaryPaths)
   if (!found) return null
   if (pageExtensions.test(found.path)) return { path: found.path, view: 'page' }
   if (pdfExtensions.test(found.path)) return { path: found.path, view: 'pdf' }
@@ -25,8 +29,12 @@ function encodeFileName(name: string) {
   )
 }
 
-export async function linkedFileResponse(cwd: string, path: string) {
-  const found = await visibleWorkspaceFile(cwd, path, linkedExtensions)
+export async function linkedFileResponse(
+  cwd: string,
+  path: string,
+  temporaryPaths?: ReadonlySet<string>,
+) {
+  const found = await visibleWorkspaceFile(cwd, path, linkedExtensions, temporaryPaths)
   if (!found) return null
   const disposition = pdfExtensions.test(found.path) ? 'inline' : 'attachment'
   return new Response(Bun.file(found.file), {

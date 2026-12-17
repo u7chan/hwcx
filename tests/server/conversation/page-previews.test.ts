@@ -2,7 +2,8 @@ import { rmSync, symlinkSync } from 'node:fs'
 import { afterEach, beforeEach, expect, jest, test } from 'bun:test'
 import { createServer } from '../../../src/server/app'
 import { createApi } from '../../../src/server/api'
-import { authorized, createSandbox } from '../../helpers'
+import { PagePreviews, previewRoutes } from '../../../src/server/conversation/page-previews'
+import { authorized, createSandbox, submit } from '../../helpers'
 
 let dir: string
 let cwd: string
@@ -153,4 +154,47 @@ test('replies list the existing pages they mention once', async () => {
       { path: 'mock/index.html', view: 'page' },
     ],
   ])
+})
+
+test('a temporary HTML preview grants access only to the named page', async () => {
+  const previews = new PagePreviews()
+  const pages = previewRoutes(previews)
+  const path = dir + '/demo.html'
+  await Bun.write(path, '<h1>demo</h1>')
+  await Bun.write(dir + '/other.html', 'other')
+  await Bun.write(cwd + '/style.css', 'body{}')
+  const app = createApi(dir, {
+    previews,
+    getHistory: async () => ({
+      messages: [{ role: 'assistant', text: path, timestampMs: null }],
+      modelInfo: null,
+      threadPrefix: 'thread',
+      working: false,
+      blocked: false,
+    }),
+  })
+  const registration = await submit(app, 'register')
+  const headers = {
+    cookie: registration.headers.get('set-cookie')!.split(';')[0]!,
+    origin: 'http://localhost',
+    'Content-Type': 'application/json',
+  }
+  await app.request('/conversation/history?agentId=codex', { headers })
+  const open = (path: string) =>
+    app.request('/conversation/previews?agentId=codex', {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({ path }),
+    })
+  expect((await open(dir + '/other.html')).status).toBe(404)
+  const { url } = await (await open(path)).json()
+  const page = url.slice('/preview'.length)
+  const response = await pages.request(page)
+  expect(response.headers.get('content-security-policy')).toContain('sandbox')
+  expect(await response.text()).toBe('<h1>demo</h1>')
+  for (const name of ['other.html', 'style.css'])
+    expect((await pages.request(page.replace('demo.html', name))).status).toBe(404)
+  rmSync(path)
+  symlinkSync(dir + '/other.html', path)
+  expect((await pages.request(page)).status).toBe(404)
 })

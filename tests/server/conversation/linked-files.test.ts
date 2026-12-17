@@ -73,3 +73,61 @@ test('workspace files download with their name only for a signed-in user', async
   ])
     expect((await app.request(url(path), { headers })).status).toBe(404)
 })
+
+test('temporary files are available only when named in the selected agent reply', async () => {
+  const names = [
+    'shot.png',
+    'note.md',
+    'report.pdf',
+    'data.zip',
+    'user.txt',
+    '.hidden.txt',
+    'other.txt',
+    'page.html',
+  ]
+  for (const name of names) await Bun.write(dir + '/' + name, name)
+  symlinkSync(dir + '/other.txt', dir + '/alias.txt')
+  let text = `![画像](${dir}/shot.png) [メモ](file://${dir}/note.md) ${dir}/report.pdf ${dir}/data.zip ${dir}/page.html ${dir}/.hidden.txt ${dir}/alias.txt ${dir}/sandbox/../other.txt`
+  const app = createApi(dir, {
+    getHistory: async () => ({
+      messages: [
+        { role: 'user', text: dir + '/user.txt', timestampMs: null },
+        { role: 'assistant', text, timestampMs: null },
+      ],
+      modelInfo: null,
+      threadPrefix: 'thread',
+      working: false,
+      blocked: false,
+    }),
+  })
+  const registration = await submit(app, 'register')
+  const headers = { cookie: registration.headers.get('set-cookie')!.split(';')[0]! }
+  const read = () => app.request('/conversation/history?agentId=claude', { headers })
+  const file = (name: string, agentId = 'claude') =>
+    app.request(
+      '/conversation/workspace-files?' + new URLSearchParams({ agentId, path: dir + '/' + name }),
+      { headers },
+    )
+  expect((await file('note.md')).status).toBe(404)
+  const { messages } = await (await read()).json()
+  expect(messages[1].links).toEqual([
+    { path: dir + '/note.md', view: 'text' },
+    { path: dir + '/report.pdf', view: 'pdf' },
+    { path: dir + '/data.zip', view: 'download' },
+    { path: dir + '/page.html', view: 'page' },
+  ])
+  const image = messages[1].images[0].slice(4)
+  expect((await app.request(image)).status).toBe(401)
+  expect(await (await app.request(image, { headers })).text()).toBe('shot.png')
+  expect(await (await file('note.md')).text()).toBe('note.md')
+  expect((await file('note.md', 'codex')).status).toBe(404)
+  for (const name of ['user.txt', '.hidden.txt', 'other.txt', 'alias.txt', 'sandbox/../other.txt'])
+    expect((await file(name)).status).toBe(404)
+  rmSync(dir + '/note.md')
+  symlinkSync(dir + '/other.txt', dir + '/note.md')
+  expect((await file('note.md')).status).toBe(404)
+  text = 'new conversation'
+  await read()
+  expect((await file('report.pdf')).status).toBe(404)
+  expect((await app.request(image, { headers })).status).toBe(404)
+})

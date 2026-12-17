@@ -93,7 +93,7 @@ test('replies show only the images they mention and fall back to every generated
         reply('[犬](art/犬.gif) を保存しました', generated),
         reply(`[犬.gif](file://${cwd}/art/${encodeURIComponent('犬')}.gif)`),
         reply('作りました', generated),
-        reply(`${cwd}/missing.gif ${dir}/outside.gif escape.gif secret.gif`, generated),
+        reply(`${cwd}/missing.gif ../outside.gif escape.gif secret.gif`, generated),
         reply('art/犬.gif を参照しています'),
       ],
       modelInfo: null,

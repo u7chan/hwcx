@@ -52,6 +52,7 @@ export function conversationRoutes(
     previews: PagePreviews
   },
 ) {
+  const temporaryFiles = new Map<string, Set<string>>()
   const queues = new MessageQueues()
 
   const interrupting = new Set<string>()
@@ -89,6 +90,7 @@ export function conversationRoutes(
 
   async function read(agent: Parameters<typeof getHistory>[0]) {
     const history = await getHistory(agent)
+    if (!history || typeof history !== 'object') temporaryFiles.delete(agent.id)
     if (history === 'stopped')
       return {
         tuiNotice: `TUIで${providerLabels[agent.cli]}を起動してください。`,
@@ -107,13 +109,17 @@ export function conversationRoutes(
       }
     if (agent.cli === 'agy') await applyAgyStops(dir, history.threadPrefix, history.messages)
     const queued = queues.waiting(agent.id, history)
+    const temporaryPaths = new Set<string>()
+    const messages = await Promise.all(
+      history.messages.map((message) =>
+        withMentionedFiles(agent, messageAttachments(dir, message), temporaryPaths),
+      ),
+    )
+    if (temporaryPaths.size) temporaryFiles.set(agent.id, temporaryPaths)
+    else temporaryFiles.delete(agent.id)
     return {
       ...history,
-      messages: await Promise.all(
-        history.messages.map((message) =>
-          withMentionedFiles(agent, messageAttachments(dir, message)),
-        ),
-      ),
+      messages,
       ...(queued.length
         ? { queued: queued.map((message) => messageAttachments(dir, message)) }
         : {}),
@@ -307,7 +313,12 @@ export function conversationRoutes(
     })
     .get('/conversation/workspace-images', selectAgent, async (c) => {
       const path = c.req.query('path') ?? ''
-      const image = await workspaceFile(c.env.target!.cwd, path, imageExtensionPattern)
+      const image = await workspaceFile(
+        c.env.target!.cwd,
+        path,
+        imageExtensionPattern,
+        temporaryFiles.get(c.env.target!.id),
+      )
       return (await imageResponse(image && Bun.file(image.file))) ?? c.notFound()
     })
     .get(
@@ -315,7 +326,11 @@ export function conversationRoutes(
       selectAgent,
       validator('query', ({ path }: { path?: string }) => ({ path: path ?? '' })),
       async (c) =>
-        (await linkedFileResponse(c.env.target!.cwd, c.req.valid('query').path)) ?? c.notFound(),
+        (await linkedFileResponse(
+          c.env.target!.cwd,
+          c.req.valid('query').path,
+          temporaryFiles.get(c.env.target!.id),
+        )) ?? c.notFound(),
     )
     .post(
       '/conversation/previews',
@@ -327,7 +342,11 @@ export function conversationRoutes(
       ),
       async (c) => {
         const { session, target } = c.env
-        const page = await workspacePage(target!.cwd, c.req.valid('json').path)
+        const page = await workspacePage(
+          target!.cwd,
+          c.req.valid('json').path,
+          temporaryFiles.get(target!.id),
+        )
         if (!page) return c.json({ error: 'ファイルが見つかりません' }, 404)
         return c.json({ url: previews.open(session!, target!, page.path) }, 200)
       },
