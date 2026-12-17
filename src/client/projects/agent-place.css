@@ -1,6 +1,6 @@
 .agent-place {
   display: flex;
-  align-items: center;
+  align-items: baseline;
   gap: 4px;
   max-width: 100%;
   color: var(--color-text-subtle);
@@ -17,5 +17,6 @@
     width: 14px;
     height: 14px;
     margin-left: var(--space-sm);
+    translate: 0 3px;
   }
 }
