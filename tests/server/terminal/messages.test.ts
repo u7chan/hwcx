@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test'
 import { HistoryEvents } from '../../../src/server/conversation/events'
-import { sendMessage } from '../../../src/server/terminal/messages'
+import { sendMessage, sendQueuedNow, stopMessage } from '../../../src/server/terminal/messages'
 import type { Provider } from '../../../src/shared/project'
 
 type Terminal = NonNullable<Parameters<typeof sendMessage>[4]>
@@ -24,6 +24,7 @@ function prepare(
     screen = '',
     newTitle,
     switchedAfterMs = 0,
+    interrupts = true,
   }: {
     before?: Partial<Found> | null
     after?: Partial<Found>
@@ -31,6 +32,7 @@ function prepare(
     screen?: string
     newTitle?: string
     switchedAfterMs?: number
+    interrupts?: boolean
   } = {},
 ) {
   const idle: Found = {
@@ -45,19 +47,21 @@ function prepare(
   const restarted: (string | undefined)[] = []
   let closed = 0
   let waitedMs = 0
+  let interrupted = 0
   const events = new HistoryEvents()
   const terminal: Terminal = {
     find: async () => {
       if (!before) return undefined
-      return {
-        ...idle,
-        ...before,
-        ...(submitted.length && waitedMs >= switchedAfterMs ? after : {}),
-      }
+      const operated = submitted.length > 0 || interrupted > 0
+      return { ...idle, ...before, ...(operated && waitedMs >= switchedAfterMs ? after : {}) }
     },
     restart: async (_, resume) => {
       restarted.push(resume?.thread)
       return 'restarted'
+    },
+    interrupt: async () => {
+      interrupted++
+      return interrupts
     },
     sleep: async (ms) => {
       waitedMs += Number(ms)
@@ -84,6 +88,9 @@ function prepare(
     restarted,
     events,
     closed: () => closed,
+    interrupted: () => interrupted,
+    sendQueuedNow: () => sendQueuedNow(agent, current, terminal),
+    stop: (returnedText: string) => stopMessage(agent, current, returnedText, terminal),
     send: (text: string, expected: string | undefined = current) =>
       sendMessage(text, events, expected, agent, terminal),
     sendToUnknownThread: (text: string) => sendMessage(text, events, undefined, agent, terminal),
@@ -203,4 +210,42 @@ test('a second message is refused while the first is being delivered', async () 
   expect(await agent.send('second')).toBe('working')
   expect(await first).toBe('sent')
   expect(agent.submitted.map(({ text }) => text)).toEqual(['first'])
+})
+
+test('queued messages are sent at once in the way each CLI supports', async () => {
+  const working = { before: { status: 'working' }, after: { status: 'idle' } }
+  const claude = prepare('claude', working)
+  expect(await claude.sendQueuedNow()).toBe(true)
+  expect([claude.interrupted(), claude.pressed]).toEqual([0, ['ctrl+enter']])
+
+  const agy = prepare('agy', working)
+  expect(await agy.sendQueuedNow()).toBe(true)
+  expect([agy.interrupted(), agy.pressed]).toEqual([1, ['enter']])
+
+  const codex = prepare('codex', working)
+  expect(await codex.sendQueuedNow()).toBe(false)
+  expect([codex.interrupted(), codex.pressed]).toEqual([0, []])
+
+  expect(await prepare('claude').sendQueuedNow()).toBe(false)
+})
+
+test('Antigravity presses nothing unless the interrupted conversation is ready', async () => {
+  for (const failure of [
+    { interrupts: false, after: { status: 'idle' } },
+    { after: { status: 'working' } },
+    { after: { status: 'idle', threadPrefix: other } },
+  ]) {
+    const agent = prepare('agy', { before: { status: 'working' }, ...failure })
+    await expect(agent.sendQueuedNow()).rejects.toThrow()
+    expect(agent.pressed).toEqual([])
+  }
+})
+
+test('stopping clears each line that the CLI returned to its input', async () => {
+  const working = { before: { status: 'working' } }
+  const agent = prepare('agy', working)
+  expect(await agent.stop('one\ntwo')).toBe('stopped')
+  expect(agent.pressed).toEqual(['ctrl+u', 'backspace', 'ctrl+u', 'backspace'])
+  expect(await prepare('agy', { ...working, interrupts: false }).stop('')).toBe('unconfirmed')
+  expect(await prepare('agy').stop('')).toBe('changed')
 })

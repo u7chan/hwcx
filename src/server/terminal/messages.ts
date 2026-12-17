@@ -26,6 +26,11 @@ async function pressKeys(address: string, ...keys: string[]) {
   await Bun.$`hc keys --json ${address} ${keys}`.quiet()
 }
 
+async function interrupt(address: string) {
+  const { outcome } = await Bun.$`hc interrupt --json --timeout 5 ${address}`.quiet().json()
+  return outcome === 'stopped'
+}
+
 function submitText(address: string, text: string, onlyWhenIdle: boolean) {
   const proc = connect()
   const request = {
@@ -51,6 +56,7 @@ function submitText(address: string, text: string, onlyWhenIdle: boolean) {
 const hcTerminal = {
   find: findTerminal,
   restart: restartTerminal,
+  interrupt,
   readScreen,
   pressKeys,
   submitText,
@@ -58,36 +64,41 @@ const hcTerminal = {
 }
 type Terminal = typeof hcTerminal
 
-export async function sendQueuedNow(agent: Target, expected: string) {
-  const target = await findTerminal(agent)
+export async function sendQueuedNow(
+  agent: Target,
+  expected: string,
+  terminal: Terminal = hcTerminal,
+) {
+  const target = await terminal.find(agent)
   if (target?.status !== 'working' || target.threadPrefix !== expected) return false
   if (agent.cli === 'agy') {
-    const { outcome } = await Bun.$`hc interrupt --json --timeout 5 ${target.address}`
-      .quiet()
-      .json()
-    if (outcome !== 'stopped') throw new Error('Interrupt unconfirmed')
-    const current = await findTerminal(agent)
+    if (!(await terminal.interrupt(target.address))) throw new Error('Interrupt unconfirmed')
+    const current = await terminal.find(agent)
     if (
       current?.address !== target.address ||
       current.threadPrefix !== expected ||
       current.status !== 'idle'
     )
       throw new Error('Draft unavailable')
-    await pressKeys(target.address, 'enter')
+    await terminal.pressKeys(target.address, 'enter')
   } else if (agent.cli === 'claude') {
-    await pressKeys(target.address, 'ctrl+enter')
+    await terminal.pressKeys(target.address, 'ctrl+enter')
   } else return false
   return true
 }
 
-export async function stopMessage(agent: Target, expected: string, returnedText: string) {
-  const target = await findTerminal(agent)
+export async function stopMessage(
+  agent: Target,
+  expected: string,
+  returnedText: string,
+  terminal: Terminal = hcTerminal,
+) {
+  const target = await terminal.find(agent)
   if (target?.status !== 'working' || target.threadPrefix !== expected) return 'changed'
-  const { outcome } = await Bun.$`hc interrupt --json --timeout 5 ${target.address}`.quiet().json()
-  if (outcome !== 'stopped') return 'unconfirmed'
+  if (!(await terminal.interrupt(target.address))) return 'unconfirmed'
   if (returnedText) {
     const clearEachLine = returnedText.split('\n').flatMap(() => ['ctrl+u', 'backspace'])
-    await pressKeys(target.address, ...clearEachLine)
+    await terminal.pressKeys(target.address, ...clearEachLine)
   }
   return 'stopped'
 }
