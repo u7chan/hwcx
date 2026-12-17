@@ -1,6 +1,13 @@
 import { Logo } from '../logo'
 import { type Child, useState } from 'hono/jsx'
-import { authenticated, authError, registered, submitPin } from './auth-store'
+import {
+  authenticated,
+  authError,
+  clearPinError,
+  registered,
+  submitPin,
+  wrongPin,
+} from './auth-store'
 
 export function AuthGate({ children }: { children: Child }) {
   const [length, setLength] = useState(0)
@@ -19,7 +26,7 @@ export function AuthGate({ children }: { children: Child }) {
     >
       <Logo />
       <label for="pin">{registered.value ? 'PIN（6桁）' : '新しいPIN（6桁）'}</label>
-      <div class="pin-input">
+      <div class="pin-input" data-wrong={String(wrongPin.value)}>
         <input
           id="pin"
           name="pin"
@@ -30,6 +37,7 @@ export function AuthGate({ children }: { children: Child }) {
           required
           autoComplete={registered.value ? 'current-password' : 'new-password'}
           onInput={(event) => {
+            clearPinError()
             const input = event.currentTarget as HTMLInputElement
             input.value = input.value.replace(/[^0-9]/g, '')
             setLength(input.value.length)

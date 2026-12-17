@@ -5,6 +5,12 @@ import { api } from '../api'
 export const authenticated = signal<boolean | null>(null)
 export const registered = signal(true)
 export const authError = signal('')
+export const wrongPin = signal(false)
+
+export function clearPinError() {
+  wrongPin.value = false
+  authError.value = ''
+}
 
 export async function checkSession() {
   try {
@@ -24,10 +30,11 @@ export async function submitPin(pin: string) {
     const endpoint = registered.value ? api.auth.login : api.auth.register
     const response = await endpoint.$post({ json: { pin } })
     if (response.ok || response.status === 409) return location.reload()
+    wrongPin.value = response.status === 401
     authError.value =
       response.status === 429
         ? '5秒待ってから再試行してください'
-        : response.status === 401
+        : wrongPin.value
           ? 'PINが違います'
           : 'PINの処理に失敗しました'
   } catch {
