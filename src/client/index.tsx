@@ -5,10 +5,7 @@ import { MessageDialog } from './message-dialog'
 import { AuthGate } from './auth/auth-gate'
 import { checkSession } from './auth/auth-store'
 import { effect } from 'hono/jsx/signal'
-import {
-  closeFilePreviewOnAgentChange,
-  refreshFileListAfterWork,
-} from './projects/file-preview-store'
+import { switchFilePreviewWithAgent, refreshFileListAfterWork } from './projects/file-preview-store'
 import { watchHistory } from './projects/history-store'
 import { render } from 'hono/jsx/dom'
 import { Projects } from './projects/projects'
@@ -84,7 +81,7 @@ void checkSession().then((ok) => {
   effect(watchDraftFiles)
   effect(watchHistory)
   effect(watchGit)
-  effect(closeFilePreviewOnAgentChange)
+  effect(switchFilePreviewWithAgent)
   effect(refreshFileListAfterWork)
   void loadProjects()
   void loadModels()

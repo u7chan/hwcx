@@ -1,4 +1,4 @@
-import { useRef, useState } from 'hono/jsx'
+import { Fragment, useLayoutEffect, useRef } from 'hono/jsx'
 import type { WorkspaceFile } from '../../server/conversation/workspace-tree'
 import { fileUrl, filePreviewKind, type PreviewFile } from './file-preview-store'
 import { LineCounts } from './line-counts'
@@ -6,13 +6,17 @@ import { Notice } from './notice'
 import {
   type Folder,
   changedFiles,
+  changedFolders,
   fileListError,
   fileSearch,
   fileTree,
   foundFiles,
   loadWorkspaceFiles,
   openFolders,
+  rememberedListScroll,
+  rememberListScroll,
   searchWords,
+  setChangedFolderOpen,
   setFileSearch,
   splitPath,
   toggleFolder,
@@ -24,7 +28,6 @@ import './file-tree.css'
 type OpenFile = (file: PreviewFile, showsDiff: boolean) => void
 
 const maxFoundRows = 100
-const firstChangedRows = 8
 
 function FileRow({
   file,
@@ -37,14 +40,14 @@ function FileRow({
   open: OpenFile
   look?: 'tree' | 'found' | 'changed'
 }) {
-  const inTree = look === 'tree'
+  const found = look === 'found'
   const { folder, name } = splitPath(file.path)
-  const row = { class: inTree ? 'tree-row' : 'found-row', style: { '--depth': String(depth) } }
+  const row = { class: found ? 'found-row' : 'tree-row', style: { '--depth': String(depth) } }
   const content = (
     <>
       <span class="file-name">
         <Highlighted text={name} />
-        {!inTree && folder && (
+        {found && folder && (
           <small>
             <Highlighted text={folder} />
           </small>
@@ -146,24 +149,33 @@ function FoundRows({ open }: { open: OpenFile }) {
 }
 
 function ChangedRows({ open }: { open: OpenFile }) {
-  const [showsAll, setShowsAll] = useState(false)
-  const files = changedFiles.value
-  if (!files.length) return null
-  const shown = showsAll ? files : files.slice(0, firstChangedRows)
+  if (!changedFiles.value.length) return null
   return (
     <>
       <h3 class="rows-heading">
         変更したファイル
-        <span>{files.length.toLocaleString()}</span>
+        <span>{changedFiles.value.length.toLocaleString()}</span>
       </h3>
-      {shown.map((file) => (
-        <FileRow key={file.path} file={file} open={open} look="changed" />
+      {changedFolders.value.map((folder) => (
+        <Fragment key={folder.path}>
+          {folder.path && (
+            <button
+              type="button"
+              class="tree-row changed-folder"
+              aria-expanded={folder.open ? 'true' : 'false'}
+              onClick={() => setChangedFolderOpen(folder.path, !folder.open)}
+            >
+              <StrokeIcon path="m9 6 6 6-6 6" size={18} strokeWidth={2} />
+              <span class="file-name">{folder.path}</span>
+              {!folder.open && <span>{folder.files.length.toLocaleString()}</span>}
+            </button>
+          )}
+          {(folder.open || !folder.path) &&
+            folder.files.map((file) => (
+              <FileRow key={file.path} file={file} open={open} look="changed" />
+            ))}
+        </Fragment>
       ))}
-      {shown.length < files.length && (
-        <button type="button" class="more-rows" onClick={() => setShowsAll(true)}>
-          ほかの{(files.length - shown.length).toLocaleString()}件を表示
-        </button>
-      )}
       <h3 class="rows-heading">すべてのファイル</h3>
     </>
   )
@@ -204,6 +216,9 @@ function FileRows({ open }: { open: OpenFile }) {
 export function FileTree({ hidden, open }: { hidden: boolean; open: OpenFile }) {
   const search = useRef<HTMLInputElement>(null)
   const list = useRef<HTMLDivElement>(null)
+  useLayoutEffect(() => {
+    if (!hidden) list.current?.scrollTo(0, rememberedListScroll())
+  }, [hidden])
   function searchFor(text: string) {
     setFileSearch(text)
     list.current?.scrollTo(0, 0)
@@ -240,7 +255,12 @@ export function FileTree({ hidden, open }: { hidden: boolean; open: OpenFile }) 
           </button>
         )}
       </form>
-      <div class="file-rows" ref={list} onTouchMove={() => search.current?.blur()}>
+      <div
+        class="file-rows"
+        ref={list}
+        onScroll={() => rememberListScroll(list.current?.scrollTop ?? 0)}
+        onTouchMove={() => search.current?.blur()}
+      >
         <FileRows open={open} />
       </div>
     </div>

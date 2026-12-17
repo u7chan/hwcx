@@ -79,28 +79,6 @@
   font-weight: 500;
 }
 
-.more-rows {
-  width: 100%;
-  min-height: 44px;
-  border: 0;
-  border-radius: 10px;
-  background: transparent;
-  color: var(--color-link);
-  font: inherit;
-  font-size: 14px;
-  cursor: pointer;
-
-  &:active {
-    background: var(--color-active);
-  }
-
-  @media (hover: hover) and (pointer: fine) {
-    &:hover:not(:active) {
-      background: var(--color-hover);
-    }
-  }
-}
-
 .tree-row,
 .found-row {
   display: flex;
@@ -143,10 +121,10 @@
 }
 
 .tree-row {
-  padding-left: calc(30px + var(--depth) * 16px);
+  padding-left: calc(30px + var(--depth, 0) * 16px);
 
   &[aria-expanded] {
-    padding-left: calc(6px + var(--depth) * 16px);
+    padding-left: calc(6px + var(--depth, 0) * 16px);
   }
 
   & svg {
@@ -161,6 +139,11 @@
   &[aria-expanded='true'] svg {
     rotate: 90deg;
   }
+}
+
+.changed-folder {
+  color: var(--color-text-muted);
+  font-size: 13.5px;
 }
 
 .found-row {

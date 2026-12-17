@@ -26,6 +26,7 @@ import {
   indentGuides,
   loadFilePreview,
   openFilePreview,
+  previewRestored,
   type PreviewFile,
   rawPreview,
   setIndentGuides,
@@ -34,7 +35,7 @@ import {
 } from './file-preview-store'
 import { AgentPlace } from './agent-place'
 import { FileTree } from './file-tree'
-import { splitPath } from './file-tree-store'
+import { rememberedListScroll, splitPath } from './file-tree-store'
 import { sending } from './history-store'
 import { appendToDraft } from './projects-store'
 import { MiddleEllipsis } from './middle-ellipsis'
@@ -322,7 +323,6 @@ function backToFileList() {
 }
 
 function closeOnBack(preview: HTMLDialogElement, event: PopStateEvent) {
-  if (!preview.open) return
   preview.close()
   const browserAnimatesBack = event.hasUAVisualTransition ?? true
   if (browserAnimatesBack) preview.getAnimations().forEach((animation) => animation.finish())
@@ -337,21 +337,29 @@ function useSideBySideWhenWide(dialog: { current: HTMLDialogElement | null }, op
       const sideBySide = conversation.clientWidth >= minSideBySideWidth
       const alreadyPlaced = preview.open && sideBySide === !preview.matches(':modal')
       if (alreadyPlaced) return
+      const listScroll = rememberedListScroll()
       preview.close()
       preview.classList.toggle('side-by-side', sideBySide)
       setPreviewBesideChat(sideBySide)
-      if (sideBySide) return preview.show()
-      if (!previewPagesInHistory()) history.pushState({ filePreview: firstPage }, '')
-      preview.showModal()
+      if (sideBySide) preview.show()
+      else {
+        if (!previewPagesInHistory()) history.pushState({ filePreview: firstPage }, '')
+        preview.showModal()
+      }
+      preview.querySelector('.file-rows')?.scrollTo(0, listScroll)
+      if (previewRestored.peek())
+        for (const element of [preview, conversation])
+          element.getAnimations().forEach((animation) => animation.finish())
     }
     place()
     const onPopState = (event: PopStateEvent) => {
-      if (!previewPagesInHistory()) closeOnBack(preview, event)
-      else if (fileListShown.peek()) showFileList()
+      if (previewPagesInHistory()) {
+        if (fileListShown.peek()) showFileList()
+      } else if (preview.matches(':modal')) closeOnBack(preview, event)
     }
     window.addEventListener('popstate', onPopState)
     const observer = new ResizeObserver(() => {
-      if (preview.open) place()
+      if (preview.open && preview.isConnected) place()
     })
     observer.observe(conversation)
     return () => {

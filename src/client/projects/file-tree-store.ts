@@ -14,6 +14,7 @@ export type Folder = {
 const workspaceFiles = signal<WorkspaceFile[] | null>(null)
 export const fileListError = signal('')
 export const openFolders = signal<ReadonlySet<string>>(new Set())
+const changedFolderStates = signal<ReadonlyMap<string, boolean>>(new Map())
 export const fileSearch = signal('')
 
 export function splitPath(path: string) {
@@ -77,13 +78,39 @@ function isNewFile({ change }: WorkspaceFile) {
   return change === 'A' || change === 'U'
 }
 
+const maxOpenChanges = 8
+
+function newFilesLast(a: WorkspaceFile, b: WorkspaceFile) {
+  return Number(isNewFile(a)) - Number(isNewFile(b)) || byName(a, b)
+}
+
 export const changedFiles = computed(() =>
-  (workspaceFiles.value ?? [])
-    .filter((file) => file.change)
-    .toSorted(
-      (a, b) => Number(isNewFile(a)) - Number(isNewFile(b)) || collator.compare(a.path, b.path),
-    ),
+  (workspaceFiles.value ?? []).filter((file) => file.change),
 )
+
+export const changedFolders = computed(() => {
+  const changes = changedFiles.value
+  const folders = Map.groupBy(changes, (file) => splitPath(file.path).folder)
+  return Array.from(folders, ([path, files]) => {
+    const onlyNew = files.every(isNewFile)
+    const opened = changedFolderStates.value.get(path)
+    return {
+      path,
+      files: files.toSorted(newFilesLast),
+      onlyNew,
+      open: opened ?? (!onlyNew || changes.length <= maxOpenChanges),
+    }
+  }).toSorted(
+    (a, b) =>
+      Number(!!a.path) - Number(!!b.path) ||
+      Number(a.onlyNew) - Number(b.onlyNew) ||
+      collator.compare(a.path, b.path),
+  )
+})
+
+export function setChangedFolderOpen(path: string, open: boolean) {
+  changedFolderStates.value = new Map(changedFolderStates.value).set(path, open)
+}
 
 export const searchWords = computed(() =>
   fileSearch.value.toLowerCase().split(/\s+/).filter(Boolean),
@@ -126,9 +153,31 @@ export async function loadWorkspaceFiles() {
   if (selectedAgentId.peek() === agentId) fileListError.value = error
 }
 
-export function resetFileTree() {
-  workspaceFiles.value = null
+const listScroll = { top: 0 }
+
+export function rememberListScroll(top: number) {
+  listScroll.top = top
+}
+
+export function rememberedListScroll() {
+  return listScroll.top
+}
+
+export function fileTreeState() {
+  return {
+    files: workspaceFiles.peek(),
+    openFolders: openFolders.peek(),
+    changedFolderStates: changedFolderStates.peek(),
+    search: fileSearch.peek(),
+    scrollTop: listScroll.top,
+  }
+}
+
+export function restoreFileTree(state?: ReturnType<typeof fileTreeState>) {
+  workspaceFiles.value = state?.files ?? null
+  openFolders.value = state?.openFolders ?? new Set()
+  changedFolderStates.value = state?.changedFolderStates ?? new Map()
+  fileSearch.value = state?.search ?? ''
   fileListError.value = ''
-  openFolders.value = new Set()
-  fileSearch.value = ''
+  rememberListScroll(state?.scrollTop ?? 0)
 }

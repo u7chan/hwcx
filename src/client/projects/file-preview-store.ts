@@ -6,7 +6,12 @@ import { api } from '../api'
 import { readStorage, writeStorage } from '../storage'
 import { decodeText } from './decode-text'
 import { type DiffLine, parseDiff } from './diff'
-import { loadWorkspaceFiles, resetFileTree, setFileSearch } from './file-tree-store'
+import {
+  fileTreeState,
+  loadWorkspaceFiles,
+  restoreFileTree,
+  setFileSearch,
+} from './file-tree-store'
 import { working } from './history-store'
 import { selectedAgentId } from './projects-store'
 
@@ -60,6 +65,8 @@ export const filePreviewShown = signal(false)
 
 export const fileListShown = signal(false)
 
+export const previewRestored = signal(false)
+
 export function filePreviewKind(path: string): PreviewFile['view'] {
   if (/\.html?$/i.test(path)) return 'page'
   if (/\.pdf$/i.test(path)) return 'pdf'
@@ -67,6 +74,7 @@ export function filePreviewKind(path: string): PreviewFile['view'] {
 }
 
 export function showFileList() {
+  previewRestored.value = false
   fileListShown.value = true
   filePreviewShown.value = true
   filePreview.value = null
@@ -152,6 +160,7 @@ async function loadDiff(path: string) {
 export function openFilePreview(file: PreviewFile, showsDiff = false) {
   setRawPreview(false)
   setDiffShown(showsDiff && hasDiff(file))
+  previewRestored.value = false
   filePreviewShown.value = true
   return loadFilePreview(file)
 }
@@ -179,8 +188,34 @@ export async function closeFilePreview(slideOut?: Promise<unknown>) {
   fileListShown.value = false
 }
 
-export function closeFilePreviewOnAgentChange() {
-  void selectedAgentId.value
-  void closeFilePreview()
-  resetFileTree()
+function previewState() {
+  return {
+    tree: fileTreeState(),
+    shown: filePreviewShown.peek(),
+    listShown: fileListShown.peek(),
+    file: filePreview.peek(),
+    raw: rawPreview.peek(),
+    diff: diffShown.peek(),
+  }
+}
+
+const previewStates = new Map<string, ReturnType<typeof previewState>>()
+let viewedAgentId: string | undefined
+
+export function switchFilePreviewWithAgent() {
+  const agentId = selectedAgentId.value
+  if (agentId === viewedAgentId) return
+  if (viewedAgentId) previewStates.set(viewedAgentId, previewState())
+  viewedAgentId = agentId
+  const state = agentId ? previewStates.get(agentId) : undefined
+  const shown = !!state?.shown
+  previewRestored.value = shown
+  restoreFileTree(state?.tree)
+  filePreviewShown.value = shown
+  fileListShown.value = shown && state.listShown
+  filePreview.value = null
+  setRawPreview(shown && state.raw)
+  setDiffShown(shown && state.diff)
+  if (shown && state.listShown) void loadWorkspaceFiles()
+  if (shown && state.file) void loadFilePreview(state.file)
 }
