@@ -16,6 +16,7 @@ export function Dialog({
   dialogRef,
   title,
   children,
+  footerNote,
   confirmLabel,
   closesOnOutsideTap = false,
   onClose,
@@ -23,6 +24,7 @@ export function Dialog({
   dialogRef: { current: HTMLDialogElement | null }
   title: string
   children: Child
+  footerNote?: Child
   confirmLabel?: string
   closesOnOutsideTap?: boolean
   onClose?: () => void
@@ -42,6 +44,7 @@ export function Dialog({
         <strong>{title}</strong>
         <div class="dialog-body">{children}</div>
         <footer>
+          {footerNote}
           <button>{confirmLabel ? 'キャンセル' : '閉じる'}</button>
           {confirmLabel && (
             <button class="danger" value="confirm">

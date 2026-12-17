@@ -51,6 +51,7 @@
   & form {
     display: flex;
     flex-direction: column;
+    margin: 0;
     max-height: calc(100dvh - 34px);
     overflow-wrap: anywhere;
   }

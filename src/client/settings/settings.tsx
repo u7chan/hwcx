@@ -37,7 +37,7 @@ export function Settings() {
       <button type="button" class="project-action" onClick={() => showDialog(dialog.current)}>
         <StrokeIcon path={gearIconPath} size={22} />
       </button>
-      <Dialog dialogRef={dialog} title="設定" closesOnOutsideTap>
+      <Dialog dialogRef={dialog} title="設定" footerNote={<CoreStatus />} closesOnOutsideTap>
         <div class="settings-group">
           <span>テーマ</span>
           <div class="theme-options" role="group">
@@ -99,7 +99,6 @@ export function Settings() {
         <button type="button" class="logout" onClick={logout}>
           ログアウト
         </button>
-        <CoreStatus />
       </Dialog>
     </span>
   )
