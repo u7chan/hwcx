@@ -154,7 +154,7 @@ export function AddAgent({ project }: { project: Project }) {
             {effort && (
               <div class="effort-control">
                 <div>
-                  エフォート <strong>{effort}</strong>
+                  エフォート <strong key={effort}>{effort}</strong>
                 </div>
                 {efforts.length > 1 && (
                   <div class="effort-slider">
