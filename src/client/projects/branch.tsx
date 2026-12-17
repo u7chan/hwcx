@@ -1,7 +1,8 @@
 import { gitStates } from './git-store'
 import { MiddleEllipsis } from './middle-ellipsis'
 
-export function BranchIcon() {
+export function BranchIcon({ worktreeId }: { worktreeId: string }) {
+  const linked = worktreeId !== 'main'
   return (
     <svg
       aria-hidden="true"
@@ -10,10 +11,21 @@ export function BranchIcon() {
       stroke="currentColor"
       stroke-width="1.4"
     >
-      <circle cx="4" cy="3" r="1.5" />
-      <circle cx="4" cy="13" r="1.5" />
-      <circle cx="12" cy="5" r="1.5" />
-      <path d="M4 4.5v7M12 6.5c0 3-8 2-8 5" />
+      {linked ? (
+        <>
+          <circle cx="3.5" cy="3" r="1.5" />
+          <circle cx="3.5" cy="13" r="1.5" />
+          <rect x="8.7" y="1.7" width="5.8" height="5.8" rx="1" />
+          <path d="M3.5 4.5v7M11.6 7.5c0 3.2-8.1 1-8.1 4" />
+        </>
+      ) : (
+        <>
+          <circle cx="4" cy="3" r="1.5" />
+          <circle cx="4" cy="13" r="1.5" />
+          <circle cx="12" cy="5" r="1.5" />
+          <path d="M4 4.5v7M12 6.5c0 3-8 2-8 5" />
+        </>
+      )}
     </svg>
   )
 }

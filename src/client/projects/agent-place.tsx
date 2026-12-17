@@ -13,7 +13,7 @@ export function AgentPlace() {
       <span class="place-project">{project?.name}</span>
       {tree && (
         <>
-          <BranchIcon />
+          <BranchIcon worktreeId={tree.id} />
           <BranchName branch={currentBranch(agent.projectId, tree.id, tree.branch)} />
         </>
       )}

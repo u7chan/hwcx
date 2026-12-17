@@ -130,7 +130,7 @@ function BranchHint({
     >
       {() => (
         <>
-          <BranchIcon />
+          <BranchIcon worktreeId={tree.id} />
           <BranchName branch={branch} />
           <GitCount projectId={projectId} treeId={tree.id} />
         </>
@@ -180,7 +180,7 @@ function AgentBranch({
 }) {
   return (
     <span class="agent-branch">
-      <BranchIcon />
+      <BranchIcon worktreeId={treeId} />
       <BranchName branch={currentBranch(projectId, treeId, branch)} />
       {!gitStates.value[projectId]?.error && <GitCount projectId={projectId} treeId={treeId} />}
     </span>
