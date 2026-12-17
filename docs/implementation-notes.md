@@ -16,7 +16,7 @@
 - `hc connect` のフレームは、channel（u32 LE）、kind（u8）、payload の長さ（u32 LE）、payload の順に並ぶ（`src/server/terminal/websocket.ts`）。
 - `terminal.send` の送信条件に指定できるのは idle と working だけ。確認待ち（blocked）の端末への送信は、force を付けない限り hc が拒否する（`src/server/terminal/messages.ts`）。
 - 作業中の端末にも `terminal.send` で送れる。送った内容を待ち行列に入れるか、進行中のターンに渡すかは CLI が決める（`src/server/terminal/messages.ts`）。
-- スラッシュコマンドはモデルのターンを始めないため、hc の応答は5秒待たないと返らない。そこで `/clear` や `/resume` では、端末の会話が実際に切り替わったかどうかで送信完了を判断する。Codex は hc の応答より先に端末タイトルの変化を検知した時点で完了とし、それ以外は hc の応答後に切り替えを確かめる。返答が終わった直後（done）の端末では、hc の応答が切り替わりより先に約0.25秒で返るため、切り替わるまで約5秒間確かめ直す（`src/server/terminal/messages.ts`）。
+- スラッシュコマンドはモデルのターンを始めないため、hc の応答は5秒待たないと返らない。そこで `/clear` や `/resume` では、端末の会話が実際に切り替わったかどうかで送信完了を判断する。Codex は hc の応答より先に端末タイトルの変化を検知した時点で完了とし、Antigravity の初回の `/new` は hc の応答を待つ時間を200ミリ秒に限り、それ以外は hc の応答後に切り替えを確かめる。返答が終わった直後（done）の端末では、hc の応答が切り替わりより先に約0.25秒で返るため、切り替わるまで約5秒間確かめ直す（`src/server/terminal/messages.ts`）。
 - `terminal.send` は、人が端末を操作すると、手が約3秒止まるまで入力を待つ。xterm.js が出すフォーカスの合図（`ESC[I`・`ESC[O`）も操作と数えるため、TUI から GUI に戻った直後の送信が遅れる。そのため、合図は端末に送らない（`src/client/projects/terminal.tsx`）。TUI の入力欄に書きかけの文があるときは最長60秒待ち、その文につなげて送る。
 - `/` で始まる文の扱いは CLI ごとに違う。Codex は、パス以外の `/…` を知らないコマンドとみなして送信せず、入力欄に残す。残った文は次の送信とつながる。先頭に空白があれば文章として受け取るため、コマンドの形でない文には空白を足して送る。ただし、Claude Code と Antigravity は空白を足した ` /new` もコマンドとして実行する。そのため、コマンドかどうかは先頭の空白を無視して判定する（`src/shared/slash-command.ts`、`src/server/conversation/routes.ts`）。
 - 知らないコマンドを受け取っても、hc の応答は成功になる。Codex は文を入力欄に残すため、画面のエラー文と入力欄の両方で判定し、Ctrl+C を1回送って消す。入力欄が空のときの Ctrl+C は終了の操作になるため、文が残っていると確かめてから送る。Claude Code は文を捨て、会話の記録に `Unknown command: /…` という `system` 行を残す。この行は hc の応答より0.1〜0.2秒遅れて書かれるため、0.5秒待ってから読む（`src/server/terminal/messages.ts`）。
@@ -29,7 +29,7 @@
 - 再起動では、終了する前に再開する会話の ID を確定させる。Codex の端末タイトルに出る ID は途中で切れることがあるため、app-server の一覧から完全な ID を引く。発言のない会話は CLI が保存しておらず再開できないため、ID を渡さずに起動する（`src/server/terminal/terminal.ts`）。
 - 起動してから会話を特定できるまで、Codex は2秒ほど、Claude Code は1秒弱かかる。この間を確認待ちと区別するため、端末の起動から5秒間は「起動中」として扱う（`src/server/terminal/terminal.ts`）。
 - フォルダーの信頼確認が出ている間、Claude Code と Antigravity の状態は blocked になるが、Codex の状態は空のままで、hc のイベントも出ない。そのため5秒後に読み直し、会話がなければ TUI での確認を案内する（`src/server/conversation/events.ts`）。
-- Codex と Claude Code は、信頼済みリポジトリから作ったワークツリーでは信頼確認を出さない。Antigravity はワークツリーごとに出すため、作成直後は TUI で開く（`src/client/projects/projects-store.ts`）。
+- Codex と Claude Code は、信頼済みリポジトリから作ったワークツリーでは信頼確認を出さない。Antigravity はワークツリーごとに出す。新規作成時は起動した端末が idle で会話 ID がないときだけ `/new` を1回送る。blocked なら送らず、GUI から TUI での確認を案内する（`src/server/terminal/messages.ts`）。
 
 ## Codex
 

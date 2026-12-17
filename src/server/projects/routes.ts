@@ -1,3 +1,4 @@
+import { startAgyConversation } from '../terminal/messages'
 import { syncProject } from './sync'
 import { createWorktree, isClean, removeWorktree } from './repositories'
 import { cloneProject } from './clone'
@@ -206,7 +207,9 @@ export function projectRoutes(
         const agent = { ...input, id: randomBytes(12).toString('hex') }
         writeSettings(dir + '/agents.json', [...savedAgents(dir), { ...agent, projectId }])
         try {
-          await open(findTarget(dir, agent.id)!)
+          const target = findTarget(dir, agent.id)!
+          const address = await open(target)
+          await startAgyConversation(target, address, events)
         } catch (error) {
           console.error(c.req.path, error)
         }

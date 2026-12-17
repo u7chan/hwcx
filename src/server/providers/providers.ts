@@ -74,7 +74,7 @@ export const providers: Record<Provider, Definition> = {
   },
   agy: {
     statusApp: 'antigravity',
-    tuiNotice: `TUIで${providerLabels.agy}の会話を開始してください。`,
+    tuiNotice: `TUIで${providerLabels.agy}を開き、確認を済ませてください。`,
     newConversationCommand: '/new',
     allowsSlashCommandsFromGui: false,
     startsConversationFromGui: true,

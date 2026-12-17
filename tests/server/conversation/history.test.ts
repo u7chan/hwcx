@@ -102,7 +102,7 @@ test('Antigravity lets the GUI start a conversation when none is open', async ()
   const app = createApi(dir, { getHistory: async () => null })
   const response = await authorized(app, '/conversation/history?agentId=agy')
   expect(await response.json()).toEqual({
-    tuiNotice: 'TUIでAntigravityの会話を開始してください。',
+    tuiNotice: 'TUIでAntigravityを開き、確認を済ませてください。',
     stopped: false,
     switchable: true,
   })

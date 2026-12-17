@@ -1,7 +1,12 @@
 import { expect, test } from 'bun:test'
 import { HistoryEvents } from '../../../src/server/conversation/events'
 import type { Message } from '../../../src/server/conversation/history'
-import { sendMessage, sendQueuedNow, stopMessage } from '../../../src/server/terminal/messages'
+import {
+  startAgyConversation,
+  sendMessage,
+  sendQueuedNow,
+  stopMessage,
+} from '../../../src/server/terminal/messages'
 import type { Provider } from '../../../src/shared/project'
 
 type Terminal = NonNullable<Parameters<typeof sendMessage>[4]>
@@ -87,6 +92,7 @@ function prepare(
   }
   const agent = { id: crypto.randomUUID(), cli, cwd: '/test/repo', name: 'hwcx-test' }
   return {
+    start: () => startAgyConversation(agent, 't1', events, terminal),
     submitted,
     pressed,
     restarted,
@@ -100,6 +106,27 @@ function prepare(
     sendToUnknownThread: (text: string) => sendMessage(text, events, undefined, agent, terminal),
   }
 }
+
+test('new agy starts one empty conversation on its own idle terminal', async () => {
+  const before = { threadPrefix: undefined, starting: true }
+  const ready = prepare('agy', { before, after: { threadPrefix: other }, reply: 'none' })
+  await ready.start()
+  expect(ready.submitted).toEqual([{ text: '/new', onlyWhenIdle: true }])
+  for (const state of [
+    { threadPrefix: current },
+    { address: 't2' },
+    { status: 'blocked' },
+    { status: 'working' },
+    { status: undefined },
+  ]) {
+    const skipped = prepare('agy', { before: { ...before, ...state } })
+    await skipped.start()
+    expect(skipped.submitted).toEqual([])
+  }
+  const claude = prepare('claude', { before })
+  await claude.start()
+  expect(claude.submitted).toEqual([])
+})
 
 test('a message goes to an idle agent and waits in the queue of a working one', async () => {
   const idle = prepare('claude')

@@ -274,7 +274,7 @@ export async function createAgent(
         ),
       }
     }
-    navigate(agentHash(projectId, agent.id), input.provider === 'agy' ? 'TUI' : 'GUI')
+    navigate(agentHash(projectId, agent.id), 'GUI')
     return ''
   } catch {
     return 'エージェントを作成できませんでした'

@@ -8,7 +8,7 @@ import {
 } from '../providers/codex'
 import { providers } from '../providers/providers'
 import { isSlashCommand } from '../../shared/slash-command'
-import { connect, findTerminal, restartTerminal } from './terminal'
+import { connect, findTerminal, restartTerminal, startupMs } from './terminal'
 
 type SendResult =
   'sent' | 'queued' | 'working' | 'blocked' | 'unavailable' | 'changed' | 'unknownCommand'
@@ -115,6 +115,33 @@ export async function stopMessage(
   return { unsent }
 }
 
+export async function startAgyConversation(
+  agent: Target,
+  address: string,
+  events: HistoryEvents,
+  terminal: Terminal = hcTerminal,
+) {
+  if (agent.cli !== 'agy' || delivering.has(agent.id)) return
+  delivering.add(agent.id)
+  try {
+    for (let elapsed = 0; elapsed < startupMs; elapsed += switchCheckIntervalMs) {
+      const target = await terminal.find(agent)
+      if (!target || target.address !== address || target.threadPrefix) return
+      if (target.status === 'idle') {
+        await switchConversation(
+          { text: providers.agy.newConversationCommand, agent, target, terminal },
+          events,
+        )
+        return
+      }
+      if (target.status || !target.starting) return
+      await terminal.sleep(switchCheckIntervalMs)
+    }
+  } finally {
+    delivering.delete(agent.id)
+  }
+}
+
 export async function sendMessage(
   text: string,
   events: HistoryEvents,
@@ -203,8 +230,10 @@ async function switchConversation(
   try {
     const result = await (codex
       ? Promise.race([codexTitleChanged(events, address, threadPrefix), reply])
-      : reply)
-    if (result !== 'sent') return result
+      : agent.cli === 'agy' && !threadPrefix && text === providers.agy.newConversationCommand
+        ? Promise.race([reply, terminal.sleep(switchCheckIntervalMs)])
+        : reply)
+    if (result && result !== 'sent') return result
     for (let check = 1; check <= maxSwitchChecks; check++) {
       const next = await terminal.find(agent)
       const switched =
