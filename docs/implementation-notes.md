@@ -80,7 +80,7 @@
 ## 全画面のファイルプレビュー
 
 - 「戻る」の操作で会話に戻れるよう、開くときに同じ URL の履歴を1つ積む。×ボタンなどで閉じたときは、その履歴を自分で戻す（`src/client/projects/file-preview.tsx`）。
-- ファイル一覧からファイルを開いたときは、一覧に戻れるよう履歴をもう1つ積む。何段目かは `history.state.filePreview` に持ち、×ボタンではその段数だけまとめて戻す（`src/client/projects/file-preview.tsx`）。
+- ファイル一覧からファイルを開いたときや、一覧経由のプレビューを閉じた状態から開き直したときは、一覧に戻れるよう履歴を2段積む。何段目かは `history.state.filePreview` に持ち、×ボタンではその段数だけまとめて戻す（`src/client/projects/file-preview.tsx`）。
 - `popstate` は、「戻る」だけでなく `#` のリンクを押したときにも届く。会話の横に並べているときにこれで閉じると、エージェントを切り替えるたびに閉じてしまうため、全画面のときだけ閉じる（`src/client/projects/file-preview.tsx`）。
 - 画面端からのスワイプで戻ると、ブラウザーが画面の動きを付けることがある。二重に動かないよう、`hasUAVisualTransition` が `false` と分かるとき以外は、戻る操作で閉じる動きを付けない（`src/client/projects/file-preview.tsx`）。
 - ファイル一覧のアイコンは、同梱の Nerd Font（`src/client/fonts/jetbrains-mono-nerd.woff2`）の字形を文字コードで指定する。字形とコードは [Nerd Fonts の一覧](https://www.nerdfonts.com/cheat-sheet)で探せる（`src/client/projects/file-icon.tsx`）。

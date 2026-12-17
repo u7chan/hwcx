@@ -159,19 +159,23 @@ export function toggleFolder(path: string) {
 export async function loadWorkspaceFiles() {
   const agentId = selectedAgentId.peek()!
   let error = ''
+  let files: WorkspaceFile[] | undefined
   try {
     const response = await api.conversation['workspace-tree'].$get({ query: { agentId } })
     if (Number(response.status) === 401) error = '再ログインしてください'
     else {
       const data = await response.json()
       if (selectedAgentId.peek() !== agentId) return
-      if ('files' in data) workspaceFiles.value = data.files
-      else error = data.error
+      if ('files' in data) {
+        workspaceFiles.value = data.files
+        files = data.files
+      } else error = data.error
     }
   } catch {
     error = 'ファイルの一覧を取得できません'
   }
   if (selectedAgentId.peek() === agentId) fileListError.value = error
+  return files
 }
 
 const listScroll = { top: 0 }

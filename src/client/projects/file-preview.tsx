@@ -322,6 +322,11 @@ function previewPagesInHistory(): number {
   return history.state?.filePreview ?? 0
 }
 
+function pushPreviewHistory(pages: number) {
+  for (let page = previewPagesInHistory() + 1; page <= pages; page++)
+    history.pushState({ filePreview: page }, '')
+}
+
 function backToFileList() {
   if (previewPagesInHistory() === fileFromListPage) history.back()
   else showFileList()
@@ -352,7 +357,8 @@ function useSideBySideWhenWide(
       setPreviewBesideChat(sideBySide)
       if (sideBySide) preview.show()
       else {
-        if (!previewPagesInHistory()) history.pushState({ filePreview: firstPage }, '')
+        const pages = fileListShown.peek() && filePreview.peek() ? fileFromListPage : firstPage
+        pushPreviewHistory(pages)
         preview.showModal()
       }
       preview.querySelector('.file-rows')?.scrollTo(0, listScroll)

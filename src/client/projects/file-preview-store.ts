@@ -71,7 +71,20 @@ export function filePreviewKind(path: string): PreviewFile['view'] {
   return /\.(?:png|jpe?g|webp|gif)$/i.test(path) ? 'image' : 'text'
 }
 
+type RememberedPreview = {
+  file: PreviewFile
+  raw: boolean
+  diff: boolean
+}
+
+function previewFileOf({ path, view, change, withheld }: PreviewFile): PreviewFile {
+  return { path, view, change, withheld }
+}
+
+let rememberedListPreview: RememberedPreview | null = null
+
 export function showFileList() {
+  rememberedListPreview = null
   previewRestored.value = false
   fileListShown.value = true
   filePreviewShown.value = true
@@ -82,6 +95,37 @@ export function openFileList() {
   setFileSearch('')
   showFileList()
   void loadWorkspaceFiles()
+}
+
+async function reopenListPreview({ file, raw, diff }: RememberedPreview) {
+  previewRestored.value = false
+  fileListShown.value = true
+  setRawPreview(raw)
+  setDiffShown(diff && hasDiff(file))
+  void loadFilePreview(file)
+  filePreviewShown.value = true
+  const files = await loadWorkspaceFiles()
+  if (!files || !filePreviewShown.peek()) return
+  const current = filePreview.peek()
+  if (!current || current.path !== file.path) return
+  const latest = files.find((item) => !item.folder && item.path === file.path)
+  if (current.change === latest?.change && current.withheld === latest?.withheld) return
+  const updated = {
+    ...previewFileOf(current),
+    change: latest?.change,
+    withheld: latest?.withheld,
+  }
+  if (updated.change === 'D') setDiffShown(true)
+  else if (!hasDiff(updated)) setDiffShown(false)
+  void loadFilePreview(updated)
+}
+
+export function openFiles() {
+  if (!filePreviewShown.peek() && rememberedListPreview) {
+    void reopenListPreview(rememberedListPreview)
+    return
+  }
+  openFileList()
 }
 
 export function refreshFileListAfterWork() {
@@ -170,11 +214,13 @@ async function loadDiff(path: string) {
 }
 
 export function openFilePreview(file: PreviewFile, showsDiff = false) {
+  if (!filePreviewShown.peek()) fileListShown.value = false
   setRawPreview(false)
   setDiffShown(showsDiff && hasDiff(file))
   previewRestored.value = false
+  const loading = loadFilePreview(file)
   filePreviewShown.value = true
-  return loadFilePreview(file)
+  return loading
 }
 
 export async function loadFilePreview({ path, view, change, withheld }: PreviewFile) {
@@ -193,6 +239,16 @@ export async function loadFilePreview({ path, view, change, withheld }: PreviewF
 }
 
 export async function closeFilePreview(slideOut?: Promise<unknown>) {
+  if (fileListShown.peek()) {
+    const preview = filePreview.peek()
+    rememberedListPreview = preview
+      ? {
+          file: previewFileOf(preview),
+          raw: rawPreview.peek(),
+          diff: diffShown.peek(),
+        }
+      : null
+  }
   filePreviewShown.value = false
   await slideOut
   if (filePreviewShown.value) return
@@ -208,6 +264,7 @@ function previewState() {
     file: filePreview.peek(),
     raw: rawPreview.peek(),
     diff: diffShown.peek(),
+    rememberedListPreview,
   }
 }
 
@@ -222,6 +279,7 @@ export function switchFilePreviewWithAgent() {
   const state = agentId ? previewStates.get(agentId) : undefined
   const shown = !!state?.shown
   previewRestored.value = shown
+  rememberedListPreview = state?.rememberedListPreview ?? null
   restoreFileTree(state?.tree)
   filePreviewShown.value = shown
   fileListShown.value = shown && state.listShown
