@@ -1,3 +1,27 @@
+.select-box {
+  position: relative;
+  display: grid;
+
+  &[hidden] {
+    display: none;
+  }
+
+  & select {
+    appearance: none;
+    padding-right: 36px;
+    text-overflow: ellipsis;
+    cursor: pointer;
+  }
+
+  & svg {
+    position: absolute;
+    right: 8px;
+    align-self: center;
+    color: var(--color-text-subtle);
+    pointer-events: none;
+  }
+}
+
 .permission-warning {
   display: block;
   color: var(--color-danger);

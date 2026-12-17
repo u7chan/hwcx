@@ -1,7 +1,8 @@
 import { showDialog } from '../dialog'
 import { ActionIcon } from './action-icon'
 import { Spinner } from './status-icon'
-import { useRef, useState } from 'hono/jsx'
+import { useRef, useState, type Child } from 'hono/jsx'
+import { StrokeIcon } from './stroke-icon'
 import {
   providerLabels as providers,
   permissionLabels,
@@ -16,6 +17,15 @@ import { createAgent, catalog, loadModels } from './projects-store'
 import { ModeSwitch } from '../mode-switch'
 import { readStorage, writeStorage } from '../storage'
 import './add-agent.css'
+
+function SelectBox({ hidden, children }: { hidden?: boolean; children: Child }) {
+  return (
+    <span class="select-box" hidden={hidden}>
+      {children}
+      <StrokeIcon path="m6 9 6 6 6-6" size={18} />
+    </span>
+  )
+}
 
 export function AddAgent({ project }: { project: Project }) {
   const dialog = useRef<HTMLDialogElement>(null)
@@ -127,16 +137,18 @@ export function AddAgent({ project }: { project: Project }) {
                   setError('')
                 }}
               />
-              <select hidden={newTree} ref={tree} disabled={saving || !available}>
-                {project.worktrees.map((t) => (
-                  <option key={t.id} value={t.id} disabled={!t.available}>
-                    {t.branch === 'detached HEAD'
-                      ? t.branch + '（' + t.path.split('/').pop() + '）'
-                      : t.branch}
-                    {!t.available && '（利用不可）'}
-                  </option>
-                ))}
-              </select>
+              <SelectBox hidden={newTree}>
+                <select ref={tree} disabled={saving || !available}>
+                  {project.worktrees.map((t) => (
+                    <option key={t.id} value={t.id} disabled={!t.available}>
+                      {t.branch === 'detached HEAD'
+                        ? t.branch + '（' + t.path.split('/').pop() + '）'
+                        : t.branch}
+                      {!t.available && '（利用不可）'}
+                    </option>
+                  ))}
+                </select>
+              </SelectBox>
               {newTree ? (
                 <small>{project.worktreeBase} からワークツリーを自動作成</small>
               ) : (
@@ -147,22 +159,24 @@ export function AddAgent({ project }: { project: Project }) {
             {models?.length ? (
               <label>
                 モデル
-                <select
-                  disabled={saving}
-                  value={model?.id ?? ''}
-                  onChange={(e) => {
-                    const value = (e.target as HTMLSelectElement).value
-                    save('model:' + provider, value)
-                    selectModel(provider, value)
-                  }}
-                >
-                  <option value="">CLI の設定を使う</option>
-                  {models.map((m) => (
-                    <option key={m.id} value={m.id}>
-                      {m.name}
-                    </option>
-                  ))}
-                </select>
+                <SelectBox>
+                  <select
+                    disabled={saving}
+                    value={model?.id ?? ''}
+                    onChange={(e) => {
+                      const value = (e.target as HTMLSelectElement).value
+                      save('model:' + provider, value)
+                      selectModel(provider, value)
+                    }}
+                  >
+                    <option value="">CLI の設定を使う</option>
+                    {models.map((m) => (
+                      <option key={m.id} value={m.id}>
+                        {m.name}
+                      </option>
+                    ))}
+                  </select>
+                </SelectBox>
               </label>
             ) : catalog.value === undefined ? (
               <small>
@@ -218,22 +232,24 @@ export function AddAgent({ project }: { project: Project }) {
             )}
             <label>
               権限モード
-              <select
-                disabled={saving}
-                value={permissionMode ?? ''}
-                onChange={(e) => {
-                  const mode = (e.target as HTMLSelectElement).value
-                  save('permission:' + provider, mode)
-                  setPermissionMode(isPermissionMode(provider, mode) ? mode : undefined)
-                }}
-              >
-                <option value="">CLI の設定を使う</option>
-                {permissionModes[provider].map((mode) => (
-                  <option key={mode} value={mode}>
-                    {permissionLabels[mode]}
-                  </option>
-                ))}
-              </select>
+              <SelectBox>
+                <select
+                  disabled={saving}
+                  value={permissionMode ?? ''}
+                  onChange={(e) => {
+                    const mode = (e.target as HTMLSelectElement).value
+                    save('permission:' + provider, mode)
+                    setPermissionMode(isPermissionMode(provider, mode) ? mode : undefined)
+                  }}
+                >
+                  <option value="">CLI の設定を使う</option>
+                  {permissionModes[provider].map((mode) => (
+                    <option key={mode} value={mode}>
+                      {permissionLabels[mode]}
+                    </option>
+                  ))}
+                </select>
+              </SelectBox>
               {permissionMode === 'bypass' && (
                 <small class="permission-warning">
                   {provider === 'codex'
