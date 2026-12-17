@@ -1,11 +1,19 @@
 import type { Target } from '../projects/agents'
 import type { HistoryEvents } from '../conversation/events'
-import { codexConversationLocked, threadPrefixFromTitle } from '../providers/codex'
+import { claudeRejectedCommand } from '../providers/claude'
+import {
+  codexConversationLocked,
+  codexRejectedCommand,
+  threadPrefixFromTitle,
+} from '../providers/codex'
 import { providers } from '../providers/providers'
 import { isSlashCommand } from '../../shared/slash-command'
 import { connect, findTerminal, restartTerminal } from './terminal'
 
-type SendResult = 'sent' | 'queued' | 'working' | 'blocked' | 'unavailable' | 'changed'
+type SendResult =
+  'sent' | 'queued' | 'working' | 'blocked' | 'unavailable' | 'changed' | 'unknownCommand'
+
+const claudeRejectionRecordedMs = 500
 const delivering = new Set<string>()
 
 export async function sendQueuedNow(agent: Target, expected: string) {
@@ -57,6 +65,24 @@ export async function sendMessage(
   }
 }
 
+async function rejectedCommand(
+  text: string,
+  sentAtMs: number,
+  agent: Target,
+  target: { address: string; threadPrefix?: string },
+) {
+  const command = text.trim().split(/\s/)[0]!
+  if (agent.cli === 'claude' && target.threadPrefix) {
+    await Bun.sleep(claudeRejectionRecordedMs)
+    return claudeRejectedCommand(target.threadPrefix, agent.cwd, command, sentAtMs)
+  }
+  if (agent.cli !== 'codex') return false
+  const screen = await Bun.$`hc read ${target.address}`.quiet().text()
+  if (!codexRejectedCommand(screen, command)) return false
+  await Bun.$`hc keys --json ${target.address} ctrl+c`.quiet()
+  return true
+}
+
 async function deliver(
   text: string,
   events: HistoryEvents,
@@ -93,13 +119,18 @@ async function deliver(
     params: { terminal: target.address, text, if: target.status === 'idle' ? 'idle' : undefined },
   }
   const proc = connect()
+  const sentAtMs = Date.now()
   try {
     proc.stdin.write(JSON.stringify(request) + '\n')
     await proc.stdin.flush()
     const reply = readSendResult(proc)
     if (text !== '/clear' && !switching) {
       const result = await reply
-      return working && result === 'sent' ? 'queued' : result
+      if (result !== 'sent') return result
+      if (working) return 'queued'
+      return isSlashCommand(text) && (await rejectedCommand(text, sentAtMs, agent, target))
+        ? 'unknownCommand'
+        : 'sent'
     }
     if (cli !== 'codex') {
       const result = await reply

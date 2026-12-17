@@ -1,6 +1,19 @@
 import { expect, test } from 'bun:test'
-import { parseClaudeHistory } from '../../../src/server/providers/claude'
+import { hasUnknownClaudeCommand, parseClaudeHistory } from '../../../src/server/providers/claude'
 const sandbox = '/test/repo'
+
+test('Claude rejects a command only when it was reported unknown after sending', () => {
+  const timestamp = '2026-01-01T00:00:01Z'
+  const sentAtMs = Date.parse(timestamp)
+  const row = { type: 'system', subtype: 'informational', timestamp }
+  const unknown = (content: string) => JSON.stringify({ ...row, content })
+  const rejected = (content: string, sinceMs = sentAtMs) =>
+    hasUnknownClaudeCommand(content, '/hlep', sinceMs)
+  expect(rejected(unknown('Unknown command: /hlep'))).toBe(true)
+  expect(rejected(unknown('Unknown command: /hlep. Did you mean /help?'))).toBe(true)
+  expect(rejected(unknown('Unknown command: /hlep'), sentAtMs + 1)).toBe(false)
+  expect(rejected(unknown('Unknown command: /other'))).toBe(false)
+})
 
 test('Claude history only includes visible text from the selected sandbox session', () => {
   const row = {

@@ -195,6 +195,29 @@ export function parseClaudeHistory(content: string, id: string, cwd: string) {
   return { messages, modelId, compactedAt, contextTokens }
 }
 
+export function hasUnknownClaudeCommand(content: string, command: string, sinceMs: number) {
+  for (const row of completeRecords(content))
+    if (
+      row.type === 'system' &&
+      row.subtype === 'informational' &&
+      typeof row.content === 'string' &&
+      row.content.startsWith('Unknown command: ' + command) &&
+      Date.parse(row.timestamp) >= sinceMs
+    )
+      return true
+  return false
+}
+
+export async function claudeRejectedCommand(
+  id: string,
+  cwd: string,
+  command: string,
+  sinceMs: number,
+) {
+  const file = Bun.file(projectDir(cwd) + '/' + id + '.jsonl')
+  return (await file.exists()) && hasUnknownClaudeCommand(await file.text(), command, sinceMs)
+}
+
 export async function readClaudeHistory(id: string, cwd: string) {
   const directory = projectDir(cwd)
   if (!uuid.test(id)) throw new Error('Invalid session')

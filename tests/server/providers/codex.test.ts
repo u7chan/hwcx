@@ -8,6 +8,7 @@ import {
   codexContext,
   codexHistoryMessages,
   codexMessages,
+  codexRejectedCommand,
   codexThreadStats,
   readCodexContextFromTail,
 } from '../../../src/server/providers/codex'
@@ -209,6 +210,15 @@ test('Codex thread stats count started turns and the latest context', () => {
     contextTokens: 700,
   })
   expect(codexThreadStats('')).toEqual({ turns: 0, contextTokens: null })
+})
+
+test('Codex rejects a command only while it remains in the input', () => {
+  const error = `• Unrecognized command '/hlep'. Type "/" for a list of supported commands.`
+  const footer = '  GPT-6-Luna medium · Ask for approval'
+  const screen = (input: string) => [error, '', input, footer].join('\n')
+  expect(codexRejectedCommand(screen('› /hlep 一行目\n  二行目'), '/hlep')).toBe(true)
+  expect(codexRejectedCommand(screen('› Ask Codex to do anything'), '/hlep')).toBe(false)
+  expect(codexRejectedCommand(screen('› /help'), '/help')).toBe(false)
 })
 
 test('recognizes the Codex lock screen only at the terminal footer', () => {

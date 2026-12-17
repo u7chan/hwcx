@@ -328,6 +328,11 @@ export function threadPrefixFromTitle(title: string) {
   return /^([0-9a-f-]{18,36})(?:\.\.\.)?$/.exec(title)?.[1]
 }
 
+export function codexRejectedCommand(screen: string, command: string) {
+  const input = screen.split('\n').findLast((line) => line.startsWith('›'))
+  return input?.split(/\s+/)[1] === command && screen.includes(`Unrecognized command '${command}'`)
+}
+
 export function codexConversationLocked(screen: string) {
   const footer = screen.trimEnd().split('\n').slice(-6)
   return (

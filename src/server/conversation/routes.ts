@@ -297,6 +297,7 @@ export function conversationRoutes(
             blocked: '入力待ちです。TUIで内容を確認してください',
             unavailable: 'CLIが送信を受け付けられません。TUIで状態を確認してください',
             changed: '送信前に状態が変わりました。もう一度送信してください',
+            unknownCommand: 'CLIにないコマンドです。' + plainTextHint,
           }
           return c.json({ error: errors[result] }, 409)
         } catch {
