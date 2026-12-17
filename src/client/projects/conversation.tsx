@@ -102,7 +102,8 @@ function HistoryEnd({ last }: { last: HistoryMessage }) {
           disabled={sendingNow.value || stopping.value || !!sending.value}
           onClick={sendQueuedNow}
         >
-          中断して今すぐ送信
+          <StrokeIcon path="M12 19V5m-6 6 6-6 6 6" size={16} strokeWidth={2.2} />
+          中断して送信
         </button>
       )}
       <div ref={end} />
