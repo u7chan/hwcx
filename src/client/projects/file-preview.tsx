@@ -9,14 +9,22 @@ import {
   fileUrl,
   filePreview,
   type FilePreviewState,
+  fileListShown,
   filePreviewShown,
   indentGuides,
   loadFilePreview,
   openFilePreview,
+  type PreviewFile,
   rawPreview,
   setIndentGuides,
   setRawPreview,
+  showFileList,
 } from './file-preview-store'
+import { AgentPlace } from './agent-place'
+import { FileTree } from './file-tree'
+import { splitPath } from './file-tree-store'
+import { sending } from './history-store'
+import { appendToDraft } from './projects-store'
 import { MiddleEllipsis } from './middle-ellipsis'
 import { OptionsMenu } from './options-menu'
 import { Spinner } from './status-icon'
@@ -85,11 +93,6 @@ function formatSize(bytes: number) {
   return `${(bytes / 1024 / 1024).toFixed(1)} MB`
 }
 
-function splitPath(path: string) {
-  const nameStart = path.lastIndexOf('/') + 1
-  return { folder: path.slice(0, nameStart), name: path.slice(nameStart) }
-}
-
 function PreviewTitle() {
   const path = filePreview.value?.path ?? ''
   return (
@@ -153,14 +156,31 @@ function PreviewOptions({ path, onChoose }: { path: string; onChoose: () => void
   )
 }
 
-function PreviewMenu({ preview }: { preview: FilePreviewState }) {
+function PreviewMenu({
+  preview,
+  insertPath,
+}: {
+  preview: FilePreviewState
+  insertPath: () => void
+}) {
   const menu = useRef<HTMLDivElement>(null)
   const close = () => menu.current?.hidePopover()
   const loading = !preview.url && preview.text === undefined && !preview.error
   return (
     <div class="preview-menu">
-      <OptionsMenu triggerClass="agent-options" menuHeight={200} menuRef={menu}>
+      <OptionsMenu triggerClass="agent-options" menuHeight={250} menuRef={menu}>
         <PreviewOptions path={preview.path} onChoose={close} />
+        <button
+          type="button"
+          disabled={!!sending.value}
+          onClick={() => {
+            close()
+            insertPath()
+          }}
+        >
+          <StrokeIcon path="M4 16v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v2 M3 12h11m-4-4 4 4-4 4" />
+          パスを入力欄へ
+        </button>
         <a href={fileUrl(preview.path)} download onClick={close}>
           <StrokeIcon path={downloadIconPath} />
           ダウンロード
@@ -185,6 +205,12 @@ function PreviewMenu({ preview }: { preview: FilePreviewState }) {
 function PreviewBody() {
   const preview = filePreview.value
   const raw = rawPreview.value
+  if (preview?.view === 'image' && preview.url)
+    return (
+      <div class="image-file">
+        <img key={preview.url} src={preview.url} alt={preview.path} />
+      </div>
+    )
   if (preview?.url && !raw)
     return (
       <iframe
@@ -208,8 +234,16 @@ function PreviewBody() {
 
 const minSideBySideWidth = 800
 
-function isPreviewInHistory() {
-  return !!history.state?.filePreview
+const firstPage = 1
+const fileFromListPage = 2
+
+function previewPagesInHistory(): number {
+  return history.state?.filePreview ?? 0
+}
+
+function backToFileList() {
+  if (previewPagesInHistory() === fileFromListPage) history.back()
+  else showFileList()
 }
 
 function closeOnBack(preview: HTMLDialogElement, event: PopStateEvent) {
@@ -231,11 +265,14 @@ function useSideBySideWhenWide(dialog: { current: HTMLDialogElement | null }, op
       preview.close()
       preview.classList.toggle('side-by-side', sideBySide)
       if (sideBySide) return preview.show()
-      if (!isPreviewInHistory()) history.pushState({ filePreview: true }, '')
+      if (!previewPagesInHistory()) history.pushState({ filePreview: firstPage }, '')
       preview.showModal()
     }
     place()
-    const onPopState = (event: PopStateEvent) => closeOnBack(preview, event)
+    const onPopState = (event: PopStateEvent) => {
+      if (!previewPagesInHistory()) closeOnBack(preview, event)
+      else if (fileListShown.peek()) showFileList()
+    }
     window.addEventListener('popstate', onPopState)
     const observer = new ResizeObserver(() => {
       if (preview.open) place()
@@ -260,42 +297,52 @@ function resizePreview(left: number, handle: HTMLElement) {
 export function FilePreview() {
   const dialog = useRef<HTMLDialogElement>(null)
   const preview = filePreview.value
+  const listed = fileListShown.value
+  const listing = listed && !preview
+  const close = () => dialog.current?.close()
+  function openFromList(file: PreviewFile) {
+    if (dialog.current?.matches(':modal')) history.pushState({ filePreview: fileFromListPage }, '')
+    void openFilePreview(file)
+  }
+  function insertPath(path: string) {
+    appendToDraft(path)
+    if (dialog.current?.matches(':modal')) close()
+  }
   useSideBySideWhenWide(dialog, filePreviewShown.value)
   return (
     <dialog
       class="file-preview"
       ref={dialog}
+      data-listed={String(listed)}
       closedby="closerequest"
       onClose={() => {
         const element = dialog.current
         if (!element || element.open) return
-        if (isPreviewInHistory()) history.back()
+        if (previewPagesInHistory()) history.go(-previewPagesInHistory())
         const slides = element.getAnimations().map((animation) => animation.finished)
         void closeFilePreview(Promise.allSettled(slides))
       }}
     >
       <header>
-        <button
-          type="button"
-          class="preview-back"
-          title="戻る"
-          onClick={() => dialog.current?.close()}
-        >
-          <StrokeIcon path="M20 12H4m7-7-7 7 7 7" />
-        </button>
-        <PreviewTitle />
+        {!listing && (
+          <button
+            type="button"
+            class="preview-back"
+            title="戻る"
+            onClick={listed ? backToFileList : close}
+          >
+            <StrokeIcon path="M20 12H4m7-7-7 7 7 7" />
+          </button>
+        )}
+        {listing ? <AgentPlace /> : <PreviewTitle />}
         {preview?.text !== undefined && <CopyButton text={preview.text} />}
-        {preview && <PreviewMenu preview={preview} />}
-        <button
-          type="button"
-          class="preview-close"
-          title="閉じる"
-          onClick={() => dialog.current?.close()}
-        >
+        {preview && <PreviewMenu preview={preview} insertPath={() => insertPath(preview.path)} />}
+        <button type="button" class="preview-close" title="閉じる" onClick={close}>
           <StrokeIcon path="M6 6l12 12M18 6 6 18" />
         </button>
       </header>
-      <PreviewBody />
+      <FileTree hidden={!listing} open={openFromList} />
+      {!listing && <PreviewBody />}
       <Resizer onResize={resizePreview} />
     </dialog>
   )

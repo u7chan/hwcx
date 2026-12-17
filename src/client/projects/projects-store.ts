@@ -90,6 +90,15 @@ export function restoreDraft(projectId: string, agentId: string, text: string) {
   draftRestorations.value++
 }
 
+export function appendToDraft(text: string) {
+  const agent = getSelectedAgent()
+  if (!agent) return
+  const draft = readDraft(agent.projectId, agent.id)
+  const separator = !draft || /\s$/.test(draft) ? '' : ' '
+  writeDraft(agent.projectId, agent.id, `${draft}${separator}${text} `)
+  draftRestorations.value++
+}
+
 export function getSelectedAgent() {
   const hash = currentHash.value
   const state = projectsState.value

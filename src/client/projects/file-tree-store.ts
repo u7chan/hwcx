@@ -1,0 +1,118 @@
+import { computed, signal } from 'hono/jsx/signal'
+import type { WorkspaceFile } from '../../server/conversation/workspace-tree'
+import { api } from '../api'
+import { selectedAgentId } from './projects-store'
+
+export type Folder = {
+  name: string
+  path: string
+  folders: Folder[]
+  files: WorkspaceFile[]
+  changed: boolean
+}
+
+const workspaceFiles = signal<WorkspaceFile[] | null>(null)
+export const fileListError = signal('')
+export const openFolders = signal<ReadonlySet<string>>(new Set())
+export const fileSearch = signal('')
+
+export function splitPath(path: string) {
+  const nameStart = path.lastIndexOf('/') + 1
+  return { folder: path.slice(0, nameStart), name: path.slice(nameStart) }
+}
+
+const collator = new Intl.Collator('ja', { numeric: true })
+
+function byName(a: { path: string }, b: { path: string }) {
+  const [first, second] = [splitPath(a.path).name, splitPath(b.path).name]
+  return (
+    Number(first.startsWith('.')) - Number(second.startsWith('.')) ||
+    collator.compare(first, second)
+  )
+}
+
+function mergeSingleFolders(folder: Folder): Folder {
+  const [only] = folder.folders
+  if (only && folder.folders.length === 1 && !folder.files.length)
+    return mergeSingleFolders({ ...only, name: `${folder.name}/${only.name}` })
+  return {
+    ...folder,
+    folders: folder.folders.toSorted(byName).map(mergeSingleFolders),
+    files: folder.files.toSorted(byName),
+  }
+}
+
+function folderTree(files: WorkspaceFile[]) {
+  const root: Folder = { name: '', path: '', folders: [], files: [], changed: false }
+  const folders = new Map([['', root]])
+  function folderAt(path: string): Folder {
+    const existing = folders.get(path)
+    if (existing) return existing
+    const name = splitPath(path).name
+    const folder: Folder = { name, path, folders: [], files: [], changed: false }
+    folders.set(path, folder)
+    folderAt(splitPath(path).folder.slice(0, -1)).folders.push(folder)
+    return folder
+  }
+  for (const file of files) {
+    const { folder } = splitPath(file.path)
+    folderAt(folder.slice(0, -1)).files.push(file)
+    if (!file.change) continue
+    for (let path = folder; path; path = splitPath(path.slice(0, -1)).folder)
+      folderAt(path.slice(0, -1)).changed = true
+  }
+  return {
+    folders: root.folders.toSorted(byName).map(mergeSingleFolders),
+    files: root.files.toSorted(byName),
+  }
+}
+
+export const fileTree = computed(() => workspaceFiles.value && folderTree(workspaceFiles.value))
+
+export const searchWords = computed(() =>
+  fileSearch.value.toLowerCase().split(/\s+/).filter(Boolean),
+)
+
+export const foundFiles = computed(() => {
+  const words = searchWords.value
+  if (!words.length) return []
+  const includesWords = (text: string) => words.every((word) => text.toLowerCase().includes(word))
+  const found = (workspaceFiles.value ?? []).filter((file) => includesWords(file.path))
+  const inName = new Set(found.filter((file) => includesWords(splitPath(file.path).name)))
+  return [...inName, ...found.filter((file) => !inName.has(file))]
+})
+
+export function setFileSearch(text: string) {
+  fileSearch.value = text
+}
+
+export function toggleFolder(path: string) {
+  const folders = new Set(openFolders.value)
+  if (!folders.delete(path)) folders.add(path)
+  openFolders.value = folders
+}
+
+export async function loadWorkspaceFiles() {
+  const agentId = selectedAgentId.peek()!
+  let error = ''
+  try {
+    const response = await api.conversation['workspace-tree'].$get({ query: { agentId } })
+    if (Number(response.status) === 401) error = '再ログインしてください'
+    else {
+      const data = await response.json()
+      if (selectedAgentId.peek() !== agentId) return
+      if ('files' in data) workspaceFiles.value = data.files
+      else error = data.error
+    }
+  } catch {
+    error = 'ファイルの一覧を取得できません'
+  }
+  if (selectedAgentId.peek() === agentId) fileListError.value = error
+}
+
+export function resetFileTree() {
+  workspaceFiles.value = null
+  fileListError.value = ''
+  openFolders.value = new Set()
+  fileSearch.value = ''
+}

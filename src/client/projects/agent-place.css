@@ -1,0 +1,21 @@
+.agent-place {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  max-width: 100%;
+  color: var(--color-text-subtle);
+  font-size: 0.875rem;
+
+  & > .place-project {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  & > svg {
+    flex: none;
+    width: 14px;
+    height: 14px;
+    margin-left: var(--space-sm);
+  }
+}

@@ -4,9 +4,13 @@ import { maxTextPreviewBytes } from '../../shared/previews'
 import { api } from '../api'
 import { readStorage, writeStorage } from '../storage'
 import { decodeText } from './decode-text'
+import { loadWorkspaceFiles, resetFileTree, setFileSearch } from './file-tree-store'
+import { working } from './history-store'
 import { selectedAgentId } from './projects-store'
 
-export type FilePreviewState = LinkedFile & {
+export type PreviewFile = { path: string; view: LinkedFile['view'] | 'image' }
+
+export type FilePreviewState = PreviewFile & {
   url?: string
   text?: string
   size?: number
@@ -17,6 +21,30 @@ export type FilePreviewState = LinkedFile & {
 export const filePreview = signal<FilePreviewState | null>(null)
 
 export const filePreviewShown = signal(false)
+
+export const fileListShown = signal(false)
+
+export function filePreviewKind(path: string): PreviewFile['view'] {
+  if (/\.html?$/i.test(path)) return 'page'
+  if (/\.pdf$/i.test(path)) return 'pdf'
+  return /\.(?:png|jpe?g|webp|gif)$/i.test(path) ? 'image' : 'text'
+}
+
+export function showFileList() {
+  fileListShown.value = true
+  filePreviewShown.value = true
+  filePreview.value = null
+}
+
+export function openFileList() {
+  setFileSearch('')
+  showFileList()
+  void loadWorkspaceFiles()
+}
+
+export function refreshFileListAfterWork() {
+  if (!working.value && fileListShown.peek()) void loadWorkspaceFiles()
+}
 
 export const rawPreview = signal(false)
 
@@ -49,10 +77,15 @@ async function loadText(path: string) {
   const response = await api.conversation['workspace-files'].$get({ query: fileQuery(path) })
   if (Number(response.status) === 401) return null
   if (!response.ok) return { error: 'ファイルが見つかりません' }
-  const bytes = await response.arrayBuffer()
-  if (bytes.byteLength > maxTextPreviewBytes)
-    return { size: bytes.byteLength, error: '1MBを超えるため Raw では表示できません' }
-  return { ...decodeText(bytes), size: bytes.byteLength }
+  const size = Number(response.headers.get('Content-Length'))
+  if (size > maxTextPreviewBytes) {
+    void response.body?.cancel()
+    return { size, error: '1MBを超えるため、中身の文字は表示できません' }
+  }
+  const decoded = decodeText(await response.arrayBuffer())
+  if (decoded.text.includes('\0'))
+    return { size, error: '表示できない形式です。メニューからダウンロードできます' }
+  return { ...decoded, size }
 }
 
 async function loadPageWithSource(path: string) {
@@ -60,18 +93,23 @@ async function loadPageWithSource(path: string) {
   return page && { ...source, ...page }
 }
 
-export function openFilePreview(file: LinkedFile) {
+async function loadImage(path: string) {
+  const query = new URLSearchParams({ ...fileQuery(path), loadedAt: String(Date.now()) })
+  return { url: `/api/conversation/workspace-images?${query}` }
+}
+
+export function openFilePreview(file: PreviewFile) {
   setRawPreview(false)
   filePreviewShown.value = true
   return loadFilePreview(file)
 }
 
-export async function loadFilePreview({ path, view }: LinkedFile) {
+export async function loadFilePreview({ path, view }: PreviewFile) {
   const opening = { path, view }
   filePreview.value = opening
-  let result: Omit<FilePreviewState, keyof LinkedFile>
+  let result: Omit<FilePreviewState, keyof PreviewFile>
   try {
-    const load = view === 'page' ? loadPageWithSource : loadText
+    const load = view === 'page' ? loadPageWithSource : view === 'image' ? loadImage : loadText
     result = (await load(path)) ?? { error: '再ログインしてください' }
   } catch {
     result = { error: 'ファイルを開けません。もう一度お試しください' }
@@ -82,10 +120,13 @@ export async function loadFilePreview({ path, view }: LinkedFile) {
 export async function closeFilePreview(slideOut?: Promise<unknown>) {
   filePreviewShown.value = false
   await slideOut
-  if (!filePreviewShown.value) filePreview.value = null
+  if (filePreviewShown.value) return
+  filePreview.value = null
+  fileListShown.value = false
 }
 
 export function closeFilePreviewOnAgentChange() {
   void selectedAgentId.value
   void closeFilePreview()
+  resetFileTree()
 }

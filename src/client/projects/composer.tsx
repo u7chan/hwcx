@@ -1,5 +1,6 @@
 import { agentHash, draftRestorations, restoredFiles, saveDraftFiles } from './projects-store'
 import { readDraft, writeDraft } from './drafts'
+import { openFileList } from './file-preview-store'
 import { ImagePreview } from './image-preview'
 import { imageTypes, maxAttachmentBytes, maxAttachments } from '../../shared/attachments'
 import { useEffect, useId, useRef, useState } from 'hono/jsx'
@@ -483,6 +484,13 @@ function MessageForm({
         }}
       >
         <StrokeIcon size={22} strokeWidth={2.2} path="M12 5v14M5 12h14" />
+      </button>
+      <button type="button" class="browse-files" title="ファイルを見る" onClick={openFileList}>
+        <StrokeIcon
+          size={21}
+          strokeWidth={2}
+          path="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"
+        />
       </button>
       <div id={attachMenuId} class="attach-menu" popover="auto" ref={attachMenu}>
         <button

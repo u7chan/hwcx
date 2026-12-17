@@ -79,6 +79,7 @@
 ## 全画面のファイルプレビュー
 
 - 「戻る」の操作で会話に戻れるよう、開くときに同じ URL の履歴を1つ積む。×ボタンなどで閉じたときは、その履歴を自分で戻す（`src/client/projects/file-preview.tsx`）。
+- ファイル一覧からファイルを開いたときは、一覧に戻れるよう履歴をもう1つ積む。何段目かは `history.state.filePreview` に持ち、×ボタンではその段数だけまとめて戻す（`src/client/projects/file-preview.tsx`）。
 - 画面端からのスワイプで戻ると、ブラウザーが画面の動きを付けることがある。二重に動かないよう、`hasUAVisualTransition` が `false` と分かるとき以外は、戻る操作で閉じる動きを付けない（`src/client/projects/file-preview.tsx`）。
 
 ## 利用枠
@@ -101,6 +102,8 @@
 
 ## Git
 
+- `git status` は索引を更新するためにロックを取ることがあり、エージェントの Git 操作とぶつかる。そのため、ファイル一覧では `--no-optional-locks` を付ける（`src/server/conversation/workspace-tree.ts`）。
+- `.env` などをうっかり見せないよう、隠しファイルは Git に登録済みのものだけを一覧に出し、中身も返す（`src/server/conversation/workspace-tree.ts`、`src/server/conversation/linked-files.ts`）。
 - ワークツリー間でリモート追跡ブランチを共有するため、Fetch はリポジトリ単位で実行する。Pull は作業ファイルも更新するため、選択したワークツリーでのみ実行する。
 - `git for-each-ref` の `%(upstream:track)` はロケールによって表記が変わる。`LC_ALL=C` を指定して `ahead`、`behind`、`[gone]` を読み取る。
 

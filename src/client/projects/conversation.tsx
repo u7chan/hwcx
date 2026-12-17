@@ -12,12 +12,11 @@ import { StrokeIcon } from './stroke-icon'
 import { Elapsed } from './elapsed'
 import { AttentionIcon } from './status-icon'
 import type { Agent } from '../../shared/project'
-import { BranchIcon, BranchName, currentBranch } from './branch'
+import { AgentPlace } from './agent-place'
 import { ProviderIcon } from './provider-icons'
 import {
   conversationMode,
   getSelectedAgent,
-  projectsState,
   restartingAgentIds,
   setConversationMode,
 } from './projects-store'
@@ -131,24 +130,11 @@ function HistoryEnd({ last }: { last: HistoryMessage }) {
 }
 
 function NewConversation() {
-  const agent = getSelectedAgent()
-  const state = projectsState.value
-  if (!agent || state.status !== 'ready') return null
-  const project = state.projects.find((item) => item.id === agent.projectId)
-  const tree = project?.worktrees.find((item) => item.id === agent.worktreeId)
   return (
     <div class="history-notice empty-history">
-      <ProviderIcon id={agent.provider} />
+      <ProviderIcon id={getSelectedAgent()?.provider} />
       <span class="new-conversation-title">何から始めますか？</span>
-      <span class="new-conversation-place">
-        <span>{project?.name}</span>
-        {tree && (
-          <>
-            <BranchIcon />
-            <BranchName branch={currentBranch(agent.projectId, tree.id, tree.branch)} />
-          </>
-        )}
-      </span>
+      <AgentPlace />
     </div>
   )
 }

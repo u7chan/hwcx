@@ -1,0 +1,186 @@
+.file-tree:not([hidden]) {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.file-search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 10px 12px 6px;
+  padding-left: 12px;
+  border-radius: 12px;
+  background: var(--color-fill);
+  color: var(--color-text-subtle);
+
+  &:has(input:focus) {
+    background: var(--color-fill-focus);
+  }
+
+  & svg {
+    flex: none;
+  }
+
+  & input {
+    flex: 1;
+    min-width: 0;
+    height: 44px;
+    padding: 0;
+    border: 0;
+    outline: none;
+    background: transparent;
+    color: var(--color-text);
+    font: inherit;
+    font-size: 16px;
+
+    &::placeholder {
+      color: var(--color-text-subtle);
+      opacity: 1;
+    }
+  }
+
+  & button {
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: inherit;
+    cursor: pointer;
+  }
+}
+
+.file-rows {
+  flex: 1;
+  min-height: 0;
+  padding: 0 6px max(16px, env(safe-area-inset-bottom));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+
+  & > .preview-notice {
+    margin: 0;
+    padding: 24px 16px;
+    color: var(--color-text-subtle);
+    text-align: center;
+  }
+
+  & .retry {
+    min-height: 44px;
+    margin-left: 4px;
+    padding: 0 12px;
+    border: 0;
+    background: transparent;
+    color: var(--color-link);
+    font: inherit;
+    cursor: pointer;
+  }
+}
+
+.tree-row,
+.found-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 44px;
+  padding: 6px 12px 6px 6px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--color-text);
+  font: inherit;
+  font-size: 15px;
+  line-height: 1.4;
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+
+  &:focus-visible {
+    outline-offset: -2px;
+  }
+
+  &:active {
+    background: var(--color-active);
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    &:hover:not(:active) {
+      background: var(--color-hover);
+    }
+  }
+
+  & .file-name {
+    flex: 1;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+}
+
+.tree-row {
+  padding-left: calc(30px + var(--depth) * 16px);
+
+  &[aria-expanded] {
+    padding-left: calc(6px + var(--depth) * 16px);
+  }
+
+  & svg {
+    flex: none;
+    color: var(--color-text-subtle);
+
+    @media (prefers-reduced-motion: no-preference) {
+      transition: rotate 160ms;
+    }
+  }
+
+  &[aria-expanded='true'] svg {
+    rotate: 90deg;
+  }
+}
+
+.found-row {
+  padding-left: 10px;
+
+  & small {
+    display: block;
+    color: var(--color-text-subtle);
+    font-size: 12.5px;
+  }
+
+  & mark {
+    background: none;
+    color: var(--color-link);
+    font-weight: 600;
+  }
+}
+
+.file-change {
+  flex: none;
+  width: 1.2em;
+  color: var(--color-success);
+  font-family: var(--font-mono);
+  font-size: 13px;
+  font-weight: 600;
+  text-align: center;
+
+  &[data-change='M'] {
+    color: var(--color-warning);
+  }
+
+  &[data-change='!'] {
+    color: var(--color-danger);
+  }
+}
+
+.folder-change {
+  flex: none;
+  width: 6px;
+  height: 6px;
+  margin-right: calc((1.2 * 13px - 6px) / 2);
+  border-radius: 50%;
+  background: var(--color-warning);
+}

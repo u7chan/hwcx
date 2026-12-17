@@ -15,6 +15,7 @@ import { linkedFileResponse } from './linked-files'
 import { withMentionedFiles } from './mentioned-files'
 import { workspacePage, type PagePreviews } from './page-previews'
 import { workspaceFile } from './workspace-files'
+import { workspaceFiles } from './workspace-tree'
 import type { agentSelector } from '../projects/routes'
 import type { HistoryEvents } from './events'
 import { MessageQueues } from './queue'
@@ -325,6 +326,13 @@ export function conversationRoutes(
         temporaryFiles.get(c.env.target!.id),
       )
       return (await imageResponse(image && Bun.file(image.file))) ?? c.notFound()
+    })
+    .get('/conversation/workspace-tree', selectAgent, async (c) => {
+      try {
+        return c.json({ files: await workspaceFiles(c.env.target!.cwd) }, 200)
+      } catch {
+        return c.json({ error: 'ファイルの一覧を取得できません' }, 503)
+      }
     })
     .get(
       '/conversation/workspace-files',
