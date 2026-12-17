@@ -43,6 +43,7 @@
   margin: 0;
   padding: env(safe-area-inset-top) 0 0;
   border: 0;
+  overflow: clip;
   background: var(--color-surface);
   color: var(--color-text);
 
@@ -64,6 +65,13 @@
     & > .resizer {
       display: none;
     }
+  }
+
+  & > .preview-page {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-height: 0;
   }
 
   & > .resizer {

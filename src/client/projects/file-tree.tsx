@@ -2,6 +2,7 @@ import { Fragment, useLayoutEffect, useRef } from 'hono/jsx'
 import type { WorkspaceFile } from '../../server/conversation/workspace-tree'
 import { FileIcon, FolderIcon } from './file-icon'
 import { fileUrl, filePreviewKind, type PreviewFile } from './file-preview-store'
+import { FolderContent } from './folder-content'
 import { LineCounts } from './line-counts'
 import { Notice } from './notice'
 import {
@@ -111,7 +112,9 @@ function FolderRows({ folder, depth, open }: { folder: Folder; depth: number; op
         <span class="file-name">{folder.name}</span>
         {folder.changed && <span class="folder-change" />}
       </button>
-      {expanded && <Rows {...folder} depth={depth + 1} open={open} />}
+      <FolderContent open={expanded}>
+        <Rows {...folder} depth={depth + 1} open={open} />
+      </FolderContent>
     </>
   )
 }
@@ -174,10 +177,11 @@ function ChangedRows({ open }: { open: OpenFile }) {
               {!folder.open && <span>{folder.files.length.toLocaleString()}</span>}
             </button>
           )}
-          {(folder.open || !folder.path) &&
-            folder.files.map((file) => (
+          <FolderContent open={folder.open || !folder.path}>
+            {folder.files.map((file) => (
               <FileRow key={file.path} file={file} open={open} look="changed" />
             ))}
+          </FolderContent>
         </Fragment>
       ))}
       <h3 class="rows-heading">すべてのファイル</h3>

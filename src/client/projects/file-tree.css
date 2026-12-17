@@ -141,6 +141,10 @@
   }
 }
 
+.folder-content {
+  overflow: clip;
+}
+
 .changed-folder {
   color: var(--color-text-muted);
   font-size: 13.5px;

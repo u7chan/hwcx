@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'hono/jsx'
+import { useEffect, useLayoutEffect, useRef } from 'hono/jsx'
 import type { LinkedFile } from '../../server/conversation/linked-files'
 import { ModeSwitch } from '../mode-switch'
 import { ToggleSwitch } from '../toggle-switch'
@@ -345,7 +345,11 @@ function closeOnBack(preview: HTMLDialogElement, event: PopStateEvent) {
   if (browserAnimatesBack) preview.getAnimations().forEach((animation) => animation.finish())
 }
 
-function useSideBySideWhenWide(dialog: { current: HTMLDialogElement | null }, open: boolean) {
+function useSideBySideWhenWide(
+  dialog: { current: HTMLDialogElement | null },
+  open: boolean,
+  browserMovesPage: { current: boolean },
+) {
   useEffect(() => {
     const preview = dialog.current
     const conversation = preview?.parentElement
@@ -371,7 +375,9 @@ function useSideBySideWhenWide(dialog: { current: HTMLDialogElement | null }, op
     place()
     const onPopState = (event: PopStateEvent) => {
       if (previewPagesInHistory()) {
-        if (fileListShown.peek()) showFileList()
+        if (!fileListShown.peek()) return
+        browserMovesPage.current = event.hasUAVisualTransition ?? true
+        showFileList()
       } else if (preview.matches(':modal')) closeOnBack(preview, event)
     }
     window.addEventListener('popstate', onPopState)
@@ -384,6 +390,32 @@ function useSideBySideWhenWide(dialog: { current: HTMLDialogElement | null }, op
       window.removeEventListener('popstate', onPopState)
     }
   }, [open])
+}
+
+function useSlideBetweenPages(
+  dialog: { current: HTMLDialogElement | null },
+  listing: boolean,
+  browserMovesPage: { current: boolean },
+) {
+  const wasListing = useRef(listing)
+  useLayoutEffect(() => {
+    const movedByBrowser = browserMovesPage.current
+    browserMovesPage.current = false
+    if (wasListing.current === listing) return
+    wasListing.current = listing
+    const still =
+      movedByBrowser ||
+      previewRestored.peek() ||
+      !dialog.current?.open ||
+      matchMedia('(prefers-reduced-motion: reduce)').matches
+    if (still) return
+    dialog.current
+      ?.querySelector(listing ? '.file-tree' : '.preview-page')
+      ?.animate(
+        { translate: [listing ? '-20px' : '20px', '0px'], opacity: [0, 1] },
+        { duration: 200, easing: 'cubic-bezier(0.2, 0.8, 0.3, 1)' },
+      )
+  }, [listing])
 }
 
 function resizePreview(left: number, handle: HTMLElement) {
@@ -410,7 +442,9 @@ export function FilePreview() {
     appendToDraft(path)
     if (dialog.current?.matches(':modal')) close()
   }
-  useSideBySideWhenWide(dialog, filePreviewShown.value)
+  const browserMovesPage = useRef(false)
+  useSideBySideWhenWide(dialog, filePreviewShown.value, browserMovesPage)
+  useSlideBetweenPages(dialog, listing, browserMovesPage)
   return (
     <dialog
       class="file-preview"
@@ -445,8 +479,12 @@ export function FilePreview() {
         </button>
       </header>
       <FileTree hidden={!listing} open={openFromList} />
-      {preview && <PreviewBar preview={preview} />}
-      {!listing && <PreviewBody split={split} />}
+      {!listing && (
+        <div class="preview-page">
+          {preview && <PreviewBar preview={preview} />}
+          <PreviewBody split={split} />
+        </div>
+      )}
       <Resizer onResize={resizePreview} />
     </dialog>
   )
