@@ -85,9 +85,11 @@ function folderTree(files: WorkspaceFile[]) {
   }
 }
 
-const presentFiles = computed(
-  () => workspaceFiles.value?.filter((file) => file.change !== 'D') ?? null,
-)
+export function isPresent({ change }: WorkspaceFile) {
+  return change !== 'D'
+}
+
+const presentFiles = computed(() => workspaceFiles.value?.filter(isPresent) ?? null)
 
 export const fileTree = computed(() => presentFiles.value && folderTree(presentFiles.value))
 

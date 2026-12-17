@@ -1,4 +1,5 @@
-import { mkdirSync, rmSync } from 'node:fs'
+import { mkdirSync, rmSync, symlinkSync } from 'node:fs'
+import { crc32, inflateRawSync } from 'node:zlib'
 import { afterEach, beforeEach, expect, test } from 'bun:test'
 import { createApi } from '../../../src/server/api'
 import type { WorkspaceFile } from '../../../src/server/conversation/workspace-tree'
@@ -158,3 +159,42 @@ test('a diff never reads untracked files or files outside the workspace', async 
   await Bun.write(cwd + '/same.ts', 'x\n'.repeat(600000))
   expect((await readDiff('same.ts')).status).toBe(413)
 })
+
+test('a folder downloads as a zip of its readable files', async () => {
+  await Bun.write(cwd + '/.gitignore', 'dist/\n*.log\n')
+  await write('docs/計画 1.md', 'docs/gone.md', 'docs/sub/same.ts', 'docs-other/a.ts')
+  await git('add', '-A')
+  await git('commit', '-qm', 'first')
+  rmSync(cwd + '/docs/gone.md')
+  await write('docs/.env', 'docs/dist/out.js', 'docs/debug.log', 'docs/.secret/key')
+  symlinkSync(cwd + '/docs/.env', cwd + '/docs/innocent.txt')
+  await Bun.write(cwd + '/docs/sub/same.ts', 'x'.repeat(5000))
+  const download = (path: string) =>
+    read('/conversation/workspace-folders?' + new URLSearchParams({ agentId: 'codex', path }))
+  const response = await download('docs/')
+  expect(response.headers.get('content-disposition')).toBe("attachment; filename*=UTF-8''docs.zip")
+  expect(zipContents(Buffer.from(await response.arrayBuffer()))).toEqual({
+    'docs/debug.log': 'docs/debug.log',
+    'docs/sub/same.ts': 'x'.repeat(5000),
+    'docs/計画 1.md': 'docs/計画 1.md',
+  })
+  for (const path of ['docs/dist/', 'docs/.secret/', 'none/', '../'])
+    expect((await download(path)).status).toBe(404)
+  for (const path of ['', '/', 'docs']) expect((await download(path)).status).toBe(400)
+})
+
+function zipContents(zip: Buffer) {
+  const end = zip.length - 22
+  const contents: Record<string, string> = {}
+  let at = zip.readUInt32LE(end + 16)
+  for (let count = zip.readUInt16LE(end + 10); count > 0; count--) {
+    const nameLength = zip.readUInt16LE(at + 28)
+    const name = zip.toString('utf8', at + 46, at + 46 + nameLength)
+    const start = zip.readUInt32LE(at + 42) + 30 + nameLength
+    const content = inflateRawSync(zip.subarray(start, start + zip.readUInt32LE(at + 20)))
+    expect(crc32(content)).toBe(zip.readUInt32LE(at + 16))
+    contents[name] = content.toString()
+    at += 46 + nameLength
+  }
+  return contents
+}

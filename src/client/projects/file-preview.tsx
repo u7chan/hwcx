@@ -42,13 +42,12 @@ import { rememberedListScroll, splitPath, withheldText } from './file-tree-store
 import { addDraftReference } from './references-store'
 import { MiddleEllipsis } from './middle-ellipsis'
 import { OptionsMenu } from './options-menu'
-import { PathActions } from './path-actions'
+import { DownloadLink, PathActions } from './path-actions'
 import { Spinner } from './status-icon'
-import { StrokeIcon, fileIconPath } from './stroke-icon'
+import { StrokeIcon, downloadIconPath, fileIconPath } from './stroke-icon'
 import { TextPreview, indentedExtensions, textLines } from './text-preview'
 import './file-preview.css'
 
-const downloadIconPath = 'M12 4v11m-5-5 5 5 5-5 M5 20h14'
 const pageIconPath =
   'M5 4h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2Z M3 9h18 M6.5 6.5h.01 M9.5 6.5h.01'
 
@@ -253,12 +252,7 @@ function PreviewMenu({
       <OptionsMenu triggerClass="agent-options" menuHeight={338} menuRef={menu}>
         {!diffShown.value && readable && <PreviewOptions path={preview.path} onChoose={close} />}
         <PathActions path={preview.path} addToInput={addToInput} close={close} />
-        {readable && (
-          <a href={fileUrl(preview.path)} download onClick={close}>
-            <StrokeIcon path={downloadIconPath} />
-            ダウンロード
-          </a>
-        )}
+        {readable && <DownloadLink path={preview.path} close={close} />}
         {!preview.withheld && (
           <button
             type="button"

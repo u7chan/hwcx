@@ -12,7 +12,7 @@ import {
 } from './attachments'
 import { applyAgyStops, recordAgyStop } from '../providers/agy'
 import { generatedImageFile } from './generated-images'
-import { linkedFileResponse } from './linked-files'
+import { linkedFileResponse, zippedFolder } from './linked-files'
 import { withMentionedFiles } from './mentioned-files'
 import { workspacePage, type PagePreviews } from './page-previews'
 import { workspaceFile } from './workspace-files'
@@ -378,6 +378,25 @@ export function conversationRoutes(
           c.req.valid('query').path,
           temporaryFiles.get(c.env.target!.id),
         )) ?? c.notFound(),
+    )
+    .get(
+      '/conversation/workspace-folders',
+      selectAgent,
+      validator('query', ({ path }, c) =>
+        typeof path === 'string' && /[^/]\/$/.test(path)
+          ? { path }
+          : c.json({ error: 'フォルダーを指定してください' }, 400),
+      ),
+      async (c) => {
+        try {
+          const zip = await zippedFolder(c.env.target!.cwd, c.req.valid('query').path)
+          if (zip === 'tooLarge')
+            return c.json({ error: 'フォルダーが1GBを超えるためダウンロードできません' }, 413)
+          return zip ?? c.notFound()
+        } catch {
+          return c.json({ error: 'フォルダーを取得できません' }, 503)
+        }
+      },
     )
     .post(
       '/conversation/previews',

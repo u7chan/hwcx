@@ -6,7 +6,7 @@ import { FolderContent } from './folder-content'
 import { LineCounts } from './line-counts'
 import { Notice } from './notice'
 import { placeMenu } from './options-menu'
-import { PathActions } from './path-actions'
+import { DownloadLink, PathActions } from './path-actions'
 import { setDraggedReference } from './references-store'
 import {
   type Folder,
@@ -17,6 +17,7 @@ import {
   fileSearch,
   fileTree,
   foundFiles,
+  isPresent,
   loadWorkspaceFiles,
   openFolders,
   rememberedListScroll,
@@ -36,9 +37,17 @@ type OpenFile = (file: PreviewFile, showsDiff: boolean) => void
 
 const maxFoundRows = 100
 
-function RowLine({ path, children }: { path: string; children: Child }) {
+function RowLine({
+  path,
+  downloadable,
+  children,
+}: {
+  path: string
+  downloadable: boolean
+  children: Child
+}) {
   return (
-    <div class="row-line" data-path={path}>
+    <div class="row-line" data-path={path} data-downloadable={String(downloadable)}>
       {children}
       <button type="button" class="row-menu">
         ⋯
@@ -94,14 +103,14 @@ function FileRow({
   const view = filePreviewKind(file.path)
   if (view === 'pdf' && file.change !== 'D' && !file.withheld)
     return (
-      <RowLine path={file.path}>
+      <RowLine path={file.path} downloadable={isPresent(file) && !file.withheld}>
         <a {...row} href={fileUrl(file.path)} target="_blank" rel="noreferrer" draggable={false}>
           {content}
         </a>
       </RowLine>
     )
   return (
-    <RowLine path={file.path}>
+    <RowLine path={file.path} downloadable={isPresent(file) && !file.withheld}>
       <button {...row} type="button" onClick={() => open({ ...file, view }, look === 'changed')}>
         {content}
       </button>
@@ -125,7 +134,7 @@ function FolderRows({ folder, depth, open }: { folder: Folder; depth: number; op
   const expanded = openFolders.value.has(folder.path)
   return (
     <div>
-      <RowLine path={folder.path + '/'}>
+      <RowLine path={folder.path + '/'} downloadable>
         <button
           type="button"
           class="tree-row"
@@ -159,7 +168,7 @@ function WithheldFolder({
 }) {
   return (
     <div style={{ '--depth': String(depth) }}>
-      <RowLine path={folder.path + '/'}>
+      <RowLine path={folder.path + '/'} downloadable={false}>
         <button
           type="button"
           class="tree-row"
@@ -239,7 +248,10 @@ function ChangedRows({ open }: { open: OpenFile }) {
       {changedFolders.value.map((folder) => (
         <div key={folder.path}>
           {folder.path && (
-            <RowLine path={folder.path}>
+            <RowLine
+              path={folder.path}
+              downloadable={folder.files.some((file) => isPresent(file) && !file.withheld)}
+            >
               <button
                 type="button"
                 class="tree-row changed-folder"
@@ -335,10 +347,10 @@ function useRowMenu() {
   const menu = useRef<HTMLDivElement>(null)
   const trigger = useRef<HTMLElement | null>(null)
   const pressedWhileOpen = useRef(false)
-  const [path, setPath] = useState('')
+  const [target, setTarget] = useState({ path: '', downloadable: false })
   return {
     menu,
-    path,
+    target,
     press(event: PointerEvent) {
       const button = (event.target as Element).closest('.row-menu')
       const open = !!menu.current?.matches(':popover-open')
@@ -349,9 +361,13 @@ function useRowMenu() {
       if (!button || !menu.current || pressedWhileOpen.current) return
       trigger.current = button
       button.dataset.open = 'true'
-      setPath(pathOf(button)!)
-      placeMenu(menu.current, button, 144)
+      const { path, downloadable } = button.parentElement!.dataset
+      setTarget({ path: path!, downloadable: downloadable === 'true' })
+      placeMenu(menu.current, button, 188)
       menu.current.showPopover()
+    },
+    close() {
+      menu.current?.hidePopover()
     },
     toggled(event: ToggleEvent) {
       if (event.newState === 'closed') delete trigger.current?.dataset.open
@@ -427,11 +443,10 @@ export function FileTree({
         <FileRows open={open} />
       </div>
       <div class="agent-menu" popover="auto" ref={rowMenu.menu} onToggle={rowMenu.toggled}>
-        <PathActions
-          path={rowMenu.path}
-          addToInput={addToInput}
-          close={() => rowMenu.menu.current?.hidePopover()}
-        />
+        <PathActions path={rowMenu.target.path} addToInput={addToInput} close={rowMenu.close} />
+        {rowMenu.target.downloadable && (
+          <DownloadLink path={rowMenu.target.path} close={rowMenu.close} />
+        )}
       </div>
     </div>
   )

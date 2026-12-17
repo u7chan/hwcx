@@ -1,7 +1,8 @@
 import { useState } from 'hono/jsx'
 import { copyText } from './copy-button'
+import { fileUrl, folderZipUrl } from './file-preview-store'
 import { selectedWorkspacePath } from './projects-store'
-import { StrokeIcon } from './stroke-icon'
+import { StrokeIcon, downloadIconPath } from './stroke-icon'
 
 const copiedNoticeMs = 900
 
@@ -56,5 +57,15 @@ export function PathActions({
       {path !== absolutePath && <CopyPathItem label="相対パスをコピー" path={path} close={close} />}
       <CopyPathItem label="絶対パスをコピー" path={absolutePath} close={close} />
     </>
+  )
+}
+
+export function DownloadLink({ path, close }: { path: string; close: () => void }) {
+  const folder = path.endsWith('/')
+  return (
+    <a href={folder ? folderZipUrl(path) : fileUrl(path)} download onClick={close}>
+      <StrokeIcon path={downloadIconPath} />
+      {folder ? 'Zip でダウンロード' : 'ダウンロード'}
+    </a>
   )
 }

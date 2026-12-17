@@ -117,6 +117,10 @@ export function fileUrl(path: string) {
   return '/api' + api.conversation['workspace-files'].$path({ query: fileQuery(path) })
 }
 
+export function folderZipUrl(path: string) {
+  return '/api' + api.conversation['workspace-folders'].$path({ query: fileQuery(path) })
+}
+
 async function loadPage(path: string) {
   const { agentId } = fileQuery(path)
   const response = await api.conversation.previews.$post({ query: { agentId }, json: { path } })
