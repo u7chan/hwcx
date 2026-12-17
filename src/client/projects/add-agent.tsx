@@ -1,7 +1,6 @@
-import { StrokeIcon, unlockIconPath } from './stroke-icon'
 import { showDialog } from '../dialog'
 import { ActionIcon } from './action-icon'
-import { StatusIcon, Spinner } from './status-icon'
+import { Spinner } from './status-icon'
 import { useRef, useState } from 'hono/jsx'
 import {
   providerLabels as providers,
@@ -24,7 +23,6 @@ export function AddAgent({ project }: { project: Project }) {
   const [permissionMode, setPermissionMode] = useState<PermissionMode | undefined>(undefined)
   const [modelId, setModelId] = useState('')
   const [level, setLevel] = useState('')
-  const modes = [undefined, ...permissionModes[provider]]
   const models = catalog.value?.[provider]
   const model = models?.find((m) => m.id === modelId)
   const efforts = model?.efforts ?? []
@@ -96,28 +94,56 @@ export function AddAgent({ project }: { project: Project }) {
         >
           <strong>{project.name} にエージェントを追加</strong>
           <div class="dialog-body">
-            <div>
-              プロバイダー
-              <div class="provider-options" role="group">
-                {(Object.keys(providers) as Provider[]).map((id) => (
-                  <button
-                    key={id}
-                    type="button"
-                    aria-pressed={provider === id ? 'true' : 'false'}
-                    disabled={saving}
-                    onClick={() => {
-                      if (name === providers[provider] || !name.trim()) setName(providers[id])
-                      save('provider', id)
-                      selectProvider(id)
-                    }}
-                  >
-                    <ProviderIcon id={id} />
-                    {providers[id]}
-                    {provider === id && <StatusIcon status="done" decorative />}
-                  </button>
-                ))}
-              </div>
+            <div class="provider-options" role="group">
+              {(Object.keys(providers) as Provider[]).map((id) => (
+                <button
+                  key={id}
+                  type="button"
+                  aria-pressed={provider === id ? 'true' : 'false'}
+                  disabled={saving}
+                  onClick={() => {
+                    if (name === providers[provider] || !name.trim()) setName(providers[id])
+                    save('provider', id)
+                    selectProvider(id)
+                  }}
+                >
+                  <ProviderIcon id={id} />
+                  {providers[id]}
+                </button>
+              ))}
             </div>
+            <div class="worktree-picker">
+              作業先
+              <ModeSwitch
+                value={newTree}
+                options={[
+                  [true, '新しく作る', !project.worktreeBase],
+                  [false, '既存を使う'],
+                ]}
+                disabled={saving || !available}
+                onChange={(createTree) => {
+                  setPreferNewTree(createTree)
+                  save('worktree-mode', createTree ? 'new' : 'existing')
+                  setError('')
+                }}
+              />
+              <select hidden={newTree} ref={tree} disabled={saving || !available}>
+                {project.worktrees.map((t) => (
+                  <option key={t.id} value={t.id} disabled={!t.available}>
+                    {t.branch === 'detached HEAD'
+                      ? t.branch + '（' + t.path.split('/').pop() + '）'
+                      : t.branch}
+                    {!t.available && '（利用不可）'}
+                  </option>
+                ))}
+              </select>
+              {newTree ? (
+                <small>{project.worktreeBase} からワークツリーを自動作成</small>
+              ) : (
+                !project.worktreeBase && <small>新しく作るには初回コミットが必要です。</small>
+              )}
+            </div>
+            {!available && <small>利用できる作業先がありません。</small>}
             {models?.length ? (
               <label>
                 モデル
@@ -190,28 +216,24 @@ export function AddAgent({ project }: { project: Project }) {
                 )}
               </div>
             )}
-            <div>
+            <label>
               権限モード
-              <div class="permission-options" role="group">
-                {modes.map((mode) => (
-                  <button
-                    type="button"
-                    key={mode ?? 'default'}
-                    disabled={saving}
-                    aria-pressed={String(permissionMode === mode)}
-                    data-mode={mode}
-                    onClick={() => {
-                      save('permission:' + provider, mode ?? '')
-                      setPermissionMode(mode)
-                    }}
-                  >
-                    <span>
-                      {mode === 'bypass' && <StrokeIcon size={14} path={unlockIconPath} />}
-                      {mode ? permissionLabels[mode] : 'デフォルト'}
-                    </span>
-                  </button>
+              <select
+                disabled={saving}
+                value={permissionMode ?? ''}
+                onChange={(e) => {
+                  const mode = (e.target as HTMLSelectElement).value
+                  save('permission:' + provider, mode)
+                  setPermissionMode(isPermissionMode(provider, mode) ? mode : undefined)
+                }}
+              >
+                <option value="">CLI の設定を使う</option>
+                {permissionModes[provider].map((mode) => (
+                  <option key={mode} value={mode}>
+                    {permissionLabels[mode]}
+                  </option>
                 ))}
-              </div>
+              </select>
               {permissionMode === 'bypass' && (
                 <small class="permission-warning">
                   {provider === 'codex'
@@ -219,7 +241,7 @@ export function AddAgent({ project }: { project: Project }) {
                     : 'ツールの使用確認を省略します。'}
                 </small>
               )}
-            </div>
+            </label>
             <label>
               エージェント名
               <input
@@ -230,38 +252,6 @@ export function AddAgent({ project }: { project: Project }) {
                 onInput={(event) => setName((event.target as HTMLInputElement).value)}
               />
             </label>
-            <div class="worktree-picker">
-              作業先
-              <ModeSwitch
-                value={newTree}
-                options={[
-                  [true, '新規作成', !project.worktreeBase],
-                  [false, '既存'],
-                ]}
-                disabled={saving || !available}
-                onChange={(createTree) => {
-                  setPreferNewTree(createTree)
-                  save('worktree-mode', createTree ? 'new' : 'existing')
-                  setError('')
-                }}
-              />
-              <select hidden={newTree} ref={tree} disabled={saving || !available}>
-                {project.worktrees.map((t) => (
-                  <option key={t.id} value={t.id} disabled={!t.available}>
-                    {t.branch === 'detached HEAD'
-                      ? t.branch + '（' + t.path.split('/').pop() + '）'
-                      : t.branch}
-                    {!t.available && '（利用不可）'}
-                  </option>
-                ))}
-              </select>
-              {newTree ? (
-                <small>{project.worktreeBase} からワークツリーを自動作成</small>
-              ) : (
-                !project.worktreeBase && <small>新規作成には初回コミットが必要です。</small>
-              )}
-            </div>
-            {!available && <small>利用できる作業先がありません。</small>}
           </div>
           {error && <small role="alert">{error}</small>}
           <footer>

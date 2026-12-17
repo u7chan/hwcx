@@ -49,21 +49,14 @@ export function AttentionIcon() {
   )
 }
 
-export function StatusIcon({
-  status,
-  decorative,
-}: {
-  status: string | null
-  decorative?: boolean
-}) {
+export function StatusIcon({ status }: { status: string | null }) {
   if (!status) return null
-  if (status === 'working') return <Spinner size={21} label={decorative ? undefined : '作業中'} />
+  if (status === 'working') return <Spinner size={21} label="作業中" />
   const icon = icons.get(status)
   if (!icon) return null
   return (
     <svg
       role="img"
-      aria-hidden={decorative ? 'true' : undefined}
       width="21"
       height="21"
       viewBox="0 0 24 24"
@@ -74,7 +67,7 @@ export function StatusIcon({
       stroke-linecap="round"
       stroke-linejoin="round"
     >
-      {!decorative && <title>{icon.label}</title>}
+      <title>{icon.label}</title>
       {(status === 'done' || status === 'idle') && <circle cx="12" cy="12" r="9" />}
       <path d={icon.path} />
     </svg>

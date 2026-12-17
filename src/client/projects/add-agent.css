@@ -1,72 +1,31 @@
-.permission-options {
-  display: grid;
-  grid-template-columns: repeat(6, minmax(0, 1fr));
-  column-gap: 4px;
-
-  & button {
-    grid-column: span 3;
-    padding: 0;
-    font-size: 13px;
-    background: transparent;
-    color: var(--color-text-muted);
-  }
-
-  &:has(> :nth-child(5)) button:nth-child(-n + 3) {
-    grid-column: span 2;
-  }
-
-  & span {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 4px;
-    min-height: 32px;
-    border-radius: var(--radius-md);
-    background: var(--color-fill);
-  }
-
-  & [aria-pressed='true'] span {
-    background: var(--color-primary);
-    color: white;
-    font-weight: 600;
-  }
-
-  & [data-mode='bypass'][aria-pressed='true'] span {
-    background: var(--color-danger);
-    color: var(--color-surface);
-  }
-
-  & button:active span {
-    opacity: 0.75;
-  }
-}
-
 .permission-warning {
   display: block;
   color: var(--color-danger);
 }
 
 .provider-options {
-  margin-top: var(--space-sm);
   display: grid;
-  gap: 4px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
 
   & button {
-    display: flex;
-    gap: 10px;
-    align-items: center;
-    background: var(--color-surface);
-    color: inherit;
+    display: grid;
+    justify-items: center;
+    gap: 4px;
+    padding: 10px 2px 8px;
     border: 1px solid var(--color-border);
+    font-size: 13px;
   }
 
-  & button > svg + svg {
-    margin-left: auto;
+  & svg {
+    width: 22px;
+    height: 22px;
   }
 
   & button[aria-pressed='true'] {
     background: var(--color-active);
     border-color: var(--color-primary);
+    font-weight: 600;
   }
 }
 
@@ -165,13 +124,6 @@
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .permission-options span {
-    transition:
-      background-color 160ms,
-      color 160ms;
-  }
-
-  .permission-options [aria-pressed='true'] span,
   .effort-control strong {
     animation: selection-bounce 220ms ease-out;
   }
