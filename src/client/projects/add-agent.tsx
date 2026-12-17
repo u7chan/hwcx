@@ -1,3 +1,4 @@
+import { StrokeIcon, unlockIconPath } from './stroke-icon'
 import { showDialog } from '../dialog'
 import { ActionIcon } from './action-icon'
 import { StatusIcon, Spinner } from './status-icon'
@@ -6,7 +7,6 @@ import {
   providerLabels as providers,
   permissionLabels,
   permissionModes,
-  isPermissionMode,
   type PermissionMode,
   type Project,
   type Provider,
@@ -23,6 +23,7 @@ export function AddAgent({ project }: { project: Project }) {
   const [permissionMode, setPermissionMode] = useState<PermissionMode | undefined>(undefined)
   const [modelId, setModelId] = useState('')
   const [level, setLevel] = useState('')
+  const modes = [undefined, ...permissionModes[provider]]
   const models = catalog.value?.[provider]
   const model = models?.find((m) => m.id === modelId)
   const efforts = model?.efforts ?? []
@@ -184,24 +185,25 @@ export function AddAgent({ project }: { project: Project }) {
                 )}
               </div>
             )}
-            <label>
+            <div>
               権限モード
-              <select
-                key={provider}
-                disabled={saving}
-                value={permissionMode ?? ''}
-                onChange={(e) => {
-                  const mode = (e.target as HTMLSelectElement).value
-                  setPermissionMode(isPermissionMode(provider, mode) ? mode : undefined)
-                }}
-              >
-                <option value="">CLI の設定を使う</option>
-                {permissionModes[provider].map((mode) => (
-                  <option key={mode} value={mode}>
-                    {permissionLabels[mode]}
-                  </option>
+              <div class="permission-options" role="group">
+                {modes.map((mode) => (
+                  <button
+                    type="button"
+                    key={mode ?? 'default'}
+                    disabled={saving}
+                    aria-pressed={String(permissionMode === mode)}
+                    data-mode={mode}
+                    onClick={() => setPermissionMode(mode)}
+                  >
+                    <span>
+                      {mode === 'bypass' && <StrokeIcon size={14} path={unlockIconPath} />}
+                      {mode ? permissionLabels[mode] : 'デフォルト'}
+                    </span>
+                  </button>
                 ))}
-              </select>
+              </div>
               {permissionMode === 'bypass' && (
                 <small class="permission-warning">
                   {provider === 'codex'
@@ -209,7 +211,7 @@ export function AddAgent({ project }: { project: Project }) {
                     : 'ツールの使用確認を省略します。'}
                 </small>
               )}
-            </label>
+            </div>
             <label>
               エージェント名
               <input

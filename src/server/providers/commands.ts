@@ -15,7 +15,9 @@ const claudeOptions = [
 ]
 const resumeFlags = { codex: 'resume', agy: '--conversation', claude: '--resume' }
 
-const permissionArgs: { [P in Provider]: Record<(typeof permissionModes)[P][number], string[]> } = {
+const permissionArgs: {
+  [P in Provider]: Record<(typeof permissionModes)[P][number], string[]> & { plan?: string[] }
+} = {
   codex: {
     ask: ['--sandbox', 'workspace-write', '--ask-for-approval', 'on-request'],
     auto: ['--approve-for-me'],

@@ -17,9 +17,9 @@ export const providerLabels: Record<Provider, string> = {
 }
 
 export const permissionLabels = {
-  ask: '確認する',
-  edits: '編集を許可',
-  auto: '自動承認',
+  ask: '手動',
+  edits: '編集許可',
+  auto: '自動',
   plan: 'プラン',
   'read-only': '読み取り専用',
   bypass: 'フルアクセス',
@@ -30,8 +30,8 @@ export type PermissionMode = Exclude<keyof typeof permissionLabels, 'custom'>
 
 export const permissionModes = {
   codex: ['ask', 'auto', 'read-only', 'bypass'],
-  claude: ['ask', 'edits', 'auto', 'plan', 'bypass'],
-  agy: ['edits', 'auto', 'plan', 'bypass'],
+  claude: ['ask', 'edits', 'auto', 'bypass'],
+  agy: ['edits', 'auto', 'bypass'],
 } as const satisfies Record<Provider, readonly PermissionMode[]>
 
 export function isPermissionMode(provider: Provider, mode: unknown): mode is PermissionMode {

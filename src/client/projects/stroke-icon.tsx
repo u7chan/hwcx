@@ -1,3 +1,6 @@
+export const unlockIconPath =
+  'M7 11V7a5 5 0 0 1 10 0M6 11h12a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2Z'
+
 export const fileIconPath =
   'M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z M14 2v4a2 2 0 0 0 2 2h4'
 

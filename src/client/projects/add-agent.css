@@ -1,4 +1,48 @@
+.permission-options {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  column-gap: 4px;
+
+  & button {
+    grid-column: span 3;
+    padding: 0;
+    font-size: 13px;
+    background: transparent;
+    color: var(--color-text-muted);
+  }
+
+  &:has(> :nth-child(5)) button:nth-child(-n + 3) {
+    grid-column: span 2;
+  }
+
+  & span {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    min-height: 32px;
+    border-radius: var(--radius-md);
+    background: var(--color-fill);
+  }
+
+  & [aria-pressed='true'] span {
+    background: var(--color-primary);
+    color: white;
+    font-weight: 600;
+  }
+
+  & [data-mode='bypass'][aria-pressed='true'] span {
+    background: var(--color-danger);
+    color: var(--color-surface);
+  }
+
+  & button:active span {
+    opacity: 0.75;
+  }
+}
+
 .permission-warning {
+  display: block;
   color: var(--color-danger);
 }
 

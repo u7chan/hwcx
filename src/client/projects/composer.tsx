@@ -8,7 +8,7 @@ import { permissionLabels, type Agent } from '../../shared/project'
 import { Spinner } from './status-icon'
 import { contextUsage, modelInfo, compacting, sendMessage, canCompact } from './history-store'
 import { ProviderIcon } from './provider-icons'
-import { StrokeIcon, fileIconPath } from './stroke-icon'
+import { StrokeIcon, fileIconPath, unlockIconPath } from './stroke-icon'
 import './composer.css'
 
 function ContextMeter({ provider }: { provider: Agent['provider'] }) {
@@ -120,12 +120,7 @@ function ModelInfo({ agent }: { agent: Agent }) {
           >
             {() => (
               <>
-                {mode === 'bypass' && (
-                  <StrokeIcon
-                    size={16}
-                    path="M7 11V7a5 5 0 0 1 10 0M6 11h12a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2Z"
-                  />
-                )}
+                {mode === 'bypass' && <StrokeIcon size={16} path={unlockIconPath} />}
                 {permissionLabels[mode]}
                 <StrokeIcon size={14} path="m6 9 6 6 6-6" />
               </>

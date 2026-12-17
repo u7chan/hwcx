@@ -129,6 +129,8 @@ test('created agents persist and route requests to distinct terminals in the sel
     { worktreeId: '/tmp' },
     { provider: 'other' },
     { permissionMode: 'plan' },
+    { provider: 'claude', permissionMode: 'plan' },
+    { provider: 'agy', permissionMode: 'plan' },
     { permissionMode: 'unknown' },
   ])
     expect((await post(invalid)).status).toBe(400)
