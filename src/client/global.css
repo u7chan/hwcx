@@ -99,18 +99,6 @@ pre code {
   padding: 0 16px 24px;
 }
 
-.logo {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.3em;
-
-  & img {
-    width: 1.2em;
-    height: 1.2em;
-  }
-}
-
 .app-header {
   container-type: inline-size;
   padding: 8px 16px;

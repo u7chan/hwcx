@@ -1,0 +1,66 @@
+.logo {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.3em;
+
+  & svg {
+    flex: none;
+    width: 1.2em;
+    height: 1.2em;
+  }
+}
+
+.logo-eyes > rect {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .logo-eyes > rect {
+    animation: logo-blink 5.5s linear infinite;
+  }
+
+  [data-looking='true'] > .logo-eyes {
+    animation: logo-look-around 7s ease-out infinite;
+
+    & > rect {
+      animation-duration: 7s;
+    }
+  }
+}
+
+@keyframes logo-blink {
+  0%,
+  61.5%,
+  64.5%,
+  100% {
+    transform: none;
+  }
+
+  63% {
+    transform: scaleY(0.1);
+  }
+}
+
+@keyframes logo-look-around {
+  0%,
+  12% {
+    transform: none;
+  }
+
+  14%,
+  30% {
+    transform: translateX(-2.5px);
+  }
+
+  33%,
+  60% {
+    transform: translateX(2.5px);
+  }
+
+  63%,
+  100% {
+    transform: none;
+  }
+}

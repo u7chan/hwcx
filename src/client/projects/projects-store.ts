@@ -158,6 +158,10 @@ export const agentStatuses = computed(() => {
   )
 })
 
+export const hasWorkingAgent = computed(() =>
+  Object.values(agentStatuses.value).some(({ state }) => state === 'working'),
+)
+
 export function watchAgentStatuses() {
   const visible = signal(!document.hidden)
   document.addEventListener('visibilitychange', () => {
