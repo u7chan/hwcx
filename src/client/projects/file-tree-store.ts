@@ -15,12 +15,18 @@ export type Folder = {
 const workspaceFiles = signal<WorkspaceFile[] | null>(null)
 export const fileListError = signal('')
 export const openFolders = signal<ReadonlySet<string>>(new Set())
-const changedFolderStates = signal<ReadonlyMap<string, boolean>>(new Map())
+export const changedFolderStates = signal<ReadonlyMap<string, boolean>>(new Map())
 export const fileSearch = signal('')
 
 export function splitPath(path: string) {
   const nameStart = path.lastIndexOf('/') + 1
   return { folder: path.slice(0, nameStart), name: path.slice(nameStart) }
+}
+
+export function withheldText({ withheld, folder }: Pick<WorkspaceFile, 'withheld' | 'folder'>) {
+  if (withheld === 'credential') return '認証情報を含む可能性があるため表示しません'
+  if (withheld === 'ignored') return 'Git の対象外のため表示しません'
+  return `未登録の隠しフォルダー${folder ? '' : '内のファイル'}のため表示しません`
 }
 
 const collator = new Intl.Collator('ja', { numeric: true })

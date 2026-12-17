@@ -38,7 +38,7 @@ import {
 } from './file-preview-store'
 import { AgentPlace } from './agent-place'
 import { FileTree } from './file-tree'
-import { rememberedListScroll, splitPath } from './file-tree-store'
+import { rememberedListScroll, splitPath, withheldText } from './file-tree-store'
 import { sending } from './history-store'
 import { appendToDraft } from './projects-store'
 import { MiddleEllipsis } from './middle-ellipsis'
@@ -288,16 +288,11 @@ function PreviewMenu({
   )
 }
 
-function withheldReason({ withheld, folder }: PreviewFile) {
-  if (withheld === 'ignored') return 'Git の対象外のため表示しません'
-  return `未登録の隠し${folder ? 'フォルダー' : 'ファイル'}のため表示しません`
-}
-
 function PreviewBody({ split }: { split: boolean }) {
   const preview = filePreview.value
   const raw = rawPreview.value
   if (diffShown.value) return <DiffBody split={split} />
-  if (preview?.withheld) return <Notice icon="withheld" text={withheldReason(preview)} />
+  if (preview?.withheld) return <Notice icon="withheld" text={withheldText(preview)} />
   if (preview?.view === 'image' && preview.url)
     return (
       <div class="image-file">

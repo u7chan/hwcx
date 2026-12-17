@@ -32,9 +32,11 @@ async function listFiles() {
   const response = await read('/conversation/workspace-tree?agentId=codex')
   const { files } = await response.json()
   return Object.fromEntries(
-    files.map(({ path, change, added, removed, withheld, folder }: WorkspaceFile) => [
+    files.map(({ path, change, added, removed, ignored, withheld, folder }: WorkspaceFile) => [
       folder ? path + '/' : path,
-      [change, added !== undefined && `+${added} -${removed}`, withheld].filter(Boolean).join(' '),
+      [change, added !== undefined && `+${added} -${removed}`, ignored && 'gray', withheld]
+        .filter(Boolean)
+        .join(' '),
     ]),
   )
 }
@@ -61,18 +63,28 @@ test('the file list marks changes and names withheld files without listing folde
   await git('mv', 'old.ts', 'renamed.ts')
   await write('added.ts', 'new/one.ts', 'dist/out.js', '.env', 'new/.secret/key')
   await write('new/.secret/deep/key', '.tool/b.json', '.github/new.yml', 'new/.gitattributes')
-  await write('same.log', '.cache/a', '.cache/b.log', 'dist/.git-keep/x')
+  await write(
+    'same.log',
+    'token.log',
+    '.prettierrc',
+    '.tool/c.log',
+    '.cache/a',
+    '.cache/b.log',
+    'dist/.git-keep/x',
+  )
   await git('add', 'added.ts')
   expect(await listFiles()).toEqual({
     '.cache/': 'U hidden',
-    '.env': 'U hidden',
+    '.env': 'U credential',
     '.github/ci.yml': '',
     '.github/new.yml': 'U',
     '.gitignore': '',
     '.tool/a.json': '',
+    '.prettierrc': 'U',
     '.tool/b.json': 'U hidden',
+    '.tool/c.log': 'gray hidden',
     'added.ts': 'A +1 -0',
-    'dist/': 'ignored',
+    'dist/': 'gray ignored',
     'docs/計画 1.md': 'M +1 -1',
     'gone.ts': 'D +0 -1',
     'new/.gitattributes': 'U',
@@ -80,9 +92,10 @@ test('the file list marks changes and names withheld files without listing folde
     'new/one.ts': 'U',
     'old.ts': 'D +0 -1',
     'renamed.ts': 'A +1 -0',
-    'same.log': 'ignored',
+    'same.log': 'gray',
     'same.ts': '',
     'staged-gone.ts': 'D +0 -1',
+    'token.log': 'gray credential',
   })
 })
 

@@ -15,7 +15,7 @@ import {
 import { working } from './history-store'
 import { selectedAgentId } from './projects-store'
 
-export type PreviewFile = Pick<WorkspaceFile, 'path' | 'change' | 'withheld' | 'folder'> & {
+export type PreviewFile = Pick<WorkspaceFile, 'path' | 'change' | 'withheld'> & {
   view: LinkedFile['view'] | 'image'
 }
 
@@ -171,8 +171,8 @@ export function openFilePreview(file: PreviewFile, showsDiff = false) {
   return loadFilePreview(file)
 }
 
-export async function loadFilePreview({ path, view, change, withheld, folder }: PreviewFile) {
-  const opening = { path, view, change, withheld, folder }
+export async function loadFilePreview({ path, view, change, withheld }: PreviewFile) {
+  const opening = { path, view, change, withheld }
   filePreview.value = opening
   if (hasDiff(opening)) void loadDiff(path)
   if (change === 'D' || withheld) return

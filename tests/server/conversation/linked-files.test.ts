@@ -70,7 +70,9 @@ test('workspace files download with their name only for a signed-in user', async
   await Bun.$`git -C ${cwd} add .tool/ci.yml`
   expect(await (await app.request(url('.tool/ci.yml'), { headers })).text()).toBe('tracked')
   await Bun.write(cwd + '/.github/ci.yml', 'shared')
-  expect(await (await app.request(url('.github/ci.yml'), { headers })).text()).toBe('shared')
+  await Bun.write(cwd + '/.prettierrc', 'shared')
+  for (const path of ['.github/ci.yml', '.prettierrc'])
+    expect(await (await app.request(url(path), { headers })).text()).toBe('shared')
   for (const path of [
     '.git/config',
     '.env.json',

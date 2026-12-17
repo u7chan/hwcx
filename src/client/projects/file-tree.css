@@ -141,7 +141,7 @@
   }
 }
 
-.tree-row[data-withheld] {
+:is(.tree-row, .found-row)[data-dimmed] {
   & .file-name {
     color: var(--color-text-subtle);
   }
@@ -149,6 +149,21 @@
   & .file-icon {
     color: var(--color-text-subtle);
     opacity: 0.6;
+  }
+}
+
+.withheld-reason {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  padding: 6px 12px 12px calc(47px + var(--depth, 0) * 16px);
+  color: var(--color-text-subtle);
+  font-size: 13px;
+  line-height: 1.5;
+
+  & svg {
+    flex: none;
   }
 }
 

@@ -1,10 +1,13 @@
+import { basename } from 'node:path'
 import { maxTextPreviewBytes } from '../../shared/previews'
+import { isCredentialFile } from './credential-files'
 
 export type FileChange = 'U' | 'A' | 'M' | 'D' | '!'
 export type WorkspaceFile = {
   path: string
   change?: FileChange
-  withheld?: 'ignored' | 'hidden'
+  ignored?: boolean
+  withheld?: 'ignored' | 'hidden' | 'credential'
   folder?: boolean
   added?: number
   removed?: number
@@ -62,19 +65,23 @@ export async function workspaceDiff(cwd: string, path: string) {
   return Buffer.from(withoutContextNames, 'latin1')
 }
 
-const sharedGitNames = new Set(['.gitignore', '.gitattributes', '.github'])
-
 function isHiddenName(name: string) {
-  return name.startsWith('.') && !sharedGitNames.has(name)
+  return name.startsWith('.') && name !== '.github'
 }
 
 export function isHidden(path: string) {
   return path.split('/').some(isHiddenName)
 }
 
-function topHiddenPath(path: string) {
-  const names = path.split('/')
-  return names.slice(0, names.findIndex(isHiddenName) + 1).join('/')
+function topHiddenFolder(path: string) {
+  const folders = path.split('/').slice(0, -1)
+  const top = folders.findIndex(isHiddenName)
+  return top < 0 ? null : folders.slice(0, top + 1).join('/') + '/'
+}
+
+export function withheldReason(path: string): WorkspaceFile['withheld'] {
+  if (topHiddenFolder(path)) return 'hidden'
+  return isCredentialFile(basename(path)) ? 'credential' : undefined
 }
 
 export function isTracked(cwd: string, path: string) {
@@ -92,26 +99,33 @@ function changeOf(status: string): FileChange {
   return status.includes('A') ? 'A' : 'M'
 }
 
-function withheldFiles(tracked: Iterable<string>, untracked: string[], ignored: string[]) {
-  const partlyTracked = new Set(Array.from(tracked).filter(isHidden).map(topHiddenPath))
-  const hidden = untracked.filter(isHidden).map((path) => {
-    const top = topHiddenPath(path)
-    return top === path || partlyTracked.has(top) ? path : top + '/'
-  })
-  const folders = new Set([...hidden, ...ignored].filter((path) => path.endsWith('/')))
+function untrackedFiles(tracked: Iterable<string>, untracked: string[], ignored: string[]) {
+  const trackedFolders = new Set(Array.from(tracked, topHiddenFolder))
+  const shown = new Set(
+    untracked.map((path) => {
+      const top = topHiddenFolder(path)
+      return top && !trackedFolders.has(top) ? top : path
+    }),
+  )
+  const folders = new Set([...shown, ...ignored].filter((path) => path.endsWith('/')))
   const insideFolder = (path: string) =>
     Array.from(path.matchAll(/\/(?!$)/g)).some(({ index }) => folders.has(path.slice(0, index + 1)))
-  const withheld = (path: string, reason: WorkspaceFile['withheld']): WorkspaceFile => ({
-    path: path.replace(/\/$/, ''),
-    withheld: reason,
-    folder: path.endsWith('/'),
-  })
+  const entry = (path: string, reason: WorkspaceFile['withheld']): WorkspaceFile => {
+    const folder = path.endsWith('/')
+    const withheld = folder ? reason : withheldReason(path)
+    return {
+      path: folder ? path.slice(0, -1) : path,
+      ...(withheld && { withheld }),
+      ...(folder && { folder }),
+    }
+  }
   return [
-    ...Array.from(new Set(hidden), (path) => ({
-      ...withheld(path, 'hidden'),
-      change: 'U' as const,
-    })),
-    ...ignored.filter((path) => !insideFolder(path)).map((path) => withheld(path, 'ignored')),
+    ...Array.from(shown)
+      .filter((path) => !path.endsWith('/') || topHiddenFolder(path))
+      .map((path) => ({ ...entry(path, 'hidden'), change: 'U' as const })),
+    ...ignored
+      .filter((path) => !insideFolder(path))
+      .map((path) => ({ ...entry(path, 'ignored'), ignored: true })),
   ]
 }
 
@@ -129,12 +143,11 @@ export async function workspaceFiles(cwd: string): Promise<WorkspaceFile[]> {
       .filter((line) => !line.startsWith(submoduleMode))
       .map((line) => line.slice(line.indexOf('\t') + 1)),
   )
-  const withheld = withheldFiles(paths, untracked, ignored)
+  const outsideGit = untrackedFiles(paths, untracked, ignored)
   for (const [path, change] of changes) if (change === 'D') paths.add(path)
-  for (const path of untracked) if (!isHidden(path) && !path.endsWith('/')) paths.add(path)
-  const visible = Array.from(paths, (path) => {
+  const inGit = Array.from(paths, (path) => {
     const change = changes.get(path)
     return change ? { path, change, ...lines.get(path) } : { path }
   })
-  return [...visible, ...withheld]
+  return [...inGit, ...outsideGit]
 }

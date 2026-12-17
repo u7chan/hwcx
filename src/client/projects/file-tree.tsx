@@ -9,6 +9,7 @@ import {
   type Folder,
   changedFiles,
   changedFolders,
+  changedFolderStates,
   fileListError,
   fileSearch,
   fileTree,
@@ -22,14 +23,24 @@ import {
   setFileSearch,
   splitPath,
   toggleFolder,
+  withheldText,
 } from './file-tree-store'
 import { Spinner } from './status-icon'
-import { StrokeIcon } from './stroke-icon'
+import { StrokeIcon, lockIconPath } from './stroke-icon'
 import './file-tree.css'
 
 type OpenFile = (file: PreviewFile, showsDiff: boolean) => void
 
 const maxFoundRows = 100
+
+function ChangeMark({ change }: Pick<WorkspaceFile, 'change'>) {
+  if (!change) return null
+  return (
+    <span class="file-change" data-change={change}>
+      {change}
+    </span>
+  )
+}
 
 function FileRow({
   file,
@@ -47,11 +58,11 @@ function FileRow({
   const row = {
     class: found ? 'found-row' : 'tree-row',
     style: { '--depth': String(depth) },
-    'data-withheld': file.withheld,
+    'data-dimmed': file.ignored || file.withheld ? 'true' : undefined,
   }
   const content = (
     <>
-      {file.folder ? <FolderIcon open={false} /> : <FileIcon name={name} />}
+      <FileIcon name={name} />
       <span class="file-name">
         <Highlighted text={name} />
         {found && folder && (
@@ -63,11 +74,7 @@ function FileRow({
       {look === 'changed' && file.change !== 'A' && !file.withheld && (
         <LineCounts added={file.added ?? 0} removed={file.removed ?? 0} />
       )}
-      {file.change && (
-        <span class="file-change" data-change={file.change}>
-          {file.change}
-        </span>
-      )}
+      <ChangeMark change={file.change} />
     </>
   )
   const view = filePreviewKind(file.path)
@@ -119,6 +126,41 @@ function FolderRows({ folder, depth, open }: { folder: Folder; depth: number; op
   )
 }
 
+function WithheldFolder({
+  folder,
+  depth = 0,
+  expanded,
+  toggle,
+}: {
+  folder: WorkspaceFile
+  depth?: number
+  expanded: boolean
+  toggle: () => void
+}) {
+  return (
+    <div style={{ '--depth': String(depth) }}>
+      <button
+        type="button"
+        class="tree-row"
+        data-dimmed="true"
+        aria-expanded={expanded ? 'true' : 'false'}
+        onClick={toggle}
+      >
+        <StrokeIcon path="m9 6 6 6-6 6" size={18} strokeWidth={2} />
+        <FolderIcon open={expanded} />
+        <span class="file-name">{splitPath(folder.path).name}</span>
+        <ChangeMark change={folder.change} />
+      </button>
+      <FolderContent open={expanded}>
+        <p class="withheld-reason">
+          <StrokeIcon path={lockIconPath} size={18} />
+          {withheldText(folder)}
+        </p>
+      </FolderContent>
+    </div>
+  )
+}
+
 function Rows({
   folders,
   files,
@@ -129,7 +171,13 @@ function Rows({
     <>
       {folders.map((folder) =>
         folder.withheld ? (
-          <FileRow key={folder.path + '/'} file={folder.withheld} depth={depth} open={open} />
+          <WithheldFolder
+            key={folder.path + '/'}
+            folder={folder.withheld}
+            depth={depth}
+            expanded={openFolders.value.has(folder.path)}
+            toggle={() => toggleFolder(folder.path)}
+          />
         ) : (
           <FolderRows key={folder.path + '/'} folder={folder} depth={depth} open={open} />
         ),
@@ -182,9 +230,19 @@ function ChangedRows({ open }: { open: OpenFile }) {
             </button>
           )}
           <FolderContent open={folder.open || !folder.path}>
-            {folder.files.map((file) => (
-              <FileRow key={file.path} file={file} open={open} look="changed" />
-            ))}
+            {folder.files.map((file) => {
+              if (!file.folder)
+                return <FileRow key={file.path} file={file} open={open} look="changed" />
+              const expanded = !!changedFolderStates.value.get(file.path)
+              return (
+                <WithheldFolder
+                  key={file.path}
+                  folder={file}
+                  expanded={expanded}
+                  toggle={() => setChangedFolderOpen(file.path, !expanded)}
+                />
+              )
+            })}
           </FolderContent>
         </div>
       ))}

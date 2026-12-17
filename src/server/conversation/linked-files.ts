@@ -1,7 +1,7 @@
 import { basename } from 'node:path'
 import { maxTextPreviewBytes } from '../../shared/previews'
 import { visibleWorkspaceFile, workspaceFile } from './workspace-files'
-import { isHidden, isTracked } from './workspace-tree'
+import { isHidden, isTracked, withheldReason } from './workspace-tree'
 
 export const pageExtensions = /\.html?$/i
 const pdfExtensions = /\.pdf$/i
@@ -38,7 +38,9 @@ export async function linkedFileResponse(
   temporaryPaths?: ReadonlySet<string>,
 ) {
   const found = await workspaceFile(cwd, path, anyExtension, temporaryPaths)
-  if (!found || (isHidden(found.path) && !isTracked(cwd, found.path))) return null
+  if (!found) return null
+  const withheld = isHidden(found.path) && withheldReason(found.path)
+  if (withheld && !isTracked(cwd, found.path)) return null
   const disposition = pdfExtensions.test(found.path) ? 'inline' : 'attachment'
   return new Response(Bun.file(found.file), {
     headers: {
