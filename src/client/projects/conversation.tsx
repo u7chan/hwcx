@@ -2,6 +2,7 @@ import { showToolCalls } from '../settings/display-store'
 import { Dialog, showDialog } from '../dialog'
 import { memo } from 'hono/jsx/dom'
 import { AgentMenu } from './agent-menu'
+import { SelectionToolbar } from './selection-toolbar'
 import { FilePreview } from './file-preview'
 import { addDraftReference, draggedReference, setDraggedReference } from './references-store'
 import { Composer } from './composer'
@@ -63,6 +64,8 @@ const modeIconPaths = {
   GUI: 'M5 4h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H9l-6 4V6a2 2 0 0 1 2-2Z M8 9h8 M8 13h5',
   TUI: 'M5 4h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2Z M7 9l3 3-3 3 M13 15h4',
 }
+
+const operatedByMouse = matchMedia('(hover: hover) and (pointer: fine)').matches
 
 function HistoryEnd({ last }: { last: HistoryMessage }) {
   const lastMessageEnd = useRef<HTMLDivElement>(null)
@@ -329,7 +332,10 @@ export function Conversation({ agent }: { agent: Agent & { projectId: string } }
               <span class="live-label">{loading}</span>
             </div>
           ) : (
-            <History />
+            <>
+              <History />
+              {operatedByMouse && <SelectionToolbar canQuote={!busy && !blocked.value} />}
+            </>
           )}
         </div>
         {!loading && (canStop || sending.value === 'message') && (

@@ -9,6 +9,7 @@ import { permissionLabels, type Agent } from '../../shared/project'
 import { isShellCommand } from '../../shared/shell-command'
 import { Spinner } from './status-icon'
 import { contextUsage, modelInfo, compacting, sendMessage, canCompact } from './history-store'
+import { appendQuote, requestQuote, requestedQuote } from './quote-store'
 import { ReferenceChip } from './reference-chip'
 import { draftReferences, draggedReference, setDraftReferences } from './references-store'
 import { ProviderIcon } from './provider-icons'
@@ -347,6 +348,18 @@ function MessageForm({
     setShellMode(false)
     writeDraft(agent.projectId, agent.id, input.current?.value ?? '')
   }
+  const quote = requestedQuote.value
+  useEffect(() => {
+    const field = input.current
+    if (!quote || !field) return
+    requestQuote(null)
+    field.value = appendQuote(field.value, quote)
+    setEmpty(false)
+    leaveShellMode()
+    field.focus({ preventScroll: true })
+    field.setSelectionRange(field.value.length, field.value.length)
+    field.scrollTop = field.scrollHeight
+  }, [quote])
 
   return (
     <form

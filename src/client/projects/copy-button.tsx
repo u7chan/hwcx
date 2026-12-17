@@ -2,6 +2,8 @@ import { useEffect, useState } from 'hono/jsx'
 import './copy-button.css'
 
 function copyWithoutClipboardApi(text: string, button: HTMLButtonElement) {
+  const selection = getSelection()
+  const selected = selection?.isCollapsed === false ? selection.getRangeAt(0).cloneRange() : null
   const area = document.createElement('textarea')
   area.value = text
   area.readOnly = true
@@ -14,6 +16,10 @@ function copyWithoutClipboardApi(text: string, button: HTMLButtonElement) {
   const copied = document.execCommand('copy')
   area.remove()
   button.focus({ preventScroll: true })
+  if (selected) {
+    selection?.removeAllRanges()
+    selection?.addRange(selected)
+  }
   return copied
 }
 
@@ -26,7 +32,15 @@ export async function copyText(text: string, button: HTMLButtonElement) {
   }
 }
 
-export function CopyButton({ text, tabIndex }: { text: string; tabIndex?: number }) {
+export function CopyButton({
+  text,
+  label,
+  tabIndex,
+}: {
+  text: string
+  label?: string
+  tabIndex?: number
+}) {
   const [copied, setCopied] = useState(false)
   useEffect(() => {
     if (!copied) return
@@ -61,6 +75,7 @@ export function CopyButton({ text, tabIndex }: { text: string; tabIndex?: number
         />
         <path class="copy-check" d="M4 12 9 17 20 6" />
       </svg>
+      {label}
     </button>
   )
 }

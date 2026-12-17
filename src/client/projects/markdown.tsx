@@ -84,7 +84,7 @@ export function Markdown({ text, reveal = false }: { text: string; reveal?: bool
       const codeText = lines.slice(start, i).join('\n')
       blocks.push(
         <div class="code-block" style={style}>
-          <pre>
+          <pre data-language={language}>
             <Code text={codeText} language={language} />
           </pre>
           <CopyButton text={codeText} />
