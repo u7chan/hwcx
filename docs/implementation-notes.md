@@ -50,6 +50,7 @@
 - `!` で実行したコマンドは、`<bash-input>` と、続く `<bash-stdout>`・`<bash-stderr>` で囲まれたユーザー発言として記録される（`src/server/providers/claude.ts`）。
 - スラッシュコマンドは、`<command-name>`・`<command-message>`・`<command-args>` を並べたユーザー発言として記録される。出力は続く `<local-command-stdout>` に入り、ANSI エスケープを含むことがある（`src/server/providers/claude.ts`）。
 - 作業中に送った発言は、ツールの実行の合間に読み取られると、ユーザー発言ではなく `attachment` 行の `queued_command` として記録される。応答の後に読み取られたときは、通常のユーザー発言になる。`queued_command` にはタスクの完了通知や別のエージェントからの連絡も入るため、`origin.kind` が `human` のものだけを表示する（`src/server/providers/claude.ts`）。
+- 返答が始まる前に中断すると、送った発言が TUI の入力欄へ戻り、残しておくと次の送信とつながる。複数行や長い文は `[Pasted text #1 +3 lines]` のように略されるため、本文は会話の記録から取って GUI に返し、入力欄は Ctrl+C 1回で消す。入力欄が空のときの Ctrl+C は終了の操作になるため、記録の最後の発言が残っていると確かめてから送る。待機中の発言があるときは、入力欄に戻さず続けて読み取る（`src/server/providers/claude.ts`、`src/server/terminal/messages.ts`）。
 - 応答を終えたあとに届いたバックグラウンドタスクの通知は、`origin.kind` が `task-notification` のユーザー発言として記録され、エージェントの次のターンを始める。本文は `<task-notification>` で囲まれ、タスク名は `<summary>` の引用符の中に入る（`src/server/providers/claude.ts`）。
 - 初期化応答のモデル一覧では、最新版を指す別名（`opus`・`sonnet`・`fable`・`haiku`）の後ろに、旧バージョンが `claude-` で始まる ID で並ぶ。選択肢には `claude-` で始まらない別名だけを出す。別名の並びはグレード順ではないため、カタログの説明（Fable が最難関向け、Haiku が最速）に沿って Fable・Opus・Sonnet・Haiku の順に並べ替える（`src/server/providers/models.ts`）。
 

@@ -2,6 +2,7 @@ import { contextUsage } from '../conversation/context'
 import { homedir } from 'node:os'
 import { readdir, stat } from 'node:fs/promises'
 import type { Message } from '../conversation/history'
+import { unwrapPastedContent } from '../conversation/pasted-content'
 import { completeRecords } from './records'
 import { uuidPattern as uuid } from '../uuid'
 import { maxThreads, threadTitle, type ThreadSummary } from '../conversation/threads'
@@ -216,6 +217,15 @@ export async function claudeRejectedCommand(
 ) {
   const file = Bun.file(projectDir(cwd) + '/' + id + '.jsonl')
   return (await file.exists()) && hasUnknownClaudeCommand(await file.text(), command, sinceMs)
+}
+
+export function claudeReturnedPrompt(screen: string, messages: Message[]) {
+  const last = messages.at(-1)
+  if (last?.role !== 'user' || last.turnEndStatus) return
+  const prompt = unwrapPastedContent(last.text)
+  const inputLine = screen.split('\n').findLast((line) => line.startsWith('❯'))
+  const input = inputLine?.slice(1).trim()
+  if (input && (input.startsWith('[Pasted text #') || prompt.startsWith(input))) return prompt
 }
 
 export async function readClaudeHistory(id: string, cwd: string) {

@@ -10,7 +10,7 @@ import {
   readAgyHistory,
   recordAgyStop,
 } from './agy'
-import { claudeSession, listClaudeThreads, readClaudeHistory } from './claude'
+import { claudeReturnedPrompt, claudeSession, listClaudeThreads, readClaudeHistory } from './claude'
 import {
   listCodexThreads,
   readCodexHistory,
@@ -30,6 +30,7 @@ type Definition = {
   sendsToUnknownConversation: boolean
   sendQueuedNowKey?: string
   returnsQueuedTextOnInterrupt: boolean
+  returnedPrompt?(screen: string, messages: Message[]): string | undefined
   stopLog?: {
     record(dir: string, threadPrefix: string, timeMs: number): Promise<void>
     apply(dir: string, threadPrefix: string, messages: Message[]): Promise<void>
@@ -64,6 +65,7 @@ export const providers: Record<Provider, Definition> = {
     sendsToUnknownConversation: false,
     sendQueuedNowKey: 'ctrl+enter',
     returnsQueuedTextOnInterrupt: false,
+    returnedPrompt: claudeReturnedPrompt,
     session: (info, cwd) => claudeSession(info.pid, cwd),
     listThreads: listClaudeThreads,
     readHistory: readClaudeHistory,

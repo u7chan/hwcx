@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test'
 import { HistoryEvents } from '../../../src/server/conversation/events'
+import type { Message } from '../../../src/server/conversation/history'
 import { sendMessage, sendQueuedNow, stopMessage } from '../../../src/server/terminal/messages'
 import type { Provider } from '../../../src/shared/project'
 
@@ -25,6 +26,7 @@ function prepare(
     newTitle,
     switchedAfterMs = 0,
     interrupts = true,
+    messages = [],
   }: {
     before?: Partial<Found> | null
     after?: Partial<Found>
@@ -33,6 +35,7 @@ function prepare(
     newTitle?: string
     switchedAfterMs?: number
     interrupts?: boolean
+    messages?: Message[]
   } = {},
 ) {
   const idle: Found = {
@@ -67,6 +70,7 @@ function prepare(
       waitedMs += Number(ms)
     },
     readScreen: async () => screen,
+    readMessages: async () => messages,
     pressKeys: async (_, ...keys) => {
       pressed.push(...keys)
     },
@@ -244,8 +248,28 @@ test('Antigravity presses nothing unless the interrupted conversation is ready',
 test('stopping clears each line that the CLI returned to its input', async () => {
   const working = { before: { status: 'working' } }
   const agent = prepare('agy', working)
-  expect(await agent.stop('one\ntwo')).toBe('stopped')
+  expect(await agent.stop('one\ntwo')).toEqual({ unsent: 'one\ntwo' })
   expect(agent.pressed).toEqual(['ctrl+u', 'backspace', 'ctrl+u', 'backspace'])
   expect(await prepare('agy', { ...working, interrupts: false }).stop('')).toBe('unconfirmed')
   expect(await prepare('agy').stop('')).toBe('changed')
+})
+
+test('a prompt that Claude returned to its input is cleared and handed back', async () => {
+  const prompt: Message = { role: 'user', text: 'tell me\na story', timestampMs: 1 }
+  const reply: Message = { role: 'assistant', text: 'once', timestampMs: 2 }
+  const stop = async (screen: string, messages: Message[]) => {
+    const agent = prepare('claude', { before: { status: 'working' }, screen, messages })
+    return [await agent.stop(''), agent.pressed]
+  }
+  const returned = [{ unsent: prompt.text }, ['ctrl+c']]
+  expect(await stop('❯ tell me\n  a story\n────', [prompt])).toEqual(returned)
+  expect(await stop('❯ [Pasted text #3 +1 lines]\n────', [prompt])).toEqual(returned)
+
+  const untouched = [{ unsent: '' }, []]
+  expect(await stop('❯ \n────', [prompt])).toEqual(untouched)
+  expect(await stop('❯ my own draft\n────', [prompt])).toEqual(untouched)
+  expect(await stop('❯ tell me\n────', [prompt, reply])).toEqual(untouched)
+  expect(await stop('❯ tell me\n────', [{ ...prompt, turnEndStatus: 'interrupted' }])).toEqual(
+    untouched,
+  )
 })

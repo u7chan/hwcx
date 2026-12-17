@@ -36,9 +36,9 @@ async function openConversation(pin: 'register' | 'login') {
       if (state.failInterrupt) throw new Error('unconfirmed')
       return true
     },
-    stop: async (_agent, _thread, returnedText) => {
-      state.returnedTexts.push(returnedText)
-      return returnedText === 'unstoppable' ? 'unconfirmed' : 'stopped'
+    stop: async (_agent, _thread, queuedText) => {
+      state.returnedTexts.push(queuedText)
+      return queuedText === 'unstoppable' ? 'unconfirmed' : { unsent: queuedText }
     },
   })
   const cookie = (await submit(app, pin)).headers.get('set-cookie')!.split(';')[0]!

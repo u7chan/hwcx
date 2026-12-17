@@ -200,12 +200,12 @@ export function conversationRoutes(
           const { threadPrefix } = c.req.valid('json')
           const time = Date.now()
           if (interrupting.has(agent.id)) return c.json({ error: '割り込み中です' }, 409)
-          const returnedText = returnsQueuedTextOnInterrupt ? queues.joinedText(agent.id) : ''
-          const result = await stop(agent, threadPrefix, returnedText)
+          const queuedText = returnsQueuedTextOnInterrupt ? queues.joinedText(agent.id) : ''
+          const result = await stop(agent, threadPrefix, queuedText)
           if (result === 'changed')
             return c.json({ error: 'この会話はすでに処理中ではありません' }, 409)
-          if (result === 'stopped') {
-            const unsent = returnedText ? { unsent: returnedText } : {}
+          if (result !== 'unconfirmed') {
+            const unsent = result.unsent ? { unsent: result.unsent } : {}
             if (returnsQueuedTextOnInterrupt) queues.clear(agent.id)
             try {
               await stopLog?.record(dir, threadPrefix, time)

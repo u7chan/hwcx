@@ -207,7 +207,7 @@ test('stop requires a session, same origin and the current thread', async () => 
       calls.push(cli + '/' + thread)
       if (thread === 'old') return 'changed'
       if (thread === 'busy') return 'unconfirmed'
-      return 'stopped'
+      return { unsent: '' }
     },
   })
   const cookie = (await submit(app, 'register')).headers.get('set-cookie')!.split(';')[0]!
@@ -242,7 +242,7 @@ test('confirmed Antigravity stops survive reload and stay with the interrupted t
           { role: 'user' as const, text: 'next', timestampMs: Date.now() + 1000 },
         ],
       }),
-      stop: async () => 'stopped' as const,
+      stop: async () => ({ unsent: '' }),
     })
   const app = create()
   const cookie = (await submit(app, 'register')).headers.get('set-cookie')!.split(';')[0]!

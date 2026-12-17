@@ -31,6 +31,11 @@ async function interrupt(address: string) {
   return outcome === 'stopped'
 }
 
+async function readMessages({ cli, cwd }: Target, threadPrefix: string) {
+  const history = await providers[cli].readHistory(threadPrefix, cwd, false)
+  return history?.messages ?? []
+}
+
 function submitText(address: string, text: string, onlyWhenIdle: boolean) {
   const proc = connect()
   const request = {
@@ -58,6 +63,7 @@ const hcTerminal = {
   restart: restartTerminal,
   interrupt,
   readScreen,
+  readMessages,
   pressKeys,
   submitText,
   sleep: Bun.sleep,
@@ -90,17 +96,23 @@ export async function sendQueuedNow(
 export async function stopMessage(
   agent: Target,
   expected: string,
-  returnedText: string,
+  queuedText: string,
   terminal: Terminal = hcTerminal,
-) {
+): Promise<'changed' | 'unconfirmed' | { unsent: string }> {
   const target = await terminal.find(agent)
   if (target?.status !== 'working' || target.threadPrefix !== expected) return 'changed'
   if (!(await terminal.interrupt(target.address))) return 'unconfirmed'
-  if (returnedText) {
-    const clearEachLine = returnedText.split('\n').flatMap(() => ['ctrl+u', 'backspace'])
+  if (queuedText) {
+    const clearEachLine = queuedText.split('\n').flatMap(() => ['ctrl+u', 'backspace'])
     await terminal.pressKeys(target.address, ...clearEachLine)
+    return { unsent: queuedText }
   }
-  return 'stopped'
+  const { returnedPrompt } = providers[agent.cli]
+  if (!returnedPrompt) return { unsent: '' }
+  const screen = await terminal.readScreen(target.address)
+  const unsent = returnedPrompt(screen, await terminal.readMessages(agent, expected)) ?? ''
+  if (unsent) await terminal.pressKeys(target.address, 'ctrl+c')
+  return { unsent }
 }
 
 export async function sendMessage(
