@@ -16,6 +16,45 @@ type SendResult =
 const claudeRejectionRecordedMs = 500
 const delivering = new Set<string>()
 
+function readScreen(address: string) {
+  return Bun.$`hc read ${address}`.quiet().text()
+}
+
+async function pressKeys(address: string, ...keys: string[]) {
+  await Bun.$`hc keys --json ${address} ${keys}`.quiet()
+}
+
+function submitText(address: string, text: string, onlyWhenIdle: boolean) {
+  const proc = connect()
+  const request = {
+    jsonrpc: '2.0',
+    id: 2,
+    method: 'terminal.send',
+    params: { terminal: address, text, if: onlyWhenIdle ? 'idle' : undefined },
+  }
+  async function submit() {
+    proc.stdin.write(JSON.stringify(request) + '\n')
+    await proc.stdin.flush()
+    return readSendResult(proc)
+  }
+  return {
+    reply: submit(),
+    close() {
+      proc.stdin.end()
+      proc.kill()
+    },
+  }
+}
+
+const hcTerminal = {
+  find: findTerminal,
+  restart: restartTerminal,
+  readScreen,
+  pressKeys,
+  submitText,
+}
+type Terminal = typeof hcTerminal
+
 export async function sendQueuedNow(agent: Target, expected: string) {
   const target = await findTerminal(agent)
   if (target?.status !== 'working' || target.threadPrefix !== expected) return false
@@ -31,9 +70,9 @@ export async function sendQueuedNow(agent: Target, expected: string) {
       current.status !== 'idle'
     )
       throw new Error('Draft unavailable')
-    await Bun.$`hc keys --json ${target.address} enter`.quiet()
+    await pressKeys(target.address, 'enter')
   } else if (agent.cli === 'claude') {
-    await Bun.$`hc keys --json ${target.address} ctrl+enter`.quiet()
+    await pressKeys(target.address, 'ctrl+enter')
   } else return false
   return true
 }
@@ -45,7 +84,7 @@ export async function stopMessage(agent: Target, expected: string, returnedText:
   if (outcome !== 'stopped') return 'unconfirmed'
   if (returnedText) {
     const clearEachLine = returnedText.split('\n').flatMap(() => ['ctrl+u', 'backspace'])
-    await Bun.$`hc keys --json ${target.address} ${clearEachLine}`.quiet()
+    await pressKeys(target.address, ...clearEachLine)
   }
   return 'stopped'
 }
@@ -55,11 +94,12 @@ export async function sendMessage(
   events: HistoryEvents,
   expected: string | undefined,
   agent: Target,
+  terminal: Terminal = hcTerminal,
 ): Promise<SendResult> {
   if (delivering.has(agent.id)) return 'working'
   delivering.add(agent.id)
   try {
-    return await deliver(text, events, expected, agent)
+    return await deliver(text, events, expected, agent, terminal)
   } finally {
     delivering.delete(agent.id)
   }
@@ -70,6 +110,7 @@ async function rejectedCommand(
   sentAtMs: number,
   agent: Target,
   target: { address: string; threadPrefix?: string },
+  terminal: Terminal,
 ) {
   const command = text.trim().split(/\s/)[0]!
   if (agent.cli === 'claude' && target.threadPrefix) {
@@ -77,9 +118,9 @@ async function rejectedCommand(
     return claudeRejectedCommand(target.threadPrefix, agent.cwd, command, sentAtMs)
   }
   if (agent.cli !== 'codex') return false
-  const screen = await Bun.$`hc read ${target.address}`.quiet().text()
+  const screen = await terminal.readScreen(target.address)
   if (!codexRejectedCommand(screen, command)) return false
-  await Bun.$`hc keys --json ${target.address} ctrl+c`.quiet()
+  await terminal.pressKeys(target.address, 'ctrl+c')
   return true
 }
 
@@ -88,9 +129,10 @@ async function deliver(
   events: HistoryEvents,
   expected: string | undefined,
   agent: Target,
+  terminal: Terminal,
 ): Promise<SendResult> {
   const { cli } = agent
-  const target = await findTerminal(agent)
+  const target = await terminal.find(agent)
   if (target?.status === 'blocked') return 'blocked'
   const working = target?.status === 'working'
   if (working && isSlashCommand(text)) return 'working'
@@ -106,36 +148,28 @@ async function deliver(
   const resumeId = text.startsWith('/resume ') ? text.slice('/resume '.length) : undefined
   if (resumeId && target.threadPrefix && resumeId.startsWith(target.threadPrefix)) return 'sent'
   if (cli === 'codex' && resumeId) {
-    const screen = await Bun.$`hc read ${target.address}`.quiet().text()
+    const screen = await terminal.readScreen(target.address)
     if (codexConversationLocked(screen)) {
-      const result = await restartTerminal(agent, { address: target.address, thread: resumeId })
+      const result = await terminal.restart(agent, { address: target.address, thread: resumeId })
       return result === 'restarted' ? 'sent' : 'changed'
     }
   }
-  const request = {
-    jsonrpc: '2.0',
-    id: 2,
-    method: 'terminal.send',
-    params: { terminal: target.address, text, if: target.status === 'idle' ? 'idle' : undefined },
-  }
-  const proc = connect()
   const sentAtMs = Date.now()
+  const { reply, close } = terminal.submitText(target.address, text, target.status === 'idle')
   try {
-    proc.stdin.write(JSON.stringify(request) + '\n')
-    await proc.stdin.flush()
-    const reply = readSendResult(proc)
     if (text !== '/clear' && !switching) {
       const result = await reply
       if (result !== 'sent') return result
       if (working) return 'queued'
-      return isSlashCommand(text) && (await rejectedCommand(text, sentAtMs, agent, target))
+      return isSlashCommand(text) &&
+        (await rejectedCommand(text, sentAtMs, agent, target, terminal))
         ? 'unknownCommand'
         : 'sent'
     }
     if (cli !== 'codex') {
       const result = await reply
       if (result !== 'sent') return result
-      const next = await findTerminal(agent)
+      const next = await terminal.find(agent)
       return next?.address === target.address &&
         next.threadPrefix &&
         (resumeId ? next.threadPrefix === resumeId : next.threadPrefix !== target.threadPrefix)
@@ -150,7 +184,7 @@ async function deliver(
     })
     const result = await Promise.race([changed, reply])
     if (result !== 'sent') return result
-    const current = await findTerminal(agent)
+    const current = await terminal.find(agent)
     if (resumeId)
       return current?.threadPrefix &&
         current.address === target.address &&
@@ -162,8 +196,7 @@ async function deliver(
       : 'unavailable'
   } finally {
     if (cli === 'codex') events.onTitle.delete(target.address)
-    proc.stdin.end()
-    proc.kill()
+    close()
   }
 }
 

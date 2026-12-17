@@ -1,0 +1,188 @@
+import { expect, test } from 'bun:test'
+import { HistoryEvents } from '../../../src/server/conversation/events'
+import { sendMessage } from '../../../src/server/terminal/messages'
+import type { Provider } from '../../../src/shared/project'
+
+type Terminal = NonNullable<Parameters<typeof sendMessage>[4]>
+type Found = NonNullable<Awaited<ReturnType<Terminal['find']>>>
+type Reply = Awaited<ReturnType<Terminal['submitText']>['reply']>
+
+const current = '11111111-1111-4111-8111-111111111111'
+const other = '22222222-2222-4222-8222-222222222222'
+const lockedScreen = [
+  '🔒 This conversation is open in another app',
+  'Close it there and press R to continue here.',
+  'r retry   f fork',
+].join('\n')
+
+function prepare(
+  cli: Provider,
+  {
+    before = {},
+    after = {},
+    reply = 'sent',
+    screen = '',
+    newTitle,
+  }: {
+    before?: Partial<Found> | null
+    after?: Partial<Found>
+    reply?: Reply | 'none'
+    screen?: string
+    newTitle?: string
+  } = {},
+) {
+  const idle: Found = {
+    address: 't1',
+    threadPrefix: current,
+    starting: false,
+    context: null,
+    status: 'idle',
+  }
+  const submitted: { text: string; onlyWhenIdle: boolean }[] = []
+  const pressed: string[] = []
+  const restarted: (string | undefined)[] = []
+  let closed = 0
+  const events = new HistoryEvents()
+  const terminal: Terminal = {
+    find: async () => {
+      if (!before) return undefined
+      return { ...idle, ...before, ...(submitted.length ? after : {}) }
+    },
+    restart: async (_, resume) => {
+      restarted.push(resume?.thread)
+      return 'restarted'
+    },
+    readScreen: async () => screen,
+    pressKeys: async (_, ...keys) => {
+      pressed.push(...keys)
+    },
+    submitText: (address, text, onlyWhenIdle) => {
+      submitted.push({ text, onlyWhenIdle })
+      if (newTitle) setTimeout(() => events.onTitle.get(address)?.(newTitle))
+      return {
+        reply: reply === 'none' ? new Promise<never>(() => {}) : Promise.resolve(reply),
+        close: () => {
+          closed++
+        },
+      }
+    },
+  }
+  const agent = { id: crypto.randomUUID(), cli, cwd: '/test/repo', name: 'hwcx-test' }
+  return {
+    submitted,
+    pressed,
+    restarted,
+    events,
+    closed: () => closed,
+    send: (text: string, expected: string | undefined = current) =>
+      sendMessage(text, events, expected, agent, terminal),
+    sendToUnknownThread: (text: string) => sendMessage(text, events, undefined, agent, terminal),
+  }
+}
+
+test('a message goes to an idle agent and waits in the queue of a working one', async () => {
+  const idle = prepare('claude')
+  expect(await idle.send('hello')).toBe('sent')
+  expect(idle.submitted).toEqual([{ text: 'hello', onlyWhenIdle: true }])
+  expect(idle.closed()).toBe(1)
+
+  const working = prepare('claude', { before: { status: 'working' } })
+  expect(await working.send('hello')).toBe('queued')
+  expect(working.submitted).toEqual([{ text: 'hello', onlyWhenIdle: false }])
+})
+
+test('nothing is submitted when the agent cannot take the message', async () => {
+  for (const [before, text, result] of [
+    [null, 'hello', 'unavailable'],
+    [{ status: undefined }, 'hello', 'unavailable'],
+    [{ status: 'blocked' }, 'hello', 'blocked'],
+    [{ status: 'working' }, '/compact', 'working'],
+    [{ threadPrefix: other }, 'hello', 'changed'],
+  ] as const) {
+    const agent = prepare('claude', { before })
+    expect(await agent.send(text)).toBe(result)
+    expect(agent.submitted).toEqual([])
+  }
+})
+
+test('only Codex takes messages before its conversation is known', async () => {
+  const unknown = { before: { threadPrefix: undefined } }
+  expect(await prepare('codex', unknown).sendToUnknownThread('hello')).toBe('sent')
+  expect(await prepare('claude', unknown).sendToUnknownThread('hello')).toBe('changed')
+  expect(await prepare('agy', unknown).sendToUnknownThread('hello')).toBe('changed')
+  const started = prepare('agy', { ...unknown, after: { threadPrefix: other } })
+  expect(await started.sendToUnknownThread('/new')).toBe('sent')
+})
+
+test('a refusal from hc is returned and the connection is closed', async () => {
+  for (const [cli, text] of [
+    ['claude', 'hello'],
+    ['claude', '/clear'],
+    ['codex', '/clear'],
+  ] as const) {
+    const agent = prepare(cli, { reply: 'blocked' })
+    expect(await agent.send(text)).toBe('blocked')
+    expect(agent.closed()).toBe(1)
+    expect(agent.events.onTitle.size).toBe(0)
+  }
+})
+
+test('a command unknown to Codex is cleared from its input', async () => {
+  const unknown = prepare('codex', { screen: "Unrecognized command '/hlep'\n› /hlep" })
+  expect(await unknown.send('/hlep')).toBe('unknownCommand')
+  expect(unknown.pressed).toEqual(['ctrl+c'])
+  const known = prepare('codex', { screen: '› ' })
+  expect(await known.send('/compact')).toBe('sent')
+  expect(known.pressed).toEqual([])
+})
+
+test('Claude and Antigravity switch only when the terminal shows the other conversation', async () => {
+  const switched = { after: { threadPrefix: other } }
+  expect(await prepare('claude', switched).send('/clear')).toBe('sent')
+  expect(await prepare('claude').send('/clear')).toBe('changed')
+  expect(await prepare('agy', switched).send('/new')).toBe('sent')
+  for (const cli of ['claude', 'agy'] as const) {
+    expect(await prepare(cli, switched).send('/resume ' + other)).toBe('sent')
+    expect(await prepare(cli).send('/resume ' + other)).toBe('changed')
+  }
+  const replaced = { after: { threadPrefix: other, address: 't2' } }
+  expect(await prepare('claude', replaced).send('/resume ' + other)).toBe('changed')
+})
+
+test('Codex switches as soon as the title changes, without waiting for hc', async () => {
+  const shortened = other.slice(0, 20)
+  const switched = {
+    reply: 'none',
+    newTitle: shortened + '...',
+    after: { threadPrefix: shortened },
+  } as const
+  for (const text of ['/clear', '/resume ' + other]) {
+    const agent = prepare('codex', switched)
+    expect(await agent.send(text)).toBe('sent')
+    expect(agent.closed()).toBe(1)
+    expect(agent.events.onTitle.size).toBe(0)
+  }
+  expect(await prepare('codex').send('/clear')).toBe('unavailable')
+  expect(await prepare('codex').send('/resume ' + other)).toBe('changed')
+})
+
+test('resuming the open conversation submits nothing', async () => {
+  const agent = prepare('codex', { before: { threadPrefix: current.slice(0, 20) } })
+  expect(await agent.send('/resume ' + current, current.slice(0, 20))).toBe('sent')
+  expect(agent.submitted).toEqual([])
+})
+
+test('a Codex terminal locked by another app is restarted with the chosen conversation', async () => {
+  const locked = prepare('codex', { screen: lockedScreen })
+  expect(await locked.send('/resume ' + other)).toBe('sent')
+  expect(locked.restarted).toEqual([other])
+  expect(locked.submitted).toEqual([])
+})
+
+test('a second message is refused while the first is being delivered', async () => {
+  const agent = prepare('claude')
+  const first = agent.send('first')
+  expect(await agent.send('second')).toBe('working')
+  expect(await first).toBe('sent')
+  expect(agent.submitted.map(({ text }) => text)).toEqual(['first'])
+})
