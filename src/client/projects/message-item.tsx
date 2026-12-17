@@ -26,7 +26,9 @@ function AssistantBody({ message }: { message: HistoryMessage }) {
 
 function messageClass(message: HistoryMessage) {
   if (message.role === 'user')
-    return message.queued ? 'message user-message queued-message' : 'message user-message'
+    return message.queued || message.sending
+      ? 'message user-message queued-message'
+      : 'message user-message'
   if (message.role === 'command')
     return message.ranBy === 'user'
       ? 'message command-message user-command'
@@ -118,9 +120,11 @@ export const MessageItem = memo(({ message }: { message: HistoryMessage }) => (
     {(message.role === 'user' || message.role === 'assistant') && (
       <div class="message-meta">
         <small>
-          {message.queued
-            ? '待機中'
-            : message.timestampMs != null && formatClock(message.timestampMs)}
+          {message.sending
+            ? '送信中'
+            : message.queued
+              ? '待機中'
+              : message.timestampMs != null && formatClock(message.timestampMs)}
           {message.durationMs != null &&
             (message.timestampMs != null
               ? `（${Math.floor(message.durationMs / 1000)}秒）`

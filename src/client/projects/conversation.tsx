@@ -32,6 +32,7 @@ import {
   workingSinceMs,
   stopping,
   stopMessage,
+  sendingMessage,
 } from './history-store'
 import './conversation.css'
 
@@ -120,7 +121,9 @@ function HistoryEnd({ last }: { last: HistoryMessage }) {
 }
 
 const History = memo(function History() {
-  const history = historyState.value
+  const outgoing = sendingMessage.value
+  const received = historyState.value
+  const history = Array.isArray(received) && outgoing ? [...received, outgoing] : received
   const showTools = showToolCalls.value
   if (history === null) return null
   if (typeof history === 'string') return <p>{history}</p>
@@ -222,7 +225,6 @@ export function Conversation({ agent }: { agent: Agent & { projectId: string } }
   const needsTui = status === 'tui'
   const busy = !!loading || !!sending.value
   const canStop = working.value || stopping.value
-  const sendingMessage = sending.value === 'message'
   const sendDisabled =
     sendingNow.value || busy || stopping.value || blocked.value || status !== 'ready'
   return (
@@ -288,7 +290,7 @@ export function Conversation({ agent }: { agent: Agent & { projectId: string } }
             <History />
           )}
         </div>
-        {!loading && (canStop || sendingMessage) && (
+        {!loading && (canStop || sending.value === 'message') && (
           <div class="live-status" role="status">
             <span class="typing">
               <span />

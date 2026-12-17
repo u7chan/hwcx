@@ -156,6 +156,7 @@ export function watchHistory() {
   return () => {
     refreshHistory = undefined
     sending.value = null
+    sendingMessage.value = null
     sendingNow.value = false
     stopping.value = false
     events.close()
@@ -166,7 +167,19 @@ export function watchHistory() {
 function toMessage({ text, ...message }: Message, reveal = false, queued = false) {
   return { ...message, content: signal(text), reveal, queued }
 }
-export type HistoryMessage = ReturnType<typeof toMessage> & { pending?: boolean }
+export type HistoryMessage = ReturnType<typeof toMessage> & { pending?: boolean; sending?: boolean }
+export const sendingMessage = signal<HistoryMessage | null>(null)
+
+function hideArrivedSendingMessage(messages: Message[]) {
+  const text = sendingMessage.value?.content.value.trim()
+  if (
+    messages.some(
+      (message) =>
+        (message.role === 'user' || message.ranBy === 'user') && message.text.trim() === text,
+    )
+  )
+    sendingMessage.value = null
+}
 
 function applyHistory(data: HistoryUpdate) {
   if (!sending.value && !('working' in data && data.working)) compactThread.value = undefined
@@ -192,6 +205,7 @@ function applyHistory(data: HistoryUpdate) {
     return
   }
   const { threadPrefix, modelInfo: info, context, keep, append, messages } = data
+  hideArrivedSendingMessage(messages)
   const sameThread = threadPrefix === currentThread.value
   const footerCovered = !info && sameThread
   if (!footerCovered && JSON.stringify(info) !== JSON.stringify(modelInfo.value))
@@ -348,6 +362,22 @@ export async function sendMessage(text: string, files: File[] = []) {
     const otherFiles = files.filter((file) => !imageTypes.includes(file.type))
     const images = await Promise.all(imageFiles.map(readImage))
     if (view !== refreshHistory) return false
+    const agent = getSelectedAgent()
+    const shellCommand = !!agent && isShellCommand(agent.provider, text)
+    const outgoing = (queuedAtMs?: number) =>
+      toMessage(
+        {
+          ...(shellCommand && !queuedAtMs
+            ? { role: 'command', ranBy: 'user', text: text.slice(1) }
+            : { role: 'user', text }),
+          ...(images.length ? { images } : {}),
+          ...(otherFiles.length ? { files: otherFiles.map((file) => file.name) } : {}),
+          timestampMs: queuedAtMs ?? Date.now(),
+        },
+        false,
+        !!queuedAtMs,
+      )
+    if (!command && !compact) sendingMessage.value = { ...outgoing(), sending: true }
     const response = await api.conversation.send.$post({
       query: query(),
       form: {
@@ -380,20 +410,7 @@ export async function sendMessage(text: string, files: File[] = []) {
         'queuedAtMs' in data && typeof data.queuedAtMs === 'number' ? data.queuedAtMs : undefined
       if (queuedAtMs && queuedMessages.value.some((item) => item.timestampMs === queuedAtMs))
         return true
-      const agent = getSelectedAgent()
-      const shellCommand = !queuedAtMs && agent && isShellCommand(agent.provider, text)
-      const message = toMessage(
-        {
-          ...(shellCommand
-            ? { role: 'command', ranBy: 'user', text: text.slice(1) }
-            : { role: 'user', text }),
-          ...(images.length ? { images } : {}),
-          ...(otherFiles.length ? { files: otherFiles.map((file) => file.name) } : {}),
-          timestampMs: queuedAtMs ?? Date.now(),
-        },
-        false,
-        !!queuedAtMs,
-      )
+      const message = outgoing(queuedAtMs)
       if (queuedAtMs) queuedMessages.value = [...queuedMessages.value, message]
       else {
         working.value = true
@@ -407,6 +424,7 @@ export async function sendMessage(text: string, files: File[] = []) {
   } finally {
     if (view === refreshHistory) {
       sending.value = null
+      sendingMessage.value = null
       if (sendError.value) compactThread.value = undefined
     }
   }
