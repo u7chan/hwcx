@@ -3,7 +3,7 @@ import { providerLabels } from '../../shared/project'
 import { Dialog, showDialog } from '../dialog'
 import { ProviderIcon } from '../projects/provider-icons'
 import { Spinner } from '../projects/status-icon'
-import { showUsage, usageDirection } from '../settings/display-store'
+import { usageDisplay } from '../settings/display-store'
 import { now, refreshUsage, refreshingUsage, usages } from './usage-store'
 import { fetchedText, usageView, type WindowView } from './usage-view'
 import './usage.css'
@@ -28,7 +28,7 @@ function UsageColumn({ title, window }: { title: string; window: WindowView }) {
   return (
     <div>
       <div class="usage-column-heading">
-        {usageDirection.value === 'remaining' ? `${title} 残り` : title}
+        {usageDisplay.value === 'remaining' ? `${title} 残り` : title}
         <UsageValue window={window} />
       </div>
       <UsageBar window={window} />
@@ -51,10 +51,11 @@ function UsageSkeleton() {
 
 export function Usage() {
   const dialog = useRef<HTMLDialogElement>(null)
-  if (!showUsage.value) return null
+  const display = usageDisplay.value
+  if (display === 'hidden') return null
   const rows = usages.value.map((usage) => ({
     ...usage,
-    ...usageView(usage, now.value, usageDirection.value),
+    ...usageView(usage, now.value, display),
   }))
   const fetchedAt = usages.value.flatMap((usage) => usage.fetchedAt ?? [])
 

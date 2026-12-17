@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'hono/jsx'
 import type { LinkedFile } from '../../server/conversation/linked-files'
-import { ModeSwitch, onOff } from '../mode-switch'
+import { ModeSwitch } from '../mode-switch'
+import { ToggleSwitch } from '../toggle-switch'
 import { Resizer } from '../resizer'
 import { CopyButton } from './copy-button'
 import {
@@ -124,18 +125,14 @@ function PreviewDetails({ preview }: { preview: FilePreviewState }) {
 function PreviewOptions({ path, onChoose }: { path: string; onChoose: () => void }) {
   if (indentedExtensions.test(path))
     return (
-      <div class="preview-options">
-        <span>インデント線</span>
-        <ModeSwitch
-          look="view-switch"
-          value={indentGuides.value}
-          options={onOff}
-          onChange={(shown) => {
-            setIndentGuides(shown)
-            onChoose()
-          }}
-        />
-      </div>
+      <ToggleSwitch
+        label="インデント線"
+        on={indentGuides.value}
+        onChange={(shown) => {
+          setIndentGuides(shown)
+          onChoose()
+        }}
+      />
     )
   if (!/\.(?:csv|md|html?)$/i.test(path)) return null
   return (

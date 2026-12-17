@@ -189,20 +189,7 @@
 }
 
 .preview-options {
-  display: flex;
-  align-items: center;
-  gap: 12px;
   margin-bottom: 4px;
-  padding-left: 14px;
-  font-size: 13px;
-
-  &:has(> .view-switch:only-child) {
-    padding-left: 0;
-  }
-
-  & .view-switch {
-    flex: 1;
-  }
 
   & .view-switch button {
     display: block;

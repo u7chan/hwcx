@@ -1,4 +1,4 @@
-import { signal } from 'hono/jsx/signal'
+import { computed, signal } from 'hono/jsx/signal'
 import { readStorage, writeStorage } from '../storage'
 import type { UsageDirection } from '../usage/usage-view'
 
@@ -9,20 +9,20 @@ export function setShowToolCalls(show: boolean) {
   writeStorage('showToolCalls', show ? '' : 'off')
 }
 
-export const showUsage = signal(readStorage('showUsage') !== 'off')
+export type UsageDisplay = UsageDirection | 'hidden'
 
-export function setShowUsage(show: boolean) {
-  showUsage.value = show
-  writeStorage('showUsage', show ? '' : 'off')
+function storedUsageDisplay(): UsageDisplay {
+  if (readStorage('showUsage') === 'off') return 'hidden'
+  return readStorage('usageDirection') === 'remaining' ? 'remaining' : 'used'
 }
 
-export const usageDirection = signal<UsageDirection>(
-  readStorage('usageDirection') === 'remaining' ? 'remaining' : 'used',
-)
+export const usageDisplay = signal(storedUsageDisplay())
+export const showUsage = computed(() => usageDisplay.value !== 'hidden')
 
-export function setUsageDirection(direction: UsageDirection) {
-  usageDirection.value = direction
-  writeStorage('usageDirection', direction === 'remaining' ? direction : '')
+export function setUsageDisplay(display: UsageDisplay) {
+  usageDisplay.value = display
+  writeStorage('showUsage', display === 'hidden' ? 'off' : '')
+  writeStorage('usageDirection', display === 'remaining' ? display : '')
 }
 
 export const autoInterrupt = signal(readStorage('autoInterrupt') === 'on')

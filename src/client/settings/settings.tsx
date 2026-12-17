@@ -1,20 +1,19 @@
 import { useRef } from 'hono/jsx'
 import { Dialog, showDialog } from '../dialog'
-import { ModeSwitch, onOff, type ModeOption } from '../mode-switch'
+import { ModeSwitch } from '../mode-switch'
+import { ToggleSwitch } from '../toggle-switch'
 import { CoreStatus } from '../core/core-status'
 import { logout } from '../auth/auth-store'
 import { InfoHint } from '../projects/info-hint'
 import { StrokeIcon } from '../projects/stroke-icon'
-import type { UsageDirection } from '../usage/usage-view'
 import {
   autoInterrupt,
   setAutoInterrupt,
   setShowToolCalls,
-  setShowUsage,
-  setUsageDirection,
+  setUsageDisplay,
   showToolCalls,
-  showUsage,
-  usageDirection,
+  usageDisplay,
+  type UsageDisplay,
 } from './display-store'
 import { setTheme, theme, themes } from './theme-store'
 import './settings.css'
@@ -24,10 +23,36 @@ const gearIconPath =
 
 const infoIconPath = 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18ZM12 11v5M12 8h.01'
 
-const usageDirections: ModeOption<UsageDirection>[] = [
+const usageDisplays: [UsageDisplay, string][] = [
+  ['hidden', '非表示'],
   ['used', '使った量'],
   ['remaining', '残り'],
 ]
+
+function ThreeChoices<T extends string>({
+  value,
+  options,
+  onChange,
+}: {
+  value: T
+  options: readonly (readonly [value: T, label: string])[]
+  onChange: (value: T) => void
+}) {
+  return (
+    <div class="three-choices" role="group">
+      {options.map(([option, label]) => (
+        <button
+          type="button"
+          key={option}
+          aria-pressed={value === option ? 'true' : 'false'}
+          onClick={() => onChange(option)}
+        >
+          {label}
+        </button>
+      ))}
+    </div>
+  )
+}
 
 export function Settings() {
   const dialog = useRef<HTMLDialogElement>(null)
@@ -40,30 +65,23 @@ export function Settings() {
       <Dialog dialogRef={dialog} title="設定" footerNote={<CoreStatus />} closesOnOutsideTap>
         <div class="settings-group">
           <span>テーマ</span>
-          <div class="theme-options" role="group">
-            {themes.map(([value, label]) => (
-              <button
-                type="button"
-                key={value}
-                aria-pressed={theme.value === value ? 'true' : 'false'}
-                onClick={() => setTheme(value)}
-              >
-                {label}
-              </button>
-            ))}
-          </div>
+          <ThreeChoices value={theme.value} options={themes} onChange={setTheme} />
         </div>
         <div class="settings-group">
-          <span>ツールコールを表示</span>
-          <ModeSwitch value={showToolCalls.value} options={onOff} onChange={setShowToolCalls} />
+          <span>利用枠</span>
+          <ThreeChoices
+            value={usageDisplay.value}
+            options={usageDisplays}
+            onChange={setUsageDisplay}
+          />
         </div>
         <div class="settings-group">
           <div class="settings-label">
-            <span>追加メッセージの割り込み</span>
+            <span>作業中に送ったとき</span>
             <InfoHint
               details={() => (
                 <span>
-                  「自動」で作業中に追加送信したとき
+                  「中断して送る」を選んだとき
                   <br />
                   ・Claude Code / Antigravity: 作業を中断して送信
                   <br />
@@ -77,25 +95,17 @@ export function Settings() {
           <ModeSwitch
             value={autoInterrupt.value}
             options={[
-              [false, '手動'],
-              [true, '自動'],
+              [false, '待つ'],
+              [true, '中断して送る'],
             ]}
             onChange={setAutoInterrupt}
           />
         </div>
-        <div class="settings-group">
-          <span>利用枠を表示</span>
-          <ModeSwitch value={showUsage.value} options={onOff} onChange={setShowUsage} />
-        </div>
-        <div class="settings-group">
-          <span>利用枠の向き</span>
-          <ModeSwitch
-            value={usageDirection.value}
-            options={usageDirections}
-            disabled={!showUsage.value}
-            onChange={setUsageDirection}
-          />
-        </div>
+        <ToggleSwitch
+          label="実行したコマンドを表示"
+          on={showToolCalls.value}
+          onChange={setShowToolCalls}
+        />
         <button type="button" class="logout" onClick={logout}>
           ログアウト
         </button>
