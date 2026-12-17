@@ -47,8 +47,35 @@
       border-radius: 12px;
       background: var(--color-surface);
       color: var(--color-text);
-      box-shadow: 0 6px 24px rgb(0 0 0 / 14%);
+      box-shadow: var(--shadow-floating);
       scrollbar-width: thin;
+
+      @media (prefers-reduced-motion: no-preference) {
+        opacity: 0;
+        transform: scale(0.94);
+        transition:
+          transform 180ms ease-in,
+          opacity 120ms 60ms,
+          display 180ms allow-discrete,
+          overlay 180ms allow-discrete;
+      }
+    }
+
+    @media (prefers-reduced-motion: no-preference) {
+      .select-box select:open::picker(select) {
+        opacity: 1;
+        transform: none;
+        transition:
+          transform 260ms cubic-bezier(0.2, 1.7, 0.4, 1),
+          opacity 120ms,
+          display 260ms allow-discrete,
+          overlay 260ms allow-discrete;
+
+        @starting-style {
+          opacity: 0;
+          transform: scale(0.94);
+        }
+      }
     }
 
     .select-box option {

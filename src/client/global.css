@@ -25,6 +25,7 @@
   --color-text-subtle: light-dark(#64748b, #8494aa);
   --color-border: light-dark(#cbd5e1, #334155);
   --color-divider: light-dark(#e2e8f0, #1e293b);
+  --shadow-floating: 0 6px 24px light-dark(rgb(0 0 0 / 14%), rgb(0 0 0 / 60%));
   --color-fill: light-dark(#f1f5f9, #1e293b);
   --color-fill-strong: light-dark(#e2e8f0, #334155);
   --color-fill-focus: light-dark(#edf3fc, #1a2742);
