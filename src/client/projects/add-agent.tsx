@@ -7,6 +7,7 @@ import {
   providerLabels as providers,
   permissionLabels,
   permissionModes,
+  isPermissionMode,
   type PermissionMode,
   type Project,
   type Provider,
@@ -37,7 +38,8 @@ export function AddAgent({ project }: { project: Project }) {
   }
   function selectProvider(id: Provider) {
     setProvider(id)
-    if (id !== provider) setPermissionMode(undefined)
+    const mode = read('permission:' + id)
+    setPermissionMode(isPermissionMode(id, mode) ? mode : undefined)
     selectModel(id, read('model:' + id))
   }
   const waitingForModel = !!modelId && catalog.value === undefined
@@ -57,7 +59,6 @@ export function AddAgent({ project }: { project: Project }) {
           setPreferNewTree(read('worktree-mode') !== 'existing')
           const saved = read('provider')
           const id = saved === 'claude' || saved === 'agy' ? saved : 'codex'
-          setPermissionMode(undefined)
           selectProvider(id)
           setName(providers[id])
           setError('')
@@ -199,7 +200,10 @@ export function AddAgent({ project }: { project: Project }) {
                     disabled={saving}
                     aria-pressed={String(permissionMode === mode)}
                     data-mode={mode}
-                    onClick={() => setPermissionMode(mode)}
+                    onClick={() => {
+                      save('permission:' + provider, mode ?? '')
+                      setPermissionMode(mode)
+                    }}
                   >
                     <span>
                       {mode === 'bypass' && <StrokeIcon size={14} path={unlockIconPath} />}
