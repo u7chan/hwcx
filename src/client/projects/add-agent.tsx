@@ -163,7 +163,9 @@ export function AddAgent({ project }: { project: Project }) {
                         data-max={index === efforts.length - 1 ? 'true' : 'false'}
                         style={{ width: (index * 100) / (efforts.length - 1) + '%' }}
                       >
-                        <span key={effort} data-effort={effort} />
+                        {effort !== 'none' && effort !== 'minimal' && effort !== 'low' && (
+                          <span class="effort-stars" data-effort={effort} />
+                        )}
                       </div>
                       {efforts.map((e, i) => (
                         <i key={e} style={{ left: (i * 100) / (efforts.length - 1) + '%' }} />

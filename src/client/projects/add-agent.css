@@ -180,60 +180,80 @@
     transition: width 160ms cubic-bezier(0.2, 0.9, 0.3, 1);
   }
 
-  .effort-track span:not([data-effort='none'], [data-effort='low'], [data-effort='minimal']) {
+  .effort-stars {
     position: absolute;
     inset: 0;
     border-radius: inherit;
     overflow: clip;
+    pointer-events: none;
+    color: light-dark(white, #f8faff);
 
     &::before,
     &::after {
       position: absolute;
-      inset: 0;
-      animation: effort-shimmer 3.8s linear infinite;
+      inset: 0 calc(0px - var(--star-tile-width)) 0 0;
+      background-size: var(--star-tile-width) 100%;
+      background-repeat: repeat-x;
+      animation: effort-star-drift var(--star-loop-duration) linear infinite;
     }
 
     &::before {
+      --star-tile-width: 104px;
+      --star-loop-duration: 9s;
       content: '';
-      background: linear-gradient(
-        110deg,
-        transparent 25%,
-        light-dark(#fff4, #fff5) 52%,
-        transparent 75%
-      );
+      opacity: 0.45;
+      background-image:
+        radial-gradient(circle 1.6px at 8% 29%, currentColor 45%, transparent),
+        radial-gradient(circle 1px at 17% 76%, currentColor 45%, transparent),
+        radial-gradient(circle 1.2px at 34% 23%, currentColor 45%, transparent),
+        radial-gradient(circle 1.5px at 52% 63%, currentColor 45%, transparent),
+        radial-gradient(circle 1.2px at 69% 80%, currentColor 45%, transparent),
+        radial-gradient(circle 1.8px at 83% 39%, currentColor 45%, transparent),
+        radial-gradient(circle 1px at 95% 72%, currentColor 45%, transparent);
     }
 
     &:not([data-effort='medium'])::after {
-      content: '✦';
-      color: light-dark(#fffd, #fffe);
-      text-align: center;
-      font: 12px/22px system-ui;
-      text-shadow: 19px 12px 0 light-dark(#fff8, #fff9);
+      --star-tile-width: 148px;
+      --star-loop-duration: 5s;
+      --near-star-opacity: 0.8;
+      content: '';
+      animation:
+        effort-star-drift var(--star-loop-duration) linear infinite,
+        effort-star-twinkle 4.1s ease-in-out infinite;
+      background-image:
+        radial-gradient(ellipse 7px 2px at 17% 42%, currentColor 15%, transparent),
+        radial-gradient(ellipse 2px 6px at 17% 42%, currentColor 15%, transparent),
+        radial-gradient(ellipse 4px 1.5px at 52% 73%, currentColor 15%, transparent),
+        radial-gradient(ellipse 1.5px 4px at 52% 73%, currentColor 15%, transparent),
+        radial-gradient(ellipse 5px 1.5px at 81% 30%, currentColor 15%, transparent),
+        radial-gradient(ellipse 1.5px 5px at 81% 30%, currentColor 15%, transparent);
     }
 
-    &[data-effort='xhigh']::after {
-      text-shadow:
-        19px 12px 0 currentColor,
-        -30px 7px 0 light-dark(#fff9, #fffa);
+    &[data-effort='medium']::before {
+      opacity: 0.28;
     }
 
-    &:is([data-max='true'] > span)::after {
-      text-shadow:
-        0 0 6px currentColor,
-        19px 12px 0 currentColor,
-        -30px 7px 0 currentColor,
-        48px 1px 0 light-dark(#fff9, #fffa),
-        -57px 14px 0 light-dark(#fff8, #fff9);
+    &:is([data-effort='xhigh'], [data-max='true'] > span)::after {
+      --star-tile-width: 118px;
+      --near-star-opacity: 0.95;
     }
   }
 
-  @keyframes effort-shimmer {
-    from {
-      translate: 100% 0;
-    }
-    36%,
+  @keyframes effort-star-drift {
     to {
-      translate: -100% 0;
+      translate: calc(0px - var(--star-tile-width)) 0;
+    }
+  }
+
+  @keyframes effort-star-twinkle {
+    0%,
+    40%,
+    65%,
+    100% {
+      opacity: calc(var(--near-star-opacity) * 0.76);
+    }
+    50% {
+      opacity: var(--near-star-opacity);
     }
   }
 
