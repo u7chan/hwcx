@@ -12,7 +12,15 @@ import { StrokeIcon } from './stroke-icon'
 import { Elapsed } from './elapsed'
 import { AttentionIcon } from './status-icon'
 import type { Agent } from '../../shared/project'
-import { conversationMode, restartingAgentIds, setConversationMode } from './projects-store'
+import { BranchIcon, BranchName, currentBranch } from './branch'
+import { ProviderIcon } from './provider-icons'
+import {
+  conversationMode,
+  getSelectedAgent,
+  projectsState,
+  restartingAgentIds,
+  setConversationMode,
+} from './projects-store'
 import {
   type HistoryMessage,
   loadThreads,
@@ -122,6 +130,29 @@ function HistoryEnd({ last }: { last: HistoryMessage }) {
   )
 }
 
+function NewConversation() {
+  const agent = getSelectedAgent()
+  const state = projectsState.value
+  if (!agent || state.status !== 'ready') return null
+  const project = state.projects.find((item) => item.id === agent.projectId)
+  const tree = project?.worktrees.find((item) => item.id === agent.worktreeId)
+  return (
+    <div class="history-notice empty-history">
+      <ProviderIcon id={agent.provider} />
+      <span class="new-conversation-title">何から始めますか？</span>
+      <span class="new-conversation-place">
+        <span>{project?.name}</span>
+        {tree && (
+          <>
+            <BranchIcon />
+            <BranchName branch={currentBranch(agent.projectId, tree.id, tree.branch)} />
+          </>
+        )}
+      </span>
+    </div>
+  )
+}
+
 const History = memo(function History() {
   const outgoing = sendingMessage.value
   const received = historyState.value
@@ -129,12 +160,9 @@ const History = memo(function History() {
   const showTools = showToolCalls.value
   if (history === null) return null
   if (typeof history === 'string') return <p>{history}</p>
-  if (!Array.isArray(history) || !history.length)
+  if (!Array.isArray(history))
     return (
-      <div
-        class={Array.isArray(history) ? 'history-notice empty-history' : 'history-notice'}
-        role="status"
-      >
+      <div class="history-notice" role="status">
         <svg
           width="36"
           height="36"
@@ -146,24 +174,17 @@ const History = memo(function History() {
           stroke-linejoin="round"
           aria-hidden="true"
         >
-          {Array.isArray(history) ? (
-            <path d="M6 3h12a3 3 0 0 1 3 3v9a3 3 0 0 1-3 3h-9l-6 4V6a3 3 0 0 1 3-3Z M8 9h8 M8 13h5" />
-          ) : (
-            <>
-              <rect x="2" y="4" width="20" height="16" rx="3" />
-              <path d="m6 9 3 3-3 3m6 0h5" />
-            </>
-          )}
+          <rect x="2" y="4" width="20" height="16" rx="3" />
+          <path d="m6 9 3 3-3 3m6 0h5" />
         </svg>
-        <span>{Array.isArray(history) ? '会話履歴はありません。' : history.tuiNotice}</span>
-        {!Array.isArray(history) && (
-          <button type="button" class="open-tui" onClick={() => setConversationMode('TUI')}>
-            <StrokeIcon path={modeIconPaths.TUI} size={18} />
-            {history.stopped ? '起動' : '確認'}
-          </button>
-        )}
+        <span>{history.tuiNotice}</span>
+        <button type="button" class="open-tui" onClick={() => setConversationMode('TUI')}>
+          <StrokeIcon path={modeIconPaths.TUI} size={18} />
+          {history.stopped ? '起動' : '確認'}
+        </button>
       </div>
     )
+  if (!history.length) return <NewConversation />
 
   return (
     <>

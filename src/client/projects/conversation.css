@@ -145,6 +145,7 @@
 
   &:has(> .empty-history) {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     place-items: center;
     min-height: 0;
     overflow: clip;
@@ -214,6 +215,42 @@
   text-align: center;
   text-wrap: balance;
   line-height: 1.6;
+}
+
+.empty-history {
+  max-width: 100%;
+
+  & > svg {
+    width: 40px;
+    height: 40px;
+  }
+}
+
+.new-conversation-title {
+  font-size: 1.25rem;
+  font-weight: 600;
+}
+
+.new-conversation-place {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  max-width: 100%;
+  color: var(--color-text-subtle);
+  font-size: 0.875rem;
+
+  & > span:first-child {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  & > svg {
+    flex: none;
+    width: 14px;
+    height: 14px;
+    margin-left: var(--space-sm);
+  }
 }
 
 .conversation:has(.chat:not([hidden]) .composer.expanded:not([hidden])) {
