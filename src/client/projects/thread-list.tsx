@@ -1,4 +1,5 @@
 import { canSwitchConversation, currentThread, sendMessage, threads } from './history-store'
+import { shortTokens } from './short-tokens'
 import { Spinner } from './status-icon'
 import { StrokeIcon } from './stroke-icon'
 import './thread-list.css'
@@ -10,10 +11,6 @@ const date = new Intl.DateTimeFormat('ja-JP', {
   minute: '2-digit',
   hourCycle: 'h23',
 })
-
-function shortTokens(tokens: number) {
-  return tokens < 1000 ? String(tokens) : Math.round(tokens / 1000) + 'k'
-}
 
 export function ThreadList({ close }: { close: () => void }) {
   const list = threads.value

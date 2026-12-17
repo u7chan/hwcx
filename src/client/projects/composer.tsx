@@ -7,6 +7,7 @@ import { useEffect, useId, useRef, useState } from 'hono/jsx'
 import { InfoHint } from './info-hint'
 import { permissionLabels, type Agent } from '../../shared/project'
 import { isShellCommand } from '../../shared/shell-command'
+import { shortTokens } from './short-tokens'
 import { Spinner } from './status-icon'
 import { contextUsage, modelInfo, compacting, sendMessage, canCompact } from './history-store'
 import { appendQuote, requestQuote, requestedQuote } from './quote-store'
@@ -17,9 +18,6 @@ import { StrokeIcon, fileIconPath, unlockIconPath } from './stroke-icon'
 import { ComposerUsage } from '../usage/usage'
 import './composer.css'
 
-const approximateTokens = (tokens: number) =>
-  `約 ${(Math.round(tokens / 1000) * 1000).toLocaleString('ja-JP')} tokens`
-
 function ContextMeter({ provider }: { provider: Agent['provider'] }) {
   const usage = contextUsage.value
   if (!usage) return null
@@ -27,6 +25,12 @@ function ContextMeter({ provider }: { provider: Agent['provider'] }) {
   const percent = Math.round(compactPercent ?? (tokens / window) * 100)
   const percentToCompaction = compactAt ? (tokens / compactAt) * 100 : percent
   const compactLinePercent = compactAt && (compactAt / window) * 100
+  const [headline, headlineValue] =
+    compactPercent != null
+      ? ['自動圧縮のしきい値の', `${percent}%`]
+      : compactAt
+        ? ['圧縮まで', `約 ${shortTokens(Math.max(0, compactAt - tokens))}`]
+        : ['残り', shortTokens(Math.max(0, window - tokens))]
   const color =
     percentToCompaction >= 90
       ? 'light-dark(#dc2626, #ff7070)'
@@ -37,32 +41,45 @@ function ContextMeter({ provider }: { provider: Agent['provider'] }) {
     <InfoHint
       details={() => (
         <>
-          <strong>コンテキストウィンドウ</strong>
+          <div class="context-headline">
+            {headline} <strong>{headlineValue}</strong>
+          </div>
           <div class="context-bar">
             <progress style={{ color }} value={percent} max={100} />
             {compactLinePercent && (
               <div class="compact-line" style={{ left: `${compactLinePercent}%` }} />
             )}
           </div>
-          {compactPercent != null && <strong>自動圧縮のしきい値の {percent}%</strong>}
-          <span>使用中</span>
-          <span>{tokens.toLocaleString('ja-JP')} tokens</span>
-          {compactAt && (
-            <>
-              <span>自動圧縮</span>
-              <span>{approximateTokens(compactAt)}</span>
-              <span>圧縮まで</span>
-              <span>{approximateTokens(Math.max(0, compactAt - tokens))}</span>
-            </>
-          )}
-          <span>{compactPercent == null ? '上限' : 'モデル上限'}</span>
-          <span>{window.toLocaleString('ja-JP')} tokens</span>
-          {compactPercent == null && !compactAt && (
-            <>
-              <span>残り</span>
-              <span>{Math.max(0, window - tokens).toLocaleString('ja-JP')} tokens</span>
-            </>
-          )}
+          <table>
+            <tbody>
+              <tr>
+                <th>
+                  <i class="context-mark" style={{ background: color }} />
+                  使用中
+                </th>
+                <td>{shortTokens(tokens)}</td>
+                <td>{compactPercent == null && `${percent}%`}</td>
+              </tr>
+              {compactAt && compactLinePercent && (
+                <tr>
+                  <th>
+                    <i class="context-mark compact-mark" />
+                    自動圧縮
+                  </th>
+                  <td>約 {shortTokens(compactAt)}</td>
+                  <td>{Math.round(compactLinePercent)}%</td>
+                </tr>
+              )}
+              <tr>
+                <th>
+                  <i class="context-mark" />
+                  {compactPercent == null ? '上限' : 'モデル上限'}
+                </th>
+                <td>{shortTokens(window)}</td>
+                <td />
+              </tr>
+            </tbody>
+          </table>
           {provider !== 'agy' && (
             <button
               type="button"
