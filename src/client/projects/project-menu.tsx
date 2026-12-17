@@ -7,6 +7,7 @@ import { copyText } from './copy-button'
 import { gitStates, updateGit } from './git-store'
 import { GitHubIcon } from './github-icon'
 import { OptionsMenu } from './options-menu'
+import { slideMenu } from './slide-menu'
 import { unregisterProject } from './projects-store'
 import { Spinner } from './status-icon'
 import { StrokeIcon, fetchIconPath, pullIconPath } from './stroke-icon'
@@ -111,7 +112,10 @@ export function ProjectMenu({ project }: { project: Project }) {
     >
       {choosingGithubPage && github ? (
         <>
-          <button type="button" onClick={() => setChoosingGithubPage(false)}>
+          <button
+            type="button"
+            onClick={() => slideMenu(menu.current!, 'parent', () => setChoosingGithubPage(false))}
+          >
             <StrokeIcon path="m15 18-6-6 6-6" />
             GitHub
           </button>
@@ -137,7 +141,10 @@ export function ProjectMenu({ project }: { project: Project }) {
       ) : (
         <>
           {github && (
-            <button type="button" onClick={() => setChoosingGithubPage(true)}>
+            <button
+              type="button"
+              onClick={() => slideMenu(menu.current!, 'submenu', () => setChoosingGithubPage(true))}
+            >
               <GitHubIcon />
               GitHub
               <span class="submenu-mark">

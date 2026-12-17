@@ -3,6 +3,7 @@ import { Spinner } from './status-icon'
 import { useRef, useState } from 'hono/jsx'
 import { OptionsMenu } from './options-menu'
 import { slideAgent } from './slide-items'
+import { slideMenu } from './slide-menu'
 import { StrokeIcon } from './stroke-icon'
 import {
   closeAgent,
@@ -69,7 +70,10 @@ export function AgentMenu({
       >
         {choosingMove ? (
           <>
-            <button type="button" onClick={() => setChoosingMove(false)}>
+            <button
+              type="button"
+              onClick={() => slideMenu(menu.current!, 'parent', () => setChoosingMove(false))}
+            >
               <StrokeIcon path="m15 18-6-6 6-6" />
               移動
             </button>
@@ -98,7 +102,10 @@ export function AgentMenu({
               名前を変更
             </button>
             {movable && (
-              <button type="button" onClick={() => setChoosingMove(true)}>
+              <button
+                type="button"
+                onClick={() => slideMenu(menu.current!, 'submenu', () => setChoosingMove(true))}
+              >
                 <StrokeIcon path="M7 20V4M3 8l4-4 4 4M17 4v16m-4-4 4 4 4-4" />
                 移動
                 <span class="submenu-mark">
