@@ -1,3 +1,7 @@
+.dialog-group {
+  display: contents;
+}
+
 .agent-menu,
 .attach-menu,
 .agent-dialog {
@@ -26,8 +30,13 @@
 }
 
 .agent-dialog {
-  width: min(80vw, 320px);
-  padding: 20px;
+  --dialog-padding: clamp(12px, 5vw, 20px);
+  box-sizing: border-box;
+  width: 362px;
+  max-width: calc(100vw - 32px);
+  max-height: calc(100dvh - 32px);
+  padding: 0;
+  overflow: clip;
 
   &::backdrop {
     background: rgb(0 0 0 / 30%);
@@ -40,9 +49,42 @@
   }
 
   & form {
-    display: grid;
-    gap: 16px;
+    display: flex;
+    flex-direction: column;
+    max-height: calc(100dvh - 34px);
     overflow-wrap: anywhere;
+  }
+
+  & form > strong,
+  & form > [role='alert'] {
+    flex: none;
+    max-height: 20dvh;
+    padding: 12px var(--dialog-padding);
+    overflow-y: auto;
+    scrollbar-width: thin;
+  }
+
+  & .dialog-body {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+    padding: 16px var(--dialog-padding);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+    border-block: 1px solid var(--color-divider);
+
+    &:empty {
+      padding: 0;
+      border-bottom: 0;
+    }
+  }
+
+  & form > strong,
+  & small,
+  & button,
+  & [role='alert'] {
+    text-wrap: balance;
   }
 
   & input,
@@ -57,6 +99,8 @@
   }
 
   & footer {
+    flex: none;
+    padding: 12px var(--dialog-padding);
     display: flex;
     justify-content: flex-end;
     gap: 8px;

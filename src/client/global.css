@@ -113,7 +113,7 @@ pre code {
   align-items: center;
   gap: var(--space-lg);
 
-  & > .project-action {
+  & .project-action {
     margin-left: auto;
     flex-shrink: 0;
     margin-right: -8px;

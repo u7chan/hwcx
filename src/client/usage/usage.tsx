@@ -1,6 +1,6 @@
 import { useRef } from 'hono/jsx'
 import { providerLabels } from '../../shared/project'
-import { Dialog } from '../dialog'
+import { Dialog, showDialog } from '../dialog'
 import { ProviderIcon } from '../projects/provider-icons'
 import { Spinner } from '../projects/status-icon'
 import { showUsage, usageDirection } from '../settings/display-store'
@@ -64,7 +64,7 @@ export function Usage() {
         type="button"
         class="usage-summary"
         disabled={!rows.length}
-        onClick={() => dialog.current?.showModal()}
+        onClick={() => showDialog(dialog.current)}
       >
         {!rows.length && refreshingUsage.value && <UsageSkeleton />}
         {rows.map(({ provider, fiveHour, week, outdated }) => (

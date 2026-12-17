@@ -1,6 +1,12 @@
 import type { Child } from 'hono/jsx'
 import './dialog.css'
 
+export function showDialog(dialog: HTMLDialogElement | null) {
+  if (!dialog) return
+  dialog.showModal()
+  dialog.querySelector('.dialog-body')?.scrollTo(0, 0)
+}
+
 function isOutside(element: HTMLElement, { clientX, clientY }: MouseEvent) {
   const { left, right, top, bottom } = element.getBoundingClientRect()
   return clientX < left || clientX > right || clientY < top || clientY > bottom
@@ -34,7 +40,7 @@ export function Dialog({
     >
       <form method="dialog">
         <strong>{title}</strong>
-        {children}
+        <div class="dialog-body">{children}</div>
         <footer>
           <button>{confirmLabel ? 'キャンセル' : '閉じる'}</button>
           {confirmLabel && (

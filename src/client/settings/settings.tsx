@@ -1,5 +1,5 @@
 import { useRef } from 'hono/jsx'
-import { Dialog } from '../dialog'
+import { Dialog, showDialog } from '../dialog'
 import { ModeSwitch, onOff, type ModeOption } from '../mode-switch'
 import { CoreStatus } from '../core/core-status'
 import { logout } from '../auth/auth-store'
@@ -30,8 +30,8 @@ export function Settings() {
   const dialog = useRef<HTMLDialogElement>(null)
 
   return (
-    <>
-      <button type="button" class="project-action" onClick={() => dialog.current?.showModal()}>
+    <span class="dialog-group">
+      <button type="button" class="project-action" onClick={() => showDialog(dialog.current)}>
         <StrokeIcon path={gearIconPath} size={22} />
       </button>
       <Dialog dialogRef={dialog} title="設定" closesOnOutsideTap>
@@ -87,6 +87,6 @@ export function Settings() {
         </button>
         <CoreStatus />
       </Dialog>
-    </>
+    </span>
   )
 }

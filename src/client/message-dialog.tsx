@@ -1,4 +1,4 @@
-import { Dialog } from './dialog'
+import { Dialog, showDialog } from './dialog'
 import { useEffect, useRef } from 'hono/jsx'
 import { clearMessage, dialogMessage } from './dialog-store'
 
@@ -9,7 +9,7 @@ export function MessageDialog() {
   useEffect(() => {
     if (message && dialog.current) {
       dialog.current.returnValue = ''
-      dialog.current.showModal()
+      showDialog(dialog.current)
     }
   }, [message])
 

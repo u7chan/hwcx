@@ -28,7 +28,7 @@
     scrollbar-gutter: stable;
   }
 
-  & > .project-action {
+  & .project-action {
     margin-left: auto;
   }
 }

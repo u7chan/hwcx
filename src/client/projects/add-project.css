@@ -1,14 +1,10 @@
 .agent-dialog.project-picker {
-  box-sizing: border-box;
+  --dialog-padding: 16px;
   width: min(94vw, 440px);
-  max-width: 94vw;
-  max-height: 94dvh;
-  padding: 16px;
   text-align: left;
   color: var(--color-text);
 
-  & form {
-    grid-template-columns: minmax(0, 1fr);
+  & .dialog-body {
     gap: 12px;
   }
   & strong {
@@ -57,9 +53,6 @@
     font-weight: 600;
   }
   & .folders {
-    overflow-y: auto;
-    overscroll-behavior: contain;
-    height: clamp(100px, 32dvh, 320px);
     border: 1px solid var(--color-border);
     border-radius: var(--radius-md);
 

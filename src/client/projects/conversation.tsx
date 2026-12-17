@@ -1,5 +1,5 @@
 import { showToolCalls } from '../settings/display-store'
-import { Dialog } from '../dialog'
+import { Dialog, showDialog } from '../dialog'
 import { memo } from 'hono/jsx/dom'
 import { AgentMenu } from './agent-menu'
 import { FilePreview } from './file-preview'
@@ -201,7 +201,7 @@ export function Conversation({ agent }: { agent: Agent & { projectId: string } }
   function submit(text: string, files: File[] = []) {
     if (working.value || files.length || text.trim() !== '/resume') return sendMessage(text, files)
     setShowThreads(true)
-    dialog.current?.showModal()
+    showDialog(dialog.current)
     void loadThreads()
     return true
   }

@@ -1,3 +1,4 @@
+import { showDialog } from '../dialog'
 import { ActionIcon } from './action-icon'
 import { StatusIcon, Spinner } from './status-icon'
 import { useRef, useState } from 'hono/jsx'
@@ -47,7 +48,7 @@ export function AddAgent({ project }: { project: Project }) {
   const available = project.worktrees.find((t) => t.available)
   const tree = useRef<HTMLSelectElement>(null)
   return (
-    <span class="add-agent">
+    <span class="dialog-group">
       <button
         type="button"
         class="project-action"
@@ -60,7 +61,7 @@ export function AddAgent({ project }: { project: Project }) {
           setName(providers[id])
           setError('')
           if (tree.current) tree.current.value = available?.id ?? ''
-          dialog.current?.showModal()
+          showDialog(dialog.current)
         }}
       >
         <ActionIcon />
@@ -92,164 +93,166 @@ export function AddAgent({ project }: { project: Project }) {
           }}
         >
           <strong>{project.name} にエージェントを追加</strong>
-          <div>
-            プロバイダー
-            <div class="provider-options" role="group">
-              {(Object.keys(providers) as Provider[]).map((id) => (
-                <button
-                  key={id}
-                  type="button"
-                  aria-pressed={provider === id ? 'true' : 'false'}
+          <div class="dialog-body">
+            <div>
+              プロバイダー
+              <div class="provider-options" role="group">
+                {(Object.keys(providers) as Provider[]).map((id) => (
+                  <button
+                    key={id}
+                    type="button"
+                    aria-pressed={provider === id ? 'true' : 'false'}
+                    disabled={saving}
+                    onClick={() => {
+                      if (name === providers[provider] || !name.trim()) setName(providers[id])
+                      save('provider', id)
+                      selectProvider(id)
+                    }}
+                  >
+                    <ProviderIcon id={id} />
+                    {providers[id]}
+                    {provider === id && <StatusIcon status="done" decorative />}
+                  </button>
+                ))}
+              </div>
+            </div>
+            {models?.length ? (
+              <label>
+                モデル
+                <select
                   disabled={saving}
-                  onClick={() => {
-                    if (name === providers[provider] || !name.trim()) setName(providers[id])
-                    save('provider', id)
-                    selectProvider(id)
+                  value={model?.id ?? ''}
+                  onChange={(e) => {
+                    const value = (e.target as HTMLSelectElement).value
+                    save('model:' + provider, value)
+                    selectModel(provider, value)
                   }}
                 >
-                  <ProviderIcon id={id} />
-                  {providers[id]}
-                  {provider === id && <StatusIcon status="done" decorative />}
-                </button>
-              ))}
-            </div>
-          </div>
-          {models?.length ? (
+                  <option value="">CLI の設定を使う</option>
+                  {models.map((m) => (
+                    <option key={m.id} value={m.id}>
+                      {m.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            ) : catalog.value === undefined ? (
+              <small>
+                <Spinner label="モデルを取得中" />
+              </small>
+            ) : (
+              <>
+                <small>モデル一覧を取得できないため、CLI の設定を使います。</small>
+                {catalog.value === null && (
+                  <button type="button" onClick={loadModels}>
+                    モデルを再取得
+                  </button>
+                )}
+              </>
+            )}
+            {effort && (
+              <div class="effort-control">
+                <div>
+                  エフォート <strong>{effort}</strong>
+                </div>
+                {efforts.length > 1 && (
+                  <div class="effort-slider">
+                    <div class="effort-track" aria-hidden="true">
+                      <div
+                        data-max={index === efforts.length - 1 ? 'true' : 'false'}
+                        style={{ width: (index * 100) / (efforts.length - 1) + '%' }}
+                      />
+                      {efforts.map((e, i) => (
+                        <i key={e} style={{ left: (i * 100) / (efforts.length - 1) + '%' }} />
+                      ))}
+                    </div>
+                    <input
+                      type="range"
+                      aria-valuetext={effort}
+                      min={0}
+                      max={efforts.length - 1}
+                      step={1}
+                      value={index}
+                      disabled={saving}
+                      onInput={(e) => {
+                        const value = efforts[(e.target as HTMLInputElement).valueAsNumber]!
+                        setLevel(value)
+                        save('effort:' + provider + ':' + modelId, value)
+                      }}
+                    />
+                  </div>
+                )}
+              </div>
+            )}
             <label>
-              モデル
+              権限モード
               <select
+                key={provider}
                 disabled={saving}
-                value={model?.id ?? ''}
+                value={permissionMode ?? ''}
                 onChange={(e) => {
-                  const value = (e.target as HTMLSelectElement).value
-                  save('model:' + provider, value)
-                  selectModel(provider, value)
+                  const mode = (e.target as HTMLSelectElement).value
+                  setPermissionMode(isPermissionMode(provider, mode) ? mode : undefined)
                 }}
               >
                 <option value="">CLI の設定を使う</option>
-                {models.map((m) => (
-                  <option key={m.id} value={m.id}>
-                    {m.name}
+                {permissionModes[provider].map((mode) => (
+                  <option key={mode} value={mode}>
+                    {permissionLabels[mode]}
                   </option>
                 ))}
               </select>
-            </label>
-          ) : catalog.value === undefined ? (
-            <small>
-              <Spinner label="モデルを取得中" />
-            </small>
-          ) : (
-            <>
-              <small>モデル一覧を取得できないため、CLI の設定を使います。</small>
-              {catalog.value === null && (
-                <button type="button" onClick={loadModels}>
-                  モデルを再取得
-                </button>
+              {permissionMode === 'bypass' && (
+                <small class="permission-warning">
+                  {provider === 'codex'
+                    ? 'サンドボックスと確認を無効にします。'
+                    : 'ツールの使用確認を省略します。'}
+                </small>
               )}
-            </>
-          )}
-          {effort && (
-            <div class="effort-control">
-              <div>
-                エフォート <strong>{effort}</strong>
-              </div>
-              {efforts.length > 1 && (
-                <div class="effort-slider">
-                  <div class="effort-track" aria-hidden="true">
-                    <div
-                      data-max={index === efforts.length - 1 ? 'true' : 'false'}
-                      style={{ width: (index * 100) / (efforts.length - 1) + '%' }}
-                    />
-                    {efforts.map((e, i) => (
-                      <i key={e} style={{ left: (i * 100) / (efforts.length - 1) + '%' }} />
-                    ))}
-                  </div>
-                  <input
-                    type="range"
-                    aria-valuetext={effort}
-                    min={0}
-                    max={efforts.length - 1}
-                    step={1}
-                    value={index}
-                    disabled={saving}
-                    onInput={(e) => {
-                      const value = efforts[(e.target as HTMLInputElement).valueAsNumber]!
-                      setLevel(value)
-                      save('effort:' + provider + ':' + modelId, value)
-                    }}
-                  />
-                </div>
+            </label>
+            <label>
+              エージェント名
+              <input
+                required
+                maxLength={64}
+                value={name}
+                disabled={saving}
+                onInput={(event) => setName((event.target as HTMLInputElement).value)}
+              />
+            </label>
+            <div class="worktree-picker">
+              作業先
+              <ModeSwitch
+                value={newTree}
+                options={[
+                  [true, '新規作成', !project.worktreeBase],
+                  [false, '既存'],
+                ]}
+                disabled={saving || !available}
+                onChange={(createTree) => {
+                  setPreferNewTree(createTree)
+                  save('worktree-mode', createTree ? 'new' : 'existing')
+                  setError('')
+                }}
+              />
+              <select hidden={newTree} ref={tree} disabled={saving || !available}>
+                {project.worktrees.map((t) => (
+                  <option key={t.id} value={t.id} disabled={!t.available}>
+                    {t.branch === 'detached HEAD'
+                      ? t.branch + '（' + t.path.split('/').pop() + '）'
+                      : t.branch}
+                    {!t.available && '（利用不可）'}
+                  </option>
+                ))}
+              </select>
+              {newTree ? (
+                <small>{project.worktreeBase} からワークツリーを自動作成</small>
+              ) : (
+                !project.worktreeBase && <small>新規作成には初回コミットが必要です。</small>
               )}
             </div>
-          )}
-          <label>
-            権限モード
-            <select
-              key={provider}
-              disabled={saving}
-              value={permissionMode ?? ''}
-              onChange={(e) => {
-                const mode = (e.target as HTMLSelectElement).value
-                setPermissionMode(isPermissionMode(provider, mode) ? mode : undefined)
-              }}
-            >
-              <option value="">CLI の設定を使う</option>
-              {permissionModes[provider].map((mode) => (
-                <option key={mode} value={mode}>
-                  {permissionLabels[mode]}
-                </option>
-              ))}
-            </select>
-            {permissionMode === 'bypass' && (
-              <small class="permission-warning">
-                {provider === 'codex'
-                  ? 'サンドボックスを無効にし、確認なしで実行します。'
-                  : 'ツールの使用を確認なしで許可します。'}
-              </small>
-            )}
-          </label>
-          <label>
-            エージェント名
-            <input
-              required
-              maxLength={64}
-              value={name}
-              disabled={saving}
-              onInput={(event) => setName((event.target as HTMLInputElement).value)}
-            />
-          </label>
-          <div class="worktree-picker">
-            作業先
-            <ModeSwitch
-              value={newTree}
-              options={[
-                [true, '新規作成', !project.worktreeBase],
-                [false, '既存'],
-              ]}
-              disabled={saving || !available}
-              onChange={(createTree) => {
-                setPreferNewTree(createTree)
-                save('worktree-mode', createTree ? 'new' : 'existing')
-                setError('')
-              }}
-            />
-            <select hidden={newTree} ref={tree} disabled={saving || !available}>
-              {project.worktrees.map((t) => (
-                <option key={t.id} value={t.id} disabled={!t.available}>
-                  {t.branch === 'detached HEAD'
-                    ? t.branch + '（' + t.path.split('/').pop() + '）'
-                    : t.branch}
-                  {!t.available && '（利用不可）'}
-                </option>
-              ))}
-            </select>
-            {newTree ? (
-              <small>{project.worktreeBase} からワークツリーを自動作成</small>
-            ) : (
-              !project.worktreeBase && <small>新規作成には最初のコミットが必要です。</small>
-            )}
+            {!available && <small>利用できる作業先がありません。</small>}
           </div>
-          {!available && <small>利用できる作業先がありません。</small>}
           {error && <small role="alert">{error}</small>}
           <footer>
             <button type="button" disabled={saving} onClick={() => dialog.current?.close()}>

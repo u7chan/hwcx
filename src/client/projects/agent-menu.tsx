@@ -1,3 +1,4 @@
+import { showDialog } from '../dialog'
 import { Spinner } from './status-icon'
 import { useRef, useState } from 'hono/jsx'
 import { OptionsMenu } from './options-menu'
@@ -55,11 +56,11 @@ export function AgentMenu({
     setWarning('')
     setError('')
     if (input.current) input.current.value = name
-    dialog?.showModal()
+    showDialog(dialog)
   }
 
   return (
-    <>
+    <span class="dialog-group">
       <OptionsMenu
         triggerClass="agent-options"
         menuHeight={movable ? 244 : linked ? 200 : 156}
@@ -158,7 +159,9 @@ export function AgentMenu({
           }}
         >
           <strong>エージェント名を変更</strong>
-          <input ref={input} maxLength={64} required disabled={saving} />
+          <div class="dialog-body">
+            <input ref={input} maxLength={64} required disabled={saving} />
+          </div>
           {error && <small role="alert">{error}</small>}
           <footer>
             <button type="button" disabled={saving} onClick={() => rename.current?.close()}>
@@ -192,28 +195,30 @@ export function AgentMenu({
           }}
         >
           <strong>{deleting ? 'ワークツリーを削除' : 'エージェントを終了'}</strong>
-          {deleting ? (
-            <>
-              <span>「{name}」を終了して、次のワークツリーを削除しますか？</span>
-              <code>{worktreeId}</code>
-              <small>
-                ブランチと会話履歴は残ります。Git
-                の管理対象から除外したファイルもフォルダーごと削除されます。
-              </small>
-            </>
-          ) : (
-            <>
-              <span>「{name}」を終了しますか？</span>
-              <small>端末を終了し、一覧から削除します。会話履歴は残ります。</small>
-            </>
-          )}
-          {warning === 'blocked' ? (
-            <span role="alert">入力待ちです。回答せずに終了しますか？</span>
-          ) : (
-            (busy || warning === 'working') && (
-              <span role="alert">実行中の作業が中断されます。</span>
-            )
-          )}
+          <div class="dialog-body">
+            {deleting ? (
+              <>
+                <span>「{name}」を終了して、次のワークツリーを削除しますか？</span>
+                <code>{worktreeId}</code>
+                <small>
+                  ブランチと会話履歴は残ります。Git
+                  の管理対象から除外したファイルもフォルダーごと削除されます。
+                </small>
+              </>
+            ) : (
+              <>
+                <span>「{name}」を終了しますか？</span>
+                <small>端末を終了し、一覧から削除します。会話履歴は残ります。</small>
+              </>
+            )}
+            {warning === 'blocked' ? (
+              <span role="alert">入力待ちです。回答せずに終了しますか？</span>
+            ) : (
+              (busy || warning === 'working') && (
+                <span role="alert">実行中の作業が中断されます。</span>
+              )
+            )}
+          </div>
           {error && <small role="alert">{error}</small>}
           <footer>
             <button type="button" disabled={saving} onClick={() => close.current?.close()}>
@@ -226,6 +231,6 @@ export function AgentMenu({
           </footer>
         </form>
       </dialog>
-    </>
+    </span>
   )
 }

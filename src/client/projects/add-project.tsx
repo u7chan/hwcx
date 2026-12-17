@@ -1,3 +1,4 @@
+import { showDialog } from '../dialog'
 import { Spinner } from './status-icon'
 import { useRef, useState } from 'hono/jsx'
 import { remoteName } from '../../shared/remote'
@@ -42,7 +43,7 @@ export function AddProject() {
     setLoading(false)
   }
   return (
-    <>
+    <span class="dialog-group">
       <button
         type="button"
         class="project-action"
@@ -51,7 +52,7 @@ export function AddProject() {
           setRemote(false)
           setFolder(undefined)
           setUrl('')
-          dialog.current?.showModal()
+          showDialog(dialog.current)
           void browse('')
         }}
       >
@@ -80,99 +81,101 @@ export function AddProject() {
           }}
         >
           <strong>プロジェクトを追加</strong>
-          <ModeSwitch
-            value={remote}
-            options={[
-              [false, 'ローカル'],
-              [true, 'リモート'],
-            ]}
-            disabled={saving}
-            onChange={(cloning) => {
-              setRemote(cloning)
-              setError('')
-            }}
-          />
-          {remote && (
-            <label>
-              リポジトリ URL
-              <input
-                value={url}
-                disabled={saving}
-                autoCapitalize="none"
-                spellcheck={false}
-                placeholder="git@github.com:owner/repo.git"
-                onInput={(event) => {
-                  setUrl((event.target as HTMLInputElement).value)
-                  setError('')
-                }}
-              />
-              {url.trim() && !name && (
-                <small role="alert">HTTPS または SSH の URL を入力してください</small>
-              )}
-            </label>
-          )}
-          {folder && (
-            <div class="picker-body">
-              <small>{remote ? 'クローン先の親フォルダー' : 'Git リポジトリを選択'}</small>
-              <nav>
-                {parts.map((part, i) => (
-                  <button
-                    type="button"
-                    key={i}
-                    disabled={busy || i === parts.length - 1}
-                    onClick={() => browse(folder.root + parts.slice(0, i + 1).join('/'))}
-                  >
-                    {i ? (
-                      <>
-                        <StrokeIcon path={icons.next} />
-                        {part}
-                      </>
-                    ) : (
-                      <>
-                        <StrokeIcon path={icons.home} />
-                        {parts.length === 1 && <span>{folder.root}</span>}
-                      </>
-                    )}
-                  </button>
-                ))}
-              </nav>
-              <div class="folders" key={folder.path}>
-                {folder.entries.map((entry) => (
-                  <button
-                    key={entry.name}
-                    type="button"
-                    disabled={busy}
-                    onClick={() => browse(folder.path + '/' + entry.name)}
-                  >
-                    {entry.status === 'remote' ? (
-                      <GitHubIcon />
-                    ) : (
-                      <StrokeIcon path={icons[entry.status]} />
-                    )}
-                    <span>{entry.name}</span>
-                    {entry.status !== 'folder' && (
-                      <small>{entry.status === 'registered' ? '登録済み' : 'Git'}</small>
-                    )}
-                    <StrokeIcon path={icons.next} />
-                  </button>
-                ))}
-                {!folder.entries.length && <small>サブフォルダーはありません</small>}
+          <div class="dialog-body" key={folder?.path}>
+            <ModeSwitch
+              value={remote}
+              options={[
+                [false, 'ローカル'],
+                [true, 'リモート'],
+              ]}
+              disabled={saving}
+              onChange={(cloning) => {
+                setRemote(cloning)
+                setError('')
+              }}
+            />
+            {remote && (
+              <label>
+                リポジトリ URL
+                <input
+                  value={url}
+                  disabled={saving}
+                  autoCapitalize="none"
+                  spellcheck={false}
+                  placeholder="git@github.com:owner/repo.git"
+                  onInput={(event) => {
+                    setUrl((event.target as HTMLInputElement).value)
+                    setError('')
+                  }}
+                />
+                {url.trim() && !name && (
+                  <small role="alert">HTTPS または SSH の URL を入力してください</small>
+                )}
+              </label>
+            )}
+            {folder && (
+              <div class="picker-body">
+                <small>{remote ? 'クローン先の親フォルダー' : 'Git リポジトリを選択'}</small>
+                <nav>
+                  {parts.map((part, i) => (
+                    <button
+                      type="button"
+                      key={i}
+                      disabled={busy || i === parts.length - 1}
+                      onClick={() => browse(folder.root + parts.slice(0, i + 1).join('/'))}
+                    >
+                      {i ? (
+                        <>
+                          <StrokeIcon path={icons.next} />
+                          {part}
+                        </>
+                      ) : (
+                        <>
+                          <StrokeIcon path={icons.home} />
+                          {parts.length === 1 && <span>{folder.root}</span>}
+                        </>
+                      )}
+                    </button>
+                  ))}
+                </nav>
+                <div class="folders" key={folder.path}>
+                  {folder.entries.map((entry) => (
+                    <button
+                      key={entry.name}
+                      type="button"
+                      disabled={busy}
+                      onClick={() => browse(folder.path + '/' + entry.name)}
+                    >
+                      {entry.status === 'remote' ? (
+                        <GitHubIcon />
+                      ) : (
+                        <StrokeIcon path={icons[entry.status]} />
+                      )}
+                      <span>{entry.name}</span>
+                      {entry.status !== 'folder' && (
+                        <small>{entry.status === 'registered' ? '登録済み' : 'Git'}</small>
+                      )}
+                      <StrokeIcon path={icons.next} />
+                    </button>
+                  ))}
+                  {!folder.entries.length && <small>サブフォルダーはありません</small>}
+                </div>
+                {remote && name && (
+                  <small>
+                    保存先　~{parts.join('/')}/{name}
+                  </small>
+                )}
+                {!remote && folder.status === 'registered' && (
+                  <small>このリポジトリは登録済みです</small>
+                )}
               </div>
-              {remote && name && (
-                <small>
-                  保存先　~{parts.join('/')}/{name}
-                </small>
-              )}
-              {!remote && folder.status === 'registered' && (
-                <small>このリポジトリは登録済みです</small>
-              )}
-            </div>
-          )}
-          {loading && (
-            <small role="status">
-              <Spinner label="読み込み中" />
-            </small>
-          )}
+            )}
+            {loading && (
+              <small role="status">
+                <Spinner label="読み込み中" />
+              </small>
+            )}
+          </div>
           {error && <small role="alert">{error}</small>}
           <footer>
             <button type="button" disabled={saving} onClick={() => dialog.current?.close()}>
@@ -185,6 +188,6 @@ export function AddProject() {
           </footer>
         </form>
       </dialog>
-    </>
+    </span>
   )
 }
