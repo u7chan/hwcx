@@ -14,6 +14,7 @@ import {
   diffShown,
   fileDiff,
   hasDiff,
+  hasRawView,
   setDiffShown,
   setPreviewBesideChat,
   setSplitDiff,
@@ -26,7 +27,9 @@ import {
   indentGuides,
   loadFilePreview,
   openFilePreview,
+  previewBesideChat,
   previewRestored,
+  rawSwitchInBar,
   type PreviewFile,
   rawPreview,
   setIndentGuides,
@@ -138,6 +141,23 @@ function PreviewDetails({ preview }: { preview: FilePreviewState }) {
   )
 }
 
+function RawSwitch({ path, onChoose }: { path: string; onChoose?: () => void }) {
+  return (
+    <ModeSwitch
+      look="view-switch"
+      value={rawPreview.value}
+      options={[
+        [false, /\.csv$/i.test(path) ? '表' : 'プレビュー'],
+        [true, 'Raw'],
+      ]}
+      onChange={(raw) => {
+        setRawPreview(raw)
+        onChoose?.()
+      }}
+    />
+  )
+}
+
 function PreviewOptions({ path, onChoose }: { path: string; onChoose: () => void }) {
   if (indentedExtensions.test(path))
     return (
@@ -150,33 +170,24 @@ function PreviewOptions({ path, onChoose }: { path: string; onChoose: () => void
         }}
       />
     )
-  if (!/\.(?:csv|md|html?)$/i.test(path)) return null
+  if (!hasRawView(path) || previewBesideChat.value) return null
   return (
     <div class="preview-options">
-      <ModeSwitch
-        look="view-switch"
-        value={rawPreview.value}
-        options={[
-          [false, /\.csv$/i.test(path) ? '表' : 'プレビュー'],
-          [true, 'Raw'],
-        ]}
-        onChange={(raw) => {
-          setRawPreview(raw)
-          onChoose()
-        }}
-      />
+      <RawSwitch path={path} onChoose={onChoose} />
     </div>
   )
 }
 
-function DiffBar({ preview }: { preview: FilePreviewState }) {
+function PreviewBar({ preview }: { preview: FilePreviewState }) {
   const lines = fileDiff.value?.lines ?? []
   const count = (kind: DiffLine['kind']) => lines.filter((line) => line.kind === kind).length
+  const changed = hasDiff(preview)
+  const switchesRaw = !diffShown.value && rawSwitchInBar(preview)
+  if (!changed && !switchesRaw) return null
   return (
-    <div class="diff-bar">
-      {preview.change === 'D' ? (
-        <span class="deleted-file">削除したファイル</span>
-      ) : (
+    <div class="preview-bar">
+      {preview.change === 'D' && <span class="deleted-file">削除したファイル</span>}
+      {changed && preview.change !== 'D' && (
         <ModeSwitch
           look="view-switch"
           value={diffShown.value}
@@ -187,7 +198,13 @@ function DiffBar({ preview }: { preview: FilePreviewState }) {
           onChange={setDiffShown}
         />
       )}
-      <LineCounts added={count('added')} removed={count('removed')} />
+      {switchesRaw ? (
+        <span class="raw-switch">
+          <RawSwitch path={preview.path} />
+        </span>
+      ) : (
+        <LineCounts added={count('added')} removed={count('removed')} />
+      )}
       {canSplitDiff(preview) && (
         <button
           type="button"
@@ -428,7 +445,7 @@ export function FilePreview() {
         </button>
       </header>
       <FileTree hidden={!listing} open={openFromList} />
-      {preview && hasDiff(preview) && <DiffBar preview={preview} />}
+      {preview && <PreviewBar preview={preview} />}
       {!listing && <PreviewBody split={split} />}
       <Resizer onResize={resizePreview} />
     </dialog>

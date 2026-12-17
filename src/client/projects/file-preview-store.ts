@@ -92,6 +92,14 @@ export function refreshFileListAfterWork() {
 
 export const rawPreview = signal(false)
 
+export function hasRawView(path: string) {
+  return /\.(?:csv|md|html?)$/i.test(path)
+}
+
+export function rawSwitchInBar({ path, change }: PreviewFile) {
+  return previewBesideChat.value && change !== 'D' && hasRawView(path)
+}
+
 export function setRawPreview(raw: boolean) {
   rawPreview.value = raw
 }

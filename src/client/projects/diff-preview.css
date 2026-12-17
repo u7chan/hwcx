@@ -67,7 +67,7 @@
   }
 }
 
-.diff-bar {
+.preview-bar {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -78,6 +78,11 @@
 
   & > .view-switch {
     flex: 0 1 210px;
+  }
+
+  & > .raw-switch {
+    flex: 0 0 196px;
+    margin-left: auto;
   }
 
   & > .line-counts {
