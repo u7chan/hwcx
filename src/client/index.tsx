@@ -80,5 +80,5 @@ void checkSession().then((ok) => {
   effect(closeFilePreviewOnAgentChange)
   void loadProjects()
   void loadModels()
-  watchAgentStatuses(document.querySelector('.sidebar')!)
+  watchAgentStatuses()
 })

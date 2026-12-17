@@ -150,44 +150,39 @@ export const agentStatuses = computed(() => {
   )
 })
 
-export function watchAgentStatuses(sidebar: Element) {
+export function watchAgentStatuses() {
+  const visible = signal(!document.hidden)
+  document.addEventListener('visibilitychange', () => {
+    visible.value = !document.hidden
+  })
+
   effect(() => {
     const statuses = fetchedAgentStatuses.value
     const openedId = selectedAgentId.value
     const seenIds = [...untracked(() => seenDoneAgentIds.value)].filter(
       (id) => statuses[id]?.state === 'done',
     )
-    if (openedId && statuses[openedId]?.state === 'done') seenIds.push(openedId)
+    if (visible.value && openedId && statuses[openedId]?.state === 'done') seenIds.push(openedId)
     seenDoneAgentIds.value = new Set(seenIds)
   })
 
-  let visible = false
-  let stream: EventSource | undefined
+  const icon = document.querySelector<HTMLLinkElement>('link[rel="icon"]')!
+  const base = icon.href
+  effect(() => {
+    const states = new Set(Object.values(agentStatuses.value).map(({ state }) => state))
+    if (states.has('confirm')) states.add('blocked')
+    const status = ['blocked', 'done', 'working'].find((state) => states.has(state))
+    const href = status ? base + '?status=' + status : base
+    if (icon.href !== href) icon.href = href
+  })
 
-  function updateConnection() {
-    if (!visible || document.hidden) {
-      stream?.close()
-      stream = undefined
-      return
-    }
-    if (stream) return
-    const connection = new EventSource('/api' + api.agents.statuses.$path())
-    stream = connection
-    connection.onmessage = ({ data }) => {
-      fetchedAgentStatuses.value = JSON.parse(data)
-    }
-    connection.onerror = () => {
-      if (connection.readyState !== EventSource.CLOSED) return
-      stream = undefined
-      fetchedAgentStatuses.value = {}
-    }
+  const connection = new EventSource('/api' + api.agents.statuses.$path())
+  connection.onmessage = ({ data }) => {
+    fetchedAgentStatuses.value = JSON.parse(data)
   }
-
-  new IntersectionObserver(([entry]) => {
-    visible = entry.isIntersecting
-    updateConnection()
-  }).observe(sidebar)
-  document.addEventListener('visibilitychange', updateConnection)
+  connection.onerror = () => {
+    if (connection.readyState === EventSource.CLOSED) fetchedAgentStatuses.value = {}
+  }
 }
 
 export async function closeAgent(

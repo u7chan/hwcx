@@ -1,3 +1,4 @@
+import { logo } from './logo'
 import { version as notoVersion } from '@fontsource-variable/noto-sans-jp/package.json'
 import { streamSSE } from 'hono/streaming'
 import { TerminalSession, websocket } from './terminal/websocket'
@@ -33,7 +34,9 @@ export function createServer(dir: string) {
   const previews = new PagePreviews()
   app.route('/api', createApi(dir, { previews }))
   app.route('/preview', previewRoutes(previews))
-  app.get('/static/logo.svg', () => new Response(Bun.file('src/client/logo.svg')))
+  app.get('/static/logo.svg', (c) =>
+    c.body(logo(c.req.query('status')), 200, { 'Content-Type': 'image/svg+xml' }),
+  )
   app.get('/static/index.js', () => new Response(Bun.file('static/index.js')))
   app.get('/static/index.css', () => new Response(Bun.file('static/index.css')))
   const noto = '/static/noto-' + notoVersion
