@@ -230,25 +230,49 @@ pre code {
     font-weight: 600;
   }
 
-  & input,
+  & .pin-input {
+    position: relative;
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 6px;
+    height: 54px;
+
+    & input {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      box-sizing: border-box;
+      font-size: 16px;
+      opacity: 0;
+    }
+
+    & span {
+      display: grid;
+      place-items: center;
+      border: 1px solid var(--color-border);
+      border-radius: var(--radius-md);
+    }
+
+    & [data-filled='true']::after {
+      content: '';
+      width: 12px;
+      height: 12px;
+      background: currentColor;
+      border-radius: 50%;
+    }
+
+    &:focus-within .current {
+      background: var(--color-fill-focus);
+      border: 2px solid var(--color-primary);
+    }
+  }
+
   & button {
     min-width: 0;
     min-height: 48px;
     font-size: 16px;
     border-radius: var(--radius-md);
-  }
-
-  & input {
-    padding: 0 12px;
-    border: 1px solid var(--color-border);
-    background: var(--color-surface);
-    color: inherit;
-    text-align: center;
-    letter-spacing: 0.35em;
-    outline-color: var(--color-primary);
-  }
-
-  & button {
     margin-top: 4px;
     border: 0;
     background: var(--color-primary);
