@@ -14,7 +14,7 @@ function durationText(ms: number) {
   return `${minutes}分`
 }
 
-function compactDurationText(ms: number) {
+function resetDurationText(ms: number) {
   const minutes = Math.ceil(ms / minuteMs)
   const days = Math.floor(minutes / 1440)
   const hours = Math.floor((minutes % 1440) / 60)
@@ -70,12 +70,13 @@ function windowView(window: UsageWindow | null, at: number, direction: UsageDire
   const used = Math.min(100, percent)
   const remaining = 100 - used
   const showsRemaining = direction === 'remaining'
+  const reset = resetsAt ? resetDurationText(resetsAt - at) : null
   return {
     fill: showsRemaining ? remaining : used,
     level: percent >= 90 ? 'full' : percent >= 70 ? 'warn' : 'ok',
     label: percent >= 100 ? '上限' : `${showsRemaining ? Math.ceil(remaining) : Math.floor(used)}%`,
-    reset: resetsAt ? compactDurationText(resetsAt - at) : null,
-    note: resetsAt ? `あと ${durationText(resetsAt - at)}` : 'リセット時刻は不明',
+    reset,
+    note: reset ? `あと ${reset}` : 'リセット時刻は不明',
     stopped: percent >= 100,
   }
 }
