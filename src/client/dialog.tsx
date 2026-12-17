@@ -12,20 +12,14 @@ function isOutside(element: HTMLElement, { clientX, clientY }: MouseEvent) {
   return clientX < left || clientX > right || clientY < top || clientY > bottom
 }
 
-export function Dialog({
+export function DialogFrame({
   dialogRef,
-  title,
   children,
-  footerNote,
-  confirmLabel,
   closesOnOutsideTap = false,
   onClose,
 }: {
   dialogRef: { current: HTMLDialogElement | null }
-  title: string
   children: Child
-  footerNote?: Child
-  confirmLabel?: string
   closesOnOutsideTap?: boolean
   onClose?: () => void
 }) {
@@ -40,19 +34,48 @@ export function Dialog({
           dialog.close()
       }}
     >
-      <form method="dialog">
-        <strong>{title}</strong>
-        <div class="dialog-body">{children}</div>
-        <footer>
-          {footerNote}
-          <button>{confirmLabel ? 'キャンセル' : '閉じる'}</button>
-          {confirmLabel && (
-            <button class="danger" value="confirm">
-              {confirmLabel}
-            </button>
-          )}
-        </footer>
-      </form>
+      {children}
     </dialog>
+  )
+}
+
+export function DialogForm({
+  title,
+  children,
+  footerNote,
+  confirmLabel,
+}: {
+  title: string
+  children: Child
+  footerNote?: Child
+  confirmLabel?: string
+}) {
+  return (
+    <form method="dialog">
+      <strong>{title}</strong>
+      <div class="dialog-body">{children}</div>
+      <footer>
+        {footerNote}
+        <button>{confirmLabel ? 'キャンセル' : '閉じる'}</button>
+        {confirmLabel && (
+          <button class="danger" value="confirm">
+            {confirmLabel}
+          </button>
+        )}
+      </footer>
+    </form>
+  )
+}
+
+export function Dialog({
+  dialogRef,
+  closesOnOutsideTap,
+  onClose,
+  ...form
+}: Omit<Parameters<typeof DialogFrame>[0], 'children'> & Parameters<typeof DialogForm>[0]) {
+  return (
+    <DialogFrame dialogRef={dialogRef} closesOnOutsideTap={closesOnOutsideTap} onClose={onClose}>
+      <DialogForm {...form} />
+    </DialogFrame>
   )
 }

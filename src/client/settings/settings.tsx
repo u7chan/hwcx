@@ -1,10 +1,11 @@
-import { useRef } from 'hono/jsx'
-import { Dialog, showDialog } from '../dialog'
+import { useRef, useState } from 'hono/jsx'
+import { DialogForm, DialogFrame, showDialog } from '../dialog'
 import { ModeSwitch } from '../mode-switch'
 import { ToggleSwitch } from '../toggle-switch'
 import { CoreStatus } from '../core/core-status'
 import { logout } from '../auth/auth-store'
 import { InfoHint } from '../projects/info-hint'
+import { slideMenu } from '../projects/slide-menu'
 import { StrokeIcon } from '../projects/stroke-icon'
 import {
   autoInterrupt,
@@ -15,8 +16,8 @@ import {
   usageDisplay,
   type UsageDisplay,
 } from './display-store'
-import { SelfRestartActions, SelfRestartDialog } from './self-restart'
-import { startSelfRestartDraft } from './self-restart-store'
+import { SelfRestartForm, SelfRestartRow } from './self-restart'
+import { setSettingsOpen, startSelfRestartDraft } from './self-restart-store'
 import { setTheme, theme, themes } from './theme-store'
 import './settings.css'
 
@@ -58,68 +59,89 @@ function ThreeChoices<T extends string>({
 
 export function Settings() {
   const dialog = useRef<HTMLDialogElement>(null)
-  const selfRestartDialog = useRef<HTMLDialogElement>(null)
+  const [configuringSelfRestart, setConfiguringSelfRestart] = useState(false)
 
   return (
     <span class="dialog-group">
-      <button type="button" class="project-action" onClick={() => showDialog(dialog.current)}>
+      <button
+        type="button"
+        class="project-action"
+        onClick={() => {
+          setConfiguringSelfRestart(false)
+          setSettingsOpen(true)
+          showDialog(dialog.current)
+        }}
+      >
         <StrokeIcon path={gearIconPath} size={22} />
       </button>
-      <Dialog dialogRef={dialog} title="設定" footerNote={<CoreStatus />} closesOnOutsideTap>
-        <div class="settings-group">
-          <span>テーマ</span>
-          <ThreeChoices value={theme.value} options={themes} onChange={setTheme} />
-        </div>
-        <div class="settings-group">
-          <span>利用枠</span>
-          <ThreeChoices
-            value={usageDisplay.value}
-            options={usageDisplays}
-            onChange={setUsageDisplay}
+      <DialogFrame
+        dialogRef={dialog}
+        closesOnOutsideTap={!configuringSelfRestart}
+        onClose={() => setSettingsOpen(false)}
+      >
+        {configuringSelfRestart ? (
+          <SelfRestartForm
+            onBack={() =>
+              slideMenu(dialog.current!, 'parent', () => setConfiguringSelfRestart(false))
+            }
           />
-        </div>
-        <div class="settings-group">
-          <div class="settings-label">
-            <span>作業中に送ったとき</span>
-            <InfoHint
-              details={() => (
-                <span>
-                  「中断して送る」を選んだとき
-                  <br />
-                  ・Claude Code / Antigravity: 作業を中断して送信
-                  <br />
-                  ・Codex: 中断せずそのまま受け取る
-                </span>
-              )}
-            >
-              {() => <StrokeIcon path={infoIconPath} size={18} />}
-            </InfoHint>
-          </div>
-          <ModeSwitch
-            value={autoInterrupt.value}
-            options={[
-              [false, '待つ'],
-              [true, '中断して送る'],
-            ]}
-            onChange={setAutoInterrupt}
-          />
-        </div>
-        <ToggleSwitch
-          label="実行したコマンドを表示"
-          on={showToolCalls.value}
-          onChange={setShowToolCalls}
-        />
-        <SelfRestartActions
-          onConfigure={() => {
-            startSelfRestartDraft()
-            showDialog(selfRestartDialog.current)
-          }}
-        />
-        <button type="button" class="logout" onClick={logout}>
-          ログアウト
-        </button>
-      </Dialog>
-      <SelfRestartDialog dialogRef={selfRestartDialog} />
+        ) : (
+          <DialogForm title="設定" footerNote={<CoreStatus />}>
+            <div class="settings-group">
+              <span>テーマ</span>
+              <ThreeChoices value={theme.value} options={themes} onChange={setTheme} />
+            </div>
+            <div class="settings-group">
+              <span>利用枠</span>
+              <ThreeChoices
+                value={usageDisplay.value}
+                options={usageDisplays}
+                onChange={setUsageDisplay}
+              />
+            </div>
+            <div class="settings-group">
+              <div class="settings-label">
+                <span>作業中に送ったとき</span>
+                <InfoHint
+                  details={() => (
+                    <span>
+                      「中断して送る」を選んだとき
+                      <br />
+                      ・Claude Code / Antigravity: 作業を中断して送信
+                      <br />
+                      ・Codex: 中断せずそのまま受け取る
+                    </span>
+                  )}
+                >
+                  {() => <StrokeIcon path={infoIconPath} size={18} />}
+                </InfoHint>
+              </div>
+              <ModeSwitch
+                value={autoInterrupt.value}
+                options={[
+                  [false, '待つ'],
+                  [true, '中断して送る'],
+                ]}
+                onChange={setAutoInterrupt}
+              />
+            </div>
+            <ToggleSwitch
+              label="実行したコマンドを表示"
+              on={showToolCalls.value}
+              onChange={setShowToolCalls}
+            />
+            <SelfRestartRow
+              onOpen={() => {
+                startSelfRestartDraft()
+                slideMenu(dialog.current!, 'submenu', () => setConfiguringSelfRestart(true))
+              }}
+            />
+            <button type="button" class="logout" onClick={logout}>
+              ログアウト
+            </button>
+          </DialogForm>
+        )}
+      </DialogFrame>
     </span>
   )
 }

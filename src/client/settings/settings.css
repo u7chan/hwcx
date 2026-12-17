@@ -72,22 +72,74 @@
   color: var(--color-danger);
 }
 
-.self-restart-actions {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 8px;
+.agent-dialog .settings-link {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  padding: 0;
+  text-align: left;
 
-  & button {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 6px;
-    border: 1px solid var(--color-border);
+  & span {
+    margin-left: auto;
+    font-size: 14px;
+    color: var(--color-text-muted);
+  }
 
-    &:disabled {
-      opacity: 0.5;
-      cursor: default;
+  & [data-failed='true'] {
+    color: var(--color-danger);
+  }
+
+  & svg {
+    flex: none;
+    color: var(--color-text-subtle);
+  }
+
+  &:disabled {
+    opacity: 0.5;
+    cursor: default;
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    &:hover {
+      background: transparent;
     }
+  }
+}
+
+.agent-dialog .dialog-back {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: -10px -8px;
+  padding-inline: 4px 12px;
+  background: transparent;
+  font-weight: inherit;
+}
+
+.agent-dialog .restart-now {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  border: 1px solid var(--color-border);
+
+  &:disabled {
+    opacity: 0.5;
+    cursor: default;
+  }
+}
+
+.self-restart-failure {
+  display: grid;
+  gap: 8px;
+  font-size: 14px;
+
+  & .command-output {
+    padding: 10px;
+    border-radius: var(--radius-md);
+    background: var(--color-fill);
+    color: var(--color-text);
   }
 }
 
