@@ -352,22 +352,25 @@ function MessageForm({
         event.preventDefault()
         const field = input.current
         if (!field || disabled || removing || (!field.value.trim() && !attachments.length)) return
-        const text = (shellMode ? '!' : '') + field.value
-        if (
-          await submit(
-            text,
-            attachments.map((attachment) => attachment.file),
-          )
-        ) {
+        const typed = field.value
+        const text = (shellMode ? '!' : '') + typed
+        field.value = ''
+        setShellMode(false)
+        const sent = await submit(
+          text,
+          attachments.map((attachment) => attachment.file),
+        )
+        if (!sent) {
+          field.value = typed
+          setShellMode(shellMode)
+        } else {
           attachments.forEach(release)
           setAttachments([])
           setNotice('')
           if (attachments.length) persist([])
           if (readDraft(agent.projectId, agent.id) === text)
             writeDraft(agent.projectId, agent.id, '')
-          field.value = ''
           setEmpty(true)
-          setShellMode(false)
           if (expanded && field.form) bounceHeight(field.form, () => setExpanded(false))
         }
       }}

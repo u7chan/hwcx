@@ -222,6 +222,7 @@ export function Conversation({ agent }: { agent: Agent & { projectId: string } }
   const needsTui = status === 'tui'
   const busy = !!loading || !!sending.value
   const canStop = working.value || stopping.value
+  const sendingMessage = sending.value === 'message'
   const sendDisabled =
     sendingNow.value || busy || stopping.value || blocked.value || status !== 'ready'
   return (
@@ -287,14 +288,16 @@ export function Conversation({ agent }: { agent: Agent & { projectId: string } }
             <History />
           )}
         </div>
-        {!loading && canStop && (
+        {!loading && (canStop || sendingMessage) && (
           <div class="live-status" role="status">
             <span class="typing">
               <span />
               <span />
               <span />
             </span>
-            <span class="live-label">{stopping.value ? '停止中…' : '処理中…'}</span>
+            <span class="live-label">
+              {stopping.value ? '停止中…' : canStop ? '処理中…' : '送信中…'}
+            </span>
             {workingSinceMs.value != null && <Elapsed sinceMs={workingSinceMs.value} />}
           </div>
         )}
