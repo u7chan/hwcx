@@ -2,7 +2,14 @@ import { providerLabels, type Provider } from '../../shared/project'
 import type { ContextUsage } from '../conversation/context'
 import type { Message } from '../conversation/history'
 import type { ThreadSummary } from '../conversation/threads'
-import { agyContext, agySession, listAgyThreads, readAgyHistory } from './agy'
+import {
+  agyContext,
+  agySession,
+  applyAgyStops,
+  listAgyThreads,
+  readAgyHistory,
+  recordAgyStop,
+} from './agy'
 import { claudeSession, listClaudeThreads, readClaudeHistory } from './claude'
 import {
   listCodexThreads,
@@ -20,6 +27,13 @@ type Definition = {
   newConversationCommand: string
   allowsSlashCommandsFromGui: boolean
   startsConversationFromGui: boolean
+  sendsToUnknownConversation: boolean
+  sendQueuedNowKey?: string
+  returnsQueuedTextOnInterrupt: boolean
+  stopLog?: {
+    record(dir: string, threadPrefix: string, timeMs: number): Promise<void>
+    apply(dir: string, threadPrefix: string, messages: Message[]): Promise<void>
+  }
   session(info: TerminalInfo, cwd: string): Promise<string | undefined> | string | undefined
   context?(title: string, threadPrefix: string): ContextUsage | null
   listThreads(cwd: string): Promise<ThreadSummary[]>
@@ -34,6 +48,8 @@ export const providers: Record<Provider, Definition> = {
     newConversationCommand: '/clear',
     allowsSlashCommandsFromGui: true,
     startsConversationFromGui: false,
+    sendsToUnknownConversation: true,
+    returnsQueuedTextOnInterrupt: false,
     session: (info) => threadPrefixFromTitle(info.title),
     listThreads: listCodexThreads,
     readHistory: readCodexHistory,
@@ -45,6 +61,9 @@ export const providers: Record<Provider, Definition> = {
     newConversationCommand: '/clear',
     allowsSlashCommandsFromGui: true,
     startsConversationFromGui: false,
+    sendsToUnknownConversation: false,
+    sendQueuedNowKey: 'ctrl+enter',
+    returnsQueuedTextOnInterrupt: false,
     session: (info, cwd) => claudeSession(info.pid, cwd),
     listThreads: listClaudeThreads,
     readHistory: readClaudeHistory,
@@ -57,6 +76,10 @@ export const providers: Record<Provider, Definition> = {
     newConversationCommand: '/new',
     allowsSlashCommandsFromGui: false,
     startsConversationFromGui: true,
+    sendsToUnknownConversation: false,
+    sendQueuedNowKey: 'enter',
+    returnsQueuedTextOnInterrupt: true,
+    stopLog: { record: recordAgyStop, apply: applyAgyStops },
     session: (info, cwd) => agySession(info.pid, cwd),
     context: agyContext,
     listThreads: listAgyThreads,

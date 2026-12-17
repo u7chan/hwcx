@@ -10,7 +10,6 @@ import {
   referencedPaths,
   withAttachments,
 } from './attachments'
-import { applyAgyStops, recordAgyStop } from '../providers/agy'
 import { generatedImageFile } from './generated-images'
 import { linkedFileResponse, zippedFolder } from './linked-files'
 import { withMentionedFiles } from './mentioned-files'
@@ -81,10 +80,9 @@ export function conversationRoutes(
         return false
       const time = Date.now()
       if (!(await sendNow(agent, threadPrefix))) return false
-      if (agent.cli === 'agy') {
-        queues.clear(agent.id)
-        await recordAgyStop(dir, threadPrefix, time)
-      }
+      const { returnsQueuedTextOnInterrupt, stopLog } = providers[agent.cli]
+      if (returnsQueuedTextOnInterrupt) queues.clear(agent.id)
+      await stopLog?.record(dir, threadPrefix, time)
       return true
     } finally {
       interrupting.delete(agent.id)
@@ -111,7 +109,7 @@ export function conversationRoutes(
         stopped: false,
         switchable: providers[agent.cli].startsConversationFromGui,
       }
-    if (agent.cli === 'agy') await applyAgyStops(dir, history.threadPrefix, history.messages)
+    await providers[agent.cli].stopLog?.apply(dir, history.threadPrefix, history.messages)
     const queued = queues.waiting(agent.id, history)
     const temporaryPaths = new Set<string>()
     const messages = await Promise.all(
@@ -175,8 +173,8 @@ export function conversationRoutes(
       async (c) => {
         const agent = c.env.target!
         const { threadPrefix, timestampMs } = c.req.valid('json')
-        if (agent.cli === 'codex')
-          return c.json({ error: 'Codex は作業中に指示を受け取ります' }, 400)
+        if (!providers[agent.cli].sendQueuedNowKey)
+          return c.json({ error: `${providerLabels[agent.cli]} は作業中に指示を受け取ります` }, 400)
         try {
           if (await interruptQueue(agent, threadPrefix, timestampMs))
             return c.json({ ok: true }, 200)
@@ -198,27 +196,25 @@ export function conversationRoutes(
       async (c) => {
         try {
           const agent = c.env.target!
-          const { cli } = agent
+          const { returnsQueuedTextOnInterrupt, stopLog } = providers[agent.cli]
           const { threadPrefix } = c.req.valid('json')
           const time = Date.now()
           if (interrupting.has(agent.id)) return c.json({ error: '割り込み中です' }, 409)
-          const returnedText = cli === 'agy' ? queues.joinedText(agent.id) : ''
+          const returnedText = returnsQueuedTextOnInterrupt ? queues.joinedText(agent.id) : ''
           const result = await stop(agent, threadPrefix, returnedText)
           if (result === 'changed')
             return c.json({ error: 'この会話はすでに処理中ではありません' }, 409)
           if (result === 'stopped') {
             const unsent = returnedText ? { unsent: returnedText } : {}
-            if (cli === 'agy') {
-              queues.clear(agent.id)
-              try {
-                await recordAgyStop(dir, threadPrefix, time)
-              } catch (error) {
-                console.error(c.req.path, error)
-                return c.json(
-                  { error: '応答を停止しましたが、中断履歴を保存できませんでした', ...unsent },
-                  503,
-                )
-              }
+            if (returnsQueuedTextOnInterrupt) queues.clear(agent.id)
+            try {
+              await stopLog?.record(dir, threadPrefix, time)
+            } catch (error) {
+              console.error(c.req.path, error)
+              return c.json(
+                { error: '応答を停止しましたが、中断履歴を保存できませんでした', ...unsent },
+                503,
+              )
             }
             return c.json({ ok: true, ...unsent }, 200)
           }
@@ -292,7 +288,8 @@ export function conversationRoutes(
               return result
             },
           )
-          if (result === 'queued' && input.autoInterrupt && input.threadPrefix && cli !== 'codex') {
+          const interrupts = input.autoInterrupt && !!providers[cli].sendQueuedNowKey
+          if (result === 'queued' && interrupts && input.threadPrefix) {
             try {
               const interrupted = await interruptQueue(agent, input.threadPrefix, sentAtMs)
               return c.json({ ok: true, retryAtMs: interrupted ? null : sentAtMs }, 200)

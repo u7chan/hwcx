@@ -71,7 +71,9 @@ export async function sendQueuedNow(
 ) {
   const target = await terminal.find(agent)
   if (target?.status !== 'working' || target.threadPrefix !== expected) return false
-  if (agent.cli === 'agy') {
+  const { sendQueuedNowKey, returnsQueuedTextOnInterrupt } = providers[agent.cli]
+  if (!sendQueuedNowKey) return false
+  if (returnsQueuedTextOnInterrupt) {
     if (!(await terminal.interrupt(target.address))) throw new Error('Interrupt unconfirmed')
     const current = await terminal.find(agent)
     if (
@@ -80,10 +82,8 @@ export async function sendQueuedNow(
       current.status !== 'idle'
     )
       throw new Error('Draft unavailable')
-    await terminal.pressKeys(target.address, 'enter')
-  } else if (agent.cli === 'claude') {
-    await terminal.pressKeys(target.address, 'ctrl+enter')
-  } else return false
+  }
+  await terminal.pressKeys(target.address, sendQueuedNowKey)
   return true
 }
 
@@ -133,16 +133,15 @@ async function deliver(
   agent: Target,
   terminal: Terminal,
 ): Promise<SendResult> {
-  const { cli } = agent
+  const { startsConversationFromGui, sendsToUnknownConversation } = providers[agent.cli]
   const target = await terminal.find(agent)
   if (target?.status === 'blocked') return 'blocked'
   const working = target?.status === 'working'
   if (working && isSlashCommand(text)) return 'working'
   if (!working && target?.status !== 'idle' && target?.status !== 'done') return 'unavailable'
   const switching = text === '/clear' || text === '/new' || text.startsWith('/resume ')
-  const startsFirstConversation =
-    providers[cli].startsConversationFromGui && switching && !target.threadPrefix
-  if (cli !== 'codex' && !expected && !startsFirstConversation) return 'changed'
+  const startsFirstConversation = startsConversationFromGui && switching && !target.threadPrefix
+  if (!expected && !sendsToUnknownConversation && !startsFirstConversation) return 'changed'
   if (expected && target.threadPrefix !== expected) return 'changed'
   const delivery = { text, agent, target, terminal }
   return switching ? switchConversation(delivery, events) : sendText(delivery)
