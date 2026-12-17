@@ -7,11 +7,15 @@ const comparedLength = 200
 function arrived({ text, timestampMs }: QueuedMessage, messages: Message[]) {
   const sentSecondMs = Math.floor(timestampMs / 1000) * 1000
   const opening = text.trim().slice(0, comparedLength)
+  const shellCommand = opening.startsWith('!') ? opening.slice(1).trim() : null
   return messages.some(
     (message) =>
-      message.role === 'user' &&
       (message.timestampMs ?? 0) >= sentSecondMs &&
-      message.text.includes(opening),
+      (message.role === 'user'
+        ? message.text.includes(opening)
+        : shellCommand !== null &&
+          message.ranBy === 'user' &&
+          message.text.trim().startsWith(shellCommand)),
   )
 }
 

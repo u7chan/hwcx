@@ -18,6 +18,7 @@ import { workspaceFile } from './workspace-files'
 import type { agentSelector } from '../projects/routes'
 import type { HistoryEvents } from './events'
 import { MessageQueues } from './queue'
+import { isShellCommand } from '../../shared/shell-command'
 import { isSlashCommand, plainTextHint } from '../../shared/slash-command'
 import type { listThreads, readConversation } from './history'
 import type { sendQueuedNow, sendMessage, stopMessage } from '../terminal/messages'
@@ -249,6 +250,8 @@ export function conversationRoutes(
           const { cli } = agent
           if (interrupting.has(agent.id)) return c.json({ error: '割り込み中です' }, 409)
           let text = input.text
+          if (input.files.length && isShellCommand(cli, text))
+            return c.json({ error: 'シェルコマンドにはファイルを添付できません' }, 400)
           if (input.files.length && isSlashCommand(text))
             return c.json({ error: 'コマンドにはファイルを添付できません。' + plainTextHint }, 400)
           if (/^\/resume(?:\s|$)/.test(text.trim())) {

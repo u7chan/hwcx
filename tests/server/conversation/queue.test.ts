@@ -102,6 +102,16 @@ test('messages that Antigravity merges into one turn all stop waiting', async ()
   expect(await queued('agy')).toBeUndefined()
 })
 
+test('a shell command stops waiting once the user command is recorded', async () => {
+  const { state, send, queued } = await openConversation('login')
+  await send('codex', '! echo one\necho two')
+  const command = { role: 'command' as const, text: 'echo one\necho two', timestampMs: Date.now() }
+  state.messages = [{ ...command, ranBy: 'agent' }]
+  expect(await queued('codex')).toEqual(['! echo one\necho two'])
+  state.messages = [{ ...command, ranBy: 'user' }]
+  expect(await queued('codex')).toBeUndefined()
+})
+
 test('nothing waits once the turn has ended', async () => {
   const { state, send, queued } = await openConversation('login')
   await send('codex', 'first')

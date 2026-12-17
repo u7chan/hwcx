@@ -131,6 +131,7 @@ test('conversation send accepts any file within limits and keeps only delivered 
       body: messageForm({ text, files }),
     })
   expect((await post([report], '/new')).status).toBe(400)
+  expect((await post([report], '!ls')).status).toBe(400)
   expect((await post(Array(9).fill(report))).status).toBe(400)
   expect((await post([new File([], 'empty.txt')])).status).toBe(400)
   expect((await post([new File([new Uint8Array(20 * 1024 * 1024 + 1)], 'big.bin')])).status).toBe(

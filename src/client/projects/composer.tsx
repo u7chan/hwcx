@@ -5,6 +5,7 @@ import { imageTypes, maxAttachmentBytes, maxAttachments } from '../../shared/att
 import { useEffect, useId, useRef, useState } from 'hono/jsx'
 import { InfoHint } from './info-hint'
 import { permissionLabels, type Agent } from '../../shared/project'
+import { isShellCommand } from '../../shared/shell-command'
 import { Spinner } from './status-icon'
 import { contextUsage, modelInfo, compacting, sendMessage, canCompact } from './history-store'
 import { ProviderIcon } from './provider-icons'
@@ -244,7 +245,10 @@ function MessageForm({
   const attachMenuId = useId()
   const [expanded, setExpanded] = useState(false)
   const [initialDraft] = useState(() => readDraft(agent.projectId, agent.id))
-  const [empty, setEmpty] = useState(!initialDraft.trim())
+  const [initialShellMode] = useState(() => isShellCommand(agent.provider, initialDraft))
+  const initialText = initialShellMode ? initialDraft.slice(1) : initialDraft
+  const [shellMode, setShellMode] = useState(initialShellMode)
+  const [empty, setEmpty] = useState(!initialText.trim())
   const urls = useRef(new Set<string>())
   function toAttachment(file: File): Attachment {
     const id = nextAttachmentId++
@@ -305,14 +309,30 @@ function MessageForm({
     release(attachment)
   }
   const removing = attachments.some((attachment) => attachment.removing)
-  const canAttach = !busy && !removing && attachments.length < maxAttachments
+  const canAttach = !busy && !removing && !shellMode && attachments.length < maxAttachments
   const [draggingFiles, setDraggingFiles] = useState(false)
+  function applyInput(field: HTMLTextAreaElement, composing: boolean) {
+    const entersShellMode = !shellMode && !composing && isShellCommand(agent.provider, field.value)
+    if (entersShellMode) {
+      const caret = field.selectionStart - 1
+      field.value = field.value.slice(1)
+      field.setSelectionRange(caret, caret)
+      setShellMode(true)
+    }
+    setEmpty(!field.value.trim())
+    writeDraft(agent.projectId, agent.id, (shellMode || entersShellMode ? '!' : '') + field.value)
+  }
+  function leaveShellMode() {
+    setShellMode(false)
+    writeDraft(agent.projectId, agent.id, input.current?.value ?? '')
+  }
 
   return (
     <form
       hidden={hidden}
       class={expanded ? 'composer expanded' : 'composer'}
       data-dragging-files={String(draggingFiles)}
+      data-shell-mode={String(shellMode)}
       onDragOver={(event: DragEvent) => {
         if (busy || removing || !event.dataTransfer?.types.includes('Files')) return
         event.preventDefault()
@@ -332,7 +352,7 @@ function MessageForm({
         event.preventDefault()
         const field = input.current
         if (!field || disabled || removing || (!field.value.trim() && !attachments.length)) return
-        const text = field.value
+        const text = (shellMode ? '!' : '') + field.value
         if (
           await submit(
             text,
@@ -347,6 +367,7 @@ function MessageForm({
             writeDraft(agent.projectId, agent.id, '')
           field.value = ''
           setEmpty(true)
+          setShellMode(false)
           if (expanded && field.form) bounceHeight(field.form, () => setExpanded(false))
         }
       }}
@@ -384,10 +405,12 @@ function MessageForm({
       <textarea
         ref={input}
         name="text"
-        value={initialDraft}
+        value={initialText}
         rows={1}
         readOnly={busy}
-        placeholder="メッセージを入力"
+        placeholder={shellMode ? 'コマンドを入力' : 'メッセージを入力'}
+        autocapitalize={shellMode ? 'none' : 'sentences'}
+        spellcheck={!shellMode}
         onPaste={(event) => {
           if (busy || removing || !event.clipboardData) return
           const pasted = clipboardFiles(event.clipboardData)
@@ -396,11 +419,21 @@ function MessageForm({
           addFiles(pasted)
         }}
         onInput={(event) => {
-          const text = (event.currentTarget as HTMLTextAreaElement).value
-          setEmpty(!text.trim())
-          writeDraft(agent.projectId, agent.id, text)
+          applyInput(event.currentTarget as HTMLTextAreaElement, (event as InputEvent).isComposing)
         }}
+        onCompositionEnd={(event) => applyInput(event.currentTarget as HTMLTextAreaElement, false)}
         onKeyDown={(event) => {
+          const field = event.currentTarget as HTMLTextAreaElement
+          if (
+            shellMode &&
+            event.key === 'Backspace' &&
+            !event.isComposing &&
+            field.selectionEnd === 0
+          ) {
+            event.preventDefault()
+            leaveShellMode()
+            return
+          }
           if (
             event.key !== 'Enter' ||
             event.shiftKey ||
@@ -473,6 +506,16 @@ function MessageForm({
         }}
       />
       <div class="context-meter">
+        {shellMode && (
+          <button
+            type="button"
+            class="shell-mode"
+            onPointerDown={(event) => event.preventDefault()}
+            onClick={leaveShellMode}
+          >
+            <span>シェル</span>
+          </button>
+        )}
         <ContextMeter provider={agent.provider} />
       </div>
       {stop && empty && !attachments.length ? (

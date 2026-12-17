@@ -6,6 +6,7 @@ import type { Message, listThreads } from '../../server/conversation/history'
 import { autoInterrupt } from '../settings/display-store'
 import { api } from '../api'
 import { imageTypes } from '../../shared/attachments'
+import { isShellCommand } from '../../shared/shell-command'
 import { isSlashCommand, plainTextHint } from '../../shared/slash-command'
 import {
   conversationMode,
@@ -379,10 +380,13 @@ export async function sendMessage(text: string, files: File[] = []) {
         'queuedAtMs' in data && typeof data.queuedAtMs === 'number' ? data.queuedAtMs : undefined
       if (queuedAtMs && queuedMessages.value.some((item) => item.timestampMs === queuedAtMs))
         return true
+      const agent = getSelectedAgent()
+      const shellCommand = !queuedAtMs && agent && isShellCommand(agent.provider, text)
       const message = toMessage(
         {
-          role: 'user',
-          text,
+          ...(shellCommand
+            ? { role: 'command', ranBy: 'user', text: text.slice(1) }
+            : { role: 'user', text }),
           ...(images.length ? { images } : {}),
           ...(otherFiles.length ? { files: otherFiles.map((file) => file.name) } : {}),
           timestampMs: queuedAtMs ?? Date.now(),

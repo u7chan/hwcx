@@ -36,6 +36,7 @@
   --color-success: light-dark(#15803d, #4ade80);
   --color-danger: light-dark(#b91c1c, #f87171);
   --color-warning: light-dark(#a34c0a, #f5a524);
+  --color-shell: light-dark(#7e22ce, #d8b4fe);
 
   --space-sm: 6px;
   --space-md: 8px;
