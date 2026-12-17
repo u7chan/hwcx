@@ -15,6 +15,38 @@
   }
 }
 
+.agent-dialog .settings-label {
+  position: relative;
+  display: flex;
+  align-items: center;
+
+  & .model-hint {
+    position: static;
+    display: flex;
+    margin-block: -12px;
+  }
+
+  & .model-trigger {
+    padding: 0;
+    background: transparent;
+    color: var(--color-text-muted);
+
+    &[aria-expanded='true'] {
+      color: var(--color-link);
+    }
+  }
+
+  & .model-panel {
+    inset-inline: 0;
+    bottom: calc(100% + 8px);
+    width: auto;
+    max-width: none;
+    padding: 12px;
+    line-height: 1.7;
+    transform-origin: 65% bottom;
+  }
+}
+
 .agent-dialog .theme-options {
   display: grid;
   grid-template-columns: repeat(3, 1fr);

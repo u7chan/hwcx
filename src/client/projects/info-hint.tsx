@@ -21,6 +21,7 @@ export function InfoHint({
     }
     function escape(event: KeyboardEvent) {
       if (event.key !== 'Escape') return
+      event.preventDefault()
       if (root.current?.contains(document.activeElement))
         root.current.querySelector('button')?.focus()
       setOpen(false)
