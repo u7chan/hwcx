@@ -7,6 +7,9 @@
 - ブラウザは、HTTP/1.1 の同じサーバーに同時に6本までしか接続しない。この本数はタブをまたいで数えるため、会話と状態の更新を EventSource で受け取ると、2タブ開いただけで上限に達し、送信が待たされたままになる。そのため、常時つなぐ更新は上限の対象外である WebSocket で受け取る（`src/client/update-stream.ts`、`src/server/update-stream.ts`）。
 - WebSocket の接続を HTTP のエラーで拒否しても、ブラウザからは状態コードが見えず、通信断と区別できない。そのため、ログイン切れなどでは接続を受け入れてから 1008 で閉じ、再接続させない（`src/server/update-stream.ts`）。
 - iPhone では、スリープから復帰したとき、`filter: blur()` を動かしていた文字がぼけたまま残ることがある。そのため、返答を順に表示する演出では `filter` を使わない（`src/client/projects/markdown.css`）。
+- スマホでは、タップで `:hover` が一瞬かかったり残ったりして、ちらつきに見える。そのため、ホバーの見た目はマウスで操作する端末だけに付ける。
+- スマホでは、タップした後のボタンやリンクにフォーカスリングが残る。そのため、タッチ操作の端末ではリングをまとめて消す（`src/client/global.css` の `(hover: none)`）。
+- `overflow: hidden` の要素の中では、外側に描いたフォーカスリングが切れる。そのため、`outline-offset` を負にして内側に描く。
 
 ## hc（herdr-core）
 
