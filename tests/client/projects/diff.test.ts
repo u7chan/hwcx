@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test'
-import { parseDiff } from '../../../src/client/projects/diff'
+import { type DiffLine, pairedRows, parseDiff } from '../../../src/client/projects/diff'
 
 const read = (diff: string) =>
   parseDiff(diff).map(({ kind, number, text }) => `${kind} ${number ?? ''} ${text}`.trimEnd())
@@ -23,4 +23,23 @@ test('a diff keeps content that looks like diff syntax and drops the missing new
     read('@@ -1,2 +1,3 @@\n--- a/file\n+++ b/file\n+@@ -1 +1 @@\n \n\\ No newline at end of file'),
   ).toEqual(['removed 1 -- a/file', 'added 1 ++ b/file', 'added 2 @@ -1 +1 @@', 'same 3'])
   expect(read('')).toEqual([])
+})
+
+test('two columns put replaced lines side by side and leave the missing side empty', () => {
+  const rows = pairedRows(
+    parseDiff('@@ -3,5 +3,5 @@\n a\n-b\n-c\n+B\n d\n+e\n+f\n g\n@@ -20,2 +20 @@\n-x\n+X\n-y\n'),
+  )
+  const side = (line?: DiffLine) => (line ? `${line.number ?? ''}${line.text}` : '')
+  expect(rows.map(({ before, after }) => [side(before), side(after)])).toEqual([
+    ['3a', '3a'],
+    ['4b', '4B'],
+    ['5c', ''],
+    ['6d', '5d'],
+    ['', '6e'],
+    ['', '7f'],
+    ['7g', '8g'],
+    ['', ''],
+    ['20x', '20X'],
+    ['21y', ''],
+  ])
 })

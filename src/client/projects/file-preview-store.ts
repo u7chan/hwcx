@@ -32,6 +32,23 @@ export function setDiffShown(shown: boolean) {
   diffShown.value = shown
 }
 
+export const splitDiff = signal(readStorage('split-diff') === 'on')
+
+export function setSplitDiff(split: boolean) {
+  splitDiff.value = split
+  writeStorage('split-diff', split ? 'on' : '')
+}
+
+export const previewBesideChat = signal(false)
+
+export function setPreviewBesideChat(beside: boolean) {
+  previewBesideChat.value = beside
+}
+
+export function canSplitDiff({ change }: PreviewFile) {
+  return previewBesideChat.value && diffShown.value && change !== 'D'
+}
+
 export const fileDiff = signal<{ lines?: DiffLine[]; error?: string } | null>(null)
 
 export function hasDiff({ change, view }: PreviewFile) {

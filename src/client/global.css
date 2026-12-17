@@ -147,7 +147,10 @@ pre code {
   .workspace {
     display: grid;
     --sidebar-width: clamp(300px, 30vw, 380px);
-    grid-template-columns: clamp(240px, var(--sidebar-width), 50vw) 24px minmax(0, 1fr);
+    --sidebar-handle-width: 24px;
+    grid-template-columns:
+      clamp(240px, var(--sidebar-width), 50vw) var(--sidebar-handle-width)
+      minmax(0, 1fr);
     grid-template-rows: minmax(0, 1fr);
   }
 
@@ -161,6 +164,11 @@ pre code {
     min-height: 0;
     overflow-y: auto;
     scrollbar-gutter: stable;
+  }
+
+  .workspace > .resizer {
+    position: relative;
+    z-index: 4;
   }
 
   .resizer {

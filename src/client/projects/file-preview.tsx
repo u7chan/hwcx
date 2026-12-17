@@ -9,11 +9,15 @@ import { DiffPreview } from './diff-preview'
 import { LineCounts } from './line-counts'
 import { Notice } from './notice'
 import {
+  canSplitDiff,
   closeFilePreview,
   diffShown,
   fileDiff,
   hasDiff,
   setDiffShown,
+  setPreviewBesideChat,
+  setSplitDiff,
+  splitDiff,
   fileUrl,
   filePreview,
   type FilePreviewState,
@@ -183,16 +187,27 @@ function DiffBar({ preview }: { preview: FilePreviewState }) {
         />
       )}
       <LineCounts added={count('added')} removed={count('removed')} />
+      {canSplitDiff(preview) && (
+        <button
+          type="button"
+          class="split-toggle"
+          aria-pressed={splitDiff.value ? 'true' : 'false'}
+          onClick={() => setSplitDiff(!splitDiff.value)}
+        >
+          <StrokeIcon path="M5 4h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2ZM12 4v16" />
+          2列
+        </button>
+      )}
     </div>
   )
 }
 
-function DiffBody() {
+function DiffBody({ split }: { split: boolean }) {
   const diff = fileDiff.value
   if (diff?.error) return <Notice icon="failed" text={diff.error} />
   if (!diff?.lines) return <PreviewLoading />
   if (!diff.lines.length) return <Notice icon="unchanged" text="表示できる差分はありません" />
-  return <DiffPreview lines={diff.lines} />
+  return <DiffPreview key={String(split)} lines={diff.lines} split={split} />
 }
 
 function PreviewLoading() {
@@ -252,10 +267,10 @@ function PreviewMenu({
   )
 }
 
-function PreviewBody() {
+function PreviewBody({ split }: { split: boolean }) {
   const preview = filePreview.value
   const raw = rawPreview.value
-  if (diffShown.value) return <DiffBody />
+  if (diffShown.value) return <DiffBody split={split} />
   if (preview?.view === 'image' && preview.url)
     return (
       <div class="image-file">
@@ -324,6 +339,7 @@ function useSideBySideWhenWide(dialog: { current: HTMLDialogElement | null }, op
       if (alreadyPlaced) return
       preview.close()
       preview.classList.toggle('side-by-side', sideBySide)
+      setPreviewBesideChat(sideBySide)
       if (sideBySide) return preview.show()
       if (!previewPagesInHistory()) history.pushState({ filePreview: firstPage }, '')
       preview.showModal()
@@ -359,6 +375,7 @@ export function FilePreview() {
   const preview = filePreview.value
   const listed = fileListShown.value
   const listing = listed && !preview
+  const split = !!preview && hasDiff(preview) && canSplitDiff(preview) && splitDiff.value
   const close = () => dialog.current?.close()
   function openFromList(file: PreviewFile, showsDiff: boolean) {
     if (dialog.current?.matches(':modal')) history.pushState({ filePreview: fileFromListPage }, '')
@@ -374,6 +391,7 @@ export function FilePreview() {
       class="file-preview"
       ref={dialog}
       data-listed={String(listed)}
+      data-split={String(split)}
       closedby="closerequest"
       onClose={() => {
         const element = dialog.current
@@ -403,7 +421,7 @@ export function FilePreview() {
       </header>
       <FileTree hidden={!listing} open={openFromList} />
       {preview && hasDiff(preview) && <DiffBar preview={preview} />}
-      {!listing && <PreviewBody />}
+      {!listing && <PreviewBody split={split} />}
       <Resizer onResize={resizePreview} />
     </dialog>
   )

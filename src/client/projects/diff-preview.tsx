@@ -1,35 +1,56 @@
 import { memo, useMemo } from 'hono/jsx'
-import type { DiffLine } from './diff'
+import { type DiffLine, type DiffRow, pairedRows } from './diff'
 import { GrowingScroll, chunked } from './text-preview'
 import './diff-preview.css'
 
 const signs = { added: '+', removed: '−', same: '', gap: '' }
 
-const DiffChunk = memo(({ lines }: { lines: DiffLine[] }) => (
+function Line({ line }: { line?: DiffLine }) {
+  if (!line) return <span class="line" data-kind="none" />
+  const { kind, text, number } = line
+  return (
+    <span class="line" data-kind={kind} data-number={number ?? ''} data-sign={signs[kind]}>
+      {text + '\n'}
+    </span>
+  )
+}
+
+const LineChunk = memo(({ lines }: { lines: DiffLine[] }) => (
   <>
-    {lines.map(({ kind, text, number }) => (
-      <span class="line" data-kind={kind} data-number={number ?? ''} data-sign={signs[kind]}>
-        {text + '\n'}
+    {lines.map((line) => (
+      <Line line={line} />
+    ))}
+  </>
+))
+
+const RowChunk = memo(({ rows }: { rows: DiffRow[] }) => (
+  <>
+    {rows.map(({ before, after }) => (
+      <span class="diff-row">
+        <Line line={before} />
+        <Line line={after} />
       </span>
     ))}
   </>
 ))
 
-export const DiffPreview = memo(({ lines }: { lines: DiffLine[] }) => {
-  const { chunks, digits } = useMemo(
-    () => ({
-      chunks: chunked(lines),
-      digits: String(Math.max(...lines.slice(-200).map((line) => line.number ?? 0))).length,
-    }),
-    [lines],
+export const DiffPreview = memo(({ lines, split }: { lines: DiffLine[]; split: boolean }) => {
+  const chunks = useMemo(
+    () =>
+      split
+        ? chunked(pairedRows(lines)).map((rows, i) => <RowChunk key={i} rows={rows} />)
+        : chunked(lines).map((chunk, i) => <LineChunk key={i} lines={chunk} />),
+    [lines, split],
   )
+  const digits = String(Math.max(...lines.slice(-200).map((line) => line.number ?? 0))).length
   return (
     <GrowingScroll>
       {(shown) => (
-        <pre class="numbered-lines diff-lines" style={{ '--digits': String(digits) }}>
-          {chunks.slice(0, shown).map((chunk, i) => (
-            <DiffChunk key={i} lines={chunk} />
-          ))}
+        <pre
+          class={split ? 'numbered-lines diff-lines split' : 'numbered-lines diff-lines'}
+          style={{ '--digits': String(digits) }}
+        >
+          {chunks.slice(0, shown)}
         </pre>
       )}
     </GrowingScroll>
