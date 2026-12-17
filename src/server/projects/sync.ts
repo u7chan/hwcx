@@ -72,7 +72,8 @@ export async function syncProject(
   const root = project?.worktrees[0]?.path
   if (!project || !root) return { error: 'リポジトリが見つかりません' }
   const defaultBranch = defaultBranchName(project)!
-  if (running.has(root)) return { error: 'Git 操作中です' }
+  const runningElsewhere = running.has(root)
+  if (runningElsewhere && action !== 'auto') return { error: 'Git 操作中です' }
   running.add(root)
   try {
     const remotes = gitSync(root, 'remote')
@@ -92,7 +93,10 @@ export async function syncProject(
         return {
           error: 'Pull できませんでした。ブランチの分岐、作業中の変更、接続を確認してください',
         }
-    } else if (action === 'fetch' || Date.now() - (fetchedAt.get(root) ?? 0) >= 60000) {
+    } else if (
+      !runningElsewhere &&
+      (action === 'fetch' || Date.now() - (fetchedAt.get(root) ?? 0) >= 60000)
+    ) {
       if (!(await runGit(root, 'fetch', '--all')))
         return { error: 'Fetch できませんでした。接続とアクセス権を確認してください' }
       fetchedAt.set(root, Date.now())
@@ -105,6 +109,6 @@ export async function syncProject(
   } catch {
     return { error: 'Git の状態を取得できませんでした' }
   } finally {
-    running.delete(root)
+    if (!runningElsewhere) running.delete(root)
   }
 }

@@ -215,7 +215,7 @@ function AgentBranch({
     <span class="agent-branch">
       <BranchIcon />
       <BranchName branch={currentBranch(projectId, treeId, branch)} />
-      <GitCount projectId={projectId} treeId={treeId} />
+      {!gitStates.value[projectId]?.error && <GitCount projectId={projectId} treeId={treeId} />}
     </span>
   )
 }
@@ -386,9 +386,11 @@ function ActiveList({ projects }: { projects: Project[] }) {
         const treeIds = new Set(agents.map((agent) => agent.worktreeId))
         const [treeId = ''] = treeIds
         const sharedBranch = treeIds.size === 1 ? branchOf(treeId) : undefined
-        const showsDefaultBranch =
-          !!sharedBranch &&
-          currentBranch(id, treeId, sharedBranch) === gitStates.value[id]?.defaultBranch
+        const git = gitStates.value[id]
+        const showsProjectCount =
+          !!git?.error ||
+          !sharedBranch ||
+          currentBranch(id, treeId, sharedBranch) !== git?.defaultBranch
         return (
           <section key={id} class="active-band">
             <div class="active-heading">
@@ -398,7 +400,7 @@ function ActiveList({ projects }: { projects: Project[] }) {
                 {sharedBranch && (
                   <AgentBranch projectId={id} treeId={treeId} branch={sharedBranch} />
                 )}
-                {!showsDefaultBranch && (
+                {showsProjectCount && (
                   <span class="active-git-count">
                     <GitCount projectId={id} />
                   </span>
