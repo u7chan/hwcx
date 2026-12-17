@@ -6,10 +6,12 @@ import { PagePreviews } from './conversation/page-previews'
 import { conversationRoutes } from './conversation/routes'
 import { agentSelector, projectRoutes } from './projects/routes'
 import { sendQueuedNow, sendMessage, stopMessage } from './terminal/messages'
+import { NotInstalledError, requireHc } from './terminal/installation'
 import { agentStatuses, closeTerminal, openTerminal, restartTerminal } from './terminal/terminal'
 import { createUsage } from './usage/usage'
 
-function readCoreStatus(): Promise<{ core: { name: string }; version: string }> {
+async function readCoreStatus(): Promise<{ core: { name: string }; version: string }> {
+  requireHc()
   return Bun.$`hc server status --json`.quiet().json()
 }
 
@@ -78,7 +80,8 @@ export function createApi(dir: string, overrides: Partial<Dependencies> = {}) {
         return c.json({ name: status.core.name, version: status.version }, 200)
       } catch (error) {
         console.error(c.req.path, error)
-        return c.json({ error: 'herdr-core の状態を取得できません' }, 503)
+        const reason = error instanceof NotInstalledError ? '未導入' : '状態を取得できません'
+        return c.json({ error: reason }, 503)
       }
     })
 }

@@ -52,6 +52,12 @@ test('a conversation keeps its stream open and names the missing hc', async () =
   }
 })
 
+test('the core status says hc is not installed', async () => {
+  const response = await authorized(createApi(dir), '/core')
+  expect(response.status).toBe(503)
+  expect(await response.json()).toEqual({ error: '未導入' })
+})
+
 test('a conversation names the CLI that hc cannot find', async () => {
   installHcWithoutClis()
   const response = await authorized(createApi(dir), '/conversation/history?agentId=codex')
