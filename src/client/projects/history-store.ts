@@ -116,7 +116,7 @@ export function watchHistory() {
         return
       }
       if ('messages' in data && matches(data.threadPrefix)) {
-        historyState.value = null
+        applyHistory({ ...data, keep: 0, append: '' })
         return
       }
       if ('starting' in data) attempts = 11

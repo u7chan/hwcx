@@ -232,6 +232,7 @@ export function Conversation({ agent }: { agent: Agent & { projectId: string } }
   const [showThreads, setShowThreads] = useState(false)
   const dialog = useRef<HTMLDialogElement>(null)
   const section = useRef<HTMLElement>(null)
+  const lastLoading = useRef<string | null>(null)
   useKeepAboveSoftKeyboard(section)
   function submit(text: string, files: File[] = [], references: string[] = []) {
     if (working.value || files.length || references.length || text.trim() !== '/resume')
@@ -255,7 +256,9 @@ export function Conversation({ agent }: { agent: Agent & { projectId: string } }
             ? '起動中…'
             : '会話を読み込み中…'
           : null
+  if (loading) lastLoading.current = loading
   const needsTui = status === 'tui'
+  const composerHidden = restarting || status === 'loading' || needsTui
   const busy = !!loading || !!sending.value
   const canStop = working.value || stopping.value
   const sendDisabled =
@@ -327,11 +330,10 @@ export function Conversation({ agent }: { agent: Agent & { projectId: string } }
         }}
       >
         <div class="messages">
-          {loading ? (
-            <div class="working history-notice" role="status">
-              <span class="live-label">{loading}</span>
-            </div>
-          ) : (
+          <div class="working history-notice" role="status" hidden={!loading}>
+            <span class="live-label">{loading ?? lastLoading.current}</span>
+          </div>
+          {!loading && (
             <>
               <History />
               {operatedByMouse && <SelectionToolbar canQuote={!busy && !blocked.value} />}
@@ -375,7 +377,7 @@ export function Conversation({ agent }: { agent: Agent & { projectId: string } }
         <ConversationAlert />
         <Composer
           agent={agent}
-          hidden={!!loading || needsTui}
+          hidden={composerHidden}
           busy={busy || blocked.value}
           stop={canStop ? stopMessage : undefined}
           stopping={stopping.value || sendingNow.value}
