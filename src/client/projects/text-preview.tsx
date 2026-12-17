@@ -1,9 +1,9 @@
 import { memo, useMemo, useState, type Child } from 'hono/jsx'
 import { parseCsv } from './csv'
+import { highlighted } from './highlighted'
 import { lineIndents } from './indents'
 import { Markdown } from './markdown'
-import { highlightLines } from './syntax'
-import type { Token } from './syntax'
+import { type Token, highlightLines, languageOfFile } from './syntax'
 import './text-preview.css'
 
 export const indentedExtensions = /\.(?:json|ya?ml)$/i
@@ -25,9 +25,7 @@ const LineChunk = memo(({ lines }: { lines: Line[] }) => (
   <>
     {lines.map(({ tokens, indent }) => (
       <span class="line" style={indent ? { '--indent': String(indent) } : undefined}>
-        {tokens.map(({ text, kind }) =>
-          kind ? <span class={'syntax-' + kind}>{text}</span> : text,
-        )}
+        {highlighted(tokens)}
         {'\n'}
       </span>
     ))}
@@ -53,7 +51,10 @@ function numberedLines(text: string, path: string) {
     : { widths: [], unit: 0 }
   return {
     chunks: chunked(
-      highlightLines(lines, path).map((tokens, i): Line => ({ tokens, indent: widths[i] })),
+      highlightLines(lines, languageOfFile(path)).map((tokens, i): Line => ({
+        tokens,
+        indent: widths[i],
+      })),
     ),
     style: { '--digits': String(String(lines.length).length), '--indent-unit': String(unit) },
     indented: unit > 0,

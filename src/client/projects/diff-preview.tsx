@@ -1,5 +1,6 @@
 import { memo, useMemo } from 'hono/jsx'
 import { type DiffLine, type DiffRow, pairedRows } from './diff'
+import { highlighted } from './highlighted'
 import { GrowingScroll, chunked } from './text-preview'
 import './diff-preview.css'
 
@@ -7,10 +8,11 @@ const signs = { added: '+', removed: '−', same: '', gap: '' }
 
 function Line({ line }: { line?: DiffLine }) {
   if (!line) return <span class="line" data-kind="none" />
-  const { kind, text, number } = line
+  const { kind, tokens, number } = line
   return (
     <span class="line" data-kind={kind} data-number={number ?? ''} data-sign={signs[kind]}>
-      {text + '\n'}
+      {tokens && highlighted(tokens)}
+      {'\n'}
     </span>
   )
 }

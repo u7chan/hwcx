@@ -41,22 +41,6 @@
   }
 }
 
-.syntax-key {
-  color: light-dark(#1d4ed8, #7cacff);
-}
-
-.syntax-string {
-  color: light-dark(#15703a, #86d9a0);
-}
-
-.syntax-literal {
-  color: light-dark(#a3360b, #f5a96b);
-}
-
-.syntax-comment {
-  color: var(--color-text-subtle);
-}
-
 .csv-table {
   counter-reset: row;
   width: max-content;

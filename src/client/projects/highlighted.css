@@ -1,0 +1,32 @@
+.syntax-comment {
+  color: var(--color-text-muted);
+}
+
+.syntax-keyword {
+  color: var(--color-shell);
+}
+
+.syntax-string {
+  color: light-dark(#15703a, #86d9a0);
+}
+
+.syntax-literal {
+  color: light-dark(#a3360b, #f5a96b);
+}
+
+.syntax-key,
+.syntax-function {
+  color: light-dark(#1d4ed8, #7cacff);
+}
+
+.syntax-type {
+  color: light-dark(#0b6579, #6fd3e3);
+}
+
+.syntax-inserted {
+  color: var(--color-success);
+}
+
+.syntax-deleted {
+  color: var(--color-danger);
+}

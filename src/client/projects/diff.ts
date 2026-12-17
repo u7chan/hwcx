@@ -1,6 +1,9 @@
+import { type Token, highlightLines, languageOfFile } from './syntax'
+
 export type DiffLine = {
   kind: 'same' | 'added' | 'removed' | 'gap'
   text: string
+  tokens?: Token[]
   number?: number
   oldNumber?: number
 }
@@ -30,6 +33,29 @@ export function parseDiff(diff: string) {
     })
     if (kind !== 'added') before++
     if (kind !== 'removed') after++
+  }
+  return lines
+}
+
+function highlightSide(hunk: DiffLine[], hiddenKind: DiffLine['kind'], language?: string) {
+  const side = hunk.filter(({ kind }) => kind !== hiddenKind)
+  const highlighted = highlightLines(
+    side.map(({ text }) => text),
+    language,
+  )
+  side.forEach((line, i) => (line.tokens = highlighted[i]))
+}
+
+export function highlightDiff(lines: DiffLine[], path: string) {
+  const language = languageOfFile(path)
+  let start = 0
+  while (start < lines.length) {
+    const gap = lines.findIndex(({ kind }, i) => i >= start && kind === 'gap')
+    const end = gap < 0 ? lines.length : gap
+    const hunk = lines.slice(start, end)
+    highlightSide(hunk, 'added', language)
+    highlightSide(hunk, 'removed', language)
+    start = end + 1
   }
   return lines
 }

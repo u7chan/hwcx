@@ -1,5 +1,10 @@
 import { expect, test } from 'bun:test'
-import { type DiffLine, pairedRows, parseDiff } from '../../../src/client/projects/diff'
+import {
+  type DiffLine,
+  highlightDiff,
+  pairedRows,
+  parseDiff,
+} from '../../../src/client/projects/diff'
 
 const read = (diff: string) =>
   parseDiff(diff).map(({ kind, number, text }) => `${kind} ${number ?? ''} ${text}`.trimEnd())
@@ -41,5 +46,22 @@ test('two columns put replaced lines side by side and leave the missing side emp
     ['', ''],
     ['20x', '20X'],
     ['21y', ''],
+  ])
+})
+
+test('a diff highlights the old and the new text separately', () => {
+  const diff = '@@ -1,3 +1,3 @@\n-/* old\n+const a = 1\n b\n- */\n@@ -9 +9 @@\n-1\n+2\n'
+  const kinds = highlightDiff(parseDiff(diff), 'a.ts').map(({ kind, text, tokens }) => {
+    if (kind !== 'gap') expect(tokens!.map((token) => token.text).join('')).toBe(text)
+    return [kind, tokens?.[0].kind]
+  })
+  expect(kinds).toEqual([
+    ['removed', 'comment'],
+    ['added', 'keyword'],
+    ['same', undefined],
+    ['removed', 'comment'],
+    ['gap', undefined],
+    ['removed', 'literal'],
+    ['added', 'literal'],
   ])
 })

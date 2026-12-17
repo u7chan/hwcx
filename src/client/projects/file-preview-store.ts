@@ -5,7 +5,7 @@ import { maxTextPreviewBytes } from '../../shared/previews'
 import { api } from '../api'
 import { readStorage, writeStorage } from '../storage'
 import { decodeText } from './decode-text'
-import { type DiffLine, parseDiff } from './diff'
+import { type DiffLine, highlightDiff, parseDiff } from './diff'
 import {
   fileTreeState,
   loadWorkspaceFiles,
@@ -159,7 +159,9 @@ async function loadDiff(path: string) {
     const response = await api.conversation['workspace-diff'].$get({ query: fileQuery(path) })
     if (Number(response.status) === 401) result = { error: '再ログインしてください' }
     else if (response.ok)
-      result = { lines: parseDiff(decodeText(await response.arrayBuffer()).text) }
+      result = {
+        lines: highlightDiff(parseDiff(decodeText(await response.arrayBuffer()).text), path),
+      }
     else result = (await response.json()) as { error: string }
   } catch {
     result = { error: '差分を取得できません。もう一度お試しください' }

@@ -2,7 +2,7 @@ import { expect, test } from 'bun:test'
 import { parseCsv } from '../../../src/client/projects/csv'
 import { decodeText } from '../../../src/client/projects/decode-text'
 import { lineIndents } from '../../../src/client/projects/indents'
-import { highlightLines } from '../../../src/client/projects/syntax'
+import { highlightLines, languageNamed, languageOfFile } from '../../../src/client/projects/syntax'
 
 test('CSV keeps commas, quotes and line breaks inside quoted fields', () => {
   expect(parseCsv('name,memo\r\n"a, b","1\n2 ""x"""\r\n,\n')).toEqual([
@@ -15,7 +15,7 @@ test('CSV keeps commas, quotes and line breaks inside quoted fields', () => {
 })
 
 const marked = (lines: string[], path: string) =>
-  highlightLines(lines, path).map((tokens) =>
+  highlightLines(lines, languageOfFile(path)).map((tokens) =>
     tokens.map(({ text, kind }) => (kind ? `<${kind}:${text}>` : text)).join(''),
   )
 
@@ -31,6 +31,7 @@ test('YAML marks comments and block text without touching plain values', () => {
     '  echo: hi',
     '',
     '  # text',
+    '',
     '- url: http://x/#y',
     '  day: 2026-12-15',
     "  tag: '#1'",
@@ -39,13 +40,42 @@ test('YAML marks comments and block text without touching plain values', () => {
   expect(marked(lines, 'a.yml')).toEqual([
     '<key:run>: | <comment:# note>',
     '<string:  echo: hi>',
-    '<string:>',
+    '',
     '<string:  # text>',
+    '',
     '- <key:url>: http://x/#y',
-    '  <key:day>: 2026-12-15',
+    '  <key:day>: <literal:2026-12-15>',
     "  <key:tag>: <string:'#1'>",
     '  <key:n>: <literal:3> <comment:# three>',
   ])
+})
+
+test('code keeps its kind across lines and treats JSX text as plain', () => {
+  const lines = [
+    '/* a',
+    '   b */ const s = `x ${y}',
+    'z`',
+    'const A = () => <p class="a">it\'s for {1}</p>',
+  ]
+  expect(marked(lines, 'src/a.tsx')).toEqual([
+    '<comment:/* a>',
+    '<comment:   b */> <keyword:const> s = <string:`x >${y}',
+    '<string:z`>',
+    '<keyword:const> <function:A> = () => <keyword:<p ><key:class><string:="a"><keyword:>>it\'s for {<literal:1>}<keyword:</p>>',
+  ])
+})
+
+test('languages come from file names and code block labels', () => {
+  const files = ['a/Dockerfile.dev', 'Makefile', '.zshrc', 'a.HTML', 'LICENSE', 'a.constructor']
+  expect(files.map(languageOfFile)).toEqual([
+    'docker',
+    'makefile',
+    'bash',
+    'markup',
+    undefined,
+    undefined,
+  ])
+  expect(['TypeScript', 'c++', ''].map(languageNamed)).toEqual(['typescript', 'cpp', undefined])
 })
 
 test('text is read as UTF-8 first, then as Shift_JIS', () => {
@@ -66,5 +96,8 @@ test('blank lines continue the indent shared by their neighbors', () => {
 
 test('very long lines stay unhighlighted', () => {
   const line = '"\\'.repeat(5000)
-  expect(highlightLines([line], 'a.json')).toEqual([[{ text: line }]])
+  expect(highlightLines([line, '1'], 'json')).toEqual([
+    [{ text: line }],
+    [{ text: '1', kind: 'literal' }],
+  ])
 })

@@ -1,5 +1,7 @@
-import type { Child } from 'hono/jsx'
+import { type Child, memo } from 'hono/jsx'
 import { CopyButton } from './copy-button'
+import { highlighted } from './highlighted'
+import { highlightLines, languageNamed } from './syntax'
 import './markdown.css'
 
 const code = /`[^`\n]+`/
@@ -31,6 +33,15 @@ function inline(text: string): Child[] {
     )
   })
 }
+
+const Code = memo(({ text, language }: { text: string; language?: string }) => (
+  <code>
+    {highlightLines(text.split('\n'), language).map((tokens, i) => [
+      i ? '\n' : '',
+      ...highlighted(tokens),
+    ])}
+  </code>
+))
 
 const revealFadeMs = 560
 const revealMsPerChar = 7
@@ -67,13 +78,14 @@ export function Markdown({ text, reveal = false }: { text: string; reveal?: bool
     if (!line.trim()) continue
     const style = reveal ? revealDelay(lineStarts[i - 1], text.length) : undefined
     if (line.startsWith('```')) {
+      const language = languageNamed(/^```\s*([^\s{:,]*)/.exec(line)![1])
       const start = i
       while (i < lines.length && lines[i].trim() !== '```') i++
       const codeText = lines.slice(start, i).join('\n')
       blocks.push(
         <div class="code-block" style={style}>
           <pre>
-            <code>{codeText}</code>
+            <Code text={codeText} language={language} />
           </pre>
           <CopyButton text={codeText} />
         </div>,
