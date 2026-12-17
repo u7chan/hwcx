@@ -1,3 +1,4 @@
+import { Logo } from './logo'
 import { watchGit } from './projects/git-store'
 import './global.css'
 import { MessageDialog } from './message-dialog'
@@ -33,7 +34,7 @@ function App() {
       <MessageDialog />
       <aside class="sidebar">
         <header class="app-header">
-          <h1>HWCX</h1>
+          <Logo />
           <Usage />
           <Settings />
         </header>

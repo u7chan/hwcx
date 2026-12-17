@@ -98,6 +98,18 @@ pre code {
   padding: 0 16px 24px;
 }
 
+.logo {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.3em;
+
+  & img {
+    width: 1.2em;
+    height: 1.2em;
+  }
+}
+
 .app-header {
   container-type: inline-size;
   padding: 8px 16px;
@@ -107,6 +119,10 @@ pre code {
   & h1 {
     margin: 0;
     font-size: 23px;
+
+    @container (width < 240px) {
+      font-size: 18px;
+    }
   }
 
   display: flex;

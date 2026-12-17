@@ -1,3 +1,4 @@
+import { Logo } from '../logo'
 import type { Child } from 'hono/jsx'
 import { authenticated, authError, registered, submitPin } from './auth-store'
 
@@ -14,7 +15,7 @@ export function AuthGate({ children }: { children: Child }) {
         form.reset()
       }}
     >
-      <h1>HWCX</h1>
+      <Logo />
       <label for="pin">{registered.value ? 'PIN（6桁）' : '新しいPIN（6桁）'}</label>
       <input
         id="pin"
