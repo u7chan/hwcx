@@ -1,5 +1,6 @@
 import { Fragment, useLayoutEffect, useRef } from 'hono/jsx'
 import type { WorkspaceFile } from '../../server/conversation/workspace-tree'
+import { FileIcon, FolderIcon } from './file-icon'
 import { fileUrl, filePreviewKind, type PreviewFile } from './file-preview-store'
 import { LineCounts } from './line-counts'
 import { Notice } from './notice'
@@ -45,6 +46,7 @@ function FileRow({
   const row = { class: found ? 'found-row' : 'tree-row', style: { '--depth': String(depth) } }
   const content = (
     <>
+      <FileIcon name={name} />
       <span class="file-name">
         <Highlighted text={name} />
         {found && folder && (
@@ -105,6 +107,7 @@ function FolderRows({ folder, depth, open }: { folder: Folder; depth: number; op
         onClick={() => toggleFolder(folder.path)}
       >
         <StrokeIcon path="m9 6 6 6-6 6" size={18} strokeWidth={2} />
+        <FolderIcon open={expanded} />
         <span class="file-name">{folder.name}</span>
         {folder.changed && <span class="folder-change" />}
       </button>
@@ -166,6 +169,7 @@ function ChangedRows({ open }: { open: OpenFile }) {
               onClick={() => setChangedFolderOpen(folder.path, !folder.open)}
             >
               <StrokeIcon path="m9 6 6 6-6 6" size={18} strokeWidth={2} />
+              <FolderIcon open={folder.open} />
               <span class="file-name">{folder.path}</span>
               {!folder.open && <span>{folder.files.length.toLocaleString()}</span>}
             </button>

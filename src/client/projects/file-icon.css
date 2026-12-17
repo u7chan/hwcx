@@ -1,0 +1,42 @@
+.file-icon {
+  flex: none;
+  width: 20px;
+  color: light-dark(#64748b, #94a3b8);
+  font-family: 'JetBrainsMono Nerd Font Mono';
+  font-size: 28px;
+  font-weight: 400;
+  line-height: 20px;
+  text-align: center;
+
+  &[data-tint='folder'] {
+    color: light-dark(#6b8ac4, #7f9fd6);
+  }
+
+  &[data-tint='blue'] {
+    color: light-dark(#2563eb, #60a5fa);
+  }
+
+  &[data-tint='cyan'] {
+    color: light-dark(#0e7490, #22d3ee);
+  }
+
+  &[data-tint='yellow'] {
+    color: light-dark(#a16207, #facc15);
+  }
+
+  &[data-tint='orange'] {
+    color: light-dark(#c2410c, #fb923c);
+  }
+
+  &[data-tint='purple'] {
+    color: light-dark(#7e22ce, #c084fc);
+  }
+
+  &[data-tint='green'] {
+    color: light-dark(#15803d, #4ade80);
+  }
+
+  &[data-tint='red'] {
+    color: light-dark(#b91c1c, #f87171);
+  }
+}
