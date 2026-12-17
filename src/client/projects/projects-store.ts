@@ -1,4 +1,4 @@
-import { draftFiles, readDraft, writeDraft } from './drafts'
+import { draftFiles, readDraft, writeDraft, writeDraftReferences } from './drafts'
 import { showMessage } from '../dialog-store'
 import { computed, effect, signal, untracked } from 'hono/jsx/signal'
 import type { AgentStatuses, Project, Provider, Catalog, Agent } from '../../shared/project'
@@ -87,15 +87,6 @@ export const draftRestorations = signal(0)
 export function restoreDraft(projectId: string, agentId: string, text: string) {
   const draft = readDraft(projectId, agentId)
   writeDraft(projectId, agentId, [text, draft].filter(Boolean).join('\n'))
-  draftRestorations.value++
-}
-
-export function appendToDraft(text: string) {
-  const agent = getSelectedAgent()
-  if (!agent) return
-  const draft = readDraft(agent.projectId, agent.id)
-  const separator = !draft || /\s$/.test(draft) ? '' : ' '
-  writeDraft(agent.projectId, agent.id, `${draft}${separator}${text} `)
   draftRestorations.value++
 }
 
@@ -223,6 +214,7 @@ export async function closeAgent(
     if ('warning' in data) return { warning: data.warning, error: '' }
     if ('error' in data) return { error: data.error }
     writeDraft(projectId, id, '')
+    writeDraftReferences(projectId, id, [])
     const hash = agentHash(projectId, id)
     void draftFiles(hash, []).catch(() => {})
     if (currentHash.value === hash) navigate('', 'GUI')

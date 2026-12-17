@@ -74,10 +74,65 @@
   justify-content: space-between;
   margin: 0;
   align-items: center;
-  padding: 10px 12px 4px 10px;
+  padding: 10px 48px 4px 10px;
   color: var(--color-text-subtle);
   font-size: 13px;
   font-weight: 500;
+}
+
+.row-line {
+  display: flex;
+  align-items: center;
+  border-radius: 10px;
+
+  @media (hover: hover) and (pointer: fine) {
+    &:is(:hover, :has(> .row-menu[data-open])) {
+      background: var(--color-hover);
+    }
+
+    &:not(:hover) > .row-menu:not([data-open], :focus-visible) {
+      opacity: 0;
+    }
+  }
+
+  &:has(> :is(.tree-row, .found-row):active) {
+    background: var(--color-active);
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    transition: background-color 160ms;
+  }
+}
+
+.row-menu {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--color-text-subtle);
+  font: inherit;
+  font-size: 22px;
+  cursor: pointer;
+
+  &:is(:active, [data-open]) {
+    background: var(--color-active);
+  }
+
+  &:focus-visible {
+    outline-offset: -2px;
+  }
+}
+
+.dragged-chip {
+  position: fixed;
+  top: -100px;
+  left: 0;
+  height: 40px;
+  background: var(--color-active);
+  color: var(--color-text);
 }
 
 .tree-row,
@@ -86,9 +141,10 @@
   align-items: center;
   gap: 6px;
   box-sizing: border-box;
-  width: 100%;
+  flex: 1;
+  min-width: 0;
   min-height: 44px;
-  padding: 6px 12px 6px 6px;
+  padding: 6px 4px 6px 6px;
   border: 0;
   border-radius: 10px;
   background: transparent;
@@ -102,16 +158,6 @@
 
   &:focus-visible {
     outline-offset: -2px;
-  }
-
-  &:active {
-    background: var(--color-active);
-  }
-
-  @media (hover: hover) and (pointer: fine) {
-    &:hover:not(:active) {
-      background: var(--color-hover);
-    }
   }
 
   & .file-name {

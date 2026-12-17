@@ -5,6 +5,7 @@ import { FileLinks } from './file-preview'
 import type { HistoryMessage } from './history-store'
 import { ImagePreview } from './image-preview'
 import { Markdown } from './markdown'
+import { ReferenceChip } from './reference-chip'
 import { StrokeIcon, fileIconPath } from './stroke-icon'
 import './message-item.css'
 
@@ -102,9 +103,14 @@ export const MessageItem = memo(({ message }: { message: HistoryMessage }) => (
             ))}
           </div>
         )}
-        {!!message.files?.length && (
+        {!!(message.files?.length || message.references?.length) && (
           <ul class="message-files">
-            {message.files.map((name, index) => (
+            {message.references?.map((path) => (
+              <li key={path}>
+                <ReferenceChip path={path} among={message.references!} />
+              </li>
+            ))}
+            {message.files?.map((name, index) => (
               <li key={index} class="file-chip">
                 <StrokeIcon path={fileIconPath} size={18} />
                 <span>{name}</span>

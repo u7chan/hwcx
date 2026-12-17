@@ -7,6 +7,7 @@ import {
   imageExtensionPattern,
   imageFile,
   messageAttachments,
+  referencedPaths,
   withAttachments,
 } from './attachments'
 import { applyAgyStops, recordAgyStop } from '../providers/agy'
@@ -227,20 +228,23 @@ export function conversationRoutes(
     .post(
       '/conversation/send',
       selectAgent,
-      validator('form', ({ text, threadPrefix, files, autoInterrupt }, c) => {
+      validator('form', ({ text, threadPrefix, files, references, autoInterrupt }, c) => {
         const attachments = attachmentFiles(files)
+        const paths = referencedPaths(references)
         if (
           typeof text !== 'string' ||
           (threadPrefix !== undefined && typeof threadPrefix !== 'string') ||
-          (!text.trim() && !attachments?.length) ||
+          (!text.trim() && !attachments?.length && !paths?.length) ||
           /[^\P{Cc}\t\n\r]/u.test(text)
         )
           return c.json({ error: 'メッセージを確認してください' }, 400)
-        if (!attachments) return c.json({ error: 'ファイルのサイズ・個数を確認してください' }, 400)
+        if (!attachments || !paths)
+          return c.json({ error: 'ファイルのサイズ・個数を確認してください' }, 400)
         return {
           text: text.replaceAll('\r\n', '\n'),
           threadPrefix: threadPrefix || undefined,
           files: attachments,
+          references: paths,
           autoInterrupt: autoInterrupt === 'on',
         }
       }),
@@ -251,9 +255,10 @@ export function conversationRoutes(
           const { cli } = agent
           if (interrupting.has(agent.id)) return c.json({ error: '割り込み中です' }, 409)
           let text = input.text
-          if (input.files.length && isShellCommand(cli, text))
+          const hasFiles = input.files.length > 0 || input.references.length > 0
+          if (hasFiles && isShellCommand(cli, text))
             return c.json({ error: 'シェルコマンドにはファイルを添付できません' }, 400)
-          if (input.files.length && isSlashCommand(text))
+          if (hasFiles && isSlashCommand(text))
             return c.json({ error: 'コマンドにはファイルを添付できません。' + plainTextHint }, 400)
           if (/^\/resume(?:\s|$)/.test(text.trim())) {
             const id = text.trim().slice('/resume'.length).trim()
@@ -270,12 +275,18 @@ export function conversationRoutes(
             text = ' ' + text
           }
           let sentAtMs = 0
-          const result = await withAttachments(dir, text, input.files, async (message) => {
-            sentAtMs = Date.now()
-            const result = await send(message, events, input.threadPrefix, agent)
-            if (result === 'queued') queues.add(agent.id, message, sentAtMs)
-            return result
-          })
+          const result = await withAttachments(
+            dir,
+            text,
+            input.files,
+            input.references,
+            async (message) => {
+              sentAtMs = Date.now()
+              const result = await send(message, events, input.threadPrefix, agent)
+              if (result === 'queued') queues.add(agent.id, message, sentAtMs)
+              return result
+            },
+          )
           if (result === 'queued' && input.autoInterrupt && input.threadPrefix && cli !== 'codex') {
             try {
               const interrupted = await interruptQueue(agent, input.threadPrefix, sentAtMs)

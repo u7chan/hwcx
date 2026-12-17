@@ -221,6 +221,7 @@
       & .file-chip {
         height: 48px;
         max-width: 200px;
+        padding-right: 22px;
         background: var(--color-fill-strong);
       }
 

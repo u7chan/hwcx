@@ -7,6 +7,7 @@ import { providers } from '../providers/providers'
 export type Message = {
   images?: string[]
   files?: string[]
+  references?: string[]
   links?: LinkedFile[]
   role: 'user' | 'assistant' | 'command' | 'notification' | 'compaction'
   text: string

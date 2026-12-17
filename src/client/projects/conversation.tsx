@@ -3,6 +3,7 @@ import { Dialog, showDialog } from '../dialog'
 import { memo } from 'hono/jsx/dom'
 import { AgentMenu } from './agent-menu'
 import { FilePreview } from './file-preview'
+import { addDraftReference, draggedReference, setDraggedReference } from './references-store'
 import { Composer } from './composer'
 import { ThreadList } from './thread-list'
 import { MessageItem, TurnNotice } from './message-item'
@@ -229,8 +230,9 @@ export function Conversation({ agent }: { agent: Agent & { projectId: string } }
   const dialog = useRef<HTMLDialogElement>(null)
   const section = useRef<HTMLElement>(null)
   useKeepAboveSoftKeyboard(section)
-  function submit(text: string, files: File[] = []) {
-    if (working.value || files.length || text.trim() !== '/resume') return sendMessage(text, files)
+  function submit(text: string, files: File[] = [], references: string[] = []) {
+    if (working.value || files.length || references.length || text.trim() !== '/resume')
+      return sendMessage(text, files, references)
     setShowThreads(true)
     showDialog(dialog.current)
     void loadThreads()
@@ -308,7 +310,19 @@ export function Conversation({ agent }: { agent: Agent & { projectId: string } }
         {showThreads && <ThreadList close={() => dialog.current?.close()} />}
       </Dialog>
       <FilePreview />
-      <div class="chat" hidden={mode !== 'GUI'}>
+      <div
+        class="chat"
+        hidden={mode !== 'GUI'}
+        onDragOver={(event: DragEvent) => {
+          if (draggedReference.value) event.preventDefault()
+        }}
+        onDrop={(event: DragEvent) => {
+          if (!draggedReference.value) return
+          event.preventDefault()
+          addDraftReference(draggedReference.value)
+          setDraggedReference(null)
+        }}
+      >
         <div class="messages">
           {loading ? (
             <div class="working history-notice" role="status">

@@ -1,3 +1,4 @@
+import { splitListBlock } from './attachments'
 import { unwrapPastedContent } from './pasted-content'
 
 export const maxThreads = 20
@@ -12,10 +13,7 @@ export type ThreadSummary = {
 
 export function threadTitle(text: string) {
   const content = unwrapPastedContent(text)
-  const attachedFilesStart = content.lastIndexOf('<attached_files>\n')
-  const title =
-    attachedFilesStart >= 0 && content.endsWith('\n</attached_files>')
-      ? content.slice(0, attachedFilesStart).trim()
-      : content
+  const { text: withoutAttached } = splitListBlock('attached_files', content)
+  const title = splitListBlock('referenced_files', withoutAttached).text.trim()
   return (title || '添付ファイル').slice(0, 160)
 }

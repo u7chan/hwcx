@@ -351,12 +351,16 @@ function readImage(file: File) {
   })
 }
 
-export async function sendMessage(text: string, files: File[] = []) {
+export async function sendMessage(text: string, files: File[] = [], references: string[] = []) {
   const view = refreshHistory
   const history = historyState.value
   const previous = currentThread.value
   const command = text.trim() === '/new' ? 'new' : /^\/resume\s/.test(text.trim()) ? 'resume' : null
-  if (sending.value || (!text.trim() && !files.length) || (!command && !Array.isArray(history)))
+  if (
+    sending.value ||
+    (!text.trim() && !files.length && !references.length) ||
+    (!command && !Array.isArray(history))
+  )
     return false
   if (working.value && isSlashCommand(text)) {
     sendError.value = '処理中はコマンドを送信できません。' + plainTextHint
@@ -384,6 +388,7 @@ export async function sendMessage(text: string, files: File[] = []) {
             : { role: 'user', text }),
           ...(images.length ? { images } : {}),
           ...(otherFiles.length ? { files: otherFiles.map((file) => file.name) } : {}),
+          ...(references.length ? { references } : {}),
           timestampMs: queuedAtMs ?? Date.now(),
         },
         false,
@@ -400,6 +405,7 @@ export async function sendMessage(text: string, files: File[] = []) {
         text: command ? text.trim() : text,
         threadPrefix: previous ?? '',
         files,
+        references,
         autoInterrupt: autoInterrupt.value && queued ? 'on' : 'off',
       },
     })

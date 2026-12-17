@@ -8,6 +8,14 @@ export function writeDraft(projectId: string, agentId: string, text: string) {
   writeStorage(`${projectId}:${agentId}:draft`, text)
 }
 
+export function readDraftReferences(projectId: string, agentId: string): string[] {
+  return JSON.parse(readStorage(`${projectId}:${agentId}:references`) || '[]')
+}
+
+export function writeDraftReferences(projectId: string, agentId: string, paths: string[]) {
+  writeStorage(`${projectId}:${agentId}:references`, paths.length ? JSON.stringify(paths) : '')
+}
+
 let database: Promise<IDBDatabase> | undefined
 
 export async function draftFiles(hash: string, files?: File[]): Promise<File[]> {

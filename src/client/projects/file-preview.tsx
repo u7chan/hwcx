@@ -39,10 +39,10 @@ import {
 import { AgentPlace } from './agent-place'
 import { FileTree } from './file-tree'
 import { rememberedListScroll, splitPath, withheldText } from './file-tree-store'
-import { sending } from './history-store'
-import { appendToDraft } from './projects-store'
+import { addDraftReference } from './references-store'
 import { MiddleEllipsis } from './middle-ellipsis'
 import { OptionsMenu } from './options-menu'
+import { PathActions } from './path-actions'
 import { Spinner } from './status-icon'
 import { StrokeIcon, fileIconPath } from './stroke-icon'
 import { TextPreview, indentedExtensions, textLines } from './text-preview'
@@ -238,10 +238,10 @@ function PreviewLoading() {
 
 function PreviewMenu({
   preview,
-  insertPath,
+  addToInput,
 }: {
   preview: FilePreviewState
-  insertPath: () => void
+  addToInput: (path: string) => void
 }) {
   const menu = useRef<HTMLDivElement>(null)
   const close = () => menu.current?.hidePopover()
@@ -250,19 +250,9 @@ function PreviewMenu({
   const loading = readable && !preview.url && preview.text === undefined && !preview.error
   return (
     <div class="preview-menu">
-      <OptionsMenu triggerClass="agent-options" menuHeight={250} menuRef={menu}>
+      <OptionsMenu triggerClass="agent-options" menuHeight={294} menuRef={menu}>
         {!diffShown.value && readable && <PreviewOptions path={preview.path} onChoose={close} />}
-        <button
-          type="button"
-          disabled={!!sending.value}
-          onClick={() => {
-            close()
-            insertPath()
-          }}
-        >
-          <StrokeIcon path="M4 16v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v2 M3 12h11m-4-4 4 4-4 4" />
-          パスを入力欄へ
-        </button>
+        <PathActions path={preview.path} addToInput={addToInput} close={close} />
         {readable && (
           <a href={fileUrl(preview.path)} download onClick={close}>
             <StrokeIcon path={downloadIconPath} />
@@ -442,8 +432,8 @@ export function FilePreview() {
     if (dialog.current?.matches(':modal')) history.pushState({ filePreview: fileFromListPage }, '')
     void openFilePreview(file, showsDiff)
   }
-  function insertPath(path: string) {
-    appendToDraft(path)
+  function addToInput(path: string) {
+    addDraftReference(path)
     if (dialog.current?.matches(':modal')) close()
   }
   const browserMovesPage = useRef(false)
@@ -477,12 +467,12 @@ export function FilePreview() {
         )}
         {listing ? <AgentPlace /> : <PreviewTitle />}
         {preview?.text !== undefined && !diffShown.value && <CopyButton text={preview.text} />}
-        {preview && <PreviewMenu preview={preview} insertPath={() => insertPath(preview.path)} />}
+        {preview && <PreviewMenu preview={preview} addToInput={addToInput} />}
         <button type="button" class="preview-close" title="閉じる" onClick={close}>
           <StrokeIcon path="M6 6l12 12M18 6 6 18" />
         </button>
       </header>
-      <FileTree hidden={!listing} open={openFromList} />
+      <FileTree hidden={!listing} open={openFromList} addToInput={addToInput} />
       {!listing && (
         <div class="preview-page">
           {preview && <PreviewBar preview={preview} />}

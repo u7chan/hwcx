@@ -9,6 +9,8 @@ import { permissionLabels, type Agent } from '../../shared/project'
 import { isShellCommand } from '../../shared/shell-command'
 import { Spinner } from './status-icon'
 import { contextUsage, modelInfo, compacting, sendMessage, canCompact } from './history-store'
+import { ReferenceChip } from './reference-chip'
+import { draftReferences, draggedReference, setDraftReferences } from './references-store'
 import { ProviderIcon } from './provider-icons'
 import { StrokeIcon, fileIconPath, unlockIconPath } from './stroke-icon'
 import './composer.css'
@@ -200,6 +202,19 @@ function bounceHeight(form: HTMLFormElement, resize: () => void) {
   })
 }
 
+async function shrinkAway(element: HTMLElement) {
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return
+  await element
+    .animate(
+      [
+        { transform: 'scale(1)', opacity: 1 },
+        { transform: 'scale(.55)', opacity: 0 },
+      ],
+      { duration: 170, easing: 'ease-in', fill: 'forwards' },
+    )
+    .finished.catch(() => {})
+}
+
 type Props = {
   agent: Agent & { projectId: string }
   hidden: boolean
@@ -207,7 +222,7 @@ type Props = {
   stop?: () => void
   stopping: boolean
   disabled: boolean
-  submit: (text: string, files: File[]) => boolean | Promise<boolean>
+  submit: (text: string, files: File[], references: string[]) => boolean | Promise<boolean>
 }
 
 export function Composer(props: Props) {
@@ -277,6 +292,13 @@ function MessageForm({
     URL.revokeObjectURL(attachment.url)
     urls.current.delete(attachment.url)
   }
+  const references = draftReferences(agent.projectId, agent.id)
+  const shownReferences = useRef(references.length)
+  useEffect(() => {
+    if (references.length > shownReferences.current) focusInput()
+    shownReferences.current = references.length
+  }, [references.length])
+  const hasFiles = attachments.length > 0 || references.length > 0
   function focusInput() {
     if (!usesTouchKeyboard()) input.current?.focus({ preventScroll: true })
   }
@@ -289,23 +311,21 @@ function MessageForm({
     setAttachments(next)
     persist(next)
   }
+  async function removeReference(path: string, element: HTMLElement) {
+    await shrinkAway(element)
+    setDraftReferences(
+      agent.projectId,
+      agent.id,
+      draftReferences(agent.projectId, agent.id).filter((item) => item !== path),
+    )
+  }
   async function remove(attachment: Attachment, element: HTMLElement) {
     setNotice('')
     persist(attachments.filter((item) => item.id !== attachment.id && !item.removing))
-    if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
-      setAttachments((list) =>
-        list.map((item) => (item.id === attachment.id ? { ...item, removing: true } : item)),
-      )
-      await element
-        .animate(
-          [
-            { transform: 'scale(1)', opacity: 1 },
-            { transform: 'scale(.55)', opacity: 0 },
-          ],
-          { duration: 170, easing: 'ease-in', fill: 'forwards' },
-        )
-        .finished.catch(() => {})
-    }
+    setAttachments((list) =>
+      list.map((item) => (item.id === attachment.id ? { ...item, removing: true } : item)),
+    )
+    await shrinkAway(element)
     setAttachments((list) => list.filter((item) => item.id !== attachment.id))
     release(attachment)
   }
@@ -332,7 +352,7 @@ function MessageForm({
     <form
       hidden={hidden}
       class={expanded ? 'composer expanded' : 'composer'}
-      data-dragging-files={String(draggingFiles)}
+      data-dragging-files={String(draggingFiles || !!draggedReference.value)}
       data-shell-mode={String(shellMode)}
       onDragOver={(event: DragEvent) => {
         if (busy || removing || !event.dataTransfer?.types.includes('Files')) return
@@ -352,7 +372,7 @@ function MessageForm({
       onSubmit={async (event) => {
         event.preventDefault()
         const field = input.current
-        if (!field || disabled || removing || (!field.value.trim() && !attachments.length)) return
+        if (!field || disabled || removing || (!field.value.trim() && !hasFiles)) return
         const typed = field.value
         const text = (shellMode ? '!' : '') + typed
         field.value = ''
@@ -360,6 +380,7 @@ function MessageForm({
         const sent = await submit(
           text,
           attachments.map((attachment) => attachment.file),
+          references,
         )
         if (!sent) {
           field.value = typed
@@ -369,6 +390,7 @@ function MessageForm({
           setAttachments([])
           setNotice('')
           if (attachments.length) persist([])
+          if (references.length) setDraftReferences(agent.projectId, agent.id, [])
           if (readDraft(agent.projectId, agent.id) === text)
             writeDraft(agent.projectId, agent.id, '')
           setEmpty(true)
@@ -376,7 +398,23 @@ function MessageForm({
         }
       }}
     >
-      <div class="attachments" hidden={!attachments.length && !notice}>
+      <div class="attachments" hidden={!hasFiles && !notice}>
+        {references.map((path) => (
+          <div class="attachment file" key={path}>
+            <ReferenceChip path={path} among={references} />
+            <button
+              type="button"
+              class="remove-attachment"
+              disabled={busy}
+              onPointerDown={(event) => event.preventDefault()}
+              onClick={(event) =>
+                removeReference(path, (event.currentTarget as HTMLButtonElement).parentElement!)
+              }
+            >
+              ×
+            </button>
+          </div>
+        ))}
         {attachments.map((attachment, index) => (
           <div class={attachment.url ? 'attachment' : 'attachment file'} key={attachment.id}>
             {attachment.url ? (
@@ -529,7 +567,7 @@ function MessageForm({
         )}
         <ContextMeter provider={agent.provider} />
       </div>
-      {stop && empty && !attachments.length ? (
+      {stop && empty && !hasFiles ? (
         <button key="stop" type="button" class="send" disabled={stopping} onClick={stop}>
           <svg width="14" height="14" aria-hidden="true">
             <rect width="14" height="14" rx="2" fill="currentColor" />
@@ -540,7 +578,7 @@ function MessageForm({
           key="send"
           type="submit"
           class="send"
-          disabled={disabled || removing || (empty && !attachments.length)}
+          disabled={disabled || removing || (empty && !hasFiles)}
         >
           <StrokeIcon size={24} strokeWidth={2.4} path="M12 21V3m-7 7 7-7 7 7" />
         </button>

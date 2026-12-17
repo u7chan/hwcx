@@ -158,6 +158,48 @@ test('conversation send accepts any file within limits and keeps only delivered 
   expect(await Bun.file(received[1]!.split('\n')[3]!.slice(2)).exists()).toBe(false)
 })
 
+test('referenced paths travel after the text and come back as references', async () => {
+  const received: string[] = []
+  const app = createApi(dir, {
+    send: async (text) => {
+      received.push(text)
+      return 'sent'
+    },
+    getHistory: async () => ({
+      messages: received.map((text) => ({ role: 'user' as const, text, timestampMs: null })),
+      modelInfo: null,
+      threadPrefix: crypto.randomUUID(),
+      working: false,
+      blocked: false,
+    }),
+  })
+  const register = await submit(app, 'register')
+  const cookie = register.headers.get('set-cookie')!.split(';')[0]!
+  const post = async (text: string, references: string[], files: File[] = []) => {
+    const body = messageForm({ text, files })
+    for (const path of references) body.append('references', path)
+    const request = { method: 'POST', headers: { cookie }, body }
+    return (await app.request('/conversation/send?agentId=codex', request)).status
+  }
+  const report = new File(['note'], 'note.txt', { type: 'text/plain' })
+  expect(await post('そろえて', ['docs/計画 1.md', 'src/'])).toBe(200)
+  expect(await post('', ['src/'], [report])).toBe(200)
+  expect(await post('/new', ['src/'])).toBe(400)
+  expect(await post('!ls', ['src/'])).toBe(400)
+  expect(await post('a', ['b\nc'])).toBe(400)
+  expect(await post('a', Array(21).fill('src/'))).toBe(400)
+  expect(received[0]).toBe(
+    'そろえて\n\n<referenced_files>\n- docs/計画 1.md\n- src/\n</referenced_files>',
+  )
+  const history = await app.request('/conversation/history?agentId=codex', { headers: { cookie } })
+  expect(await history.json()).toMatchObject({
+    messages: [
+      { text: 'そろえて', references: ['docs/計画 1.md', 'src/'] },
+      { text: '', references: ['src/'], files: ['note.txt'] },
+    ],
+  })
+})
+
 test('stop requires a session, same origin and the current thread', async () => {
   const calls: string[] = []
   const app = createApi(dir, {

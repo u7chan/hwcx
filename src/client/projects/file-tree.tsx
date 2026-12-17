@@ -1,10 +1,13 @@
-import { useLayoutEffect, useRef } from 'hono/jsx'
+import { type Child, useLayoutEffect, useRef, useState } from 'hono/jsx'
 import type { WorkspaceFile } from '../../server/conversation/workspace-tree'
 import { FileIcon, FolderIcon } from './file-icon'
-import { fileUrl, filePreviewKind, type PreviewFile } from './file-preview-store'
+import { fileUrl, filePreviewKind, previewBesideChat, type PreviewFile } from './file-preview-store'
 import { FolderContent } from './folder-content'
 import { LineCounts } from './line-counts'
 import { Notice } from './notice'
+import { placeMenu } from './options-menu'
+import { PathActions } from './path-actions'
+import { setDraggedReference } from './references-store'
 import {
   type Folder,
   changedFiles,
@@ -32,6 +35,17 @@ import './file-tree.css'
 type OpenFile = (file: PreviewFile, showsDiff: boolean) => void
 
 const maxFoundRows = 100
+
+function RowLine({ path, children }: { path: string; children: Child }) {
+  return (
+    <div class="row-line" data-path={path}>
+      {children}
+      <button type="button" class="row-menu">
+        ⋯
+      </button>
+    </div>
+  )
+}
 
 function ChangeMark({ change }: Pick<WorkspaceFile, 'change'>) {
   if (!change) return null
@@ -80,14 +94,18 @@ function FileRow({
   const view = filePreviewKind(file.path)
   if (view === 'pdf' && file.change !== 'D' && !file.withheld)
     return (
-      <a {...row} href={fileUrl(file.path)} target="_blank" rel="noreferrer">
-        {content}
-      </a>
+      <RowLine path={file.path}>
+        <a {...row} href={fileUrl(file.path)} target="_blank" rel="noreferrer" draggable={false}>
+          {content}
+        </a>
+      </RowLine>
     )
   return (
-    <button {...row} type="button" onClick={() => open({ ...file, view }, look === 'changed')}>
-      {content}
-    </button>
+    <RowLine path={file.path}>
+      <button {...row} type="button" onClick={() => open({ ...file, view }, look === 'changed')}>
+        {content}
+      </button>
+    </RowLine>
   )
 }
 
@@ -107,18 +125,20 @@ function FolderRows({ folder, depth, open }: { folder: Folder; depth: number; op
   const expanded = openFolders.value.has(folder.path)
   return (
     <div>
-      <button
-        type="button"
-        class="tree-row"
-        style={{ '--depth': String(depth) }}
-        aria-expanded={expanded ? 'true' : 'false'}
-        onClick={() => toggleFolder(folder.path)}
-      >
-        <StrokeIcon path="m9 6 6 6-6 6" size={18} strokeWidth={2} />
-        <FolderIcon open={expanded} />
-        <span class="file-name">{folder.name}</span>
-        {folder.changed && <span class="folder-change" />}
-      </button>
+      <RowLine path={folder.path + '/'}>
+        <button
+          type="button"
+          class="tree-row"
+          style={{ '--depth': String(depth) }}
+          aria-expanded={expanded ? 'true' : 'false'}
+          onClick={() => toggleFolder(folder.path)}
+        >
+          <StrokeIcon path="m9 6 6 6-6 6" size={18} strokeWidth={2} />
+          <FolderIcon open={expanded} />
+          <span class="file-name">{folder.name}</span>
+          {folder.changed && <span class="folder-change" />}
+        </button>
+      </RowLine>
       <FolderContent open={expanded}>
         <Rows {...folder} depth={depth + 1} open={open} />
       </FolderContent>
@@ -139,18 +159,20 @@ function WithheldFolder({
 }) {
   return (
     <div style={{ '--depth': String(depth) }}>
-      <button
-        type="button"
-        class="tree-row"
-        data-dimmed="true"
-        aria-expanded={expanded ? 'true' : 'false'}
-        onClick={toggle}
-      >
-        <StrokeIcon path="m9 6 6 6-6 6" size={18} strokeWidth={2} />
-        <FolderIcon open={expanded} />
-        <span class="file-name">{splitPath(folder.path).name}</span>
-        <ChangeMark change={folder.change} />
-      </button>
+      <RowLine path={folder.path + '/'}>
+        <button
+          type="button"
+          class="tree-row"
+          data-dimmed="true"
+          aria-expanded={expanded ? 'true' : 'false'}
+          onClick={toggle}
+        >
+          <StrokeIcon path="m9 6 6 6-6 6" size={18} strokeWidth={2} />
+          <FolderIcon open={expanded} />
+          <span class="file-name">{splitPath(folder.path).name}</span>
+          <ChangeMark change={folder.change} />
+        </button>
+      </RowLine>
       <FolderContent open={expanded}>
         <p class="withheld-reason">
           <StrokeIcon path={lockIconPath} size={18} />
@@ -217,19 +239,21 @@ function ChangedRows({ open }: { open: OpenFile }) {
       {changedFolders.value.map((folder) => (
         <div key={folder.path}>
           {folder.path && (
-            <button
-              type="button"
-              class="tree-row changed-folder"
-              aria-expanded={folder.open ? 'true' : 'false'}
-              onClick={() => setChangedFolderOpen(folder.path, !folder.open)}
-            >
-              <StrokeIcon path="m9 6 6 6-6 6" size={18} strokeWidth={2} />
-              <FolderIcon open={folder.open} />
-              <span class="file-name">{folder.path}</span>
-              {!folder.open && (
-                <span class="file-count">{folder.files.length.toLocaleString()}</span>
-              )}
-            </button>
+            <RowLine path={folder.path}>
+              <button
+                type="button"
+                class="tree-row changed-folder"
+                aria-expanded={folder.open ? 'true' : 'false'}
+                onClick={() => setChangedFolderOpen(folder.path, !folder.open)}
+              >
+                <StrokeIcon path="m9 6 6 6-6 6" size={18} strokeWidth={2} />
+                <FolderIcon open={folder.open} />
+                <span class="file-name">{folder.path}</span>
+                {!folder.open && (
+                  <span class="file-count">{folder.files.length.toLocaleString()}</span>
+                )}
+              </button>
+            </RowLine>
           )}
           <FolderContent open={folder.open || !folder.path}>
             {folder.files.map((file) => {
@@ -285,7 +309,66 @@ function FileRows({ open }: { open: OpenFile }) {
   )
 }
 
-export function FileTree({ hidden, open }: { hidden: boolean; open: OpenFile }) {
+function pathOf(target: EventTarget | null) {
+  return (target as Element).closest<HTMLElement>('[data-path]')?.dataset.path
+}
+
+function startDrag(event: DragEvent) {
+  const line = (event.target as Element).closest<HTMLElement>('.row-line')
+  const path = pathOf(event.target)
+  if (!line || !path || !event.dataTransfer) return
+  event.dataTransfer.setData('application/x-hwcx-path', path)
+  event.dataTransfer.effectAllowed = 'copy'
+  const label = document.createElement('div')
+  label.className = 'file-chip dragged-chip'
+  label.append(
+    line.querySelector('.file-icon')!.cloneNode(true),
+    splitPath(path.replace(/\/$/, '')).name,
+  )
+  document.body.append(label)
+  event.dataTransfer.setDragImage(label, -8, -8)
+  setTimeout(() => label.remove())
+  setDraggedReference(path)
+}
+
+function useRowMenu() {
+  const menu = useRef<HTMLDivElement>(null)
+  const trigger = useRef<HTMLElement | null>(null)
+  const pressedWhileOpen = useRef(false)
+  const [path, setPath] = useState('')
+  return {
+    menu,
+    path,
+    press(event: PointerEvent) {
+      const button = (event.target as Element).closest('.row-menu')
+      const open = !!menu.current?.matches(':popover-open')
+      pressedWhileOpen.current = open && !!button && button === trigger.current
+    },
+    click(event: MouseEvent) {
+      const button = (event.target as Element).closest<HTMLElement>('.row-menu')
+      if (!button || !menu.current || pressedWhileOpen.current) return
+      trigger.current = button
+      button.dataset.open = 'true'
+      setPath(pathOf(button)!)
+      placeMenu(menu.current, button, 100)
+      menu.current.showPopover()
+    },
+    toggled(event: ToggleEvent) {
+      if (event.newState === 'closed') delete trigger.current?.dataset.open
+    },
+  }
+}
+
+export function FileTree({
+  hidden,
+  open,
+  addToInput,
+}: {
+  hidden: boolean
+  open: OpenFile
+  addToInput: (path: string) => void
+}) {
+  const rowMenu = useRowMenu()
   const search = useRef<HTMLInputElement>(null)
   const list = useRef<HTMLDivElement>(null)
   useLayoutEffect(() => {
@@ -332,8 +415,23 @@ export function FileTree({ hidden, open }: { hidden: boolean; open: OpenFile }) 
         ref={list}
         onScroll={() => rememberListScroll(list.current?.scrollTop ?? 0)}
         onTouchMove={() => search.current?.blur()}
+        onPointerDown={(event: PointerEvent) => {
+          rowMenu.press(event)
+          const line = (event.target as Element).closest<HTMLElement>('.row-line')
+          if (line) line.draggable = event.pointerType === 'mouse' && previewBesideChat.peek()
+        }}
+        onClick={rowMenu.click}
+        onDragStart={startDrag}
+        onDragEnd={() => setDraggedReference(null)}
       >
         <FileRows open={open} />
+      </div>
+      <div class="agent-menu" popover="auto" ref={rowMenu.menu} onToggle={rowMenu.toggled}>
+        <PathActions
+          path={rowMenu.path}
+          addToInput={addToInput}
+          close={() => rowMenu.menu.current?.hidePopover()}
+        />
       </div>
     </div>
   )

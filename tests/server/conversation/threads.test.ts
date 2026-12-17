@@ -67,5 +67,7 @@ test('thread titles drop pasted content tags and attached files', () => {
     ),
   ).toBe('ボタン')
   expect(threadTitle(files)).toBe('添付ファイル')
+  const references = '<referenced_files>\n- src/a.ts\n</referenced_files>'
+  expect(threadTitle('直して\n\n' + references + '\n\n' + files)).toBe('直して')
   expect(threadTitle('<attached_files> の書き方')).toBe('<attached_files> の書き方')
 })

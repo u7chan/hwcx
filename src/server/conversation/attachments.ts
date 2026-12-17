@@ -1,7 +1,7 @@
 import type { Message } from './history'
 import { mkdir, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import { maxAttachmentBytes, maxAttachments } from '../../shared/attachments'
+import { maxAttachmentBytes, maxAttachments, maxReferences } from '../../shared/attachments'
 import { uuidPattern } from '../uuid'
 import { unwrapPastedContent } from './pasted-content'
 
@@ -12,6 +12,26 @@ export function attachmentFiles(values: unknown) {
     (file) => file instanceof File && file.size > 0 && file.size <= maxAttachmentBytes,
   )
   return valid ? (files as File[]) : null
+}
+
+export function referencedPaths(values: unknown) {
+  const paths = [values ?? []].flat()
+  if (paths.length > maxReferences) return null
+  const valid = paths.every((path) => typeof path === 'string' && path && !/\p{Cc}/u.test(path))
+  return valid ? (paths as string[]) : null
+}
+
+function listBlock(tag: string, paths: string[]) {
+  if (!paths.length) return ''
+  return `<${tag}>\n${paths.map((path) => '- ' + path).join('\n')}\n</${tag}>`
+}
+
+export function splitListBlock(tag: string, text: string) {
+  const start = text.lastIndexOf(`<${tag}>\n`)
+  const lines = text.slice(start).split('\n').slice(1, -1)
+  if (start < 0 || !text.endsWith(`\n</${tag}>`) || !lines.every((line) => line.startsWith('- ')))
+    return { text, paths: [] }
+  return { text: text.slice(0, start).trimEnd(), paths: lines.map((line) => line.slice(2)) }
 }
 
 function storedName(file: File, index: number) {
@@ -27,9 +47,18 @@ export async function withAttachments<T extends string>(
   dir: string,
   text: string,
   files: File[],
+  references: string[],
   send: (message: string) => Promise<T>,
 ) {
-  if (!files.length) return send(text)
+  const message = (attached: string[]) =>
+    [
+      text.trim() ? text : '',
+      listBlock('referenced_files', references),
+      listBlock('attached_files', attached),
+    ]
+      .filter(Boolean)
+      .join('\n\n')
+  if (!files.length) return send(references.length ? message([]) : text)
   const folder = join(dir, 'attachments', crypto.randomUUID())
   await mkdir(folder, { recursive: true, mode: 0o700 })
   let sent = false
@@ -38,13 +67,9 @@ export async function withAttachments<T extends string>(
     for (const [index, file] of files.entries()) {
       const path = join(folder, storedName(file, index))
       await writeFile(path, await file.bytes(), { mode: 0o600 })
-      paths.push('- ' + path)
+      paths.push(path)
     }
-    const result = await send(
-      [text.trim() ? text : '', '<attached_files>\n' + paths.join('\n') + '\n</attached_files>']
-        .filter(Boolean)
-        .join('\n\n'),
-    )
+    const result = await send(message(paths))
     sent = result === 'sent' || result === 'queued'
     return result
   } finally {
@@ -66,30 +91,32 @@ export function imageFile(dir: string, batch: string, name: string) {
   return Bun.file(join(dir, 'attachments', batch, name))
 }
 
-export function messageAttachments(dir: string, message: Message): Message {
-  if (message.role !== 'user') return message
-  const content = unwrapPastedContent(message.text)
-  const unwrapped = { ...message, text: content }
-  const start = content.lastIndexOf('<attached_files>\n')
-  if (start < 0 || !content.endsWith('\n</attached_files>')) return unwrapped
-  const lines = content.slice(start).split('\n').slice(1, -1)
-  if (!lines.length || lines.length > maxAttachments) return unwrapped
-  const prefix = '- ' + join(dir, 'attachments') + '/'
+function sentFiles(dir: string, paths: string[]) {
+  const prefix = join(dir, 'attachments') + '/'
   const images = []
   const files = []
-  for (const line of lines) {
-    if (!line.startsWith(prefix)) return unwrapped
-    const parts = line.slice(prefix.length).split('/')
+  for (const path of paths) {
+    if (!path.startsWith(prefix)) return null
+    const parts = path.slice(prefix.length).split('/')
     const [batch, name] = parts
     if (parts.length !== 2 || !batch || !name || !uuidPattern.test(batch) || !isStoredName(name))
-      return unwrapped
+      return null
     if (imageExtensionPattern.test(name)) images.push(`/api/conversation/images/${batch}/${name}`)
     else files.push(name.replace(/^[1-8]-/, ''))
   }
+  return { ...(images.length ? { images } : {}), ...(files.length ? { files } : {}) }
+}
+
+export function messageAttachments(dir: string, message: Message): Message {
+  if (message.role !== 'user') return message
+  const content = unwrapPastedContent(message.text)
+  const attached = splitListBlock('attached_files', content)
+  const sent = attached.paths.length <= maxAttachments && sentFiles(dir, attached.paths)
+  const referenced = splitListBlock('referenced_files', sent ? attached.text : content)
   return {
     ...message,
-    text: content.slice(0, start).trimEnd(),
-    ...(images.length ? { images } : {}),
-    ...(files.length ? { files } : {}),
+    ...sent,
+    text: referenced.text,
+    ...(referenced.paths.length ? { references: referenced.paths } : {}),
   }
 }
