@@ -1,4 +1,9 @@
-import { useEffect, useState } from 'hono/jsx'
+import { signal } from 'hono/jsx/signal'
+
+const now = signal(Date.now())
+setInterval(() => {
+  now.value = Date.now()
+}, 1000)
 
 function formatElapsed(ms: number) {
   const total = Math.max(0, Math.floor(ms / 1000))
@@ -11,10 +16,5 @@ function formatElapsed(ms: number) {
 }
 
 export function Elapsed({ sinceMs }: { sinceMs: number }) {
-  const [now, setNow] = useState(Date.now())
-  useEffect(() => {
-    const timer = setInterval(() => setNow(Date.now()), 1000)
-    return () => clearInterval(timer)
-  }, [])
-  return <span class="elapsed">{formatElapsed(now - sinceMs)}</span>
+  return <span class="elapsed">{formatElapsed(now.value - sinceMs)}</span>
 }
