@@ -65,10 +65,12 @@ test('workspace files download with their name only for a signed-in user', async
   const code = await app.request(url('app.ts'), { headers })
   expect(await code.text()).toBe('code')
   expect(code.headers.get('content-disposition')).toStartWith('attachment;')
-  await Bun.write(cwd + '/.github/ci.yml', 'tracked')
-  expect((await app.request(url('.github/ci.yml'), { headers })).status).toBe(404)
-  await Bun.$`git -C ${cwd} add .github/ci.yml`
-  expect(await (await app.request(url('.github/ci.yml'), { headers })).text()).toBe('tracked')
+  await Bun.write(cwd + '/.tool/ci.yml', 'tracked')
+  expect((await app.request(url('.tool/ci.yml'), { headers })).status).toBe(404)
+  await Bun.$`git -C ${cwd} add .tool/ci.yml`
+  expect(await (await app.request(url('.tool/ci.yml'), { headers })).text()).toBe('tracked')
+  await Bun.write(cwd + '/.github/ci.yml', 'shared')
+  expect(await (await app.request(url('.github/ci.yml'), { headers })).text()).toBe('shared')
   for (const path of [
     '.git/config',
     '.env.json',

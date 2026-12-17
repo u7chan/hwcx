@@ -1,6 +1,6 @@
 import { signal } from 'hono/jsx/signal'
 import type { LinkedFile } from '../../server/conversation/linked-files'
-import type { FileChange } from '../../server/conversation/workspace-tree'
+import type { WorkspaceFile } from '../../server/conversation/workspace-tree'
 import { maxTextPreviewBytes } from '../../shared/previews'
 import { api } from '../api'
 import { readStorage, writeStorage } from '../storage'
@@ -15,10 +15,8 @@ import {
 import { working } from './history-store'
 import { selectedAgentId } from './projects-store'
 
-export type PreviewFile = {
-  path: string
+export type PreviewFile = Pick<WorkspaceFile, 'path' | 'change' | 'withheld' | 'folder'> & {
   view: LinkedFile['view'] | 'image'
-  change?: FileChange
 }
 
 export type FilePreviewState = PreviewFile & {
@@ -96,8 +94,8 @@ export function hasRawView(path: string) {
   return /\.(?:csv|md|html?)$/i.test(path)
 }
 
-export function rawSwitchInBar({ path, change }: PreviewFile) {
-  return previewBesideChat.value && change !== 'D' && hasRawView(path)
+export function rawSwitchInBar({ path, change, withheld }: PreviewFile) {
+  return previewBesideChat.value && change !== 'D' && !withheld && hasRawView(path)
 }
 
 export function setRawPreview(raw: boolean) {
@@ -173,11 +171,11 @@ export function openFilePreview(file: PreviewFile, showsDiff = false) {
   return loadFilePreview(file)
 }
 
-export async function loadFilePreview({ path, view, change }: PreviewFile) {
-  const opening = { path, view, change }
+export async function loadFilePreview({ path, view, change, withheld, folder }: PreviewFile) {
+  const opening = { path, view, change, withheld, folder }
   filePreview.value = opening
   if (hasDiff(opening)) void loadDiff(path)
-  if (change === 'D') return
+  if (change === 'D' || withheld) return
   let result: Omit<FilePreviewState, keyof PreviewFile>
   try {
     const load = view === 'page' ? loadPageWithSource : view === 'image' ? loadImage : loadText

@@ -246,11 +246,12 @@ function PreviewMenu({
   const menu = useRef<HTMLDivElement>(null)
   const close = () => menu.current?.hidePopover()
   const deleted = preview.change === 'D'
-  const loading = !deleted && !preview.url && preview.text === undefined && !preview.error
+  const readable = !deleted && !preview.withheld
+  const loading = readable && !preview.url && preview.text === undefined && !preview.error
   return (
     <div class="preview-menu">
       <OptionsMenu triggerClass="agent-options" menuHeight={250} menuRef={menu}>
-        {!diffShown.value && <PreviewOptions path={preview.path} onChoose={close} />}
+        {!diffShown.value && readable && <PreviewOptions path={preview.path} onChoose={close} />}
         <button
           type="button"
           disabled={!!sending.value}
@@ -262,33 +263,41 @@ function PreviewMenu({
           <StrokeIcon path="M4 16v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v2 M3 12h11m-4-4 4 4-4 4" />
           パスを入力欄へ
         </button>
-        {!deleted && (
+        {readable && (
           <a href={fileUrl(preview.path)} download onClick={close}>
             <StrokeIcon path={downloadIconPath} />
             ダウンロード
           </a>
         )}
-        <button
-          type="button"
-          disabled={loading}
-          onClick={() => {
-            close()
-            void loadFilePreview(preview)
-          }}
-        >
-          <StrokeIcon path="M20 5v5h-5 M19.5 10a8 8 0 1 0 .5 4" />
-          再読み込み
-        </button>
+        {!preview.withheld && (
+          <button
+            type="button"
+            disabled={loading}
+            onClick={() => {
+              close()
+              void loadFilePreview(preview)
+            }}
+          >
+            <StrokeIcon path="M20 5v5h-5 M19.5 10a8 8 0 1 0 .5 4" />
+            再読み込み
+          </button>
+        )}
         <PreviewDetails preview={preview} />
       </OptionsMenu>
     </div>
   )
 }
 
+function withheldReason({ withheld, folder }: PreviewFile) {
+  if (withheld === 'ignored') return 'Git の対象外のため表示しません'
+  return `未登録の隠し${folder ? 'フォルダー' : 'ファイル'}のため表示しません`
+}
+
 function PreviewBody({ split }: { split: boolean }) {
   const preview = filePreview.value
   const raw = rawPreview.value
   if (diffShown.value) return <DiffBody split={split} />
+  if (preview?.withheld) return <Notice icon="withheld" text={withheldReason(preview)} />
   if (preview?.view === 'image' && preview.url)
     return (
       <div class="image-file">

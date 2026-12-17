@@ -44,10 +44,14 @@ function FileRow({
 }) {
   const found = look === 'found'
   const { folder, name } = splitPath(file.path)
-  const row = { class: found ? 'found-row' : 'tree-row', style: { '--depth': String(depth) } }
+  const row = {
+    class: found ? 'found-row' : 'tree-row',
+    style: { '--depth': String(depth) },
+    'data-withheld': file.withheld,
+  }
   const content = (
     <>
-      <FileIcon name={name} />
+      {file.folder ? <FolderIcon open={false} /> : <FileIcon name={name} />}
       <span class="file-name">
         <Highlighted text={name} />
         {found && folder && (
@@ -56,7 +60,7 @@ function FileRow({
           </small>
         )}
       </span>
-      {look === 'changed' && file.change !== 'A' && (
+      {look === 'changed' && file.change !== 'A' && !file.withheld && (
         <LineCounts added={file.added ?? 0} removed={file.removed ?? 0} />
       )}
       {file.change && (
@@ -67,18 +71,14 @@ function FileRow({
     </>
   )
   const view = filePreviewKind(file.path)
-  if (view === 'pdf' && file.change !== 'D')
+  if (view === 'pdf' && file.change !== 'D' && !file.withheld)
     return (
       <a {...row} href={fileUrl(file.path)} target="_blank" rel="noreferrer">
         {content}
       </a>
     )
   return (
-    <button
-      {...row}
-      type="button"
-      onClick={() => open({ path: file.path, view, change: file.change }, look === 'changed')}
-    >
+    <button {...row} type="button" onClick={() => open({ ...file, view }, look === 'changed')}>
       {content}
     </button>
   )
@@ -127,9 +127,13 @@ function Rows({
 }: Pick<Folder, 'folders' | 'files'> & { depth: number; open: OpenFile }) {
   return (
     <>
-      {folders.map((folder) => (
-        <FolderRows key={folder.path + '/'} folder={folder} depth={depth} open={open} />
-      ))}
+      {folders.map((folder) =>
+        folder.withheld ? (
+          <FileRow key={folder.path + '/'} file={folder.withheld} depth={depth} open={open} />
+        ) : (
+          <FolderRows key={folder.path + '/'} folder={folder} depth={depth} open={open} />
+        ),
+      )}
       {files.map((file) => (
         <FileRow key={file.path} file={file} depth={depth} open={open} />
       ))}

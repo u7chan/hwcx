@@ -32,9 +32,9 @@ async function listFiles() {
   const response = await read('/conversation/workspace-tree?agentId=codex')
   const { files } = await response.json()
   return Object.fromEntries(
-    files.map(({ path, change, added, removed }: WorkspaceFile) => [
-      path,
-      added === undefined ? (change ?? '') : `${change} +${added} -${removed}`,
+    files.map(({ path, change, added, removed, withheld, folder }: WorkspaceFile) => [
+      folder ? path + '/' : path,
+      [change, added !== undefined && `+${added} -${removed}`, withheld].filter(Boolean).join(' '),
     ]),
   )
 }
@@ -42,9 +42,17 @@ async function listFiles() {
 const readDiff = (path: string) =>
   read('/conversation/workspace-diff?' + new URLSearchParams({ agentId: 'codex', path }))
 
-test('the file list marks changes and leaves out ignored and untracked hidden files', async () => {
-  await Bun.write(cwd + '/.gitignore', 'dist/\n')
-  await write('same.ts', 'docs/計画 1.md', 'gone.ts', 'staged-gone.ts', 'old.ts', '.github/ci.yml')
+test('the file list marks changes and names withheld files without listing folders', async () => {
+  await Bun.write(cwd + '/.gitignore', 'dist/\n*.log\n')
+  await write(
+    'same.ts',
+    'docs/計画 1.md',
+    'gone.ts',
+    'staged-gone.ts',
+    'old.ts',
+    '.github/ci.yml',
+    '.tool/a.json',
+  )
   await git('add', '-A')
   await git('commit', '-qm', 'first')
   await Bun.write(cwd + '/docs/計画 1.md', 'changed')
@@ -52,16 +60,27 @@ test('the file list marks changes and leaves out ignored and untracked hidden fi
   await git('rm', '-q', 'staged-gone.ts')
   await git('mv', 'old.ts', 'renamed.ts')
   await write('added.ts', 'new/one.ts', 'dist/out.js', '.env', 'new/.secret/key')
+  await write('new/.secret/deep/key', '.tool/b.json', '.github/new.yml', 'new/.gitattributes')
+  await write('same.log', '.cache/a', '.cache/b.log', 'dist/.git-keep/x')
   await git('add', 'added.ts')
   expect(await listFiles()).toEqual({
+    '.cache/': 'U hidden',
+    '.env': 'U hidden',
     '.github/ci.yml': '',
+    '.github/new.yml': 'U',
     '.gitignore': '',
+    '.tool/a.json': '',
+    '.tool/b.json': 'U hidden',
     'added.ts': 'A +1 -0',
+    'dist/': 'ignored',
     'docs/計画 1.md': 'M +1 -1',
     'gone.ts': 'D +0 -1',
+    'new/.gitattributes': 'U',
+    'new/.secret/': 'U hidden',
     'new/one.ts': 'U',
     'old.ts': 'D +0 -1',
     'renamed.ts': 'A +1 -0',
+    'same.log': 'ignored',
     'same.ts': '',
     'staged-gone.ts': 'D +0 -1',
   })

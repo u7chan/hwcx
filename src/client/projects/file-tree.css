@@ -141,6 +141,17 @@
   }
 }
 
+.tree-row[data-withheld] {
+  & .file-name {
+    color: var(--color-text-subtle);
+  }
+
+  & .file-icon {
+    color: var(--color-text-subtle);
+    opacity: 0.6;
+  }
+}
+
 .folder-content {
   overflow: clip;
 }

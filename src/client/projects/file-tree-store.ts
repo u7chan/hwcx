@@ -9,6 +9,7 @@ export type Folder = {
   folders: Folder[]
   files: WorkspaceFile[]
   changed: boolean
+  withheld?: WorkspaceFile
 }
 
 const workspaceFiles = signal<WorkspaceFile[] | null>(null)
@@ -34,7 +35,7 @@ function byName(a: { path: string }, b: { path: string }) {
 
 function mergeSingleFolders(folder: Folder): Folder {
   const [only] = folder.folders
-  if (only && folder.folders.length === 1 && !folder.files.length)
+  if (only && !only.withheld && folder.folders.length === 1 && !folder.files.length)
     return mergeSingleFolders({ ...only, name: `${folder.name}/${only.name}` })
   return {
     ...folder,
@@ -56,8 +57,18 @@ function folderTree(files: WorkspaceFile[]) {
     return folder
   }
   for (const file of files) {
-    const { folder } = splitPath(file.path)
-    folderAt(folder.slice(0, -1)).files.push(file)
+    const { folder, name } = splitPath(file.path)
+    const parent = folderAt(folder.slice(0, -1))
+    if (file.folder)
+      parent.folders.push({
+        name,
+        path: file.path,
+        folders: [],
+        files: [],
+        changed: false,
+        withheld: file,
+      })
+    else parent.files.push(file)
     if (!file.change) continue
     for (let path = folder; path; path = splitPath(path.slice(0, -1)).folder)
       folderAt(path.slice(0, -1)).changed = true
@@ -120,7 +131,9 @@ export const foundFiles = computed(() => {
   const words = searchWords.value
   if (!words.length) return []
   const includesWords = (text: string) => words.every((word) => text.toLowerCase().includes(word))
-  const found = (presentFiles.value ?? []).filter((file) => includesWords(file.path))
+  const found = (presentFiles.value ?? []).filter(
+    (file) => !file.withheld && includesWords(file.path),
+  )
   const inName = new Set(found.filter((file) => includesWords(splitPath(file.path).name)))
   return [...inName, ...found.filter((file) => !inName.has(file))]
 })
