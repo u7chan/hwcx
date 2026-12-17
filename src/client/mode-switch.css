@@ -5,14 +5,17 @@
   grid-template-columns: 1fr 1fr;
   overflow: hidden;
   border-radius: 12px;
-  background: var(--color-fill-strong);
+  padding: 3px;
+  background: light-dark(#e2e8f0, #1e293b);
 
   &::before {
     content: '';
     position: absolute;
-    inset: 0 50% 0 0;
+    inset: 3px 50% 3px 3px;
     z-index: -1;
-    background: var(--color-primary);
+    border-radius: 9px;
+    background: light-dark(white, #334155);
+    box-shadow: 0 1px 4px #0f172a22;
   }
 
   & button {
@@ -30,7 +33,7 @@
   }
 
   & [aria-pressed='true'] {
-    color: white;
+    color: var(--color-link);
   }
 }
 

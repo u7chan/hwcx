@@ -55,7 +55,7 @@
 .project-card {
   container-type: inline-size;
   margin-bottom: 12px;
-  padding: 12px 14px 14px;
+  padding: 12px 14px 5px;
   background: var(--color-surface);
   border: 1px solid var(--color-divider);
   border-radius: 14px;
@@ -120,6 +120,7 @@
 }
 
 .agent-group {
+  margin-inline: -9px;
   border-radius: var(--radius-md);
 
   &.dragging {
@@ -199,7 +200,7 @@
   position: relative;
   display: flex;
   gap: 12px;
-  margin: 6px 4px 0;
+  margin: 6px 13px 0;
   font-size: 14px;
   color: var(--color-text-muted);
 
@@ -268,7 +269,6 @@
   & .agent-options {
     align-self: center;
     height: 44px;
-    margin-right: 2px;
     border-radius: 50%;
     background: transparent;
     color: var(--color-text-muted);
@@ -298,6 +298,7 @@
 }
 
 .agent {
+  box-sizing: border-box;
   container-type: inline-size;
   flex: 1;
   min-width: 0;
@@ -339,6 +340,16 @@
   grid-template-columns: minmax(0, 1fr);
 }
 
+.agent:has(> [data-status='stopped']) {
+  & > svg {
+    opacity: 0.5;
+  }
+
+  & .agent-name {
+    color: var(--color-text-subtle);
+  }
+}
+
 .agent-name {
   overflow: hidden;
   white-space: nowrap;
@@ -360,6 +371,7 @@
 }
 
 .active-band {
+  container-type: inline-size;
   margin-bottom: 16px;
   color: var(--color-text-strong);
 
@@ -378,6 +390,19 @@
     margin: 0;
     font-size: 15px;
     overflow-wrap: anywhere;
+  }
+
+  & h3 .agent-branch {
+    flex: 0 999 auto;
+    min-width: 0;
+    font-size: 13px;
+    font-weight: normal;
+
+    @container (width < 240px) {
+      & > :is(svg, .branch-name) {
+        display: none;
+      }
+    }
   }
 
   & h3 > svg {

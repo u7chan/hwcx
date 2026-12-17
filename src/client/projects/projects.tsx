@@ -20,6 +20,7 @@ import {
   agentStatuses,
   agentHash,
   currentHash,
+  agentIconPath,
   listScope,
   listScopes,
   projectsState,
@@ -196,6 +197,29 @@ function Location({ tree, projectId }: { tree?: Worktree; projectId: string }) {
   )
 }
 
+function currentBranch(projectId: string, treeId: string, branch: string) {
+  const branches = gitStates.value[projectId]?.branches
+  return branches?.find((item) => item.id === treeId)?.branch ?? branch
+}
+
+function AgentBranch({
+  projectId,
+  treeId,
+  branch,
+}: {
+  projectId: string
+  treeId: string
+  branch: string
+}) {
+  return (
+    <span class="agent-branch">
+      <BranchIcon />
+      <BranchName branch={currentBranch(projectId, treeId, branch)} />
+      <GitCount projectId={projectId} treeId={treeId} />
+    </span>
+  )
+}
+
 function AgentRow({
   agent,
   projectId,
@@ -228,16 +252,7 @@ function AgentRow({
         <span class="agent-label">
           <span class="agent-name">{name}</span>
           {branch && (
-            <span class="agent-branch">
-              <BranchIcon />
-              <BranchName
-                branch={
-                  gitStates.value[projectId]?.branches?.find((item) => item.id === agent.worktreeId)
-                    ?.branch ?? branch
-                }
-              />
-              <GitCount projectId={projectId} treeId={agent.worktreeId} />
-            </span>
+            <AgentBranch projectId={projectId} treeId={agent.worktreeId} branch={branch} />
           )}
         </span>
         {showTime && sinceMs && (
@@ -304,10 +319,7 @@ function ProjectView({ project, movable }: { project: Project; movable: boolean 
       <section class="agent-panel">
         <h4>
           <span class="agent-panel-title">
-            <StrokeIcon
-              path="M12 8V4H8M6 8h12a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2ZM2 14h2M20 14h2M15 13v2M9 13v2"
-              size={18}
-            />
+            <StrokeIcon path={agentIconPath} size={18} />
             エージェント
           </span>
           <AddAgent project={project} />
@@ -370,15 +382,27 @@ function ActiveList({ projects }: { projects: Project[] }) {
       {!active.length && <p>エージェントはいません</p>}
       {active.map((project) => {
         const { id, name, repository, agents, worktrees } = project
+        const branchOf = (treeId: string) => worktrees.find((tree) => tree.id === treeId)?.branch
+        const treeIds = new Set(agents.map((agent) => agent.worktreeId))
+        const [treeId = ''] = treeIds
+        const sharedBranch = treeIds.size === 1 ? branchOf(treeId) : undefined
+        const showsDefaultBranch =
+          !!sharedBranch &&
+          currentBranch(id, treeId, sharedBranch) === gitStates.value[id]?.defaultBranch
         return (
           <section key={id} class="active-band">
             <div class="active-heading">
               <h3>
                 <RepositoryIcon repository={repository} />
                 <span class="active-project-name">{name}</span>
-                <span class="active-git-count">
-                  <GitCount projectId={id} />
-                </span>
+                {sharedBranch && (
+                  <AgentBranch projectId={id} treeId={treeId} branch={sharedBranch} />
+                )}
+                {!showsDefaultBranch && (
+                  <span class="active-git-count">
+                    <GitCount projectId={id} />
+                  </span>
+                )}
               </h3>
               <AddAgent project={project} />
               <ProjectMenu project={project} />
@@ -391,7 +415,7 @@ function ActiveList({ projects }: { projects: Project[] }) {
                     key={agent.id}
                     agent={agent}
                     projectId={id}
-                    branch={worktrees.find((tree) => tree.id === agent.worktreeId)?.branch}
+                    branch={sharedBranch ? undefined : branchOf(agent.worktreeId)}
                     showTime
                     first={index === 0}
                     last={index === agents.length - 1}

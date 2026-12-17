@@ -133,7 +133,12 @@ pre code {
   & .project-action {
     margin-left: auto;
     flex-shrink: 0;
-    margin-right: -8px;
+    margin-right: 7px;
+  }
+
+  @media (min-width: 768px) {
+    overflow: hidden;
+    scrollbar-gutter: stable;
   }
 }
 

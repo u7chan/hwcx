@@ -11,9 +11,16 @@ type ProjectsState =
 
 export const projectsState = signal<ProjectsState>({ status: 'loading' })
 
+export const agentIconPath =
+  'M12 8V4H8M6 8h12a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2ZM2 14h2M20 14h2M15 13v2M9 13v2'
+
 export const listScopes = [
-  ['all', 'すべて', 'M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01'],
-  ['active', 'アクティブ', 'M22 12h-4l-3 9L9 3l-3 9H2'],
+  ['active', 'エージェント', agentIconPath],
+  [
+    'all',
+    'プロジェクト',
+    'M2 6a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2z',
+  ],
 ] as const
 
 type ListScope = (typeof listScopes)[number][0]
