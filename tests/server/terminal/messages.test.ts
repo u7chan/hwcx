@@ -23,12 +23,14 @@ function prepare(
     reply = 'sent',
     screen = '',
     newTitle,
+    switchedAfterMs = 0,
   }: {
     before?: Partial<Found> | null
     after?: Partial<Found>
     reply?: Reply | 'none'
     screen?: string
     newTitle?: string
+    switchedAfterMs?: number
   } = {},
 ) {
   const idle: Found = {
@@ -42,15 +44,23 @@ function prepare(
   const pressed: string[] = []
   const restarted: (string | undefined)[] = []
   let closed = 0
+  let waitedMs = 0
   const events = new HistoryEvents()
   const terminal: Terminal = {
     find: async () => {
       if (!before) return undefined
-      return { ...idle, ...before, ...(submitted.length ? after : {}) }
+      return {
+        ...idle,
+        ...before,
+        ...(submitted.length && waitedMs >= switchedAfterMs ? after : {}),
+      }
     },
     restart: async (_, resume) => {
       restarted.push(resume?.thread)
       return 'restarted'
+    },
+    sleep: async (ms) => {
+      waitedMs += Number(ms)
     },
     readScreen: async () => screen,
     pressKeys: async (_, ...keys) => {
@@ -147,6 +157,14 @@ test('Claude and Antigravity switch only when the terminal shows the other conve
   }
   const replaced = { after: { threadPrefix: other, address: 't2' } }
   expect(await prepare('claude', replaced).send('/resume ' + other)).toBe('changed')
+})
+
+test('a conversation that switches after hc has answered is not reported as a failure', async () => {
+  const late = { before: { status: 'done' }, after: { threadPrefix: other } }
+  for (const text of ['/clear', '/resume ' + other]) {
+    expect(await prepare('claude', { ...late, switchedAfterMs: 2000 }).send(text)).toBe('sent')
+    expect(await prepare('claude', { ...late, switchedAfterMs: 60_000 }).send(text)).toBe('changed')
+  }
 })
 
 test('Codex switches as soon as the title changes, without waiting for hc', async () => {

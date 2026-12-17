@@ -14,6 +14,8 @@ type SendResult =
   'sent' | 'queued' | 'working' | 'blocked' | 'unavailable' | 'changed' | 'unknownCommand'
 
 const claudeRejectionRecordedMs = 500
+const switchCheckIntervalMs = 200
+const maxSwitchChecks = 25
 const delivering = new Set<string>()
 
 function readScreen(address: string) {
@@ -52,6 +54,7 @@ const hcTerminal = {
   readScreen,
   pressKeys,
   submitText,
+  sleep: Bun.sleep,
 }
 type Terminal = typeof hcTerminal
 
@@ -152,7 +155,7 @@ async function sendText(delivery: Delivery): Promise<SendResult> {
 async function rejectedCommand({ text, agent, target, terminal }: Delivery, sentAtMs: number) {
   const command = text.trim().split(/\s/)[0]!
   if (agent.cli === 'claude' && target.threadPrefix) {
-    await Bun.sleep(claudeRejectionRecordedMs)
+    await terminal.sleep(claudeRejectionRecordedMs)
     return claudeRejectedCommand(target.threadPrefix, agent.cwd, command, sentAtMs)
   }
   if (agent.cli !== 'codex') return false
@@ -180,12 +183,15 @@ async function switchConversation(
       ? Promise.race([codexTitleChanged(events, address, threadPrefix), reply])
       : reply)
     if (result !== 'sent') return result
-    const next = await terminal.find(agent)
-    const switched =
-      next?.address === address &&
-      next.threadPrefix &&
-      (resumeId ? resumeId.startsWith(next.threadPrefix) : next.threadPrefix !== threadPrefix)
-    if (switched) return 'sent'
+    for (let check = 1; check <= maxSwitchChecks; check++) {
+      const next = await terminal.find(agent)
+      const switched =
+        next?.address === address &&
+        next.threadPrefix &&
+        (resumeId ? resumeId.startsWith(next.threadPrefix) : next.threadPrefix !== threadPrefix)
+      if (switched) return 'sent'
+      if (check < maxSwitchChecks) await terminal.sleep(switchCheckIntervalMs)
+    }
     return codex && !resumeId ? 'unavailable' : 'changed'
   } finally {
     events.onTitle.delete(address)
