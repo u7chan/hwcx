@@ -1,8 +1,11 @@
-import { useRef } from 'hono/jsx'
+import { useRef, useState } from 'hono/jsx'
 import type { WorkspaceFile } from '../../server/conversation/workspace-tree'
 import { fileUrl, filePreviewKind, type PreviewFile } from './file-preview-store'
+import { LineCounts } from './line-counts'
+import { Notice } from './notice'
 import {
   type Folder,
+  changedFiles,
   fileListError,
   fileSearch,
   fileTree,
@@ -18,33 +21,38 @@ import { Spinner } from './status-icon'
 import { StrokeIcon } from './stroke-icon'
 import './file-tree.css'
 
-type OpenFile = (file: PreviewFile) => void
+type OpenFile = (file: PreviewFile, showsDiff: boolean) => void
 
 const maxFoundRows = 100
+const firstChangedRows = 8
 
 function FileRow({
   file,
   depth = 0,
   open,
-  found,
+  look = 'tree',
 }: {
   file: WorkspaceFile
   depth?: number
   open: OpenFile
-  found?: boolean
+  look?: 'tree' | 'found' | 'changed'
 }) {
+  const inTree = look === 'tree'
   const { folder, name } = splitPath(file.path)
-  const row = { class: found ? 'found-row' : 'tree-row', style: { '--depth': String(depth) } }
+  const row = { class: inTree ? 'tree-row' : 'found-row', style: { '--depth': String(depth) } }
   const content = (
     <>
       <span class="file-name">
-        {found ? <Highlighted text={name} /> : name}
-        {found && folder && (
+        <Highlighted text={name} />
+        {!inTree && folder && (
           <small>
             <Highlighted text={folder} />
           </small>
         )}
       </span>
+      {look === 'changed' && file.change !== 'A' && (
+        <LineCounts added={file.added ?? 0} removed={file.removed ?? 0} />
+      )}
       {file.change && (
         <span class="file-change" data-change={file.change}>
           {file.change}
@@ -53,14 +61,18 @@ function FileRow({
     </>
   )
   const view = filePreviewKind(file.path)
-  if (view === 'pdf')
+  if (view === 'pdf' && file.change !== 'D')
     return (
       <a {...row} href={fileUrl(file.path)} target="_blank" rel="noreferrer">
         {content}
       </a>
     )
   return (
-    <button {...row} type="button" onClick={() => open({ path: file.path, view })}>
+    <button
+      {...row}
+      type="button"
+      onClick={() => open({ path: file.path, view, change: file.change }, look === 'changed')}
+    >
       {content}
     </button>
   )
@@ -118,17 +130,41 @@ function Rows({
 
 function FoundRows({ open }: { open: OpenFile }) {
   const found = foundFiles.value
-  if (!found.length) return <p class="preview-notice">見つかりません</p>
+  if (!found.length) return <Notice icon="notFound" text="見つかりません" />
   return (
     <>
       {found.slice(0, maxFoundRows).map((file) => (
-        <FileRow key={file.path} file={file} open={open} found />
+        <FileRow key={file.path} file={file} open={open} look="found" />
       ))}
       {found.length > maxFoundRows && (
         <p class="preview-notice">
           ほかに{(found.length - maxFoundRows).toLocaleString()}件あります。言葉を足してください
         </p>
       )}
+    </>
+  )
+}
+
+function ChangedRows({ open }: { open: OpenFile }) {
+  const [showsAll, setShowsAll] = useState(false)
+  const files = changedFiles.value
+  if (!files.length) return null
+  const shown = showsAll ? files : files.slice(0, firstChangedRows)
+  return (
+    <>
+      <h3 class="rows-heading">
+        変更したファイル
+        <span>{files.length.toLocaleString()}</span>
+      </h3>
+      {shown.map((file) => (
+        <FileRow key={file.path} file={file} open={open} look="changed" />
+      ))}
+      {shown.length < files.length && (
+        <button type="button" class="more-rows" onClick={() => setShowsAll(true)}>
+          ほかの{(files.length - shown.length).toLocaleString()}件を表示
+        </button>
+      )}
+      <h3 class="rows-heading">すべてのファイル</h3>
     </>
   )
 }
@@ -144,20 +180,22 @@ function FileRows({ open }: { open: OpenFile }) {
   return (
     <>
       {fileListError.value && (
-        <p class="preview-notice" role="alert">
-          {fileListError.value}
-          <button type="button" class="retry" onClick={() => void loadWorkspaceFiles()}>
+        <Notice icon="failed" text={fileListError.value}>
+          <button type="button" onClick={() => void loadWorkspaceFiles()}>
             再試行
           </button>
-        </p>
+        </Notice>
       )}
       {tree &&
         (searchWords.value.length ? (
           <FoundRows open={open} />
-        ) : tree.folders.length || tree.files.length ? (
-          <Rows {...tree} depth={0} open={open} />
+        ) : tree.folders.length || tree.files.length || changedFiles.value.length ? (
+          <>
+            <ChangedRows open={open} />
+            <Rows {...tree} depth={0} open={open} />
+          </>
         ) : (
-          <p class="preview-notice">ファイルはありません</p>
+          <Notice icon="empty" text="ファイルはありません" />
         ))}
     </>
   )

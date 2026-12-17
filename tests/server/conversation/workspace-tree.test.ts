@@ -1,13 +1,17 @@
 import { mkdirSync, rmSync } from 'node:fs'
 import { afterEach, beforeEach, expect, test } from 'bun:test'
 import { createApi } from '../../../src/server/api'
-import { authorized, createSandbox } from '../../helpers'
+import type { WorkspaceFile } from '../../../src/server/conversation/workspace-tree'
+import { createSandbox, submit } from '../../helpers'
 
 let dir: string
 let cwd: string
+let app: ReturnType<typeof createApi> | undefined
+let cookie: string | undefined
 beforeEach(async () => {
   dir = await createSandbox()
   cwd = dir + '/sandbox'
+  app = cookie = undefined
 })
 afterEach(() => rmSync(dir, { recursive: true, force: true }))
 
@@ -18,15 +22,27 @@ async function write(...paths: string[]) {
   for (const path of paths) await Bun.write(cwd + '/' + path, path)
 }
 
+async function read(path: string) {
+  app ??= createApi(dir)
+  cookie ??= (await submit(app, 'register')).headers.get('set-cookie')!.split(';')[0]!
+  return app.request(path, { headers: { cookie } })
+}
+
 async function listFiles() {
-  const response = await authorized(createApi(dir), '/conversation/workspace-tree?agentId=codex')
+  const response = await read('/conversation/workspace-tree?agentId=codex')
   const { files } = await response.json()
   return Object.fromEntries(
-    files.map(({ path, change }: { path: string; change?: string }) => [path, change ?? '']),
+    files.map(({ path, change, added, removed }: WorkspaceFile) => [
+      path,
+      added === undefined ? (change ?? '') : `${change} +${added} -${removed}`,
+    ]),
   )
 }
 
-test('the file list marks changes and leaves out ignored, deleted and untracked hidden files', async () => {
+const readDiff = (path: string) =>
+  read('/conversation/workspace-diff?' + new URLSearchParams({ agentId: 'codex', path }))
+
+test('the file list marks changes and leaves out ignored and untracked hidden files', async () => {
   await Bun.write(cwd + '/.gitignore', 'dist/\n')
   await write('same.ts', 'docs/計画 1.md', 'gone.ts', 'staged-gone.ts', 'old.ts', '.github/ci.yml')
   await git('add', '-A')
@@ -40,11 +56,14 @@ test('the file list marks changes and leaves out ignored, deleted and untracked 
   expect(await listFiles()).toEqual({
     '.github/ci.yml': '',
     '.gitignore': '',
-    'added.ts': 'A',
-    'docs/計画 1.md': 'M',
+    'added.ts': 'A +1 -0',
+    'docs/計画 1.md': 'M +1 -1',
+    'gone.ts': 'D +0 -1',
     'new/one.ts': 'U',
-    'renamed.ts': 'A',
+    'old.ts': 'D +0 -1',
+    'renamed.ts': 'A +1 -0',
     'same.ts': '',
+    'staged-gone.ts': 'D +0 -1',
   })
 })
 
@@ -62,10 +81,48 @@ test('the file list marks conflicts once and leaves out nested repositories', as
   mkdirSync(cwd + '/nested')
   await Bun.$`git init -q ${cwd}/nested`
   await Bun.$`git -C ${cwd}/nested -c user.name=test -c user.email=test@example.org commit -qm nested --allow-empty`
-  expect(await listFiles()).toEqual({ 'shared.ts': '!' })
+  expect(await listFiles()).toEqual({ 'shared.ts': '! +5 -1' })
 })
 
-test('the file list needs a signed-in user', async () => {
-  const path = '/conversation/workspace-tree?agentId=codex'
-  expect((await createApi(dir).request(path)).status).toBe(401)
+test('the file list and diffs need a signed-in user', async () => {
+  for (const path of ['workspace-tree?agentId=codex', 'workspace-diff?agentId=codex&path=a'])
+    expect((await createApi(dir).request('/conversation/' + path)).status).toBe(401)
+})
+
+test('a diff covers staged, unstaged and deleted text since the last commit', async () => {
+  await Bun.write(
+    cwd + '/計画.md',
+    '日本語の見出しがとても長く続いていく行です。'.repeat(3) + '\na\nb\nc\nd\ne\n',
+  )
+  await write('gone.ts')
+  await Bun.write(cwd + '/legacy.txt', new Uint8Array([0x93, 0xfa, 0x0a]))
+  await git('add', '-A')
+  expect(await (await readDiff('gone.ts')).text()).toContain('+gone.ts')
+  await git('commit', '-qm', 'first')
+  const text = await Bun.file(cwd + '/計画.md').text()
+  await Bun.write(cwd + '/計画.md', text.replace('d\n', 'D\n'))
+  await git('add', '-A')
+  await Bun.write(cwd + '/計画.md', text.replace('d\ne\n', 'D\nE\n'))
+  rmSync(cwd + '/gone.ts')
+  await Bun.write(cwd + '/legacy.txt', new Uint8Array([0x96, 0x7b, 0x0a]))
+  const diff = await readDiff('計画.md')
+  expect(await diff.text()).toBe('@@ -2,5 +2,5 @@\n a\n b\n c\n-d\n-e\n+D\n+E\n')
+  expect(diff.headers.get('content-type')).toStartWith('text/plain')
+  expect(await (await readDiff('gone.ts')).text()).toContain('-gone.ts')
+  const legacy = Buffer.from(await (await readDiff('legacy.txt')).arrayBuffer()).toString('latin1')
+  expect(legacy).toBe('@@ -1 +1 @@\n-\x93\xfa\n+\x96\x7b\n')
+})
+
+test('a diff never reads untracked files or files outside the workspace', async () => {
+  await write('same.ts', 'image.bin')
+  await git('add', '-A')
+  await git('commit', '-qm', 'first')
+  await write('.env', 'new.ts')
+  await Bun.write(cwd + '/image.bin', new Uint8Array([0, 1, 2]))
+  for (const path of ['same.ts', '.env', 'new.ts', 'none.ts', 'image.bin'])
+    expect(await (await readDiff(path)).text()).toBe('')
+  expect((await readDiff('../projects.json')).status).toBe(503)
+  expect((await readDiff('')).status).toBe(400)
+  await Bun.write(cwd + '/same.ts', 'x\n'.repeat(600000))
+  expect((await readDiff('same.ts')).status).toBe(413)
 })

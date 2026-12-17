@@ -4,8 +4,16 @@ import { ModeSwitch } from '../mode-switch'
 import { ToggleSwitch } from '../toggle-switch'
 import { Resizer } from '../resizer'
 import { CopyButton } from './copy-button'
+import type { DiffLine } from './diff'
+import { DiffPreview } from './diff-preview'
+import { LineCounts } from './line-counts'
+import { Notice } from './notice'
 import {
   closeFilePreview,
+  diffShown,
+  fileDiff,
+  hasDiff,
+  setDiffShown,
   fileUrl,
   filePreview,
   type FilePreviewState,
@@ -156,6 +164,45 @@ function PreviewOptions({ path, onChoose }: { path: string; onChoose: () => void
   )
 }
 
+function DiffBar({ preview }: { preview: FilePreviewState }) {
+  const lines = fileDiff.value?.lines ?? []
+  const count = (kind: DiffLine['kind']) => lines.filter((line) => line.kind === kind).length
+  return (
+    <div class="diff-bar">
+      {preview.change === 'D' ? (
+        <span class="deleted-file">削除したファイル</span>
+      ) : (
+        <ModeSwitch
+          look="view-switch"
+          value={diffShown.value}
+          options={[
+            [true, '差分'],
+            [false, 'ファイル'],
+          ]}
+          onChange={setDiffShown}
+        />
+      )}
+      <LineCounts added={count('added')} removed={count('removed')} />
+    </div>
+  )
+}
+
+function DiffBody() {
+  const diff = fileDiff.value
+  if (diff?.error) return <Notice icon="failed" text={diff.error} />
+  if (!diff?.lines) return <PreviewLoading />
+  if (!diff.lines.length) return <Notice icon="unchanged" text="表示できる差分はありません" />
+  return <DiffPreview lines={diff.lines} />
+}
+
+function PreviewLoading() {
+  return (
+    <p class="preview-notice">
+      <Spinner label="読み込み中" size={24} />
+    </p>
+  )
+}
+
 function PreviewMenu({
   preview,
   insertPath,
@@ -165,11 +212,12 @@ function PreviewMenu({
 }) {
   const menu = useRef<HTMLDivElement>(null)
   const close = () => menu.current?.hidePopover()
-  const loading = !preview.url && preview.text === undefined && !preview.error
+  const deleted = preview.change === 'D'
+  const loading = !deleted && !preview.url && preview.text === undefined && !preview.error
   return (
     <div class="preview-menu">
       <OptionsMenu triggerClass="agent-options" menuHeight={250} menuRef={menu}>
-        <PreviewOptions path={preview.path} onChoose={close} />
+        {!diffShown.value && <PreviewOptions path={preview.path} onChoose={close} />}
         <button
           type="button"
           disabled={!!sending.value}
@@ -181,10 +229,12 @@ function PreviewMenu({
           <StrokeIcon path="M4 16v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v2 M3 12h11m-4-4 4 4-4 4" />
           パスを入力欄へ
         </button>
-        <a href={fileUrl(preview.path)} download onClick={close}>
-          <StrokeIcon path={downloadIconPath} />
-          ダウンロード
-        </a>
+        {!deleted && (
+          <a href={fileUrl(preview.path)} download onClick={close}>
+            <StrokeIcon path={downloadIconPath} />
+            ダウンロード
+          </a>
+        )}
         <button
           type="button"
           disabled={loading}
@@ -205,6 +255,7 @@ function PreviewMenu({
 function PreviewBody() {
   const preview = filePreview.value
   const raw = rawPreview.value
+  if (diffShown.value) return <DiffBody />
   if (preview?.view === 'image' && preview.url)
     return (
       <div class="image-file">
@@ -229,7 +280,16 @@ function PreviewBody() {
         indentGuides={indentGuides.value}
       />
     )
-  return <p class="preview-notice">{preview?.error ?? <Spinner label="読み込み中" size={24} />}</p>
+  if (!preview?.error) return <PreviewLoading />
+  if (preview.size === undefined) return <Notice icon="failed" text={preview.error} />
+  return (
+    <Notice icon="unreadable" text={preview.error}>
+      <a href={fileUrl(preview.path)} download>
+        <StrokeIcon path={downloadIconPath} />
+        ダウンロード
+      </a>
+    </Notice>
+  )
 }
 
 const minSideBySideWidth = 800
@@ -300,9 +360,9 @@ export function FilePreview() {
   const listed = fileListShown.value
   const listing = listed && !preview
   const close = () => dialog.current?.close()
-  function openFromList(file: PreviewFile) {
+  function openFromList(file: PreviewFile, showsDiff: boolean) {
     if (dialog.current?.matches(':modal')) history.pushState({ filePreview: fileFromListPage }, '')
-    void openFilePreview(file)
+    void openFilePreview(file, showsDiff)
   }
   function insertPath(path: string) {
     appendToDraft(path)
@@ -335,13 +395,14 @@ export function FilePreview() {
           </button>
         )}
         {listing ? <AgentPlace /> : <PreviewTitle />}
-        {preview?.text !== undefined && <CopyButton text={preview.text} />}
+        {preview?.text !== undefined && !diffShown.value && <CopyButton text={preview.text} />}
         {preview && <PreviewMenu preview={preview} insertPath={() => insertPath(preview.path)} />}
         <button type="button" class="preview-close" title="閉じる" onClick={close}>
           <StrokeIcon path="M6 6l12 12M18 6 6 18" />
         </button>
       </header>
       <FileTree hidden={!listing} open={openFromList} />
+      {preview && hasDiff(preview) && <DiffBar preview={preview} />}
       {!listing && <PreviewBody />}
       <Resizer onResize={resizePreview} />
     </dialog>

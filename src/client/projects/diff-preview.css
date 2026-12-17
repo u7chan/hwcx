@@ -1,0 +1,74 @@
+.diff-lines .line {
+  padding-left: calc(var(--gutter) + 2ch + 4px);
+
+  &::before {
+    content: attr(data-number);
+  }
+
+  &::after {
+    content: attr(data-sign);
+    position: absolute;
+    top: 0;
+    left: calc(var(--gutter) + 4px);
+    font-weight: 700;
+  }
+
+  &[data-kind='added'] {
+    background: light-dark(#dcfce7, #12321f);
+
+    &::after {
+      color: var(--color-success);
+    }
+  }
+
+  &[data-kind='removed'] {
+    background: light-dark(#fee2e2, #3d1a20);
+
+    &::after {
+      color: var(--color-danger);
+    }
+  }
+
+  &[data-kind='gap'] {
+    height: 20px;
+    margin-block: 6px;
+    background: var(--color-fill);
+  }
+}
+
+.diff-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 50px;
+  padding: 6px 14px 6px 8px;
+  border-bottom: 1px solid var(--color-divider);
+
+  & > .view-switch {
+    flex: 0 1 210px;
+  }
+
+  & > .deleted-file {
+    padding-left: 8px;
+    color: var(--color-text-muted);
+    font-size: 14px;
+  }
+}
+
+.line-counts {
+  display: inline-flex;
+  gap: 8px;
+  flex: none;
+  font-family: var(--font-mono);
+  font-size: 13px;
+  font-weight: 600;
+
+  & > .added {
+    color: var(--color-success);
+  }
+
+  & > .removed {
+    color: var(--color-danger);
+  }
+}

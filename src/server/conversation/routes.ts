@@ -15,7 +15,7 @@ import { linkedFileResponse } from './linked-files'
 import { withMentionedFiles } from './mentioned-files'
 import { workspacePage, type PagePreviews } from './page-previews'
 import { workspaceFile } from './workspace-files'
-import { workspaceFiles } from './workspace-tree'
+import { workspaceDiff, workspaceFiles } from './workspace-tree'
 import type { agentSelector } from '../projects/routes'
 import type { HistoryEvents } from './events'
 import { MessageQueues } from './queue'
@@ -334,6 +334,29 @@ export function conversationRoutes(
         return c.json({ error: 'ファイルの一覧を取得できません' }, 503)
       }
     })
+    .get(
+      '/conversation/workspace-diff',
+      selectAgent,
+      validator('query', ({ path }, c) =>
+        typeof path === 'string' && path
+          ? { path }
+          : c.json({ error: 'ファイルを指定してください' }, 400),
+      ),
+      async (c) => {
+        try {
+          const diff = await workspaceDiff(c.env.target!.cwd, c.req.valid('query').path)
+          if (diff === 'tooLarge')
+            return c.json({ error: '差分が1MBを超えるため表示できません' }, 413)
+          return c.body(diff, 200, {
+            'Content-Type': 'text/plain',
+            'Cache-Control': 'private, no-store',
+            'X-Content-Type-Options': 'nosniff',
+          })
+        } catch {
+          return c.json({ error: '差分を取得できません' }, 503)
+        }
+      },
+    )
     .get(
       '/conversation/workspace-files',
       selectAgent,

@@ -103,6 +103,7 @@
 ## Git
 
 - `git status` は索引を更新するためにロックを取ることがあり、エージェントの Git 操作とぶつかる。そのため、ファイル一覧では `--no-optional-locks` を付ける（`src/server/conversation/workspace-tree.ts`）。
+- `git diff` は `@@` の行に直前の見出しや関数名を添えるが、80バイトで切るため日本語が途中で壊れ、文字コードを判定できなくなる。そのため、差分を返すときに取り除く（`src/server/conversation/workspace-tree.ts`）。
 - `.env` などをうっかり見せないよう、隠しファイルは Git に登録済みのものだけを一覧に出し、中身も返す（`src/server/conversation/workspace-tree.ts`、`src/server/conversation/linked-files.ts`）。
 - ワークツリー間でリモート追跡ブランチを共有するため、Fetch はリポジトリ単位で実行する。Pull は作業ファイルも更新するため、選択したワークツリーでのみ実行する。
 - `git for-each-ref` の `%(upstream:track)` はロケールによって表記が変わる。`LC_ALL=C` を指定して `ahead`、`behind`、`[gone]` を読み取る。

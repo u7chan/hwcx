@@ -67,7 +67,23 @@ function folderTree(files: WorkspaceFile[]) {
   }
 }
 
-export const fileTree = computed(() => workspaceFiles.value && folderTree(workspaceFiles.value))
+const presentFiles = computed(
+  () => workspaceFiles.value?.filter((file) => file.change !== 'D') ?? null,
+)
+
+export const fileTree = computed(() => presentFiles.value && folderTree(presentFiles.value))
+
+function isNewFile({ change }: WorkspaceFile) {
+  return change === 'A' || change === 'U'
+}
+
+export const changedFiles = computed(() =>
+  (workspaceFiles.value ?? [])
+    .filter((file) => file.change)
+    .toSorted(
+      (a, b) => Number(isNewFile(a)) - Number(isNewFile(b)) || collator.compare(a.path, b.path),
+    ),
+)
 
 export const searchWords = computed(() =>
   fileSearch.value.toLowerCase().split(/\s+/).filter(Boolean),
@@ -77,7 +93,7 @@ export const foundFiles = computed(() => {
   const words = searchWords.value
   if (!words.length) return []
   const includesWords = (text: string) => words.every((word) => text.toLowerCase().includes(word))
-  const found = (workspaceFiles.value ?? []).filter((file) => includesWords(file.path))
+  const found = (presentFiles.value ?? []).filter((file) => includesWords(file.path))
   const inName = new Set(found.filter((file) => includesWords(splitPath(file.path).name)))
   return [...inName, ...found.filter((file) => !inName.has(file))]
 })

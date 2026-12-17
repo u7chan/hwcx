@@ -1,14 +1,20 @@
 import { signal } from 'hono/jsx/signal'
 import type { LinkedFile } from '../../server/conversation/linked-files'
+import type { FileChange } from '../../server/conversation/workspace-tree'
 import { maxTextPreviewBytes } from '../../shared/previews'
 import { api } from '../api'
 import { readStorage, writeStorage } from '../storage'
 import { decodeText } from './decode-text'
+import { type DiffLine, parseDiff } from './diff'
 import { loadWorkspaceFiles, resetFileTree, setFileSearch } from './file-tree-store'
 import { working } from './history-store'
 import { selectedAgentId } from './projects-store'
 
-export type PreviewFile = { path: string; view: LinkedFile['view'] | 'image' }
+export type PreviewFile = {
+  path: string
+  view: LinkedFile['view'] | 'image'
+  change?: FileChange
+}
 
 export type FilePreviewState = PreviewFile & {
   url?: string
@@ -19,6 +25,19 @@ export type FilePreviewState = PreviewFile & {
 }
 
 export const filePreview = signal<FilePreviewState | null>(null)
+
+export const diffShown = signal(false)
+
+export function setDiffShown(shown: boolean) {
+  diffShown.value = shown
+}
+
+export const fileDiff = signal<{ lines?: DiffLine[]; error?: string } | null>(null)
+
+export function hasDiff({ change, view }: PreviewFile) {
+  if (change === 'D') return true
+  return (change === 'M' || change === '!') && (view === 'text' || view === 'page')
+}
 
 export const filePreviewShown = signal(false)
 
@@ -83,8 +102,7 @@ async function loadText(path: string) {
     return { size, error: '1MBを超えるため、中身の文字は表示できません' }
   }
   const decoded = decodeText(await response.arrayBuffer())
-  if (decoded.text.includes('\0'))
-    return { size, error: '表示できない形式です。メニューからダウンロードできます' }
+  if (decoded.text.includes('\0')) return { size, error: 'この形式のファイルは表示できません' }
   return { ...decoded, size }
 }
 
@@ -98,15 +116,34 @@ async function loadImage(path: string) {
   return { url: `/api/conversation/workspace-images?${query}` }
 }
 
-export function openFilePreview(file: PreviewFile) {
+async function loadDiff(path: string) {
+  const loading = {}
+  fileDiff.value = loading
+  let result: typeof fileDiff.value
+  try {
+    const response = await api.conversation['workspace-diff'].$get({ query: fileQuery(path) })
+    if (Number(response.status) === 401) result = { error: '再ログインしてください' }
+    else if (response.ok)
+      result = { lines: parseDiff(decodeText(await response.arrayBuffer()).text) }
+    else result = (await response.json()) as { error: string }
+  } catch {
+    result = { error: '差分を取得できません。もう一度お試しください' }
+  }
+  if (fileDiff.value === loading) fileDiff.value = result
+}
+
+export function openFilePreview(file: PreviewFile, showsDiff = false) {
   setRawPreview(false)
+  setDiffShown(showsDiff && hasDiff(file))
   filePreviewShown.value = true
   return loadFilePreview(file)
 }
 
-export async function loadFilePreview({ path, view }: PreviewFile) {
-  const opening = { path, view }
+export async function loadFilePreview({ path, view, change }: PreviewFile) {
+  const opening = { path, view, change }
   filePreview.value = opening
+  if (hasDiff(opening)) void loadDiff(path)
+  if (change === 'D') return
   let result: Omit<FilePreviewState, keyof PreviewFile>
   try {
     const load = view === 'page' ? loadPageWithSource : view === 'image' ? loadImage : loadText

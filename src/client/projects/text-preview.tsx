@@ -1,4 +1,4 @@
-import { memo, useMemo, useState } from 'hono/jsx'
+import { memo, useMemo, useState, type Child } from 'hono/jsx'
 import { parseCsv } from './csv'
 import { lineIndents } from './indents'
 import { Markdown } from './markdown'
@@ -11,7 +11,7 @@ const rowsPerChunk = 1000
 
 type Line = { tokens: Token[]; indent?: number }
 
-function chunked<T>(rows: T[]) {
+export function chunked<T>(rows: T[]) {
   return Array.from({ length: Math.ceil(rows.length / rowsPerChunk) }, (_, i) =>
     rows.slice(i * rowsPerChunk, (i + 1) * rowsPerChunk),
   )
@@ -101,7 +101,7 @@ function CsvTable({ text, shown }: { text: string; shown: number }) {
   )
 }
 
-function CodePreview({ table, ...code }: CodeProps & { table: boolean }) {
+export function GrowingScroll({ children }: { children: (shown: number) => Child }) {
   const [shown, setShown] = useState(1)
   return (
     <div
@@ -111,12 +111,22 @@ function CodePreview({ table, ...code }: CodeProps & { table: boolean }) {
         if (scrollHeight - scrollTop < clientHeight * 4) setShown(shown + 1)
       }}
     >
-      {table ? (
-        <CsvTable text={code.text} shown={shown} />
-      ) : (
-        <NumberedLines {...code} shown={shown} />
-      )}
+      {children(shown)}
     </div>
+  )
+}
+
+function CodePreview({ table, ...code }: CodeProps & { table: boolean }) {
+  return (
+    <GrowingScroll>
+      {(shown) =>
+        table ? (
+          <CsvTable text={code.text} shown={shown} />
+        ) : (
+          <NumberedLines {...code} shown={shown} />
+        )
+      }
+    </GrowingScroll>
   )
 }
 
