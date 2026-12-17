@@ -1,6 +1,6 @@
 .thread-list {
   min-width: 0;
-  margin: -16px calc(var(--dialog-padding) * -1);
+  margin: calc(var(--dialog-body-padding-block) * -1) calc(var(--dialog-padding) * -1);
 
   & .thread-row {
     display: grid;

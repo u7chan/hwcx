@@ -39,11 +39,6 @@ export const historyStatus = computed(() => {
   return typeof history === 'string' ? 'error' : 'tui'
 })
 
-export const canSwitchConversation = computed(() => {
-  const history = historyState.value
-  return !history || typeof history !== 'object' || Array.isArray(history) || history.switchable
-})
-
 export const workingSinceMs = computed(() => {
   const history = historyState.value
   if (!working.value || !Array.isArray(history)) return null
@@ -244,6 +239,11 @@ export const compacting = computed(
     compactThread.value === currentThread.value &&
     (!!sending.value || working.value),
 )
+export const canSwitchConversation = computed(() => {
+  if (sending.value || working.value || stopping.value || blocked.value) return false
+  const history = historyState.value
+  return !history || typeof history !== 'object' || Array.isArray(history) || history.switchable
+})
 export const canCompact = computed(
   () =>
     !!currentThread.value &&

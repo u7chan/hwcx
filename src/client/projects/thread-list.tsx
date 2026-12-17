@@ -1,12 +1,4 @@
-import {
-  blocked,
-  canSwitchConversation,
-  currentThread,
-  sendMessage,
-  threads,
-  working,
-  sending,
-} from './history-store'
+import { canSwitchConversation, currentThread, sendMessage, threads } from './history-store'
 import { Spinner } from './status-icon'
 import { StrokeIcon } from './stroke-icon'
 import './thread-list.css'
@@ -44,9 +36,7 @@ export function ThreadList({ close }: { close: () => void }) {
             type="button"
             class="thread-row"
             aria-current={current ? 'true' : undefined}
-            disabled={
-              !!sending.value || working.value || blocked.value || !canSwitchConversation.value
-            }
+            disabled={!canSwitchConversation.value}
             onClick={() => {
               close()
               if (!current) void sendMessage('/resume ' + thread.id)

@@ -31,6 +31,7 @@
 
 .agent-dialog {
   --dialog-padding: clamp(12px, 5vw, 20px);
+  --dialog-body-padding-block: 16px;
   box-sizing: border-box;
   width: 362px;
   max-width: calc(100vw - 32px);
@@ -69,7 +70,7 @@
     display: grid;
     grid-template-columns: minmax(0, 1fr);
     gap: 16px;
-    padding: 16px var(--dialog-padding);
+    padding: var(--dialog-body-padding-block) var(--dialog-padding);
     overflow-y: auto;
     overscroll-behavior: contain;
     scrollbar-width: thin;

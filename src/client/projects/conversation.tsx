@@ -270,7 +270,7 @@ export function Conversation({ agent }: { agent: Agent & { projectId: string } }
               key={command}
               type="button"
               title={label}
-              disabled={busy || canStop || blocked.value || !canSwitchConversation.value}
+              disabled={busy || !canSwitchConversation.value}
               onClick={() => void submit(command)}
             >
               <StrokeIcon path={path} />
