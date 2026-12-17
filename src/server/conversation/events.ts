@@ -1,11 +1,13 @@
 import { createInterface } from 'node:readline'
 import { Readable } from 'node:stream'
 import type { Session } from '../auth/auth'
+import { NotInstalledError, requireHc } from '../terminal/installation'
 import { startupMs } from '../terminal/terminal'
 
 type Listener = { session: Session; refresh: () => void; close: () => void }
 
 function startWatcher() {
+  requireHc()
   return Bun.spawn(['hc', 'events', '--json', '--label', 'app=hwcx'], {
     stdout: 'pipe',
     stderr: 'ignore',
@@ -131,6 +133,7 @@ export class HistoryEvents {
       if (this.watcher !== proc) return
     } catch (error) {
       console.error('hc events', error)
+      if (error instanceof NotInstalledError) return
     }
     for (const listener of this.listeners) listener.close()
   }

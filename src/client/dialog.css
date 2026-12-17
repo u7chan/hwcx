@@ -62,6 +62,7 @@
     flex: none;
     max-height: 20dvh;
     padding: 12px var(--dialog-padding);
+    white-space: pre-line;
     overflow-y: auto;
     scrollbar-width: thin;
   }

@@ -29,7 +29,10 @@ const compactThread = signal<string | undefined>(undefined)
 export const blocked = signal(false)
 export const starting = signal(false)
 export const historyState = signal<
-  HistoryMessage[] | string | { tuiNotice: string; stopped: boolean; switchable: boolean } | null
+  | HistoryMessage[]
+  | string
+  | { tuiNotice: string; stopped: boolean; switchable: boolean; notInstalled?: boolean }
+  | null
 >(null)
 
 export const historyStatus = computed(() => {

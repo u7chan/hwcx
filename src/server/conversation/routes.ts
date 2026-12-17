@@ -23,6 +23,7 @@ import { isShellCommand } from '../../shared/shell-command'
 import { isSlashCommand, plainTextHint } from '../../shared/slash-command'
 import type { listThreads, readConversation } from './history'
 import type { sendQueuedNow, sendMessage, stopMessage } from '../terminal/messages'
+import { NotInstalledError } from '../terminal/installation'
 import { uuidPattern } from '../uuid'
 import { providers } from '../providers/providers'
 import { providerLabels } from '../../shared/project'
@@ -90,8 +91,24 @@ export function conversationRoutes(
     }
   }
 
+  async function readHistory(agent: Parameters<typeof getHistory>[0]) {
+    try {
+      return await getHistory(agent)
+    } catch (error) {
+      if (error instanceof NotInstalledError) return error
+      throw error
+    }
+  }
+
   async function read(agent: Parameters<typeof getHistory>[0]) {
-    const history = await getHistory(agent)
+    const history = await readHistory(agent)
+    if (history instanceof NotInstalledError)
+      return {
+        tuiNotice: history.message,
+        stopped: true,
+        switchable: false,
+        notInstalled: true,
+      }
     if (!history || typeof history !== 'object') temporaryFiles.delete(agent.id)
     if (history === 'stopped')
       return {

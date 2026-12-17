@@ -33,5 +33,5 @@ export function historyDelta(previous: History | undefined, next: History) {
 export type HistoryUpdate =
   | ReturnType<typeof historyDelta>
   | { starting: true }
-  | { tuiNotice: string; stopped: boolean; switchable: boolean }
+  | { tuiNotice: string; stopped: boolean; switchable: boolean; notInstalled?: boolean }
   | { error: string }

@@ -284,6 +284,7 @@
   gap: var(--space-md);
   text-align: center;
   text-wrap: balance;
+  white-space: pre-line;
   line-height: 1.6;
 }
 

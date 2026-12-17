@@ -18,6 +18,7 @@ import {
   openTerminal,
   restartTerminal,
 } from '../terminal/terminal'
+import { NotInstalledError } from '../terminal/installation'
 import type { HistoryEvents } from '../conversation/events'
 import { isPermissionMode, type Agent, type AgentStatuses } from '../../shared/project'
 import { randomBytes } from 'node:crypto'
@@ -311,7 +312,11 @@ export function projectRoutes(
         return c.json({ ok: true }, 200)
       } catch (error) {
         console.error(c.req.path, error)
-        return c.json({ error: 'エージェントを再起動できませんでした' }, 503)
+        const reason =
+          error instanceof NotInstalledError
+            ? error.message
+            : 'エージェントを再起動できませんでした'
+        return c.json({ error: reason }, 503)
       } finally {
         events.changed()
       }

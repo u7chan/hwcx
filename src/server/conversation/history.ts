@@ -1,5 +1,6 @@
 import type { Target } from '../projects/agents'
 import type { LinkedFile } from './linked-files'
+import { requireCli } from '../terminal/installation'
 import { findTerminal, isRestarting } from '../terminal/terminal'
 import { readModelInfo } from '../providers/model-info'
 import { providers } from '../providers/providers'
@@ -31,7 +32,10 @@ export async function readConversation(agent: Target) {
   if (isRestarting(agent.id)) return 'starting' as const
   const { cli, cwd } = agent
   const terminal = await findTerminal(agent)
-  if (!terminal) return 'stopped' as const
+  if (!terminal) {
+    await requireCli(cli)
+    return 'stopped' as const
+  }
   if (!terminal.threadPrefix) return terminal.starting ? ('starting' as const) : null
   const { threadPrefix } = terminal
   const active = terminal.status === 'working' || terminal.status === 'blocked'

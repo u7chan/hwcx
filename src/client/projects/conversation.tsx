@@ -215,10 +215,12 @@ const History = memo(function History({ agentId }: { agentId: string }) {
           <path d="m6 9 3 3-3 3m6 0h5" />
         </svg>
         <span>{history.tuiNotice}</span>
-        <button type="button" class="open-tui" onClick={() => setConversationMode('TUI')}>
-          <StrokeIcon path={modeIconPaths.TUI} size={18} />
-          {history.stopped ? '起動' : '確認'}
-        </button>
+        {!history.notInstalled && (
+          <button type="button" class="open-tui" onClick={() => setConversationMode('TUI')}>
+            <StrokeIcon path={modeIconPaths.TUI} size={18} />
+            {history.stopped ? '起動' : '確認'}
+          </button>
+        )}
       </div>
     )
   if (!history.length) return <NewConversation />

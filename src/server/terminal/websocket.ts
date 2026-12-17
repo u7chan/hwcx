@@ -2,6 +2,7 @@ import type { Target } from '../projects/agents'
 import type { Session } from '../auth/auth'
 import type { ServerWebSocket } from 'bun'
 import { UpdateStream } from '../update-stream'
+import { NotInstalledError } from './installation'
 import { connect, openTerminal } from './terminal'
 
 const DATA = 0,
@@ -141,7 +142,11 @@ export function websocket(
       sockets.add(ws)
       ws.data.watchExpiry(ws)
       if (ws.readyState !== 1) return
-      void ws.data.attach(ws).catch(() => ws.close(1011))
+      void ws.data
+        .attach(ws)
+        .catch((error) =>
+          ws.close(1011, error instanceof NotInstalledError ? error.message : undefined),
+        )
     },
     message(ws, message) {
       if (ws.data instanceof UpdateStream) return

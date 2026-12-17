@@ -2,6 +2,7 @@ import type { Agent, AgentStatus, AgentStatuses, Provider } from '../../shared/p
 import type { Target } from '../projects/agents'
 import { providers } from '../providers/providers'
 import { matchesCommand, prepareCommand } from '../providers/commands'
+import { isHcInstalled, requireCli, requireHc } from './installation'
 
 export const startupMs = 5000
 
@@ -16,6 +17,7 @@ function isStarting(info: { created_ms: number; status?: { state: string } | nul
 }
 
 async function listTerminals() {
+  requireHc()
   const { terminals } = await Bun.$`hc ls --json --label app=hwcx`.quiet().json()
   return terminals as { name: string; address: string; status?: string | null }[]
 }
@@ -79,6 +81,7 @@ async function findOrStart(agent: Target, resumedThread?: string) {
   const { name, cwd } = agent
   const current = await findTerminal(agent)
   if (current) return current.address
+  await requireCli(agent.cli)
   const command = await prepareCommand(agent, resumedThread)
   const result =
     await Bun.$`hc run --json --bg --no-parent --name ${name} --label app=hwcx --cwd ${cwd} -- ${command}`
@@ -88,6 +91,7 @@ async function findOrStart(agent: Target, resumedThread?: string) {
 }
 
 export async function closeTerminal(agent: Target, confirmed: string) {
+  if (!isHcInstalled()) return {}
   await pending[agent.id]
   const terminal = await findTerminal(agent)
   if (!terminal) return {}

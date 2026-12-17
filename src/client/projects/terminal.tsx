@@ -119,6 +119,7 @@ function whenNerdFontLoaded(apply: () => void) {
   )
 }
 
+const failedToOpenCode = 1011
 const focusReports = ['\x1b[I', '\x1b[O']
 
 export function TerminalView({ agentId }: { agentId: string }) {
@@ -155,7 +156,13 @@ export function TerminalView({ agentId }: { agentId: string }) {
     observer.observe(element)
     socket.onopen = resize
     socket.onmessage = (event) => terminal.write(new Uint8Array(event.data))
-    socket.onclose = () => terminal.writeln('\r\n接続終了。TUIを開き直すと再接続します。')
+    socket.onclose = ({ code, reason }) =>
+      terminal.writeln(
+        '\r\n' +
+          (code === failedToOpenCode && reason
+            ? reason.replace('\n', '\r\n')
+            : '接続終了。TUIを開き直すと再接続します。'),
+      )
     const encoder = new TextEncoder()
     terminal.onData((data) => {
       if (focusReports.includes(data)) return
