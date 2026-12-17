@@ -105,23 +105,11 @@ export async function sendMessage(
   }
 }
 
-async function rejectedCommand(
-  text: string,
-  sentAtMs: number,
-  agent: Target,
-  target: { address: string; threadPrefix?: string },
-  terminal: Terminal,
-) {
-  const command = text.trim().split(/\s/)[0]!
-  if (agent.cli === 'claude' && target.threadPrefix) {
-    await Bun.sleep(claudeRejectionRecordedMs)
-    return claudeRejectedCommand(target.threadPrefix, agent.cwd, command, sentAtMs)
-  }
-  if (agent.cli !== 'codex') return false
-  const screen = await terminal.readScreen(target.address)
-  if (!codexRejectedCommand(screen, command)) return false
-  await terminal.pressKeys(target.address, 'ctrl+c')
-  return true
+type Delivery = {
+  text: string
+  agent: Target
+  target: NonNullable<Awaited<ReturnType<typeof findTerminal>>>
+  terminal: Terminal
 }
 
 async function deliver(
@@ -137,67 +125,81 @@ async function deliver(
   const working = target?.status === 'working'
   if (working && isSlashCommand(text)) return 'working'
   if (!working && target?.status !== 'idle' && target?.status !== 'done') return 'unavailable'
-  const switching = text === '/new' || text.startsWith('/resume ')
-  if (
-    cli !== 'codex' &&
-    !expected &&
-    !(providers[cli].startsConversationFromGui && switching && !target.threadPrefix)
-  )
-    return 'changed'
+  const switching = text === '/clear' || text === '/new' || text.startsWith('/resume ')
+  const startsFirstConversation =
+    providers[cli].startsConversationFromGui && switching && !target.threadPrefix
+  if (cli !== 'codex' && !expected && !startsFirstConversation) return 'changed'
   if (expected && target.threadPrefix !== expected) return 'changed'
-  const resumeId = text.startsWith('/resume ') ? text.slice('/resume '.length) : undefined
-  if (resumeId && target.threadPrefix && resumeId.startsWith(target.threadPrefix)) return 'sent'
-  if (cli === 'codex' && resumeId) {
-    const screen = await terminal.readScreen(target.address)
-    if (codexConversationLocked(screen)) {
-      const result = await terminal.restart(agent, { address: target.address, thread: resumeId })
-      return result === 'restarted' ? 'sent' : 'changed'
-    }
-  }
+  const delivery = { text, agent, target, terminal }
+  return switching ? switchConversation(delivery, events) : sendText(delivery)
+}
+
+async function sendText(delivery: Delivery): Promise<SendResult> {
+  const { text, target, terminal } = delivery
   const sentAtMs = Date.now()
   const { reply, close } = terminal.submitText(target.address, text, target.status === 'idle')
   try {
-    if (text !== '/clear' && !switching) {
-      const result = await reply
-      if (result !== 'sent') return result
-      if (working) return 'queued'
-      return isSlashCommand(text) &&
-        (await rejectedCommand(text, sentAtMs, agent, target, terminal))
-        ? 'unknownCommand'
-        : 'sent'
-    }
-    if (cli !== 'codex') {
-      const result = await reply
-      if (result !== 'sent') return result
-      const next = await terminal.find(agent)
-      return next?.address === target.address &&
-        next.threadPrefix &&
-        (resumeId ? next.threadPrefix === resumeId : next.threadPrefix !== target.threadPrefix)
-        ? 'sent'
-        : 'changed'
-    }
-    const changed = new Promise<SendResult>((resolve) => {
-      events.onTitle.set(target.address, (title) => {
-        const next = threadPrefixFromTitle(title)
-        if (next && next !== target.threadPrefix) resolve('sent')
-      })
-    })
-    const result = await Promise.race([changed, reply])
+    const result = await reply
     if (result !== 'sent') return result
-    const current = await terminal.find(agent)
-    if (resumeId)
-      return current?.threadPrefix &&
-        current.address === target.address &&
-        resumeId.startsWith(current.threadPrefix)
-        ? 'sent'
-        : 'changed'
-    return current?.threadPrefix && current.threadPrefix !== target.threadPrefix
-      ? 'sent'
-      : 'unavailable'
+    if (target.status === 'working') return 'queued'
+    const rejected = isSlashCommand(text) && (await rejectedCommand(delivery, sentAtMs))
+    return rejected ? 'unknownCommand' : 'sent'
   } finally {
-    if (cli === 'codex') events.onTitle.delete(target.address)
     close()
   }
+}
+
+async function rejectedCommand({ text, agent, target, terminal }: Delivery, sentAtMs: number) {
+  const command = text.trim().split(/\s/)[0]!
+  if (agent.cli === 'claude' && target.threadPrefix) {
+    await Bun.sleep(claudeRejectionRecordedMs)
+    return claudeRejectedCommand(target.threadPrefix, agent.cwd, command, sentAtMs)
+  }
+  if (agent.cli !== 'codex') return false
+  const screen = await terminal.readScreen(target.address)
+  if (!codexRejectedCommand(screen, command)) return false
+  await terminal.pressKeys(target.address, 'ctrl+c')
+  return true
+}
+
+async function switchConversation(
+  { text, agent, target, terminal }: Delivery,
+  events: HistoryEvents,
+): Promise<SendResult> {
+  const { address, threadPrefix } = target
+  const codex = agent.cli === 'codex'
+  const resumeId = text.startsWith('/resume ') ? text.slice('/resume '.length) : undefined
+  if (resumeId && threadPrefix && resumeId.startsWith(threadPrefix)) return 'sent'
+  if (codex && resumeId && codexConversationLocked(await terminal.readScreen(address))) {
+    const result = await terminal.restart(agent, { address, thread: resumeId })
+    return result === 'restarted' ? 'sent' : 'changed'
+  }
+  const { reply, close } = terminal.submitText(address, text, target.status === 'idle')
+  try {
+    const result = await (codex
+      ? Promise.race([codexTitleChanged(events, address, threadPrefix), reply])
+      : reply)
+    if (result !== 'sent') return result
+    const next = await terminal.find(agent)
+    const switched =
+      next?.address === address &&
+      next.threadPrefix &&
+      (resumeId ? resumeId.startsWith(next.threadPrefix) : next.threadPrefix !== threadPrefix)
+    if (switched) return 'sent'
+    return codex && !resumeId ? 'unavailable' : 'changed'
+  } finally {
+    events.onTitle.delete(address)
+    close()
+  }
+}
+
+function codexTitleChanged(events: HistoryEvents, address: string, threadPrefix?: string) {
+  return new Promise<SendResult>((resolve) => {
+    events.onTitle.set(address, (title) => {
+      const next = threadPrefixFromTitle(title)
+      if (next && next !== threadPrefix) resolve('sent')
+    })
+  })
 }
 
 async function readSendResult(proc: ReturnType<typeof connect>): Promise<SendResult> {
