@@ -350,7 +350,7 @@ function useRowMenu() {
       trigger.current = button
       button.dataset.open = 'true'
       setPath(pathOf(button)!)
-      placeMenu(menu.current, button, 100)
+      placeMenu(menu.current, button, 144)
       menu.current.showPopover()
     },
     toggled(event: ToggleEvent) {

@@ -250,7 +250,7 @@ function PreviewMenu({
   const loading = readable && !preview.url && preview.text === undefined && !preview.error
   return (
     <div class="preview-menu">
-      <OptionsMenu triggerClass="agent-options" menuHeight={294} menuRef={menu}>
+      <OptionsMenu triggerClass="agent-options" menuHeight={338} menuRef={menu}>
         {!diffShown.value && readable && <PreviewOptions path={preview.path} onChoose={close} />}
         <PathActions path={preview.path} addToInput={addToInput} close={close} />
         {readable && (

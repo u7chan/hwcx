@@ -101,6 +101,14 @@ export function getSelectedAgent() {
   }
 }
 
+export function selectedWorkspacePath() {
+  const agent = getSelectedAgent()
+  const state = projectsState.value
+  if (!agent || state.status !== 'ready') return ''
+  const project = state.projects.find((item) => item.id === agent.projectId)
+  return project?.worktrees.find((item) => item.id === agent.worktreeId)?.path ?? ''
+}
+
 export const selectedAgentId = computed(() => getSelectedAgent()?.id)
 
 export async function renameAgent(projectId: string, agentId: string, name: string) {
