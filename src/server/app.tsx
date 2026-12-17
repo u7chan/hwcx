@@ -34,6 +34,20 @@ export function createServer(dir: string) {
   const previews = new PagePreviews()
   app.route('/api', createApi(dir, { previews }))
   app.route('/preview', previewRoutes(previews))
+  app.get(
+    '/manifest.webmanifest',
+    () =>
+      new Response(
+        Bun.file('src/client/pwa/manifest.webmanifest', { type: 'application/manifest+json' }),
+      ),
+  )
+  app.get('/sw.js', () => new Response(Bun.file('src/client/pwa/sw.js')))
+  for (const name of ['icon-192', 'icon-512', 'maskable-512', 'apple-touch-icon']) {
+    app.get(
+      '/static/' + name + '.png',
+      () => new Response(Bun.file('src/client/pwa/' + name + '.png')),
+    )
+  }
   app.get('/static/logo.svg', (c) =>
     c.body(logo(c.req.query('status')), 200, { 'Content-Type': 'image/svg+xml' }),
   )
@@ -66,6 +80,9 @@ export function createServer(dir: string) {
           <meta name="viewport" content="width=device-width, initial-scale=1" />
           <meta name="theme-color" content="#ffffff" />
           <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+          <meta name="apple-mobile-web-app-capable" content="yes" />
+          <link rel="manifest" href="/manifest.webmanifest" />
+          <link rel="apple-touch-icon" href="/static/apple-touch-icon.png" />
           <title>HWCX</title>
           <link rel="icon" type="image/svg+xml" href="/static/logo.svg" />
           <link rel="stylesheet" href={noto + '/index.css'} />

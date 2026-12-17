@@ -70,6 +70,10 @@ render(
   document.getElementById('root')!,
 )
 
+if ('serviceWorker' in navigator) {
+  void navigator.serviceWorker.register('/sw.js').catch(console.error)
+}
+
 void checkSession().then((ok) => {
   if (!ok) return
   void loadCoreStatus()
