@@ -111,7 +111,6 @@
   from {
     opacity: 0;
     transform: translateY(8px);
-    filter: blur(4px);
   }
 }
 
