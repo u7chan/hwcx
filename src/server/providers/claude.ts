@@ -1,6 +1,6 @@
 import { contextUsage } from '../conversation/context'
 import { homedir } from 'node:os'
-import { readdir } from 'node:fs/promises'
+import { readdir, stat } from 'node:fs/promises'
 import type { Message } from '../conversation/history'
 import { completeRecords } from './records'
 import { uuidPattern as uuid } from '../uuid'
@@ -230,30 +230,52 @@ export async function readClaudeHistory(id: string, cwd: string) {
   return { ...history, context }
 }
 
-export async function listClaudeThreads(cwd: string) {
-  const directory = projectDir(cwd)
-  const files = await readdir(directory).catch((error) => {
+function summarizeThread(content: string, id: string, cwd: string): ThreadSummary | null {
+  const { messages, contextTokens } = parseClaudeHistory(content, id, cwd)
+  const userMessages = messages.filter((message) => message.role === 'user')
+  if (!userMessages[0]) return null
+  return {
+    id,
+    title: threadTitle(userMessages[0].text),
+    updatedAt: (messages.at(-1)?.timestampMs ?? 0) / 1000,
+    turns: userMessages.filter((message) => !message.sentMidTurn).length,
+    contextTokens,
+  }
+}
+
+const knownSummaries = new Map<string, { mtimeMs: number; summary: ThreadSummary | null }>()
+
+async function readThreadSummary(path: string, mtimeMs: number, id: string, cwd: string) {
+  const key = cwd + ':' + path
+  const known = knownSummaries.get(key)
+  if (known?.mtimeMs === mtimeMs) return known.summary
+  const summary = summarizeThread(await Bun.file(path).text(), id, cwd)
+  knownSummaries.set(key, { mtimeMs, summary })
+  return summary
+}
+
+export async function listThreadsIn(directory: string, cwd: string) {
+  const names = await readdir(directory).catch((error) => {
     if (error.code === 'ENOENT') return [] as string[]
     throw error
   })
+  const files = await Promise.all(
+    names
+      .filter((name) => name.endsWith('.jsonl') && uuid.test(name.slice(0, -6)))
+      .map(async (name) => {
+        const path = directory + '/' + name
+        return { id: name.slice(0, -6), path, mtimeMs: (await stat(path)).mtimeMs }
+      }),
+  )
   const threads: ThreadSummary[] = []
-  for (const file of files) {
-    const id = file.slice(0, -6)
-    if (!file.endsWith('.jsonl') || !uuid.test(id)) continue
-    const { messages, contextTokens } = parseClaudeHistory(
-      await Bun.file(directory + '/' + file).text(),
-      id,
-      cwd,
-    )
-    const userMessages = messages.filter((message) => message.role === 'user')
-    if (userMessages[0])
-      threads.push({
-        id,
-        title: threadTitle(userMessages[0].text),
-        updatedAt: (messages.at(-1)?.timestampMs ?? 0) / 1000,
-        turns: userMessages.filter((message) => !message.sentMidTurn).length,
-        contextTokens,
-      })
+  for (const { id, path, mtimeMs } of files.sort((a, b) => b.mtimeMs - a.mtimeMs)) {
+    const summary = await readThreadSummary(path, mtimeMs, id, cwd)
+    if (summary) threads.push(summary)
+    if (threads.length === maxThreads) break
   }
-  return threads.sort((a, b) => b.updatedAt - a.updatedAt).slice(0, maxThreads)
+  return threads.sort((a, b) => b.updatedAt - a.updatedAt)
+}
+
+export function listClaudeThreads(cwd: string) {
+  return listThreadsIn(projectDir(cwd), cwd)
 }

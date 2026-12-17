@@ -1,5 +1,12 @@
 import { expect, test } from 'bun:test'
-import { hasUnknownClaudeCommand, parseClaudeHistory } from '../../../src/server/providers/claude'
+import { appendFile, mkdtemp, rm, utimes } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { maxThreads } from '../../../src/server/conversation/threads'
+import {
+  hasUnknownClaudeCommand,
+  listThreadsIn,
+  parseClaudeHistory,
+} from '../../../src/server/providers/claude'
 const sandbox = '/test/repo'
 
 test('Claude rejects a command only when it was reported unknown after sending', () => {
@@ -286,4 +293,35 @@ test('Claude context tokens follow the latest main reply and reset on compaction
       .contextTokens
   expect(parse([reply(1), { ...reply(9000), isSidechain: true }, reply(5)])).toBe(325)
   expect(parse([reply(5), boundary])).toBeNull()
+})
+
+test('Claude threads list the latest conversations and follow messages added later', async () => {
+  const dir = await mkdtemp(tmpdir() + '/hwcx-claude-threads-')
+  const startMs = Date.parse('2026-01-01T00:00:00Z')
+  const ids = Array.from({ length: maxThreads + 1 }, () => crypto.randomUUID())
+  const add = async (index: number, atMs: number) => {
+    const path = dir + '/' + ids[index] + '.jsonl'
+    const row = {
+      type: 'user',
+      cwd: sandbox,
+      sessionId: ids[index],
+      message: { role: 'user', content: 'message ' + index },
+      timestamp: new Date(atMs).toISOString(),
+    }
+    await appendFile(path, JSON.stringify(row) + '\n')
+    await utimes(path, atMs / 1000, atMs / 1000)
+  }
+  try {
+    for (const index of ids.keys()) await add(index, startMs + index * 1000)
+    const listed = await listThreadsIn(dir, sandbox)
+    expect(listed.map((thread) => thread.id)).toEqual(ids.slice(1).reverse())
+    expect(await listThreadsIn(dir, sandbox)).toEqual(listed)
+    expect(await listThreadsIn(dir, '/test-repo')).toEqual([])
+
+    await add(0, startMs + 60_000)
+    const [latest] = await listThreadsIn(dir, sandbox)
+    expect(latest).toMatchObject({ id: ids[0], turns: 2, updatedAt: startMs / 1000 + 60 })
+  } finally {
+    await rm(dir, { recursive: true })
+  }
 })
