@@ -152,7 +152,10 @@ test('restarted terminals resume the thread and are still recognized', async () 
   ] as const) {
     const agent = { ...target, cli }
     const command = await prepareCommand(agent, thread)
-    expect(command).toEqual([...(await prepareCommand(agent)), flag, thread])
+    const base = await prepareCommand(agent)
+    const options = cli === 'codex' ? ['-c', 'check_for_update_on_startup=false'] : []
+    expect(command).toEqual([...base, ...options, flag, thread])
+    expect(matchesCommand(agent, [...base, flag, thread])).toBe(true)
     expect(matchesCommand(agent, command)).toBe(true)
   }
 })

@@ -13,6 +13,7 @@ const claudeOptions = [
   '--plugin-dir',
   pluginDirAsLaunchedFromSrcServer,
 ]
+const codexResumeOptions = ['-c', 'check_for_update_on_startup=false']
 const resumeFlags = { codex: 'resume', agy: '--conversation', claude: '--resume' }
 
 const permissionArgs: {
@@ -77,12 +78,15 @@ export async function prepareCommand(agent: Target, resumedThread?: string) {
   return [
     ...launchCommand(agent),
     ...options(agent.cli),
+    ...(resumedThread && agent.cli === 'codex' ? codexResumeOptions : []),
     ...(resumedThread ? [resumeFlags[agent.cli], resumedThread] : []),
   ]
 }
 
 export function matchesCommand(agent: Target, args: string[]) {
   const expected = [...launchCommand(agent), ...options(agent.cli)]
+  if (agent.cli === 'codex' && args.length === expected.length + codexResumeOptions.length + 2)
+    expected.push(...codexResumeOptions)
   const extra = args.slice(expected.length)
   const resume =
     extra.length === 2 && extra[0] === resumeFlags[agent.cli] && uuidPattern.test(extra[1])

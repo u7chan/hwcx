@@ -21,6 +21,7 @@
 
 ## Codex
 
+- 同じ会話を2つの Codex で開くと、片方に「This conversation is open in another app」と表示される。hc の状態は idle でも、この画面では `/resume` が効かない。履歴から別の会話を選んだときは、ロック画面の端末だけを `codex resume <ID>` で起動し直す。再開時は更新確認で止まらないよう `check_for_update_on_startup=false` を起動引数で渡す（`src/server/terminal/messages.ts`、`src/server/providers/commands.ts`）。
 - 別に起動した app-server からは、CLI で進行中のターンが「中断」と報告されることがある。端末が作業中なら、最後のターンを進行中として扱う（`src/server/providers/codex.ts`）。
 - `/new` 直後のスレッドは、最初の発言まで保存されない。スレッドが見つからなければ、空の履歴として扱う（`src/server/providers/codex.ts`）。
 - `codex debug models` は、`gpt-6.3-astra` のように「バージョン-系統」の ID を持つモデルを新しい順（`priority` 順）に返す。同じ系統の旧バージョンも並ぶため、選択肢には系統ごとに最初の1件だけを出す。表示名は `GPT-6.1 Terra` のように区切りがスペースのものが混ざるため、ハイフンにそろえる（`src/server/providers/models.ts`）。

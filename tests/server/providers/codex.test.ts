@@ -4,6 +4,7 @@ import { expect, test } from 'bun:test'
 import { contextUsage } from '../../../src/server/conversation/context'
 import {
   codexCommandText,
+  codexConversationLocked,
   codexContext,
   codexHistoryMessages,
   codexMessages,
@@ -208,4 +209,16 @@ test('Codex thread stats count started turns and the latest context', () => {
     contextTokens: 700,
   })
   expect(codexThreadStats('')).toEqual({ turns: 0, contextTokens: null })
+})
+
+test('recognizes the Codex lock screen only at the terminal footer', () => {
+  const lock = [
+    '  🔒  This conversation is open in another app     r to retry',
+    '      Close it there and press R to continue here.',
+    '',
+    '   r retry   f fork   ←/esc command center   ^c/q exit   ^t transcript',
+  ].join('\n')
+  expect(codexConversationLocked(lock + '\n')).toBe(true)
+  expect(codexConversationLocked('This conversation is open in another app')).toBe(false)
+  expect(codexConversationLocked(lock + '\n› Ask Codex')).toBe(false)
 })

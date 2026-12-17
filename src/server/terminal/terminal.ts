@@ -107,16 +107,18 @@ export function openTerminal(agent: Target, resumedThread?: string) {
   }))
 }
 
-export async function restartTerminal(agent: Target) {
+export async function restartTerminal(agent: Target, resume?: { address: string; thread: string }) {
   if (isRestarting(agent.id)) return 'busy'
   restarting.add(agent.id)
   try {
     await pending[agent.id]
     const terminal = await findTerminal(agent)
     if (terminal?.starting) return 'busy'
-    const thread =
-      terminal?.threadPrefix &&
-      (await providers[agent.cli].resumableThread(terminal.threadPrefix, agent.cwd))
+    if (resume && terminal?.address !== resume.address) return 'busy'
+    const thread = resume
+      ? resume.thread
+      : terminal?.threadPrefix &&
+        (await providers[agent.cli].resumableThread(terminal.threadPrefix, agent.cwd))
     const { warning } = await closeTerminal(agent, '')
     if (warning) return 'busy'
     await openTerminal(agent, thread)

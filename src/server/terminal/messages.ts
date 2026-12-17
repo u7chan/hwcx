@@ -1,8 +1,8 @@
 import type { Target } from '../projects/agents'
 import type { HistoryEvents } from '../conversation/events'
-import { threadPrefixFromTitle } from '../providers/codex'
+import { codexConversationLocked, threadPrefixFromTitle } from '../providers/codex'
 import { providers } from '../providers/providers'
-import { connect, findTerminal } from './terminal'
+import { connect, findTerminal, restartTerminal } from './terminal'
 
 type SendResult = 'sent' | 'queued' | 'working' | 'blocked' | 'unavailable' | 'changed'
 const delivering = new Set<string>()
@@ -78,6 +78,13 @@ async function deliver(
   if (expected && target.threadPrefix !== expected) return 'changed'
   const resumeId = text.startsWith('/resume ') ? text.slice('/resume '.length) : undefined
   if (resumeId && target.threadPrefix && resumeId.startsWith(target.threadPrefix)) return 'sent'
+  if (cli === 'codex' && resumeId) {
+    const screen = await Bun.$`hc read ${target.address}`.quiet().text()
+    if (codexConversationLocked(screen)) {
+      const result = await restartTerminal(agent, { address: target.address, thread: resumeId })
+      return result === 'restarted' ? 'sent' : 'changed'
+    }
+  }
   const request = {
     jsonrpc: '2.0',
     id: 2,

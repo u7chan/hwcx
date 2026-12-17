@@ -116,7 +116,8 @@ export function watchHistory() {
     }
   }
   async function waitForSwitchedThread(matches: MatchesThread, signal: AbortSignal) {
-    for (let attempt = 0; attempt < 6; attempt++) {
+    let attempts = 6
+    for (let attempt = 0; attempt < attempts; attempt++) {
       const response = await api.conversation.history.$get({ query: query() }, { init: { signal } })
       const data = await response.json()
       if (signal.aborted) return
@@ -128,7 +129,9 @@ export function watchHistory() {
         historyState.value = null
         return
       }
-      if (attempt < 5) await new Promise((resolve) => setTimeout(resolve, 100 * (attempt + 1)))
+      if ('starting' in data) attempts = 11
+      if (attempt + 1 < attempts)
+        await new Promise((resolve) => setTimeout(resolve, 100 * (attempt + 1)))
     }
     if (!signal.aborted)
       sendError.value = '切り替え先の会話を確認できません。もう一度お試しください'

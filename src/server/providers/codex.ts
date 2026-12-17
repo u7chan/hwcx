@@ -327,3 +327,12 @@ export async function readCodexContextFromTail(path?: string | null) {
 export function threadPrefixFromTitle(title: string) {
   return /^([0-9a-f-]{18,36})(?:\.\.\.)?$/.exec(title)?.[1]
 }
+
+export function codexConversationLocked(screen: string) {
+  const footer = screen.trimEnd().split('\n').slice(-6)
+  return (
+    footer.some((line) => /🔒\s+This conversation is open in another app/.test(line)) &&
+    footer.some((line) => line.includes('Close it there and press R to continue here.')) &&
+    /r retry\s+f fork/.test(footer.at(-1) ?? '')
+  )
+}
