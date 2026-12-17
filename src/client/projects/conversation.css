@@ -135,8 +135,7 @@
 .chat {
   container-type: size;
 
-  & > .live-status,
-  & > p {
+  & > .live-status {
     margin-inline: var(--message-gutter);
   }
 }
@@ -252,6 +251,66 @@
   padding: var(--space-md);
   color: var(--color-text-subtle);
   font-size: 0.875rem;
+}
+
+.conversation-alert {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 8px max(12px, var(--chat-gutter)) 4px;
+  padding-left: 14px;
+  border-radius: 12px;
+  background: light-dark(#fef2f2, #301c29);
+  color: var(--color-text);
+  font-size: 14px;
+  line-height: 1.5;
+
+  & > svg {
+    flex: none;
+    color: var(--color-danger);
+  }
+
+  & > span {
+    flex: 1;
+    min-width: 0;
+    padding-block: 10px;
+    overflow-wrap: anywhere;
+  }
+
+  & > button {
+    display: grid;
+    place-items: center;
+    flex: none;
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    border: 0;
+    border-radius: 12px;
+    background: transparent;
+    color: var(--color-text-muted);
+    cursor: pointer;
+
+    &:active {
+      background: light-dark(#fee2e2, #4a2634);
+    }
+
+    @media (hover: hover) and (pointer: fine) {
+      &:hover {
+        background: light-dark(#fee2e2, #4a2634);
+      }
+    }
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    transition:
+      opacity 200ms,
+      translate 200ms;
+
+    @starting-style {
+      opacity: 0;
+      translate: 0 8px;
+    }
+  }
 }
 
 .live-label {
@@ -381,7 +440,7 @@
   }
 
   &:active,
-  &:disabled {
+  &:disabled:not(:has(.spinner)) {
     opacity: 0.6;
   }
 }

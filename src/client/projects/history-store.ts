@@ -273,6 +273,19 @@ export const canSendNow = computed(
       (retryAtMs.value !== null && retryAtMs.value === queuedMessages.value.at(-1)?.timestampMs)),
 )
 
+const missedInterrupt = signal<{ timestampMs: number; text: string } | null>(null)
+export const conversationAlert = computed(() => {
+  if (sendError.value) return sendError.value
+  const missed = missedInterrupt.value
+  const stillQueued = queuedMessages.value.at(-1)?.timestampMs === missed?.timestampMs
+  return missed && working.value && stillQueued ? missed.text : ''
+})
+
+export function dismissAlert() {
+  sendError.value = ''
+  missedInterrupt.value = null
+}
+
 export async function sendQueuedNow() {
   const view = refreshHistory
   const threadPrefix = currentThread.value
@@ -288,7 +301,7 @@ export async function sendQueuedNow() {
   )
     return
   sendingNow.value = true
-  sendError.value = ''
+  dismissAlert()
   try {
     const response = await api.conversation['send-now'].$post({
       query: query(),
@@ -296,7 +309,9 @@ export async function sendQueuedNow() {
     })
     const data = await readJson(response)
     if (view !== refreshHistory) return
-    if ('error' in data) sendError.value = data.error
+    if (Number(response.status) === 409 && 'error' in data)
+      missedInterrupt.value = { timestampMs, text: data.error }
+    else if ('error' in data) sendError.value = data.error
     else retryAtMs.value = null
     if (Number(response.status) !== 401) await view()
   } catch {

@@ -177,7 +177,7 @@ export function conversationRoutes(
         try {
           if (await interruptQueue(agent, threadPrefix, timestampMs))
             return c.json({ ok: true }, 200)
-          return c.json({ error: '送信待ちの状態が変わりました' }, 409)
+          return c.json({ error: '中断できませんでした。もう一度お試しください' }, 409)
         } catch {
           return c.json({ error: '割り込みを確認できません。TUIを確認してください' }, 503)
         }

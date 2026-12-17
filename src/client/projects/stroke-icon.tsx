@@ -1,6 +1,8 @@
 export const unlockIconPath =
   'M7 11V7a5 5 0 0 1 10 0M6 11h12a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2Z'
 
+export const warningIconPath = 'M12 3.5 2.5 20h19Z M12 10v4.5 M12 17.2v.1'
+
 export const lockIconPath =
   'M8 11V7a4 4 0 0 1 8 0v4 M6 11h12a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2Z'
 

@@ -8,9 +8,9 @@ import { ThreadList } from './thread-list'
 import { MessageItem, TurnNotice } from './message-item'
 import { useEffect, useRef, useState } from 'hono/jsx'
 import { TerminalView } from './terminal'
-import { StrokeIcon } from './stroke-icon'
+import { StrokeIcon, warningIconPath } from './stroke-icon'
 import { Elapsed } from './elapsed'
-import { AttentionIcon } from './status-icon'
+import { AttentionIcon, Spinner } from './status-icon'
 import type { Agent } from '../../shared/project'
 import { AgentPlace } from './agent-place'
 import { ProviderIcon } from './provider-icons'
@@ -32,7 +32,8 @@ import {
   starting,
   sending,
   sendMessage,
-  sendError,
+  conversationAlert,
+  dismissAlert,
   working,
   blocked,
   canSwitchConversation,
@@ -109,8 +110,12 @@ function HistoryEnd({ last }: { last: HistoryMessage }) {
           disabled={sendingNow.value || stopping.value || !!sending.value}
           onClick={sendQueuedNow}
         >
-          <StrokeIcon path="M12 19V5m-6 6 6-6 6 6" size={16} strokeWidth={2.2} />
-          中断して送信
+          {sendingNow.value ? (
+            <Spinner />
+          ) : (
+            <StrokeIcon path="M12 19V5m-6 6 6-6 6 6" size={16} strokeWidth={2.2} />
+          )}
+          {sendingNow.value ? '中断して送信中…' : '中断して送信'}
         </button>
       )}
       <div ref={end} />
@@ -203,6 +208,20 @@ function useKeepAboveSoftKeyboard(section: { current: HTMLElement | null }) {
       viewport.removeEventListener('scroll', followVisibleArea)
     }
   }, [])
+}
+
+function ConversationAlert() {
+  const text = conversationAlert.value
+  if (!text) return null
+  return (
+    <div class="conversation-alert" role="alert">
+      <StrokeIcon path={warningIconPath} />
+      <span>{text}</span>
+      <button type="button" title="閉じる" onClick={dismissAlert}>
+        <StrokeIcon path="M6 6l12 12M18 6 6 18" size={18} />
+      </button>
+    </div>
+  )
 }
 
 export function Conversation({ agent }: { agent: Agent & { projectId: string } }) {
@@ -333,7 +352,7 @@ export function Conversation({ agent }: { agent: Agent & { projectId: string } }
             </button>
           </div>
         )}
-        {sendError.value && <p role="alert">{sendError.value}</p>}
+        <ConversationAlert />
         <Composer
           agent={agent}
           hidden={!!loading || needsTui}

@@ -1,9 +1,9 @@
 import type { Child } from 'hono/jsx'
-import { StrokeIcon, fileIconPath, lockIconPath } from './stroke-icon'
+import { StrokeIcon, fileIconPath, lockIconPath, warningIconPath } from './stroke-icon'
 import './notice.css'
 
 const noticeIconPaths = {
-  failed: 'M12 3.5 2.5 20h19Z M12 10v4.5 M12 17.2v.1',
+  failed: warningIconPath,
   unreadable: `${fileIconPath} M9.5 12l5 5m0-5-5 5`,
   unchanged: `${fileIconPath} M9 14.5l2 2 4-4`,
   notFound: 'M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14ZM20 20l-4-4 M8.8 8.8l4.4 4.4m0-4.4-4.4 4.4',
