@@ -2,6 +2,7 @@ import { signal, untracked } from 'hono/jsx/signal'
 import { api } from '../api'
 import { showMessage } from '../dialog-store'
 import type { BranchSync, Worktree } from '../../shared/project'
+import { watchSelfRestart } from '../settings/self-restart-store'
 import { projectsState } from './projects-store'
 
 type GitAction = 'auto' | 'fetch' | 'pull'
@@ -31,7 +32,9 @@ export async function updateGit(projectId: string, action: GitAction, tree?: Wor
     })
     const result = await response.json()
     if ('error' in result) throw new Error(result.error)
-    set(result)
+    const { restarting, ...state } = result
+    set(state)
+    if (restarting) void watchSelfRestart()
   } catch (err) {
     const error = err instanceof Error ? err.message : 'Git の状態を取得できませんでした'
     set({ ...current, busy: undefined, error })

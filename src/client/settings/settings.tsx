@@ -15,6 +15,8 @@ import {
   usageDisplay,
   type UsageDisplay,
 } from './display-store'
+import { SelfRestartActions, SelfRestartDialog } from './self-restart'
+import { startSelfRestartDraft } from './self-restart-store'
 import { setTheme, theme, themes } from './theme-store'
 import './settings.css'
 
@@ -56,6 +58,7 @@ function ThreeChoices<T extends string>({
 
 export function Settings() {
   const dialog = useRef<HTMLDialogElement>(null)
+  const selfRestartDialog = useRef<HTMLDialogElement>(null)
 
   return (
     <span class="dialog-group">
@@ -106,10 +109,17 @@ export function Settings() {
           on={showToolCalls.value}
           onChange={setShowToolCalls}
         />
+        <SelfRestartActions
+          onConfigure={() => {
+            startSelfRestartDraft()
+            showDialog(selfRestartDialog.current)
+          }}
+        />
         <button type="button" class="logout" onClick={logout}>
           ログアウト
         </button>
       </Dialog>
+      <SelfRestartDialog dialogRef={selfRestartDialog} />
     </span>
   )
 }

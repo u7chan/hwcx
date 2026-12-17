@@ -20,6 +20,7 @@ import {
 } from '../terminal/terminal'
 import { NotInstalledError } from '../terminal/installation'
 import type { HistoryEvents } from '../conversation/events'
+import type { SelfRestart } from '../self-restart/self-restart'
 import { isPermissionMode, type Agent, type AgentStatuses } from '../../shared/project'
 import { randomBytes } from 'node:crypto'
 import {
@@ -63,12 +64,14 @@ export function projectRoutes(
     restart,
     events,
     getAgentStatuses,
+    selfRestart,
   }: {
     open: typeof openTerminal
     close: typeof closeTerminal
     restart: typeof restartTerminal
     events: HistoryEvents
     getAgentStatuses: typeof agentStatuses
+    selfRestart: SelfRestart
   },
 ) {
   return new Hono<{ Bindings: AuthBindings }>()
@@ -95,10 +98,12 @@ export function projectRoutes(
       ),
       async (c) => {
         const { action, worktreeId, branch } = c.req.valid('json')
-        return c.json(
-          await syncProject(dir, c.req.param('projectId'), action, worktreeId, branch),
-          200,
-        )
+        const projectId = c.req.param('projectId')
+        const result = await syncProject(dir, projectId, action, worktreeId, branch)
+        if ('error' in result) return c.json({ error: result.error }, 200)
+        const pulled = action === 'pull' && result.hasRemote
+        const restarting = pulled && selfRestart.startAfterPull(projectId, worktreeId)
+        return c.json({ ...result, restarting }, 200)
       },
     )
     .delete('/projects/:projectId', (c) => {

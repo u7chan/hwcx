@@ -83,6 +83,11 @@
     }
   }
 
+  & .command-output {
+    margin: 0;
+    white-space: pre-wrap;
+  }
+
   & form > strong,
   & small,
   & button,

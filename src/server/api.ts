@@ -9,6 +9,8 @@ import { sendQueuedNow, sendMessage, stopMessage } from './terminal/messages'
 import { NotInstalledError, requireHc } from './terminal/installation'
 import { agentStatuses, closeTerminal, openTerminal, restartTerminal } from './terminal/terminal'
 import { createUsage } from './usage/usage'
+import { selfRestartRoutes } from './self-restart/routes'
+import { createSelfRestart } from './self-restart/self-restart'
 
 async function readCoreStatus(): Promise<{ core: { name: string }; version: string }> {
   requireHc()
@@ -49,13 +51,18 @@ export function createApi(dir: string, overrides: Partial<Dependencies> = {}) {
   } = overrides
   const closing = new Set<string>()
   const selectAgent = agentSelector(dir, closing)
+  const selfRestart = createSelfRestart(dir)
   return createAuth(dir, (id) => events.disconnect(id))
     .get('/terminal', selectAgent, (c) => {
       if (c.req.header('Origin') !== new URL(c.req.url).origin)
         return c.json({ error: 'forbidden' }, 403)
       return c.body(null, 204)
     })
-    .route('/', projectRoutes(dir, closing, { open, close, restart, events, getAgentStatuses }))
+    .route(
+      '/',
+      projectRoutes(dir, closing, { open, close, restart, events, getAgentStatuses, selfRestart }),
+    )
+    .route('/', selfRestartRoutes(selfRestart))
     .route(
       '/',
       conversationRoutes(dir, selectAgent, {

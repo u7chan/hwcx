@@ -1,3 +1,5 @@
+import { reloadIfRevisionChanged } from './core/revision-store'
+
 const reconnectDelayMs = 1000
 const refusedCode = 1008
 
@@ -12,6 +14,7 @@ export function openUpdateStream<Update>(
   let reconnectTimer: number | undefined
   function connect() {
     socket = new WebSocket(url)
+    socket.onopen = () => void reloadIfRevisionChanged()
     socket.onmessage = ({ data }) => onUpdate(JSON.parse(data))
     socket.onclose = ({ code }) => {
       if (code === refusedCode) onRefused()
@@ -21,7 +24,7 @@ export function openUpdateStream<Update>(
   connect()
   return () => {
     window.clearTimeout(reconnectTimer)
-    socket.onmessage = socket.onclose = null
+    socket.onopen = socket.onmessage = socket.onclose = null
     socket.close()
   }
 }

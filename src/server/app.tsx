@@ -8,6 +8,7 @@ import { createApi } from './api'
 import { PagePreviews, previewRoutes } from './conversation/page-previews'
 import { maxAttachmentBytes, maxAttachments } from '../shared/attachments'
 import type { AuthBindings } from './auth/auth'
+import { startedRevision } from './self-restart/revision'
 
 const updatePaths = ['/api/conversation/events', '/api/agents/statuses', '/dev/reload']
 
@@ -77,7 +78,7 @@ export function createServer(dir: string) {
   }
   app.get('/', (c) =>
     c.html(
-      <html lang="ja">
+      <html lang="ja" data-revision={startedRevision}>
         <head>
           <meta charset="utf-8" />
           <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -135,6 +136,7 @@ export function createServer(dir: string) {
       const path = new URL(req.url).pathname
       if (path === '/api/projects/clone') server.timeout(req, 150)
       if (path === '/api/conversation/send') server.timeout(req, 75)
+      if (path === '/api/self-restart/failure') server.timeout(req, 0)
       const env: AuthBindings = { disconnect }
       const response = await app.fetch(req, env)
       if (

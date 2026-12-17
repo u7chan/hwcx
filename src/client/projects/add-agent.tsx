@@ -1,8 +1,7 @@
 import { showDialog } from '../dialog'
 import { ActionIcon } from './action-icon'
 import { Spinner } from './status-icon'
-import { useRef, useState, type Child } from 'hono/jsx'
-import { StrokeIcon } from './stroke-icon'
+import { useRef, useState } from 'hono/jsx'
 import {
   providerLabels as providers,
   permissionLabels,
@@ -15,17 +14,9 @@ import {
 import { ProviderIcon } from './provider-icons'
 import { createAgent, catalog, loadModels } from './projects-store'
 import { ModeSwitch } from '../mode-switch'
+import { SelectBox } from '../select-box'
 import { readStorage, writeStorage } from '../storage'
 import './add-agent.css'
-
-function SelectBox({ hidden, children }: { hidden?: boolean; children: Child }) {
-  return (
-    <span class="select-box" hidden={hidden}>
-      {children}
-      <StrokeIcon path="m6 9 6 6 6-6" size={18} />
-    </span>
-  )
-}
 
 export function AddAgent({ project }: { project: Project }) {
   const dialog = useRef<HTMLDialogElement>(null)

@@ -24,6 +24,7 @@ export function MessageDialog() {
       }}
     >
       {confirmation && <small>{confirmation.description}</small>}
+      {message?.commandOutput && <pre class="command-output">{message.commandOutput}</pre>}
     </Dialog>
   )
 }

@@ -72,10 +72,30 @@
   color: var(--color-danger);
 }
 
+.self-restart-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+
+  & button {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    border: 1px solid var(--color-border);
+
+    &:disabled {
+      opacity: 0.5;
+      cursor: default;
+    }
+  }
+}
+
 .core-status {
   flex: 1;
   min-width: 0;
   align-self: center;
+  display: grid;
   font-size: 12px;
   color: var(--color-text-subtle);
 }

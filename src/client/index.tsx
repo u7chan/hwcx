@@ -12,6 +12,7 @@ import { Projects } from './projects/projects'
 import { Conversation } from './projects/conversation'
 import { StrokeIcon } from './projects/stroke-icon'
 import { Resizer } from './resizer'
+import { loadSelfRestartSettings } from './settings/self-restart-store'
 import { Settings } from './settings/settings'
 import { followSystemTheme } from './settings/theme-store'
 import { loadCoreStatus } from './core/core-store'
@@ -81,6 +82,7 @@ if ('serviceWorker' in navigator) {
 void checkSession().then((ok) => {
   if (!ok) return
   void loadCoreStatus()
+  void loadSelfRestartSettings()
   watchUsage()
   effect(watchDraftFiles)
   effect(watchHistory)
