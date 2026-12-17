@@ -119,6 +119,8 @@ function whenNerdFontLoaded(apply: () => void) {
   )
 }
 
+const focusReports = ['\x1b[I', '\x1b[O']
+
 export function TerminalView({ agentId }: { agentId: string }) {
   const host = useRef<HTMLDivElement>(null)
   const pasteField = useRef<HTMLTextAreaElement>(null)
@@ -156,6 +158,7 @@ export function TerminalView({ agentId }: { agentId: string }) {
     socket.onclose = () => terminal.writeln('\r\n接続終了。TUIを開き直すと再接続します。')
     const encoder = new TextEncoder()
     terminal.onData((data) => {
+      if (focusReports.includes(data)) return
       if (socket.readyState === WebSocket.OPEN) socket.send(encoder.encode(data))
     })
     terminal.focus()
