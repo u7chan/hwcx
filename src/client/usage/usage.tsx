@@ -3,7 +3,7 @@ import { Dialog, showDialog } from '../dialog'
 import { ProviderIcon } from '../projects/provider-icons'
 import { Spinner } from '../projects/status-icon'
 import { usageDisplay } from '../settings/display-store'
-import { now, refreshUsage, refreshingUsage, usages } from './usage-store'
+import { now, refreshUsage, refreshingUsage, skeletonRowCount, usages } from './usage-store'
 import { fetchedText, usageView, type WindowView } from './usage-view'
 import './usage.css'
 
@@ -39,8 +39,8 @@ function UsageColumn({ title, window }: { title: string; window: WindowView }) {
 }
 
 function UsageSkeleton() {
-  return Object.keys(providerLabels).map((provider) => (
-    <span key={provider} class="usage-row usage-skeleton">
+  return Array.from({ length: skeletonRowCount }, (_, row) => (
+    <span key={row} class="usage-row usage-skeleton">
       <span />
       <span class="usage-window" />
       <span class="usage-bar" />

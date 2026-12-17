@@ -1,14 +1,23 @@
 import { effect, signal } from 'hono/jsx/signal'
+import { providerLabels } from '../../shared/project'
 import type { ProviderUsage } from '../../shared/usage'
 import { api } from '../api'
 import { showUsage } from '../settings/display-store'
+import { readStorage, writeStorage } from '../storage'
 
 export const usages = signal<ProviderUsage[]>([])
 export const refreshingUsage = signal(false)
 export const now = signal(Date.now())
+export const skeletonRowCount =
+  Number(readStorage('usageRowCount')) || Object.keys(providerLabels).length
 
 const minuteMs = 60_000
 const oneSpinnerTurnMs = 800
+
+function storeUsages(next: ProviderUsage[]) {
+  usages.value = next
+  if (next.length) writeStorage('usageRowCount', String(next.length))
+}
 
 export async function refreshUsage(manual: boolean) {
   refreshingUsage.value = true
@@ -16,10 +25,10 @@ export async function refreshUsage(manual: boolean) {
   try {
     if (!manual) {
       const cached = await api.usage.$get()
-      if (cached.ok) usages.value = await cached.json()
+      if (cached.ok) storeUsages(await cached.json())
     }
     const refreshed = await api.usage.refresh.$post({ json: { manual } })
-    if (refreshed.ok) usages.value = await refreshed.json()
+    if (refreshed.ok) storeUsages(await refreshed.json())
   } catch {
   } finally {
     await oneSpinnerTurn
