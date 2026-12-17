@@ -13,6 +13,9 @@
   & button {
     padding-inline: 10px;
   }
+  & .project-modes button {
+    padding-inline: 4px;
+  }
   & svg {
     flex: none;
   }
@@ -52,6 +55,13 @@
     color: var(--color-text);
     font-weight: 600;
   }
+  & .initialize {
+    justify-self: start;
+    padding-inline: 4px;
+    color: var(--color-link);
+    font-size: 14px;
+    text-align: left;
+  }
   & .folders {
     border: 1px solid var(--color-border);
     border-radius: var(--radius-md);
@@ -62,6 +72,12 @@
       min-height: 48px;
       border-radius: 0;
       padding-block: 8px;
+    }
+    & button:disabled {
+      opacity: 0.5;
+    }
+    & [aria-pressed='true'] {
+      background: var(--color-active);
     }
     & button + button {
       border-top: 1px solid var(--color-divider);
@@ -74,7 +90,7 @@
     & small {
       flex: none;
     }
-    & svg:last-child {
+    & button:not([aria-pressed]) > svg:last-child {
       color: var(--color-text-subtle);
       width: 16px;
     }

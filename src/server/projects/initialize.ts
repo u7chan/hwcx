@@ -10,6 +10,6 @@ export function initializeProject(dir: string, input: string, home = homedir()) 
   if (!gitSync(folder.path, 'init', '--quiet').success)
     return 'Git を初期化できませんでした。フォルダーの権限を確認してください'
   if (registerProject(dir, folder.path) !== 'created')
-    return '初期化しましたが登録できませんでした。ローカルから確認してください'
+    return '初期化しましたが登録できませんでした。フォルダーの一覧から確認してください'
   return ''
 }

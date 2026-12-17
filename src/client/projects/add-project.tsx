@@ -7,6 +7,8 @@ import { GitHubIcon } from './github-icon'
 import { ActionIcon } from './action-icon'
 import { StrokeIcon } from './stroke-icon'
 import { loadDirectory, registerProject } from './projects-store'
+import { showMessage } from '../dialog-store'
+import { readStorage, writeStorage } from '../storage'
 import './add-project.css'
 
 const icons = {
@@ -14,13 +16,20 @@ const icons = {
   folder: 'M2 6a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2z',
   git: 'M6 8v8m0-8a2.5 2.5 0 1 0 0-5 2.5 2.5 0 1 0 0 5m0 8a2.5 2.5 0 1 0 0 5 2.5 2.5 0 1 0 0-5M18 8a2.5 2.5 0 1 0 0-5 2.5 2.5 0 1 0 0 5v1q0 5-6 5t-6 2',
   next: 'm9 6 6 6-6 6',
-  registered: 'm4 12 5 5L20 6',
+  selected: 'm4 12 5 5L20 6',
+}
+
+const lastFolderKey = 'project-folder'
+
+function isRepository(status: string) {
+  return status === 'git' || status === 'remote'
 }
 
 type Directory = Awaited<ReturnType<typeof loadDirectory>>
 export function AddProject() {
   const dialog = useRef<HTMLDialogElement>(null)
   const [folder, setFolder] = useState<Directory>(undefined)
+  const [selected, setSelected] = useState('')
   const [remote, setRemote] = useState(false)
   const [url, setUrl] = useState('')
   const [loading, setLoading] = useState(false)
@@ -29,18 +38,31 @@ export function AddProject() {
   const busy = loading || saving
   const name = remoteName(url.trim())
   const parts = folder ? folder.path.slice(folder.root.length).split('/') : []
-  const initialize = !remote && !!folder?.initializable
-  const submitLabel = remote ? 'クローン' : initialize ? 'Git を初期化して登録' : '登録'
-  const ready =
-    folder &&
-    (remote ? !!name : initialize || folder.status === 'git' || folder.status === 'remote')
-  async function browse(path: string) {
+  const repository = selected
+    ? folder!.path + '/' + selected
+    : folder && isRepository(folder.status)
+      ? folder.path
+      : ''
+  const ready = !!folder && (remote ? !!name : !!repository)
+  async function browse(path: string, fallback?: string) {
     setError('')
+    setSelected('')
     setLoading(true)
-    const data = await loadDirectory(path)
+    const data =
+      (await loadDirectory(path)) ??
+      (fallback === undefined ? undefined : await loadDirectory(fallback))
     if (data) setFolder(data)
     else setError('フォルダーを開けませんでした')
     setLoading(false)
+  }
+  async function register(path: string, cloneUrl?: string, initialize = false) {
+    setSaving(true)
+    const message = await registerProject(path, cloneUrl, initialize)
+    setSaving(false)
+    setError(message)
+    if (message) return
+    writeStorage(lastFolderKey, cloneUrl ? path : path.slice(0, path.lastIndexOf('/')))
+    dialog.current?.close()
   }
   return (
     <span class="dialog-group">
@@ -53,7 +75,7 @@ export function AddProject() {
           setFolder(undefined)
           setUrl('')
           showDialog(dialog.current)
-          void browse('')
+          void browse(readStorage(lastFolderKey), '')
         }}
       >
         <ActionIcon />
@@ -66,18 +88,10 @@ export function AddProject() {
         }}
       >
         <form
-          onSubmit={async (event) => {
+          onSubmit={(event) => {
             event.preventDefault()
             if (!ready || busy || !folder) return
-            setSaving(true)
-            const message = await registerProject(
-              folder.path,
-              remote ? url.trim() : undefined,
-              initialize,
-            )
-            setSaving(false)
-            setError(message)
-            if (!message) dialog.current?.close()
+            void register(remote ? folder.path : repository, remote ? url.trim() : undefined)
           }}
         >
           <strong>プロジェクトを追加</strong>
@@ -85,12 +99,13 @@ export function AddProject() {
             <ModeSwitch
               value={remote}
               options={[
-                [false, 'ローカル'],
-                [true, 'リモート'],
+                [false, 'フォルダーから'],
+                [true, 'URL から'],
               ]}
               disabled={saving}
               onChange={(cloning) => {
                 setRemote(cloning)
+                setSelected('')
                 setError('')
               }}
             />
@@ -139,25 +154,34 @@ export function AddProject() {
                   ))}
                 </nav>
                 <div class="folders" key={folder.path}>
-                  {folder.entries.map((entry) => (
-                    <button
-                      key={entry.name}
-                      type="button"
-                      disabled={busy}
-                      onClick={() => browse(folder.path + '/' + entry.name)}
-                    >
-                      {entry.status === 'remote' ? (
-                        <GitHubIcon />
-                      ) : (
-                        <StrokeIcon path={icons[entry.status]} />
-                      )}
-                      <span>{entry.name}</span>
-                      {entry.status !== 'folder' && (
-                        <small>{entry.status === 'registered' ? '登録済み' : 'Git'}</small>
-                      )}
-                      <StrokeIcon path={icons.next} />
-                    </button>
-                  ))}
+                  {folder.entries.map((entry) => {
+                    const selectable = !remote && isRepository(entry.status)
+                    return (
+                      <button
+                        key={entry.name}
+                        type="button"
+                        disabled={busy || (!remote && entry.status === 'registered')}
+                        aria-pressed={
+                          selectable ? (selected === entry.name ? 'true' : 'false') : undefined
+                        }
+                        onClick={() => {
+                          if (!selectable) return browse(folder.path + '/' + entry.name)
+                          setSelected(selected === entry.name ? '' : entry.name)
+                          setError('')
+                        }}
+                      >
+                        {entry.status === 'remote' ? (
+                          <GitHubIcon />
+                        ) : (
+                          <StrokeIcon path={entry.status === 'folder' ? icons.folder : icons.git} />
+                        )}
+                        <span>{entry.name}</span>
+                        {entry.status === 'registered' && <small>登録済み</small>}
+                        {selected === entry.name && <StrokeIcon path={icons.selected} />}
+                        {(remote || entry.status === 'folder') && <StrokeIcon path={icons.next} />}
+                      </button>
+                    )
+                  })}
                   {!folder.entries.length && <small>サブフォルダーはありません</small>}
                 </div>
                 {remote && name && (
@@ -167,6 +191,22 @@ export function AddProject() {
                 )}
                 {!remote && folder.status === 'registered' && (
                   <small>このリポジトリは登録済みです</small>
+                )}
+                {!remote && folder.initializable && (
+                  <button
+                    type="button"
+                    class="initialize"
+                    disabled={busy}
+                    onClick={() =>
+                      showMessage(`「${parts.at(-1)}」を Git で初期化して登録しますか？`, {
+                        description: 'このフォルダーで git init を実行します。',
+                        label: '初期化する',
+                        onConfirm: () => register(folder.path, undefined, true),
+                      })
+                    }
+                  >
+                    このフォルダーを Git で初期化して登録
+                  </button>
                 )}
               </div>
             )}
@@ -183,7 +223,7 @@ export function AddProject() {
             </button>
             <button disabled={!ready || busy}>
               {saving && <Spinner />}
-              {submitLabel}
+              {remote ? 'クローン' : '登録'}
             </button>
           </footer>
         </form>

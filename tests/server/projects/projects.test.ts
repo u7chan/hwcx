@@ -166,10 +166,10 @@ test('directory picker marks repositories and blocks traversal outside home', as
     symlinkSync(tmpdir(), dir + '/outside')
     for (const name of ['.config', 'apps', '.agents']) mkdirSync(dir + '/' + name)
     expect(browse(dir, '', dir)?.entries).toEqual([
-      { name: '.agents', status: 'folder' },
-      { name: '.config', status: 'folder' },
       { name: 'apps', status: 'folder' },
       { name: 'demo', status: 'git' },
+      { name: '.agents', status: 'folder' },
+      { name: '.config', status: 'folder' },
     ])
     const url = 'git@github.com:team/demo.git'
     await Bun.$`git -C ${root} remote add origin ${url}`
