@@ -212,7 +212,7 @@ function ChangedRows({ open }: { open: OpenFile }) {
     <div>
       <h3 class="rows-heading">
         変更したファイル
-        <span>{changedFiles.value.length.toLocaleString()}</span>
+        <span class="file-count">{changedFiles.value.length.toLocaleString()}</span>
       </h3>
       {changedFolders.value.map((folder) => (
         <div key={folder.path}>
@@ -226,7 +226,9 @@ function ChangedRows({ open }: { open: OpenFile }) {
               <StrokeIcon path="m9 6 6 6-6 6" size={18} strokeWidth={2} />
               <FolderIcon open={folder.open} />
               <span class="file-name">{folder.path}</span>
-              {!folder.open && <span>{folder.files.length.toLocaleString()}</span>}
+              {!folder.open && (
+                <span class="file-count">{folder.files.length.toLocaleString()}</span>
+              )}
             </button>
           )}
           <FolderContent open={folder.open || !folder.path}>
