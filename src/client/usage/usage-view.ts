@@ -14,6 +14,15 @@ function durationText(ms: number) {
   return `${minutes}分`
 }
 
+function compactDurationText(ms: number) {
+  const minutes = Math.ceil(ms / minuteMs)
+  const days = Math.floor(minutes / 1440)
+  const hours = Math.floor((minutes % 1440) / 60)
+  if (days) return `${days}d${hours ? `${hours}h` : ''}`
+  if (hours) return `${hours}h${minutes % 60 ? `${minutes % 60}m` : ''}`
+  return `${minutes}m`
+}
+
 export function fetchedText(fetchedAt: number[], at: number) {
   if (!fetchedAt.length) return ''
   const minutes = Math.floor((at - Math.min(...fetchedAt)) / minuteMs)
@@ -24,18 +33,40 @@ export type WindowView = {
   fill: number
   level: 'ok' | 'warn' | 'full' | 'unlimited' | 'unknown'
   label: string
+  reset: string | null
   note: string
   stopped: boolean
 }
 
 function windowView(window: UsageWindow | null, at: number, direction: UsageDirection): WindowView {
   if (window === 'unlimited')
-    return { fill: 0, level: 'unlimited', label: 'なし', note: '上限なし', stopped: false }
+    return {
+      fill: 0,
+      level: 'unlimited',
+      label: 'なし',
+      reset: null,
+      note: '上限なし',
+      stopped: false,
+    }
   if (!window)
-    return { fill: 0, level: 'unknown', label: '—', note: '取得できません', stopped: false }
+    return {
+      fill: 0,
+      level: 'unknown',
+      label: '—',
+      reset: null,
+      note: '取得できません',
+      stopped: false,
+    }
   const { percent, resetsAt } = window
   if (resetsAt && resetsAt <= at)
-    return { fill: 0, level: 'unknown', label: '—', note: 'リセット済み', stopped: false }
+    return {
+      fill: 0,
+      level: 'unknown',
+      label: '—',
+      reset: null,
+      note: 'リセット済み',
+      stopped: false,
+    }
   const used = Math.min(100, percent)
   const remaining = 100 - used
   const showsRemaining = direction === 'remaining'
@@ -43,6 +74,7 @@ function windowView(window: UsageWindow | null, at: number, direction: UsageDire
     fill: showsRemaining ? remaining : used,
     level: percent >= 90 ? 'full' : percent >= 70 ? 'warn' : 'ok',
     label: percent >= 100 ? '上限' : `${showsRemaining ? Math.ceil(remaining) : Math.floor(used)}%`,
+    reset: resetsAt ? compactDurationText(resetsAt - at) : null,
     note: resetsAt ? `あと ${durationText(resetsAt - at)}` : 'リセット時刻は不明',
     stopped: percent >= 100,
   }

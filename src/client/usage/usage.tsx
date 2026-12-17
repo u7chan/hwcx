@@ -1,5 +1,4 @@
-import { useRef } from 'hono/jsx'
-import { providerLabels } from '../../shared/project'
+import { providerLabels, type Provider } from '../../shared/project'
 import { Dialog, showDialog } from '../dialog'
 import { ProviderIcon } from '../projects/provider-icons'
 import { Spinner } from '../projects/status-icon'
@@ -7,6 +6,8 @@ import { usageDisplay } from '../settings/display-store'
 import { now, refreshUsage, refreshingUsage, usages } from './usage-store'
 import { fetchedText, usageView, type WindowView } from './usage-view'
 import './usage.css'
+
+const usageDialog: { current: HTMLDialogElement | null } = { current: null }
 
 function UsageBar({ window }: { window: WindowView }) {
   return (
@@ -49,15 +50,54 @@ function UsageSkeleton() {
   ))
 }
 
+export function UsageDialog() {
+  const display = usageDisplay.value
+  const rows =
+    display === 'hidden'
+      ? []
+      : usages.value.map((usage) => ({
+          ...usage,
+          ...usageView(usage, now.value, display),
+        }))
+  const fetchedAt = usages.value.flatMap((usage) => usage.fetchedAt ?? [])
+
+  return (
+    <Dialog dialogRef={usageDialog} title="利用枠" closesOnOutsideTap>
+      {rows.map(({ provider, failed, fiveHour, week, outdated }) => (
+        <div key={provider} class="usage-detail">
+          <div class="usage-provider">
+            <ProviderIcon id={provider} />
+            {providerLabels[provider]}
+            {failed && <small role="alert">取得に失敗</small>}
+          </div>
+          <div class="usage-columns" data-outdated={String(outdated)}>
+            <UsageColumn title="5時間" window={fiveHour} />
+            <UsageColumn title="週" window={week} />
+          </div>
+        </div>
+      ))}
+      <div class="usage-fetched">
+        {fetchedText(fetchedAt, now.value)}
+        <button
+          type="button"
+          disabled={refreshingUsage.value}
+          onClick={() => void refreshUsage(true)}
+        >
+          {refreshingUsage.value && <Spinner />}
+          <span>更新</span>
+        </button>
+      </div>
+    </Dialog>
+  )
+}
+
 export function Usage() {
-  const dialog = useRef<HTMLDialogElement>(null)
   const display = usageDisplay.value
   if (display === 'hidden') return null
   const rows = usages.value.map((usage) => ({
     ...usage,
     ...usageView(usage, now.value, display),
   }))
-  const fetchedAt = usages.value.flatMap((usage) => usage.fetchedAt ?? [])
 
   return (
     <div class="usage">
@@ -65,7 +105,7 @@ export function Usage() {
         type="button"
         class="usage-summary"
         disabled={!rows.length}
-        onClick={() => showDialog(dialog.current)}
+        onClick={() => showDialog(usageDialog.current)}
       >
         {!rows.length && refreshingUsage.value && <UsageSkeleton />}
         {rows.map(({ provider, fiveHour, week, outdated }) => (
@@ -78,32 +118,32 @@ export function Usage() {
           </span>
         ))}
       </button>
-      <Dialog dialogRef={dialog} title="利用枠" closesOnOutsideTap>
-        {rows.map(({ provider, failed, fiveHour, week, outdated }) => (
-          <div key={provider} class="usage-detail">
-            <div class="usage-provider">
-              <ProviderIcon id={provider} />
-              {providerLabels[provider]}
-              {failed && <small role="alert">取得に失敗</small>}
-            </div>
-            <div class="usage-columns" data-outdated={String(outdated)}>
-              <UsageColumn title="5時間" window={fiveHour} />
-              <UsageColumn title="週" window={week} />
-            </div>
-          </div>
-        ))}
-        <div class="usage-fetched">
-          {fetchedText(fetchedAt, now.value)}
-          <button
-            type="button"
-            disabled={refreshingUsage.value}
-            onClick={() => void refreshUsage(true)}
-          >
-            {refreshingUsage.value && <Spinner />}
-            <span>更新</span>
-          </button>
-        </div>
-      </Dialog>
     </div>
+  )
+}
+
+export function ComposerUsage({ provider }: { provider: Provider }) {
+  const display = usageDisplay.value
+  if (display === 'hidden') return null
+  const usage = usages.value.find((item) => item.provider === provider)
+  if (!usage) return null
+  const { fiveHour, week, outdated } = usageView(usage, now.value, display)
+
+  return (
+    <button
+      type="button"
+      class="composer-usage"
+      data-outdated={String(outdated)}
+      onClick={() => showDialog(usageDialog.current)}
+    >
+      <span class="composer-usage-grid">
+        <span class="usage-reset">{fiveHour.reset ?? '5h'}</span>
+        <UsageBar window={fiveHour} />
+        <UsageValue window={fiveHour} />
+        <span class="usage-reset">{week.reset ?? '7d'}</span>
+        <UsageBar window={week} />
+        <UsageValue window={week} />
+      </span>
+    </button>
   )
 }

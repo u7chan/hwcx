@@ -15,7 +15,7 @@ import { Resizer } from './resizer'
 import { Settings } from './settings/settings'
 import { followSystemTheme } from './settings/theme-store'
 import { loadCoreStatus } from './core/core-store'
-import { Usage } from './usage/usage'
+import { Usage, UsageDialog } from './usage/usage'
 import { watchUsage } from './usage/usage-store'
 import {
   currentHash,
@@ -32,6 +32,7 @@ function App() {
   return (
     <div class="workspace">
       <MessageDialog />
+      <UsageDialog />
       <aside class="sidebar">
         <header class="app-header">
           <Logo />

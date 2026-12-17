@@ -14,6 +14,7 @@ import { ReferenceChip } from './reference-chip'
 import { draftReferences, draggedReference, setDraftReferences } from './references-store'
 import { ProviderIcon } from './provider-icons'
 import { StrokeIcon, fileIconPath, unlockIconPath } from './stroke-icon'
+import { ComposerUsage } from '../usage/usage'
 import './composer.css'
 
 function ContextMeter({ provider }: { provider: Agent['provider'] }) {
@@ -568,7 +569,7 @@ function MessageForm({
         }}
       />
       <div class="context-meter">
-        {shellMode && (
+        {shellMode ? (
           <button
             type="button"
             class="shell-mode"
@@ -577,6 +578,8 @@ function MessageForm({
           >
             <span>シェル</span>
           </button>
+        ) : (
+          <ComposerUsage provider={agent.provider} />
         )}
         <ContextMeter provider={agent.provider} />
       </div>
