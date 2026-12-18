@@ -13,10 +13,6 @@ const keySequences = { Esc: '\x1b', '↑': '\x1b[A', '↓': '\x1b[B', Enter: '\r
 const clipboardIconPath =
   'M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2 M9 2h6a1 1 0 0 1 1 1v2a1 1 0 0 1-1 1H9a1 1 0 0 1-1-1V3a1 1 0 0 1 1-1Z'
 
-function isCtrlV(event: KeyboardEvent) {
-  return event.ctrlKey && event.key.toLowerCase() === 'v'
-}
-
 function tryWebglRenderer(terminal: Terminal) {
   try {
     const webgl = new WebglAddon()
@@ -132,7 +128,11 @@ export function TerminalView({ agentId }: { agentId: string }) {
     const element = host.current!
     const terminal = new Terminal({ fontSize: 14, cursorBlink: true })
     term.current = terminal
-    terminal.attachCustomKeyEventHandler((event) => !isCtrlV(event))
+    terminal.attachCustomKeyEventHandler((event) => {
+      if (!event.ctrlKey) return true
+      const key = event.key.toLowerCase()
+      return key !== 'v' && !(key === 'c' && terminal.hasSelection())
+    })
     const fit = new FitAddon()
     terminal.loadAddon(fit)
     terminal.open(element)
