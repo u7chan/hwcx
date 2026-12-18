@@ -53,7 +53,7 @@
   }
 
   & img {
-    cursor: zoom-out;
+    cursor: pointer;
     display: block;
     width: 96vw;
     max-height: calc(100dvh - 120px);
