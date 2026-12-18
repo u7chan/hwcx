@@ -21,6 +21,60 @@ function tryWebglRenderer(terminal: Terminal) {
   } catch {}
 }
 
+function selectOnDrag(terminal: Terminal, element: HTMLElement) {
+  let start: MouseEvent | undefined
+
+  function deferPress(event: MouseEvent) {
+    if (
+      !event.isTrusted ||
+      event.button !== 0 ||
+      event.shiftKey ||
+      event.altKey ||
+      event.ctrlKey ||
+      event.metaKey
+    )
+      return
+    if (terminal.modes.mouseTrackingMode === 'none') return
+    event.preventDefault()
+    event.stopPropagation()
+    terminal.focus()
+    start = event
+  }
+
+  function forwardPress(event: MouseEvent) {
+    if (!start) return
+    const drag = event.type === 'mousemove'
+    if (drag && !(event.buttons & 1)) {
+      start = undefined
+      return
+    }
+    if (drag && Math.hypot(event.clientX - start.clientX, event.clientY - start.clientY) < 3) return
+    const press = start
+    start = undefined
+    terminal.element!.dispatchEvent(
+      new MouseEvent('mousedown', {
+        bubbles: true,
+        cancelable: true,
+        clientX: press.clientX,
+        clientY: press.clientY,
+        buttons: 1,
+        detail: press.detail,
+        shiftKey: drag,
+        altKey: drag && navigator.platform.includes('Mac'),
+      }),
+    )
+  }
+
+  element.addEventListener('mousedown', deferPress, true)
+  document.addEventListener('mousemove', forwardPress, true)
+  document.addEventListener('mouseup', forwardPress, true)
+  return () => {
+    element.removeEventListener('mousedown', deferPress, true)
+    document.removeEventListener('mousemove', forwardPress, true)
+    document.removeEventListener('mouseup', forwardPress, true)
+  }
+}
+
 function scrollByRows(terminal: Terminal, rows: number, { clientX, clientY }: Touch) {
   const appHandlesScroll =
     terminal.modes.mouseTrackingMode !== 'none' || terminal.buffer.active.type === 'alternate'
@@ -126,7 +180,11 @@ export function TerminalView({ agentId }: { agentId: string }) {
   const term = useRef<Terminal | null>(null)
   useEffect(() => {
     const element = host.current!
-    const terminal = new Terminal({ fontSize: 14, cursorBlink: true })
+    const terminal = new Terminal({
+      fontSize: 14,
+      cursorBlink: true,
+      macOptionClickForcesSelection: true,
+    })
     term.current = terminal
     terminal.attachCustomKeyEventHandler((event) => {
       if (!event.ctrlKey) return true
@@ -137,6 +195,7 @@ export function TerminalView({ agentId }: { agentId: string }) {
     terminal.loadAddon(fit)
     terminal.open(element)
     tryWebglRenderer(terminal)
+    const stopSelection = selectOnDrag(terminal, element)
     const stopCoasting = scrollWithFinger(terminal, element)
     const url = new URL('/api/terminal', location.href)
     url.searchParams.set('agentId', agentId)
@@ -170,6 +229,7 @@ export function TerminalView({ agentId }: { agentId: string }) {
     })
     terminal.focus()
     return () => {
+      stopSelection()
       stopCoasting()
       observer.disconnect()
       socket.onopen = socket.onmessage = socket.onclose = null
