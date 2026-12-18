@@ -41,6 +41,11 @@ function selectOnDrag(terminal: Terminal, element: HTMLElement) {
     start = event
   }
 
+  function preserveSelection(event: MouseEvent) {
+    if (!event.buttons && terminal.modes.mouseTrackingMode === 'any' && terminal.hasSelection())
+      event.stopPropagation()
+  }
+
   function forwardPress(event: MouseEvent) {
     if (!start) return
     const drag = event.type === 'mousemove'
@@ -65,10 +70,12 @@ function selectOnDrag(terminal: Terminal, element: HTMLElement) {
     )
   }
 
+  element.addEventListener('mousemove', preserveSelection, true)
   element.addEventListener('mousedown', deferPress, true)
   document.addEventListener('mousemove', forwardPress, true)
   document.addEventListener('mouseup', forwardPress, true)
   return () => {
+    element.removeEventListener('mousemove', preserveSelection, true)
     element.removeEventListener('mousedown', deferPress, true)
     document.removeEventListener('mousemove', forwardPress, true)
     document.removeEventListener('mouseup', forwardPress, true)
