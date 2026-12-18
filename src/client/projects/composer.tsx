@@ -168,16 +168,7 @@ function ModelInfo({ agent }: { agent: Agent }) {
       )}
       {mode && (
         <span class="permission-mode" data-permission-mode={mode}>
-          <InfoHint
-            details={() => (
-              <span>
-                {forcedBypass || !info?.permissionMode ? '起動時の指定' : '現在の権限モード'}　
-                {permissionLabels[mode]}
-                <br />
-                権限の変更は TUI で行います。
-              </span>
-            )}
-          >
+          <InfoHint details={() => <span>権限の変更は TUI で行います。</span>}>
             {() => (
               <>
                 {mode === 'bypass' && <StrokeIcon size={16} path={unlockIconPath} />}
