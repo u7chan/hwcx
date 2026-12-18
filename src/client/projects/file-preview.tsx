@@ -1,17 +1,18 @@
-import { useEffect, useLayoutEffect, useRef } from 'hono/jsx'
+import { useEffect, useId, useLayoutEffect, useRef, useState } from 'hono/jsx'
 import type { LinkedFile } from '../../server/conversation/linked-files'
 import { ModeSwitch } from '../mode-switch'
 import { ToggleSwitch } from '../toggle-switch'
 import { Resizer } from '../resizer'
 import { CopyButton } from './copy-button'
 import type { DiffLine } from './diff'
-import { DiffPreview } from './diff-preview'
+import { DiffPreview, type FileJump } from './diff-preview'
 import { LineCounts } from './line-counts'
 import { Notice } from './notice'
 import {
   canSplitDiff,
   closeFilePreview,
   commitPreview,
+  type CommitFileStats,
   type CommitPreviewState,
   diffShown,
   fileDiff,
@@ -252,25 +253,72 @@ function CommitTitle({ commit }: { commit: CommitPreviewState }) {
   )
 }
 
-function CommitBar({ lines }: { lines: DiffLine[] }) {
-  const count = (kind: DiffLine['kind']) => lines.filter((line) => line.kind === kind).length
+const fileChangeLabels = { A: '追加', D: '削除' }
+
+function placeBelow(menu: HTMLElement, trigger: HTMLElement) {
+  const { left, bottom } = trigger.getBoundingClientRect()
+  menu.style.top = bottom + 'px'
+  menu.style.left = left + 'px'
+  menu.style.maxHeight = innerHeight - bottom - 12 + 'px'
+}
+
+function CommitFileMenu({
+  files,
+  choose,
+}: {
+  files: CommitFileStats[]
+  choose: (file: number) => void
+}) {
+  const id = useId()
+  const menu = useRef<HTMLDivElement>(null)
   return (
-    <div class="preview-bar">
-      <span class="commit-files">{count('file')}ファイル</span>
-      <LineCounts added={count('added')} removed={count('removed')} />
-      {previewBesideChat.value && <SplitToggle />}
-    </div>
+    <>
+      <button
+        type="button"
+        class="commit-files"
+        popovertarget={id}
+        onClick={(event) => placeBelow(menu.current!, event.currentTarget as HTMLElement)}
+      >
+        {files.length}ファイル
+        <StrokeIcon path="m6 9 6 6 6-6" size={16} />
+      </button>
+      <div id={id} class="agent-menu commit-file-menu" popover="auto" ref={menu}>
+        {files.map(({ path, change, added, removed }, index) => (
+          <button
+            type="button"
+            key={path}
+            onClick={() => {
+              menu.current?.hidePopover()
+              choose(index)
+            }}
+          >
+            <FilePath path={path} />
+            {(change === 'A' || change === 'D') && (
+              <span class="menu-note">{fileChangeLabels[change]}</span>
+            )}
+            <LineCounts added={added} removed={removed} />
+          </button>
+        ))}
+      </div>
+    </>
   )
 }
 
 function CommitBody({ commit, split }: { commit: CommitPreviewState; split: boolean }) {
+  const [jump, setJump] = useState<FileJump | null>(null)
   if (commit.error) return <Notice icon="failed" text={commit.error} />
-  if (!commit.lines) return <PreviewLoading />
+  if (!commit.lines || !commit.files) return <PreviewLoading />
   if (!commit.lines.length) return <Notice icon="unchanged" text="表示できる差分はありません" />
+  const count = (kind: DiffLine['kind']) =>
+    commit.lines!.filter((line) => line.kind === kind).length
   return (
     <>
-      <CommitBar lines={commit.lines} />
-      <DiffPreview key={String(split)} lines={commit.lines} split={split} />
+      <div class="preview-bar">
+        <CommitFileMenu files={commit.files} choose={(file) => setJump({ file })} />
+        <LineCounts added={count('added')} removed={count('removed')} />
+        {previewBesideChat.value && <SplitToggle />}
+      </div>
+      <DiffPreview key={String(split)} lines={commit.lines} split={split} jump={jump} />
     </>
   )
 }

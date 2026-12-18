@@ -102,8 +102,15 @@ function CsvTable({ text, shown }: { text: string; shown: number }) {
   )
 }
 
-export function GrowingScroll({ children }: { children: (shown: number) => Child }) {
-  const [shown, setShown] = useState(1)
+export function GrowingScroll({
+  children,
+  shownAtLeast = 1,
+}: {
+  children: (shown: number) => Child
+  shownAtLeast?: number
+}) {
+  const [scrolledShown, setShown] = useState(1)
+  const shown = Math.max(scrolledShown, shownAtLeast)
   return (
     <div
       class="code-preview"

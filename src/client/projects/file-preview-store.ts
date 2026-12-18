@@ -215,13 +215,20 @@ async function loadDiff(path: string) {
   if (fileDiff.value === loading) fileDiff.value = result
 }
 
+export type CommitFileStats = CommitFile & { added: number; removed: number }
+
 export type CommitPreviewState = {
   hash: string
   fullHash?: string
   committedAtMs?: number
   subject?: string
+  files?: CommitFileStats[]
   lines?: DiffLine[]
   error?: string
+}
+
+function countLines(lines: DiffLine[], kind: DiffLine['kind']) {
+  return lines.filter((line) => line.kind === kind).length
 }
 
 export const commitPreview = signal<CommitPreviewState | null>(null)
@@ -261,6 +268,11 @@ async function loadCommit(hash: string): Promise<Omit<CommitPreviewState, 'hash'
       fullHash: summary.hash,
       committedAtMs: summary.committedAtMs,
       subject: summary.subject,
+      files: summary.files.map((file, i) => ({
+        ...file,
+        added: countLines(lines[i]!, 'added'),
+        removed: countLines(lines[i]!, 'removed'),
+      })),
       lines: lines.flat(),
     }
   } catch {

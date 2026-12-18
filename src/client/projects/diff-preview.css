@@ -151,9 +151,29 @@
   }
 
   & > .commit-files {
-    padding-left: 8px;
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: 4px;
+    min-height: 44px;
+    padding: 0 8px;
+    border: 0;
+    border-radius: 12px;
+    background: transparent;
     color: var(--color-text-muted);
+    font: inherit;
     font-size: 14px;
+    cursor: pointer;
+
+    @media (hover: hover) and (pointer: fine) {
+      &:hover {
+        background: var(--color-hover);
+      }
+    }
+
+    &:active {
+      background: var(--color-active);
+    }
   }
 
   & > .deleted-file {
@@ -177,5 +197,23 @@
 
   & > .removed {
     color: var(--color-danger);
+  }
+}
+
+.commit-file-menu {
+  width: min(420px, calc(100vw - 24px));
+  overflow-y: auto;
+
+  @media (prefers-reduced-motion: no-preference) {
+    transform-origin: 22px top;
+  }
+
+  & .file-path {
+    flex: 1;
+    font-size: 14px;
+  }
+
+  & :is(.menu-note, .line-counts) {
+    margin-left: 0;
   }
 }
