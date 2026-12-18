@@ -4,6 +4,7 @@ import { readdir, stat } from 'node:fs/promises'
 import type { Message } from '../conversation/history'
 import { unwrapPastedContent } from '../conversation/pasted-content'
 import { completeRecords } from './records'
+import { promptCacheTracker } from './claude-cache'
 import { uuidPattern as uuid } from '../uuid'
 import { maxThreads, threadTitle, type ThreadSummary } from '../conversation/threads'
 
@@ -63,7 +64,9 @@ export function parseClaudeHistory(content: string, id: string, cwd: string) {
   let compactedAt = 0
   let modelId: string | null = null
   let contextTokens: number | null = null
+  const promptCache = promptCacheTracker(id)
   for (const row of completeRecords(content)) {
+    promptCache.read(row)
     if (
       row.type === 'system' &&
       row.subtype === 'compact_boundary' &&
@@ -193,7 +196,7 @@ export function parseClaudeHistory(content: string, id: string, cwd: string) {
       }
     }
   }
-  return { messages, modelId, compactedAt, contextTokens }
+  return { messages, modelId, compactedAt, contextTokens, cacheExpiresAt: promptCache.expiresAt }
 }
 
 export function hasUnknownClaudeCommand(content: string, command: string, sinceMs: number) {

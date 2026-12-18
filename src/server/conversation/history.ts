@@ -55,6 +55,7 @@ export async function readConversation(agent: Target) {
   return {
     messages: history.messages,
     ...(context ? { context } : {}),
+    ...(history.cacheExpiresAt ? { cacheExpiresAt: history.cacheExpiresAt } : {}),
     modelInfo,
     threadPrefix,
     working: terminal.status === 'working',

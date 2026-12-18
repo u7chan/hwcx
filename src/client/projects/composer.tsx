@@ -9,7 +9,16 @@ import { permissionLabels, type Agent } from '../../shared/project'
 import { isShellCommand } from '../../shared/shell-command'
 import { shortTokens } from './short-tokens'
 import { Spinner } from './status-icon'
-import { contextUsage, modelInfo, compacting, sendMessage, canCompact } from './history-store'
+import {
+  cacheExpiresAt,
+  contextUsage,
+  modelInfo,
+  compacting,
+  sendMessage,
+  canCompact,
+} from './history-store'
+import { now } from '../usage/usage-store'
+import { promptCacheTtlMs } from '../../shared/prompt-cache'
 import { appendQuote, requestQuote, requestedQuote } from './quote-store'
 import { ReferenceChip } from './reference-chip'
 import { draftReferences, draggedReference, setDraftReferences } from './references-store'
@@ -140,6 +149,77 @@ function ContextMeter({ provider }: { provider: Agent['provider'] }) {
   )
 }
 
+const minuteMs = 60_000
+const cacheSoonMinutes = 5
+
+function CachePie({ remainingPercent }: { remainingPercent: number }) {
+  return (
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+      <circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="2" />
+      <circle
+        cx="12"
+        cy="12"
+        r="4.5"
+        stroke="currentColor"
+        stroke-width="9"
+        pathLength="100"
+        stroke-dasharray={remainingPercent + ' 100'}
+        transform="rotate(-90 12 12)"
+      />
+    </svg>
+  )
+}
+
+function CacheTimer() {
+  const expiresAt = cacheExpiresAt.value
+  if (expiresAt === null) return null
+  const remainingMs = Math.max(0, expiresAt - now.value)
+  const remainingMinutes = Math.ceil(remainingMs / minuteMs)
+  const remainingPercent = Math.min(100, (remainingMs / promptCacheTtlMs) * 100)
+  const tone =
+    remainingMs === 0 ? 'expired' : remainingMinutes <= cacheSoonMinutes ? 'soon' : 'fresh'
+  const deadline = new Date(expiresAt).toLocaleTimeString('ja-JP', {
+    hour: '2-digit',
+    minute: '2-digit',
+  })
+  return (
+    <span class="cache-timer" data-tone={tone}>
+      <InfoHint
+        details={() => (
+          <>
+            {tone === 'expired' ? (
+              <div class="cache-headline">キャッシュは切れています</div>
+            ) : (
+              <>
+                <div class="cache-headline">
+                  キャッシュの残り <strong>{remainingMinutes}分</strong>
+                </div>
+                <progress value={remainingPercent} max={100} />
+              </>
+            )}
+            <div class="cache-deadline">
+              <span>期限</span>
+              <span>{deadline}</span>
+            </div>
+            <p>
+              {tone === 'expired'
+                ? '次の送信でキャッシュを作り直します。'
+                : '期限内に送ると読み込みが安くなり、期限が 1 時間延びます。モデルやエフォートの変更、圧縮で切れます。'}
+            </p>
+          </>
+        )}
+      >
+        {() => (
+          <>
+            <CachePie remainingPercent={remainingPercent} />
+            {tone === 'expired' ? '切れ' : remainingMinutes + 'm'}
+          </>
+        )}
+      </InfoHint>
+    </span>
+  )
+}
+
 function ModelInfo({ agent }: { agent: Agent }) {
   const info = modelInfo.value
   const forcedBypass = agent.provider === 'agy' && agent.permissionMode === 'bypass'
@@ -166,6 +246,7 @@ function ModelInfo({ agent }: { agent: Agent }) {
           <span class="model-name">{agent.name}</span>
         </span>
       )}
+      <CacheTimer />
       {mode && (
         <span class="permission-mode" data-permission-mode={mode}>
           <InfoHint details={() => <span>権限の変更は TUI で行います。</span>}>

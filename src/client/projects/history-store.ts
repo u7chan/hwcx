@@ -5,6 +5,7 @@ import { computed, signal } from 'hono/jsx/signal'
 import type { Message, listThreads } from '../../server/conversation/history'
 import { autoInterrupt } from '../settings/display-store'
 import { api } from '../api'
+import { now } from '../usage/usage-store'
 import { openUpdateStream } from '../update-stream'
 import { imageTypes } from '../../shared/attachments'
 import { isShellCommand } from '../../shared/shell-command'
@@ -18,6 +19,7 @@ import {
 } from './projects-store'
 
 export const contextUsage = signal<ContextUsage | null>(null)
+export const cacheExpiresAt = signal<number | null>(null)
 export const modelInfo = signal<{
   id: string
   model: string
@@ -82,10 +84,19 @@ const restartingSelectedAgent = computed(
   () => !!selectedAgentId.value && restartingAgentIds.value.has(selectedAgentId.value),
 )
 
+export function updateClockAtCacheExpiry() {
+  const expiresAt = cacheExpiresAt.value
+  if (expiresAt === null) return
+  now.value = Date.now()
+  const timer = setTimeout(() => (now.value = Date.now()), expiresAt - Date.now())
+  return () => clearTimeout(timer)
+}
+
 export function watchHistory() {
   if (!selectedAgentId.value || conversationMode.value !== 'GUI' || restartingSelectedAgent.value)
     return
   contextUsage.value = null
+  cacheExpiresAt.value = null
   modelInfo.value = null
   currentThread.value = undefined
   working.value = false
@@ -193,12 +204,14 @@ function applyHistory(data: HistoryUpdate) {
     working.value = false
     blocked.value = false
     contextUsage.value = null
+    cacheExpiresAt.value = null
     modelInfo.value = null
     queuedMessages.value = []
     historyState.value = data
     return
   }
   const { threadPrefix, modelInfo: info, context, keep, append, messages } = data
+  cacheExpiresAt.value = data.cacheExpiresAt ?? null
   hideArrivedSendingMessage(messages)
   const sameThread = threadPrefix === currentThread.value
   const footerCovered = !info && sameThread

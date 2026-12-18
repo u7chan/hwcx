@@ -6,7 +6,7 @@ import { AuthGate } from './auth/auth-gate'
 import { checkSession } from './auth/auth-store'
 import { effect } from 'hono/jsx/signal'
 import { switchFilePreviewWithAgent, refreshFileListAfterWork } from './projects/file-preview-store'
-import { watchHistory } from './projects/history-store'
+import { updateClockAtCacheExpiry, watchHistory } from './projects/history-store'
 import { render } from 'hono/jsx/dom'
 import { Projects } from './projects/projects'
 import { Conversation } from './projects/conversation'
@@ -86,6 +86,7 @@ void checkSession().then((ok) => {
   watchUsage()
   effect(watchDraftFiles)
   effect(watchHistory)
+  effect(updateClockAtCacheExpiry)
   effect(watchGit)
   effect(switchFilePreviewWithAgent)
   effect(refreshFileListAfterWork)

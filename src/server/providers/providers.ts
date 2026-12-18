@@ -24,6 +24,7 @@ type History = {
   messages: Message[]
   context: ContextUsage | null
   modelId: string | null
+  cacheExpiresAt?: number | null
   selection?: { model?: string; effort?: string }
 }
 
