@@ -2,6 +2,7 @@ import { rmSync, symlinkSync } from 'node:fs'
 import { afterEach, beforeEach, expect, test } from 'bun:test'
 import { createApi } from '../../../src/server/api'
 import { generatedImageFile } from '../../../src/server/conversation/generated-images'
+import { withMentionedFiles } from '../../../src/server/conversation/mentioned-files'
 import { createSandbox, submit } from '../../helpers'
 
 let dir: string
@@ -69,6 +70,17 @@ test('all CLI histories expose authenticated image URLs above user text', async 
   expect((await app.request(url.replace('image-1.gif', '2-report.pdf'), { headers })).status).toBe(
     404,
   )
+})
+
+test('Claude replies preview temporary images immediately after a full-width colon', async () => {
+  const path = dir + '/light.png'
+  await Bun.write(path, 'image')
+  const message = await withMentionedFiles(
+    { id: 'claude', cli: 'claude', cwd: dir + '/sandbox', name: '' },
+    { role: 'assistant', text: `- ライト：${path}`, timestampMs: null },
+  )
+  expect(message.images).toHaveLength(1)
+  expect(message.images![0]).toContain(encodeURIComponent(path))
 })
 
 test('replies show only the images they mention and fall back to every generated image', async () => {
