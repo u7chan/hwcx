@@ -13,6 +13,9 @@ const keySequences = { Esc: '\x1b', '↑': '\x1b[A', '↓': '\x1b[B', Enter: '\r
 const clipboardIconPath =
   'M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2 M9 2h6a1 1 0 0 1 1 1v2a1 1 0 0 1-1 1H9a1 1 0 0 1-1-1V3a1 1 0 0 1 1-1Z'
 
+const copyIconPath =
+  'M10 8h10a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H10a2 2 0 0 1-2-2V10a2 2 0 0 1 2-2Z M4 16a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2'
+
 function tryWebglRenderer(terminal: Terminal) {
   try {
     const webgl = new WebglAddon()
@@ -80,6 +83,19 @@ function selectOnDrag(terminal: Terminal, element: HTMLElement) {
     document.removeEventListener('mousemove', forwardPress, true)
     document.removeEventListener('mouseup', forwardPress, true)
   }
+}
+
+function visibleText(terminal: Terminal) {
+  const buffer = terminal.buffer.active
+  let text = ''
+  for (let row = buffer.viewportY; row < buffer.viewportY + terminal.rows; row++) {
+    const line = buffer.getLine(row)
+    if (!line) break
+    const continuesOnNextRow = buffer.getLine(row + 1)?.isWrapped ?? false
+    if (row > buffer.viewportY && !line.isWrapped) text += '\n'
+    text += line.translateToString(!continuesOnNextRow)
+  }
+  return text.trimEnd()
 }
 
 function scrollByRows(terminal: Terminal, rows: number, { clientX, clientY }: Touch) {
@@ -183,6 +199,7 @@ export function TerminalView({ agentId }: { agentId: string }) {
   const host = useRef<HTMLDivElement>(null)
   const pasteField = useRef<HTMLTextAreaElement>(null)
   const [pasting, setPasting] = useState(false)
+  const [screenText, setScreenText] = useState<string | null>(null)
 
   const term = useRef<Terminal | null>(null)
   useEffect(() => {
@@ -248,7 +265,10 @@ export function TerminalView({ agentId }: { agentId: string }) {
 
   return (
     <>
-      <div class="terminal-host" ref={host} />
+      <div class="terminal-frame">
+        <div class="terminal-host" ref={host} />
+        {screenText !== null && <pre class="terminal-text">{screenText}</pre>}
+      </div>
       {pasting && (
         <form
           class="terminal-paste"
@@ -277,6 +297,13 @@ export function TerminalView({ agentId }: { agentId: string }) {
           onClick={() => setPasting(!pasting)}
         >
           <StrokeIcon path={clipboardIconPath} size={18} />
+        </button>
+        <button
+          type="button"
+          aria-pressed={screenText !== null ? 'true' : 'false'}
+          onClick={() => setScreenText(screenText !== null ? null : visibleText(term.current!))}
+        >
+          <StrokeIcon path={copyIconPath} size={18} />
         </button>
       </div>
     </>
