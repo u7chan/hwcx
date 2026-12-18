@@ -22,14 +22,8 @@ export function ImagePreview({
       >
         <img src={src} loading="lazy" alt={alt} />
       </button>
-      <dialog
-        class="image-viewer"
-        ref={viewer}
-        onClick={(event) => {
-          if (event.target === viewer.current) viewer.current?.close()
-        }}
-      >
-        <button type="button" onClick={() => viewer.current?.close()}>
+      <dialog class="image-viewer" ref={viewer} onClick={() => viewer.current?.close()}>
+        <button type="button">
           <svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true">
             <path
               d="M6 6L18 18M18 6L6 18"
