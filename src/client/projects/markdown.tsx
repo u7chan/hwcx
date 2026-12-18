@@ -15,17 +15,33 @@ const inlineSyntax = new RegExp(
   'g',
 )
 
-function inline(text: string): Child[] {
+type CommitLinks = { commits: readonly string[]; openCommit?: (hash: string) => void }
+
+function CodeOrCommit({ text, commits, openCommit }: CommitLinks & { text: string }) {
+  if (!openCommit || !commits.includes(text)) return <code>{text}</code>
+  return (
+    <button
+      type="button"
+      class="commit-link"
+      aria-haspopup="dialog"
+      onClick={() => openCommit(text)}
+    >
+      <code>{text}</code>
+    </button>
+  )
+}
+
+function inline(text: string, links: CommitLinks): Child[] {
   return text.split(inlineSyntax).map((part, i) => {
     if (i % 2 === 0) return part
-    if (part.startsWith('`')) return <code>{part.slice(1, -1)}</code>
-    if (part.startsWith('**')) return <strong>{inline(part.slice(2, -2))}</strong>
-    if (part.startsWith('*')) return <strong>{inline(part.slice(1, -1))}</strong>
+    if (part.startsWith('`')) return <CodeOrCommit text={part.slice(1, -1)} {...links} />
+    if (part.startsWith('**')) return <strong>{inline(part.slice(2, -2), links)}</strong>
+    if (part.startsWith('*')) return <strong>{inline(part.slice(1, -1), links)}</strong>
     const end = part.indexOf('](')
     const [url, label] = part.startsWith('[')
       ? [part.slice(end + 2, -1), part.slice(1, end)]
       : [part, part]
-    if (url.startsWith('file:')) return <>{inline(label)}</>
+    if (url.startsWith('file:')) return <>{inline(label, links)}</>
     return (
       <a href={url} target="_blank" rel="noreferrer">
         {label}
@@ -66,7 +82,18 @@ function cells(line: string) {
     .map((cell) => cell.trim().replaceAll('\\|', '|'))
 }
 
-export function Markdown({ text, reveal = false }: { text: string; reveal?: boolean }) {
+export function Markdown({
+  text,
+  reveal = false,
+  commits = [],
+  openCommit,
+}: {
+  text: string
+  reveal?: boolean
+  commits?: readonly string[]
+  openCommit?: (hash: string) => void
+}) {
+  const links = { commits, openCommit }
   const lines = text.split(/\r?\n/)
   const lineStarts = [0]
   for (const line of lines) lineStarts.push(lineStarts.at(-1)! + line.length + 1)
@@ -113,7 +140,7 @@ export function Markdown({ text, reveal = false }: { text: string; reveal?: bool
               <thead>
                 <tr>
                   {headers.map((cell) => (
-                    <th>{inline(cell)}</th>
+                    <th>{inline(cell, links)}</th>
                   ))}
                 </tr>
               </thead>
@@ -121,7 +148,7 @@ export function Markdown({ text, reveal = false }: { text: string; reveal?: bool
                 {rows.map((row) => (
                   <tr>
                     {headers.map((_, index) => (
-                      <td>{inline(row[index] ?? '')}</td>
+                      <td>{inline(row[index] ?? '', links)}</td>
                     ))}
                   </tr>
                 ))}
@@ -135,17 +162,17 @@ export function Markdown({ text, reveal = false }: { text: string; reveal?: bool
     const heading = /^(#{1,6})\s+(.+)$/.exec(line)
     if (heading) {
       const Heading = `h${heading[1].length}` as 'h1'
-      blocks.push(<Heading style={style}>{inline(heading[2])}</Heading>)
+      blocks.push(<Heading style={style}>{inline(heading[2], links)}</Heading>)
       continue
     }
     const item = list.exec(line)
     if (item) {
       const ordered = item[1].endsWith('.')
-      const items = [<li>{inline(item[2])}</li>]
+      const items = [<li>{inline(item[2], links)}</li>]
       while (i < lines.length) {
         const next = list.exec(lines[i])
         if (!next || next[1].endsWith('.') !== ordered) break
-        items.push(<li>{inline(next[2])}</li>)
+        items.push(<li>{inline(next[2], links)}</li>)
         i++
       }
       blocks.push(
@@ -159,7 +186,7 @@ export function Markdown({ text, reveal = false }: { text: string; reveal?: bool
       )
       continue
     }
-    blocks.push(<p style={style}>{inline(line)}</p>)
+    blocks.push(<p style={style}>{inline(line, links)}</p>)
   }
   return <div class={reveal ? 'markdown reveal' : 'markdown'}>{blocks}</div>
 }

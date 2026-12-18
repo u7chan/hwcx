@@ -1,4 +1,5 @@
 import { signal } from 'hono/jsx/signal'
+import type { CommitFile } from '../../server/conversation/commits'
 import type { LinkedFile } from '../../server/conversation/linked-files'
 import type { WorkspaceFile } from '../../server/conversation/workspace-tree'
 import { maxTextPreviewBytes } from '../../shared/previews'
@@ -85,6 +86,7 @@ let rememberedListPreview: RememberedPreview | null = null
 
 export function showFileList() {
   rememberedListPreview = null
+  commitPreview.value = null
   previewRestored.value = false
   fileListShown.value = true
   filePreviewShown.value = true
@@ -213,6 +215,65 @@ async function loadDiff(path: string) {
   if (fileDiff.value === loading) fileDiff.value = result
 }
 
+export type CommitPreviewState = {
+  hash: string
+  subject?: string
+  lines?: DiffLine[]
+  error?: string
+}
+
+export const commitPreview = signal<CommitPreviewState | null>(null)
+
+async function commitFileLines(hash: string, { path }: CommitFile): Promise<DiffLine[]> {
+  const header: DiffLine = { kind: 'file', text: path }
+  const note = (text: string): DiffLine[] => [header, { kind: 'note', text }]
+  try {
+    const response = await api.conversation['commit-diff'].$get({
+      query: { ...fileQuery(path), hash },
+    })
+    if (Number(response.status) === 401) return note('再ログインしてください')
+    if (!response.ok) return note(((await response.json()) as { error: string }).error)
+    const lines = parseDiff(decodeText(await response.arrayBuffer()).text)
+    if (!lines.length) return note('表示できる差分はありません')
+    return [header, ...highlightDiff(lines, path)]
+  } catch {
+    return note('差分を取得できません。もう一度お試しください')
+  }
+}
+
+async function loadCommit(hash: string): Promise<Omit<CommitPreviewState, 'hash'>> {
+  try {
+    const response = await api.conversation.commits.$get({
+      query: { agentId: selectedAgentId.peek()!, hash },
+    })
+    if (Number(response.status) === 401) return { error: '再ログインしてください' }
+    if (!response.ok) return (await response.json()) as { error: string }
+    const { subject, files } = (await response.json()) as { subject: string; files: CommitFile[] }
+    const lines = await Promise.all(files.map((file) => commitFileLines(hash, file)))
+    return { subject, lines: lines.flat() }
+  } catch {
+    return { error: 'コミットを読み込めません。もう一度お試しください' }
+  }
+}
+
+async function loadCommitPreview(hash: string) {
+  const opening = { hash }
+  commitPreview.value = opening
+  const result = await loadCommit(hash)
+  if (commitPreview.value === opening) commitPreview.value = { hash, ...result }
+}
+
+export function openCommitPreview(hash: string) {
+  fileListShown.value = false
+  filePreview.value = null
+  setRawPreview(false)
+  setDiffShown(false)
+  previewRestored.value = false
+  const loading = loadCommitPreview(hash)
+  filePreviewShown.value = true
+  return loading
+}
+
 export function openFilePreview(file: PreviewFile, showsDiff = false) {
   if (!filePreviewShown.peek()) fileListShown.value = false
   setRawPreview(false)
@@ -225,6 +286,7 @@ export function openFilePreview(file: PreviewFile, showsDiff = false) {
 
 export async function loadFilePreview({ path, view, change, withheld }: PreviewFile) {
   const opening = { path, view, change, withheld }
+  commitPreview.value = null
   filePreview.value = opening
   if (hasDiff(opening)) void loadDiff(path)
   if (change === 'D' || withheld) return
@@ -253,6 +315,7 @@ export async function closeFilePreview(slideOut?: Promise<unknown>) {
   await slideOut
   if (filePreviewShown.value) return
   filePreview.value = null
+  commitPreview.value = null
   fileListShown.value = false
 }
 
@@ -262,6 +325,7 @@ function previewState() {
     shown: filePreviewShown.peek(),
     listShown: fileListShown.peek(),
     file: filePreview.peek(),
+    commit: commitPreview.peek()?.hash,
     raw: rawPreview.peek(),
     diff: diffShown.peek(),
     rememberedListPreview,
@@ -284,8 +348,10 @@ export function switchFilePreviewWithAgent() {
   filePreviewShown.value = shown
   fileListShown.value = shown && state.listShown
   filePreview.value = null
+  commitPreview.value = null
   setRawPreview(shown && state.raw)
   setDiffShown(shown && state.diff)
   if (shown && state.listShown) void loadWorkspaceFiles()
   if (shown && state.file) void loadFilePreview(state.file)
+  if (shown && state.commit) void loadCommitPreview(state.commit)
 }

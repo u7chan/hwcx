@@ -11,6 +11,8 @@ import { Notice } from './notice'
 import {
   canSplitDiff,
   closeFilePreview,
+  commitPreview,
+  type CommitPreviewState,
   diffShown,
   fileDiff,
   hasDiff,
@@ -204,18 +206,53 @@ function PreviewBar({ preview }: { preview: FilePreviewState }) {
       ) : (
         <LineCounts added={count('added')} removed={count('removed')} />
       )}
-      {canSplitDiff(preview) && (
-        <button
-          type="button"
-          class="split-toggle"
-          aria-pressed={splitDiff.value ? 'true' : 'false'}
-          onClick={() => setSplitDiff(!splitDiff.value)}
-        >
-          <StrokeIcon path="M5 4h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2ZM12 4v16" />
-          2列
-        </button>
-      )}
+      {canSplitDiff(preview) && <SplitToggle />}
     </div>
+  )
+}
+
+function SplitToggle() {
+  return (
+    <button
+      type="button"
+      class="split-toggle"
+      aria-pressed={splitDiff.value ? 'true' : 'false'}
+      onClick={() => setSplitDiff(!splitDiff.value)}
+    >
+      <StrokeIcon path="M5 4h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2ZM12 4v16" />
+      2列
+    </button>
+  )
+}
+
+function CommitTitle({ commit }: { commit: CommitPreviewState }) {
+  return (
+    <strong class="preview-title commit-title" title={commit.subject}>
+      <code>{commit.hash}</code>
+      {commit.subject}
+    </strong>
+  )
+}
+
+function CommitBar({ lines }: { lines: DiffLine[] }) {
+  const count = (kind: DiffLine['kind']) => lines.filter((line) => line.kind === kind).length
+  return (
+    <div class="preview-bar">
+      <LineCounts added={count('added')} removed={count('removed')} />
+      {previewBesideChat.value && <SplitToggle />}
+    </div>
+  )
+}
+
+function CommitBody({ commit, split }: { commit: CommitPreviewState; split: boolean }) {
+  if (commit.error) return <Notice icon="failed" text={commit.error} />
+  if (!commit.lines) return <PreviewLoading />
+  if (!commit.lines.length) return <Notice icon="unchanged" text="表示できる差分はありません" />
+  return (
+    <>
+      <CommitBar lines={commit.lines} />
+      <DiffPreview key={String(split)} lines={commit.lines} split={split} />
+    </>
   )
 }
 
@@ -424,9 +461,12 @@ function resizePreview(left: number, handle: HTMLElement) {
 export function FilePreview() {
   const dialog = useRef<HTMLDialogElement>(null)
   const preview = filePreview.value
+  const commit = commitPreview.value
   const listed = fileListShown.value
   const listing = listed && !preview
-  const split = !!preview && hasDiff(preview) && canSplitDiff(preview) && splitDiff.value
+  const split = commit
+    ? previewBesideChat.value && splitDiff.value
+    : !!preview && hasDiff(preview) && canSplitDiff(preview) && splitDiff.value
   const close = () => dialog.current?.close()
   function openFromList(file: PreviewFile, showsDiff: boolean) {
     if (dialog.current?.matches(':modal')) history.pushState({ filePreview: fileFromListPage }, '')
@@ -465,7 +505,7 @@ export function FilePreview() {
             <StrokeIcon path="M20 12H4m7-7-7 7 7 7" />
           </button>
         )}
-        {listing ? <AgentPlace /> : <PreviewTitle />}
+        {listing ? <AgentPlace /> : commit ? <CommitTitle commit={commit} /> : <PreviewTitle />}
         {preview?.text !== undefined && !diffShown.value && <CopyButton text={preview.text} />}
         {preview && <PreviewMenu preview={preview} addToInput={addToInput} />}
         <button type="button" class="preview-close" title="閉じる" onClick={close}>
@@ -475,8 +515,14 @@ export function FilePreview() {
       <FileTree hidden={!listing} open={openFromList} addToInput={addToInput} />
       {!listing && (
         <div class="preview-page">
-          {preview && <PreviewBar preview={preview} />}
-          <PreviewBody split={split} />
+          {commit ? (
+            <CommitBody commit={commit} split={split} />
+          ) : (
+            <>
+              {preview && <PreviewBar preview={preview} />}
+              <PreviewBody split={split} />
+            </>
+          )}
         </div>
       )}
       <Resizer onResize={resizePreview} />

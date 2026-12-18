@@ -1,7 +1,7 @@
 import { type Token, highlightLines, languageOfFile } from './syntax'
 
 export type DiffLine = {
-  kind: 'same' | 'added' | 'removed' | 'gap'
+  kind: 'same' | 'added' | 'removed' | 'gap' | 'file' | 'note'
   text: string
   tokens?: Token[]
   number?: number
@@ -65,6 +65,12 @@ export function pairedRows(lines: DiffLine[]) {
   let changeStart = 0
   let added = 0
   for (const line of lines) {
+    if (line.kind === 'file' || line.kind === 'note') {
+      rows.push({ before: line })
+      changeStart = rows.length
+      added = 0
+      continue
+    }
     if (line.kind === 'added') {
       const row = rows[changeStart + added]
       if (row) row.after = line

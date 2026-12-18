@@ -34,6 +34,31 @@
     margin-block: 6px;
     background: var(--color-fill);
   }
+
+  &:is([data-kind='file'], [data-kind='note']) {
+    padding-left: 12px;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+
+  &[data-kind='file'] {
+    margin-top: 16px;
+    padding-block: 8px;
+    border-block: 1px solid var(--color-border);
+    background: var(--color-fill);
+    font-weight: 600;
+
+    &:first-child,
+    .diff-row:first-child > & {
+      margin-top: 0;
+      border-top: 0;
+    }
+  }
+
+  &[data-kind='note'] {
+    padding-block: 8px;
+    color: var(--color-text-muted);
+  }
 }
 
 .diff-lines.split {
@@ -63,6 +88,11 @@
     &[data-kind='gap'] {
       min-height: 0;
       border: 0;
+    }
+
+    &:is([data-kind='file'], [data-kind='note']) {
+      grid-column: 1 / -1;
+      border-left: 0;
     }
   }
 }

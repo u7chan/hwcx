@@ -13,6 +13,7 @@ import {
 import { generatedImageFile } from './generated-images'
 import { linkedFileResponse, zippedFolder } from './linked-files'
 import { withMentionedFiles } from './mentioned-files'
+import { commitDiff, commitHashPattern, commitSummary } from './commits'
 import { workspacePage, type PagePreviews } from './page-previews'
 import { workspaceFile } from './workspace-files'
 import { workspaceDiff, workspaceFiles } from './workspace-tree'
@@ -378,6 +379,51 @@ export function conversationRoutes(
       async (c) => {
         try {
           const diff = await workspaceDiff(c.env.target!.cwd, c.req.valid('query').path)
+          if (diff === 'tooLarge')
+            return c.json({ error: '差分が1MBを超えるため表示できません' }, 413)
+          return c.body(diff, 200, {
+            'Content-Type': 'text/plain',
+            'Cache-Control': 'private, no-store',
+            'X-Content-Type-Options': 'nosniff',
+          })
+        } catch (error) {
+          console.error(c.req.path, error)
+          return c.json({ error: '差分を取得できません' }, 503)
+        }
+      },
+    )
+    .get(
+      '/conversation/commits',
+      selectAgent,
+      validator('query', ({ hash }, c) =>
+        typeof hash === 'string' && commitHashPattern.test(hash)
+          ? { hash }
+          : c.json({ error: 'コミットを指定してください' }, 400),
+      ),
+      async (c) => {
+        try {
+          const summary = await commitSummary(c.env.target!.cwd, c.req.valid('query').hash)
+          if (!summary) return c.json({ error: 'コミットが見つかりません' }, 404)
+          return c.json(summary, 200)
+        } catch (error) {
+          console.error(c.req.path, error)
+          return c.json({ error: 'コミットを読み込めません' }, 503)
+        }
+      },
+    )
+    .get(
+      '/conversation/commit-diff',
+      selectAgent,
+      validator('query', ({ hash, path }, c) =>
+        typeof hash === 'string' && commitHashPattern.test(hash) && typeof path === 'string' && path
+          ? { hash, path }
+          : c.json({ error: 'コミットとファイルを指定してください' }, 400),
+      ),
+      async (c) => {
+        try {
+          const { hash, path } = c.req.valid('query')
+          const diff = await commitDiff(c.env.target!.cwd, hash, path)
+          if (!diff) return c.json({ error: '差分が見つかりません' }, 404)
           if (diff === 'tooLarge')
             return c.json({ error: '差分が1MBを超えるため表示できません' }, 413)
           return c.body(diff, 200, {

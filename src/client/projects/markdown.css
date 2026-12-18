@@ -12,6 +12,21 @@
     border-radius: 4px;
     background: var(--color-fill);
   }
+
+  & .commit-link {
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--color-link);
+    font: inherit;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+    cursor: pointer;
+
+    &:active {
+      opacity: 0.6;
+    }
+  }
 }
 
 .code-block {

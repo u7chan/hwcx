@@ -124,6 +124,18 @@
     user-select: none;
   }
 
+  & .commit-title {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+
+    & > code {
+      margin-right: 8px;
+      color: var(--color-text-muted);
+      font-size: 14px;
+    }
+  }
+
   &.side-by-side .preview-title {
     padding-left: 8px;
   }

@@ -49,6 +49,26 @@ test('two columns put replaced lines side by side and leave the missing side emp
   ])
 })
 
+test('two columns give file names and notes a whole row without pairing across files', () => {
+  const rows = pairedRows([
+    { kind: 'file', text: 'a.ts' },
+    ...parseDiff('@@ -1 +1 @@\n-a\n'),
+    { kind: 'file', text: 'b.ts' },
+    ...parseDiff('@@ -0,0 +1 @@\n+b\n'),
+    { kind: 'file', text: 'image.png' },
+    { kind: 'note', text: '表示できる差分はありません' },
+  ])
+  const side = (line?: DiffLine) => (line ? `${line.number ?? ''}${line.text}` : '')
+  expect(rows.map(({ before, after }) => [side(before), side(after)])).toEqual([
+    ['a.ts', ''],
+    ['1a', ''],
+    ['b.ts', ''],
+    ['', '1b'],
+    ['image.png', ''],
+    ['表示できる差分はありません', ''],
+  ])
+})
+
 test('a diff highlights the old and the new text separately', () => {
   const diff = '@@ -1,3 +1,3 @@\n-/* old\n+const a = 1\n b\n- */\n@@ -9 +9 @@\n-1\n+2\n'
   const kinds = highlightDiff(parseDiff(diff), 'a.ts').map(({ kind, text, tokens }) => {

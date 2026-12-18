@@ -1,5 +1,6 @@
 import { isAbsolute } from 'node:path'
 import type { Target } from '../projects/agents'
+import { mentionedCommits } from './commits'
 import { imageExtensionPattern } from './attachments'
 import { generatedImageFile, generatedImageUrl } from './generated-images'
 import type { Message } from './history'
@@ -41,11 +42,12 @@ export async function withMentionedFiles(
   const imagePaths = paths.filter((path) =>
     agent.cli === 'claude' ? path.startsWith('/tmp/') : message.images || isAbsolute(path),
   )
-  const [urls, files] = await Promise.all([
+  const [urls, files, commits] = await Promise.all([
     Promise.all(
       imagePaths.map((path) => mentionedImageUrl(agent, path, mentioned, temporaryPaths)),
     ),
     Promise.all(paths.map((path) => linkedFile(agent.cwd, path, mentioned))),
+    mentionedCommits(agent.cwd, message.text),
   ])
   const images = [...new Set(urls.filter((url) => url !== undefined))]
   const links = [
@@ -56,5 +58,6 @@ export async function withMentionedFiles(
     ...message,
     ...(images.length ? { images } : {}),
     ...(links.length ? { links } : {}),
+    ...(commits.length ? { commits } : {}),
   }
 }

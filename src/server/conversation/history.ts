@@ -10,6 +10,7 @@ export type Message = {
   files?: string[]
   references?: string[]
   links?: LinkedFile[]
+  commits?: string[]
   role: 'user' | 'assistant' | 'command' | 'notification' | 'compaction'
   text: string
   ranBy?: 'user' | 'agent'

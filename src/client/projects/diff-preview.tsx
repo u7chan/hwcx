@@ -4,14 +4,16 @@ import { highlighted } from './highlighted'
 import { GrowingScroll, chunked } from './text-preview'
 import './diff-preview.css'
 
-const signs = { added: '+', removed: '−', same: '', gap: '' }
+const signs = { added: '+', removed: '−', same: '', gap: '', file: '', note: '' }
+
+const wholeRowKinds: DiffLine['kind'][] = ['file', 'note']
 
 function Line({ line }: { line?: DiffLine }) {
   if (!line) return <span class="line" data-kind="none" />
-  const { kind, tokens, number } = line
+  const { kind, text, tokens, number } = line
   return (
     <span class="line" data-kind={kind} data-number={number ?? ''} data-sign={signs[kind]}>
-      {tokens && highlighted(tokens)}
+      {tokens ? highlighted(tokens) : wholeRowKinds.includes(kind) && text}
       {'\n'}
     </span>
   )
@@ -30,7 +32,7 @@ const RowChunk = memo(({ rows }: { rows: DiffRow[] }) => (
     {rows.map(({ before, after }) => (
       <span class="diff-row">
         <Line line={before} />
-        <Line line={after} />
+        {!(before && wholeRowKinds.includes(before.kind)) && <Line line={after} />}
       </span>
     ))}
   </>

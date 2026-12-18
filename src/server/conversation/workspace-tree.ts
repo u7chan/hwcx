@@ -15,7 +15,7 @@ export type WorkspaceFile = {
 
 const submoduleMode = '160000'
 
-async function gitOutput(cwd: string, ...args: string[]) {
+export async function gitOutput(cwd: string, ...args: string[]) {
   const git = Bun.spawn(['git', '--no-optional-locks', '--literal-pathspecs', ...args], {
     cwd,
     stdin: 'ignore',
@@ -26,8 +26,12 @@ async function gitOutput(cwd: string, ...args: string[]) {
   return output
 }
 
-async function gitRecords(cwd: string, ...args: string[]) {
+export async function gitRecords(cwd: string, ...args: string[]) {
   return (await gitOutput(cwd, ...args, '-z')).toString().split('\0').filter(Boolean)
+}
+
+export async function emptyTree(cwd: string) {
+  return (await gitOutput(cwd, 'hash-object', '-t', 'tree', '/dev/null')).toString().trim()
 }
 
 async function lastCommit(cwd: string) {
@@ -35,13 +39,14 @@ async function lastCommit(cwd: string) {
     await gitOutput(cwd, 'rev-parse', '--verify', '--quiet', 'HEAD')
     return 'HEAD'
   } catch {
-    return (await gitOutput(cwd, 'hash-object', '-t', 'tree', '/dev/null')).toString().trim()
+    return emptyTree(cwd)
   }
 }
 
+export const plainDiff = ['--no-ext-diff', '--no-textconv', '--no-color', '--no-renames']
+
 async function diffFromLastCommit(cwd: string, ...args: string[]) {
-  const plain = ['--no-ext-diff', '--no-textconv', '--no-color', '--no-renames']
-  return ['diff', ...plain, ...args, await lastCommit(cwd)]
+  return ['diff', ...plainDiff, ...args, await lastCommit(cwd)]
 }
 
 async function changedLines(cwd: string) {
@@ -55,14 +60,19 @@ async function changedLines(cwd: string) {
   )
 }
 
-export async function workspaceDiff(cwd: string, path: string) {
-  const output = await gitOutput(cwd, ...(await diffFromLastCommit(cwd, '--unified=3')), '--', path)
+export function hunksOnly(output: Buffer) {
   if (output.length > maxTextPreviewBytes) return 'tooLarge'
   const bytes = output.toString('latin1')
   const hunksStart = bytes.search(/^@@ /m)
   if (hunksStart < 0) return Buffer.alloc(0)
   const withoutContextNames = bytes.slice(hunksStart).replace(/^(@@ .*? @@).*$/gm, '$1')
   return Buffer.from(withoutContextNames, 'latin1')
+}
+
+export async function workspaceDiff(cwd: string, path: string) {
+  return hunksOnly(
+    await gitOutput(cwd, ...(await diffFromLastCommit(cwd, '--unified=3')), '--', path),
+  )
 }
 
 function isHiddenName(name: string) {

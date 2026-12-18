@@ -2,6 +2,7 @@ import { memo } from 'hono/jsx/dom'
 import { formatClock } from './clock'
 import { CopyButton } from './copy-button'
 import { FileLinks } from './file-preview'
+import { openCommitPreview } from './file-preview-store'
 import type { HistoryMessage } from './history-store'
 import { ImagePreview } from './image-preview'
 import { Markdown } from './markdown'
@@ -12,7 +13,12 @@ import './message-item.css'
 function AssistantBody({ message }: { message: HistoryMessage }) {
   return (
     <>
-      <Markdown text={message.content.value} reveal={message.reveal} />
+      <Markdown
+        text={message.content.value}
+        reveal={message.reveal}
+        commits={message.commits}
+        openCommit={(hash) => void openCommitPreview(hash)}
+      />
       {!!message.images?.length && (
         <div class="message-images generated-images">
           {message.images.map((src, index) => (
