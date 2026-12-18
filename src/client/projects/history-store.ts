@@ -21,7 +21,7 @@ export const contextUsage = signal<ContextUsage | null>(null)
 export const modelInfo = signal<{
   id: string
   model: string
-  effort: string
+  effort?: string
   permissionMode?: keyof typeof permissionLabels
 } | null>(null)
 export const working = signal(false)

@@ -41,7 +41,7 @@ export async function readConversation(agent: Target) {
   const active = terminal.status === 'working' || terminal.status === 'blocked'
   const [history, modelInfo] = await Promise.all([
     providers[cli].readHistory(threadPrefix, cwd, active),
-    readModelInfo(cli, terminal.address),
+    readModelInfo(agent, terminal.address, threadPrefix),
   ])
   if (!history) return null
   const context = history.context ?? terminal.context

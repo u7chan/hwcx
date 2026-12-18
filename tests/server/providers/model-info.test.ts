@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test'
-import { parseModelInfo } from '../../../src/server/providers/model-info'
+import { claudeSelection, parseModelInfo } from '../../../src/server/providers/model-info'
 
 test('reads the model and effort without returning other footer text', () => {
   expect(
@@ -79,4 +79,35 @@ test('omits the permission mode when the footer does not show a known one', () =
   expect(
     parseModelInfo('codex', 'GPT-6-Luna medium · Thread title · Context 1% used'),
   ).not.toHaveProperty('permissionMode')
+})
+
+test('Claude uses launch settings until the plugin reports the request', () => {
+  const launch = { model: 'opus', effort: 'high' }
+  expect(parseModelInfo('claude', '', claudeSelection(launch))).toMatchObject({
+    model: 'Opus',
+    effort: 'high',
+  })
+  const initial = { model: 'claude-opus-5-5', initial: true }
+  expect(parseModelInfo('claude', '', claudeSelection(launch, initial))).toMatchObject({
+    model: 'Opus 5.5',
+    effort: 'high',
+  })
+  const request = { model: 'claude-haiku-4-5-20251001', effort: 'medium', initial: false }
+  expect(
+    parseModelInfo('claude', 'Opus 5.5 high\n⏸ plan mode on', claudeSelection(launch, request)),
+  ).toEqual({
+    id: request.model,
+    model: 'Haiku 4.5',
+    effort: 'medium',
+    permissionMode: 'plan',
+  })
+  expect(claudeSelection(launch, { ...request, effort: undefined }).effort).toBeUndefined()
+})
+
+test('Claude default shows only available information without a status line', () => {
+  expect(parseModelInfo('claude', '', claudeSelection({}))).toBeNull()
+  const selection = claudeSelection({}, { model: 'claude-sonnet-4-6', initial: true })
+  const info = parseModelInfo('claude', '', selection)
+  expect(info?.model).toBe('Sonnet 4.6')
+  expect(info?.effort).toBeUndefined()
 })

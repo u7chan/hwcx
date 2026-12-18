@@ -152,9 +152,11 @@ function ModelInfo({ agent }: { agent: Agent }) {
             <>
               <ProviderIcon id={agent.provider} />
               <span class="model-name">{info.model}</span>
-              <span class="effort" data-effort={info.effort.toLowerCase()}>
-                {info.effort}
-              </span>
+              {info.effort && (
+                <span class="effort" data-effort={info.effort.toLowerCase()}>
+                  {info.effort}
+                </span>
+              )}
             </>
           )}
         </InfoHint>
