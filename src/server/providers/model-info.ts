@@ -70,23 +70,27 @@ export function parseModelInfo(cli: Provider, screen: string, selection?: Select
       .replace(/^./, (c) => c.toUpperCase())
     return { id, model, effort: selection.effort, permissionMode }
   }
+  const codex = cli === 'codex' ? selection : undefined
   for (const line of footer) {
     const match = patterns[cli].exec(line)
     if (!match) continue
-    const model = match[1]
+    if (codex?.model && codex.model.toLowerCase() !== match[1].toLowerCase()) continue
+    const model = codex?.model ?? match[1]
     const slug = model.toLowerCase().replace(/ +/g, '-')
-    const id = cli === 'claude' ? 'claude-' + slug.replaceAll('.', '-') : slug
+    const id = cli === 'claude' ? 'claude-' + slug.replaceAll('.', '-') : (codex?.model ?? slug)
     return {
       model,
       id,
-      effort: match[2].toLowerCase(),
+      effort: codex?.effort ?? match[2].toLowerCase(),
       ...(permissionMode ? { permissionMode } : {}),
     }
   }
+  if (codex?.model)
+    return { id: codex.model, model: codex.model, effort: codex.effort, permissionMode }
   return null
 }
 
-export async function readModelInfo(agent: Target, address: string, thread: string) {
+export async function readModelSources(agent: Target, address: string, thread: string) {
   const [result, saved] = await Promise.all([
     Bun.$`hc read ${address}`.quiet().nothrow(),
     agent.cli === 'claude' && uuidPattern.test(thread)
@@ -95,9 +99,8 @@ export async function readModelInfo(agent: Target, address: string, thread: stri
           .catch(() => null)
       : null,
   ])
-  return parseModelInfo(
-    agent.cli,
-    result.exitCode === 0 ? result.text() : '',
-    claudeSelection(agent, saved),
-  )
+  return {
+    screen: result.exitCode === 0 ? result.text() : '',
+    selection: agent.cli === 'claude' ? claudeSelection(agent, saved) : agent,
+  }
 }

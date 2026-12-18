@@ -6,6 +6,8 @@ import { completeRecords } from './records'
 
 type Page<T> = { data: T[]; nextCursor: string | null }
 type Thread = {
+  model?: string | null
+  reasoningEffort?: string | null
   path?: string | null
   id: string
   cwd: string
@@ -282,6 +284,7 @@ export function readCodexHistory(threadPrefix: string, cwd: string, active: bool
       messages: codexHistoryMessages(turns.reverse(), active),
       context: await readCodexContextFromTail(thread.path),
       modelId: null,
+      selection: { model: thread.model ?? undefined, effort: thread.reasoningEffort ?? undefined },
     }
   })
 }

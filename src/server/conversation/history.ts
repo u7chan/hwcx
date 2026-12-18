@@ -2,7 +2,7 @@ import type { Target } from '../projects/agents'
 import type { LinkedFile } from './linked-files'
 import { requireCli } from '../terminal/installation'
 import { findTerminal, isRestarting } from '../terminal/terminal'
-import { readModelInfo } from '../providers/model-info'
+import { parseModelInfo, readModelSources } from '../providers/model-info'
 import { providers } from '../providers/providers'
 
 export type Message = {
@@ -39,11 +39,12 @@ export async function readConversation(agent: Target) {
   if (!terminal.threadPrefix) return terminal.starting ? ('starting' as const) : null
   const { threadPrefix } = terminal
   const active = terminal.status === 'working' || terminal.status === 'blocked'
-  const [history, modelInfo] = await Promise.all([
+  const [history, sources] = await Promise.all([
     providers[cli].readHistory(threadPrefix, cwd, active),
-    readModelInfo(agent, terminal.address, threadPrefix),
+    readModelSources(agent, terminal.address, threadPrefix),
   ])
   if (!history) return null
+  const modelInfo = parseModelInfo(cli, sources.screen, history.selection ?? sources.selection)
   const context = history.context ?? terminal.context
   if (modelInfo && history.modelId?.startsWith(modelInfo.id)) modelInfo.id = history.modelId
   return {

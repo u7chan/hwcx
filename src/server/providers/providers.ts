@@ -19,7 +19,12 @@ import {
 } from './codex'
 
 type TerminalInfo = { pid: number; title: string }
-type History = { messages: Message[]; context: ContextUsage | null; modelId: string | null }
+type History = {
+  messages: Message[]
+  context: ContextUsage | null
+  modelId: string | null
+  selection?: { model?: string; effort?: string }
+}
 
 type Definition = {
   statusApp: string

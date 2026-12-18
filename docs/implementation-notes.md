@@ -35,6 +35,7 @@
 
 ## Codex
 
+- モデルとエフォートは app-server の `thread/list` が返す `model` と `reasoningEffort` を使う。未保存の会話では起動設定を使い、不足分はフッターから補う。保存済みの設定は、端末で変更してから次の送信まで古い場合がある。
 - 同じ会話を2つの Codex で開くと、片方に「This conversation is open in another app」と表示される。hc の状態は idle でも、この画面では `/resume` が効かない。履歴から別の会話を選んだときは、ロック画面の端末だけを `codex resume <ID>` で起動し直す。再開時は更新確認で止まらないよう `check_for_update_on_startup=false` を起動引数で渡す（`src/server/terminal/messages.ts`、`src/server/providers/commands.ts`）。
 - 別に起動した app-server からは、CLI で進行中のターンが「中断」と報告されることがある。端末が作業中なら、最後のターンを進行中として扱う（`src/server/providers/codex.ts`）。
 - `/new` 直後のスレッドは、最初の発言があるまで保存されない。スレッドが見つからなければ、空の履歴として扱う（`src/server/providers/codex.ts`）。

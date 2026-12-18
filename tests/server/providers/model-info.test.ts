@@ -111,3 +111,25 @@ test('Claude default shows only available information without a status line', ()
   expect(info?.model).toBe('Sonnet 4.6')
   expect(info?.effort).toBeUndefined()
 })
+
+test('Codex shows the selected model without a custom status line', () => {
+  const selection = { model: 'gpt-6-luna', effort: 'high' }
+  expect(parseModelInfo('codex', '', selection)).toMatchObject({
+    ...selection,
+    id: selection.model,
+  })
+  expect(
+    parseModelInfo('codex', 'GPT-6-Luna low · Read only · Context 1% used', selection),
+  ).toMatchObject({
+    ...selection,
+    permissionMode: 'read-only',
+  })
+})
+
+test('Codex only fills missing effort from a matching footer', () => {
+  const screen = 'GPT-6-Luna medium · Context 1% used'
+  expect(parseModelInfo('codex', screen, { model: 'gpt-6-luna' })?.effort).toBe('medium')
+  expect(parseModelInfo('codex', screen, { model: 'gpt-6' })?.effort).toBeUndefined()
+  expect(parseModelInfo('codex', screen, {})?.id).toBe('gpt-6-luna')
+  expect(parseModelInfo('codex', screen, { effort: 'high' })?.effort).toBe('high')
+})
