@@ -65,7 +65,13 @@ test('a commit lists its files and diffs each against its parent', async () => {
   const removal = (await git('rev-parse', 'HEAD')).text().trim()
 
   const summary = await request('commits', { hash: second })
+  const [fullHash, committedAt] = (await git('show', '-s', '--format=%H %ct', second))
+    .text()
+    .trim()
+    .split(' ')
   expect(await summary.json()).toEqual({
+    hash: fullHash,
+    committedAtMs: Number(committedAt) * 1000,
     subject: 'second change',
     files: [
       { path: '.gitignore', change: 'A' },

@@ -52,7 +52,13 @@ export function InfoHint({
       >
         {children()}
       </button>
-      <span class="model-panel" role="group" aria-hidden={String(!open)} data-open={String(open)}>
+      <span
+        class="model-panel"
+        role="group"
+        tabIndex={-1}
+        aria-hidden={String(!open)}
+        data-open={String(open)}
+      >
         {copyValue ? (
           <>
             <code>{copyValue}</code>

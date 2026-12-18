@@ -125,14 +125,60 @@
   }
 
   & .commit-title {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    position: relative;
+    display: flex;
 
-    & > code {
-      margin-right: 8px;
-      color: var(--color-text-muted);
+    & .model-hint {
+      position: static;
+      display: flex;
+      min-width: 0;
+    }
+
+    & .model-trigger {
+      gap: 8px;
+      min-width: 0;
+      max-width: 100%;
+      justify-content: flex-start;
+      white-space: nowrap;
+
+      & > code {
+        flex: none;
+        color: var(--color-text-muted);
+        font-size: 14px;
+      }
+    }
+
+    & .commit-subject {
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    & .model-panel {
+      top: 100%;
+      bottom: auto;
+      left: 0;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      max-width: 100%;
+      padding: 0 8px 12px 14px;
+      font-weight: 400;
+      transform-origin: 30% top;
+      -webkit-user-select: text;
+      user-select: text;
+    }
+
+    & .commit-details {
+      grid-column: 1 / -1;
+      display: grid;
+      gap: 4px;
       font-size: 14px;
+      line-height: 1.5;
+      overflow-wrap: anywhere;
+
+      & > small {
+        color: var(--color-text-muted);
+        font-size: 12px;
+      }
     }
   }
 

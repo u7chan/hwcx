@@ -39,6 +39,8 @@ import {
   showFileList,
 } from './file-preview-store'
 import { AgentPlace } from './agent-place'
+import { formatDateTime } from './clock'
+import { InfoHint } from './info-hint'
 import { FileTree } from './file-tree'
 import { rememberedListScroll, splitPath, withheldText } from './file-tree-store'
 import { addDraftReference } from './references-store'
@@ -228,8 +230,24 @@ function SplitToggle() {
 function CommitTitle({ commit }: { commit: CommitPreviewState }) {
   return (
     <strong class="preview-title commit-title" title={commit.subject}>
-      <code>{commit.hash}</code>
-      {commit.subject}
+      <InfoHint
+        copyValue={commit.fullHash}
+        details={() => (
+          <span class="commit-details">
+            <span>{commit.subject}</span>
+            {commit.committedAtMs !== undefined && (
+              <small>{formatDateTime(commit.committedAtMs)}</small>
+            )}
+          </span>
+        )}
+      >
+        {() => (
+          <>
+            <code>{commit.hash}</code>
+            <span class="commit-subject">{commit.subject}</span>
+          </>
+        )}
+      </InfoHint>
     </strong>
   )
 }
@@ -238,6 +256,7 @@ function CommitBar({ lines }: { lines: DiffLine[] }) {
   const count = (kind: DiffLine['kind']) => lines.filter((line) => line.kind === kind).length
   return (
     <div class="preview-bar">
+      <span class="commit-files">{count('file')}ファイル</span>
       <LineCounts added={count('added')} removed={count('removed')} />
       {previewBesideChat.value && <SplitToggle />}
     </div>

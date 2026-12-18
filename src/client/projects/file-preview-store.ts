@@ -217,6 +217,8 @@ async function loadDiff(path: string) {
 
 export type CommitPreviewState = {
   hash: string
+  fullHash?: string
+  committedAtMs?: number
   subject?: string
   lines?: DiffLine[]
   error?: string
@@ -248,9 +250,19 @@ async function loadCommit(hash: string): Promise<Omit<CommitPreviewState, 'hash'
     })
     if (Number(response.status) === 401) return { error: '再ログインしてください' }
     if (!response.ok) return (await response.json()) as { error: string }
-    const { subject, files } = (await response.json()) as { subject: string; files: CommitFile[] }
-    const lines = await Promise.all(files.map((file) => commitFileLines(hash, file)))
-    return { subject, lines: lines.flat() }
+    const summary = (await response.json()) as {
+      hash: string
+      committedAtMs: number
+      subject: string
+      files: CommitFile[]
+    }
+    const lines = await Promise.all(summary.files.map((file) => commitFileLines(hash, file)))
+    return {
+      fullHash: summary.hash,
+      committedAtMs: summary.committedAtMs,
+      subject: summary.subject,
+      lines: lines.flat(),
+    }
   } catch {
     return { error: 'コミットを読み込めません。もう一度お試しください' }
   }

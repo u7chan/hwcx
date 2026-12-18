@@ -13,3 +13,9 @@ export function formatFinishedTime(finishedMs: number, nowMs = Date.now()) {
   if (finished.toDateString() === new Date(nowMs).toDateString()) return formatClock(finishedMs)
   return `${finished.getMonth() + 1}/${finished.getDate()}`
 }
+
+const dateTime = new Intl.DateTimeFormat('ja-JP', { dateStyle: 'medium', timeStyle: 'short' })
+
+export function formatDateTime(timeMs: number) {
+  return dateTime.format(timeMs)
+}
