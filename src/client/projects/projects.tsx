@@ -11,6 +11,8 @@ import { InfoHint } from './info-hint'
 import { MiddleEllipsis } from './middle-ellipsis'
 import { BranchIcon, BranchName, currentBranch } from './branch'
 import { Elapsed } from './elapsed'
+import { CachePie, cacheRemaining } from './cache-pie'
+import { now } from '../usage/usage-store'
 import { formatFinishedTime } from './clock'
 import { ProviderIcon } from './provider-icons'
 import { AttentionIcon, Spinner } from './status-icon'
@@ -187,6 +189,16 @@ function AgentBranch({
   )
 }
 
+function AgentCache({ expiresAt }: { expiresAt: number }) {
+  const { remainingPercent, tone } = cacheRemaining(expiresAt, now.value)
+  if (tone === 'expired') return null
+  return (
+    <span class="agent-cache" data-tone={tone}>
+      <CachePie remainingPercent={remainingPercent} size={12} />
+    </span>
+  )
+}
+
 function AgentRow({
   agent,
   projectId,
@@ -206,7 +218,11 @@ function AgentRow({
 }) {
   const href = agentHash(projectId, agent.id)
   const name = agent.name
-  const { state: status, sinceMs } = computed(() => agentStatuses.value[agent.id]).value ?? {}
+  const {
+    state: status,
+    sinceMs,
+    cacheExpiresAt,
+  } = computed(() => agentStatuses.value[agent.id]).value ?? {}
   return (
     <li data-drag-id={agent.id}>
       {movable && <DragGrip reorder={(ids) => reorderAgents(projectId, ids)} />}
@@ -222,6 +238,7 @@ function AgentRow({
             <AgentBranch projectId={projectId} treeId={agent.worktreeId} branch={branch} />
           )}
         </span>
+        {cacheExpiresAt && <AgentCache expiresAt={cacheExpiresAt} />}
         {showTime && sinceMs && (
           <span class="agent-time" data-status={status}>
             {status === 'working' ? <Elapsed sinceMs={sinceMs} /> : formatFinishedTime(sinceMs)}

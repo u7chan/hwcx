@@ -18,7 +18,7 @@ import {
   canCompact,
 } from './history-store'
 import { now } from '../usage/usage-store'
-import { promptCacheTtlMs } from '../../shared/prompt-cache'
+import { CachePie, cacheRemaining } from './cache-pie'
 import { appendQuote, requestQuote, requestedQuote } from './quote-store'
 import { ReferenceChip } from './reference-chip'
 import { draftReferences, draggedReference, setDraftReferences } from './references-store'
@@ -149,35 +149,10 @@ function ContextMeter({ provider }: { provider: Agent['provider'] }) {
   )
 }
 
-const minuteMs = 60_000
-const cacheSoonMinutes = 5
-
-function CachePie({ remainingPercent }: { remainingPercent: number }) {
-  return (
-    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-      <circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="2" />
-      <circle
-        cx="12"
-        cy="12"
-        r="4.5"
-        stroke="currentColor"
-        stroke-width="9"
-        pathLength="100"
-        stroke-dasharray={remainingPercent + ' 100'}
-        transform="rotate(-90 12 12)"
-      />
-    </svg>
-  )
-}
-
 function CacheTimer() {
   const expiresAt = cacheExpiresAt.value
   if (expiresAt === null) return null
-  const remainingMs = Math.max(0, expiresAt - now.value)
-  const remainingMinutes = Math.ceil(remainingMs / minuteMs)
-  const remainingPercent = Math.min(100, (remainingMs / promptCacheTtlMs) * 100)
-  const tone =
-    remainingMs === 0 ? 'expired' : remainingMinutes <= cacheSoonMinutes ? 'soon' : 'fresh'
+  const { remainingMinutes, remainingPercent, tone } = cacheRemaining(expiresAt, now.value)
   const deadline = new Date(expiresAt).toLocaleTimeString('ja-JP', {
     hour: '2-digit',
     minute: '2-digit',
@@ -211,7 +186,7 @@ function CacheTimer() {
       >
         {() => (
           <>
-            <CachePie remainingPercent={remainingPercent} />
+            <CachePie remainingPercent={remainingPercent} size={14} />
             {tone === 'expired' ? '切れ' : remainingMinutes + 'm'}
           </>
         )}

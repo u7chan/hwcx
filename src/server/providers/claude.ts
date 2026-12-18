@@ -292,6 +292,23 @@ export async function listThreadsIn(directory: string, cwd: string) {
   return threads.sort((a, b) => b.updatedAt - a.updatedAt)
 }
 
+const knownCacheExpiries = new Map<string, { mtimeMs: number; expiresAt: number | null }>()
+
+export async function claudeCacheExpiry(id: string, cwd: string) {
+  const path = projectDir(cwd) + '/' + id + '.jsonl'
+  const mtimeMs = await stat(path).then(
+    (file) => file.mtimeMs,
+    () => null,
+  )
+  if (mtimeMs === null) return null
+  const known = knownCacheExpiries.get(path)
+  if (known?.mtimeMs === mtimeMs) return known.expiresAt
+  const promptCache = promptCacheTracker(id)
+  for (const row of completeRecords(await Bun.file(path).text())) promptCache.read(row)
+  knownCacheExpiries.set(path, { mtimeMs, expiresAt: promptCache.expiresAt })
+  return promptCache.expiresAt
+}
+
 export function listClaudeThreads(cwd: string) {
   return listThreadsIn(projectDir(cwd), cwd)
 }

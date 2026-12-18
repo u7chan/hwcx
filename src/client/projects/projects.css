@@ -520,6 +520,20 @@
   }
 }
 
+.agent-cache {
+  flex: none;
+  display: flex;
+  color: var(--color-text-subtle);
+
+  &[data-tone='soon'] {
+    color: var(--color-warning);
+  }
+
+  @container (width < 200px) {
+    display: none;
+  }
+}
+
 .agent-time {
   flex: none;
   color: var(--color-text-subtle);

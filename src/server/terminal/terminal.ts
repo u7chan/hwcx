@@ -31,12 +31,17 @@ async function terminalStatus(
   if (state && !['idle', 'working', 'done'].includes(state)) return { state }
   try {
     const info = await Bun.$`hc get --json ${terminal.address}`.quiet().json()
-    if (state === 'working' || state === 'done')
-      return info.status?.state === state && info.status_ms
-        ? { state, sinceMs: info.status_ms }
-        : { state }
-    if (!(await providers[provider].session(info, info.cwd)))
-      return { state: isStarting(info) ? 'starting' : 'confirm' }
+    const since =
+      (state === 'working' || state === 'done') && info.status?.state === state && info.status_ms
+        ? { sinceMs: info.status_ms }
+        : {}
+    if (state === 'working') return { state, ...since }
+    const session = await providers[provider].session(info, info.cwd)
+    if (!session && state !== 'done') return { state: isStarting(info) ? 'starting' : 'confirm' }
+    const cacheExpiresAt = session
+      ? await providers[provider].cacheExpiry?.(session, info.cwd)
+      : null
+    return { state, ...since, ...(cacheExpiresAt ? { cacheExpiresAt } : {}) }
   } catch {}
   return { state }
 }

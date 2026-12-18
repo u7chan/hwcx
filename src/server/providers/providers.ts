@@ -11,7 +11,13 @@ import {
   readAgyHistory,
   recordAgyStop,
 } from './agy'
-import { claudeReturnedPrompt, claudeSession, listClaudeThreads, readClaudeHistory } from './claude'
+import {
+  claudeCacheExpiry,
+  claudeReturnedPrompt,
+  claudeSession,
+  listClaudeThreads,
+  readClaudeHistory,
+} from './claude'
 import {
   listCodexThreads,
   readCodexHistory,
@@ -45,6 +51,7 @@ type Definition = {
   session(info: TerminalInfo, cwd: string): Promise<string | undefined> | string | undefined
   modelFromTitle?(title: string, threadPrefix: string): ReturnType<typeof agyModel>
   context?(title: string, threadPrefix: string): ContextUsage | null
+  cacheExpiry?(threadPrefix: string, cwd: string): Promise<number | null>
   listThreads(cwd: string): Promise<ThreadSummary[]>
   readHistory(threadPrefix: string, cwd: string, active: boolean): Promise<History | null>
   resumableThread(threadPrefix: string, cwd: string): Promise<string | undefined>
@@ -75,6 +82,7 @@ export const providers: Record<Provider, Definition> = {
     returnsQueuedTextOnInterrupt: false,
     returnedPrompt: claudeReturnedPrompt,
     session: (info, cwd) => claudeSession(info.pid, cwd),
+    cacheExpiry: claudeCacheExpiry,
     listThreads: listClaudeThreads,
     readHistory: readClaudeHistory,
     resumableThread: async (id, cwd) =>
