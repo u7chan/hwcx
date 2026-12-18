@@ -270,6 +270,11 @@
       max-width: 100%;
       max-height: 100%;
       min-height: 0;
+      background: repeating-conic-gradient(
+          light-dark(#fff, #252525) 0 25%,
+          light-dark(#e5e5e5, #383838) 25% 50%
+        )
+        0 0 / 16px 16px;
     }
   }
 
