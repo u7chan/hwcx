@@ -1,5 +1,6 @@
 import { memo } from 'hono/jsx/dom'
 import { formatClock } from './clock'
+import { splitCommandNames } from './command-names'
 import { CopyButton } from './copy-button'
 import { FileLinks } from './file-preview'
 import { openCommitPreview } from './file-preview-store'
@@ -73,7 +74,11 @@ function CommandBody({ message }: { message: HistoryMessage }) {
         ) : (
           !message.slashCommand && '$ '
         )}
-        {message.content.value}
+        {message.role === 'command' && !message.slashCommand
+          ? splitCommandNames(message.content.value).map(({ text, isName }) =>
+              isName ? <span class="command-name">{text}</span> : text,
+            )
+          : message.content.value}
       </summary>
       {message.output && <pre>{message.output}</pre>}
       {message.outputUnrecorded && (

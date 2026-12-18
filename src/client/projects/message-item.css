@@ -135,6 +135,11 @@
     }
   }
 
+  & .command-name {
+    color: var(--color-shell);
+    font-weight: 600;
+  }
+
   & .task-status {
     margin-right: var(--space-sm);
     font-weight: 600;
@@ -144,7 +149,8 @@
     border-color: light-dark(#fca5a5, #963c46);
     background: light-dark(#fef2f2, #301c29);
 
-    & summary {
+    & summary,
+    & .command-name {
       color: var(--color-danger);
     }
   }
