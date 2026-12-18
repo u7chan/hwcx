@@ -237,7 +237,10 @@ function CommitTitle({ commit }: { commit: CommitPreviewState }) {
           <span class="commit-details">
             <span>{commit.subject}</span>
             {commit.committedAtMs !== undefined && (
-              <small>{formatDateTime(commit.committedAtMs)}</small>
+              <small>
+                <span>{commit.author}</span>
+                <span>{formatDateTime(commit.committedAtMs)}</span>
+              </small>
             )}
           </span>
         )}

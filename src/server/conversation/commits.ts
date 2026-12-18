@@ -67,7 +67,7 @@ export async function commitSummary(cwd: string, hash: string) {
   if (!commit) return null
   const parent = await parentOf(cwd, commit)
   const [header, records] = await Promise.all([
-    gitOutput(cwd, 'show', '-s', '--format=%ct%n%s', commit, '--'),
+    gitOutput(cwd, 'show', '-s', '--format=%ct%n%an%n%s', commit, '--'),
     gitRecords(cwd, 'diff', '--name-status', '--no-renames', parent, commit),
   ])
   const files: CommitFile[] = []
@@ -75,8 +75,8 @@ export async function commitSummary(cwd: string, hash: string) {
     const path = records[i + 1]!
     if (isVisible(cwd, path)) files.push({ path, change: changeOf(records[i]!) })
   }
-  const [committedAt = '', subject = ''] = header.toString().trim().split('\n')
-  return { hash: commit, committedAtMs: Number(committedAt) * 1000, subject, files }
+  const [committedAt = '', author = '', subject = ''] = header.toString().trim().split('\n')
+  return { hash: commit, committedAtMs: Number(committedAt) * 1000, author, subject, files }
 }
 
 export async function commitDiff(cwd: string, hash: string, path: string) {

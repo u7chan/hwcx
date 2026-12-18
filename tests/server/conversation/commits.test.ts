@@ -72,6 +72,7 @@ test('a commit lists its files and diffs each against its parent', async () => {
   expect(await summary.json()).toEqual({
     hash: fullHash,
     committedAtMs: Number(committedAt) * 1000,
+    author: 'test',
     subject: 'second change',
     files: [
       { path: '.gitignore', change: 'A' },

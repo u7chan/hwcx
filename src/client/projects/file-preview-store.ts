@@ -221,6 +221,7 @@ export type CommitPreviewState = {
   hash: string
   fullHash?: string
   committedAtMs?: number
+  author?: string
   subject?: string
   files?: CommitFileStats[]
   lines?: DiffLine[]
@@ -260,6 +261,7 @@ async function loadCommit(hash: string): Promise<Omit<CommitPreviewState, 'hash'
     const summary = (await response.json()) as {
       hash: string
       committedAtMs: number
+      author: string
       subject: string
       files: CommitFile[]
     }
@@ -267,6 +269,7 @@ async function loadCommit(hash: string): Promise<Omit<CommitPreviewState, 'hash'
     return {
       fullHash: summary.hash,
       committedAtMs: summary.committedAtMs,
+      author: summary.author,
       subject: summary.subject,
       files: summary.files.map((file, i) => ({
         ...file,
