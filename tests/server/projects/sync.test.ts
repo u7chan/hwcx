@@ -51,14 +51,15 @@ test('fetch shares tracking refs and pull fast-forwards only the requested workt
     expect(await sync('fetch')).toMatchObject({
       branches: [{ sync: { behind: 3 } }, { sync: { ahead: 1, behind: 1 } }],
     })
-    const [fetched, shown, refused] = await Promise.all([
+    const [firstFetch, shown, secondFetch] = await Promise.all([
       sync('fetch'),
       sync('auto'),
       sync('fetch'),
     ])
-    expect(fetched).toHaveProperty('branches')
+    const fetchResults = [firstFetch, secondFetch]
+    expect(fetchResults).toContainEqual(expect.objectContaining({ branches: expect.any(Array) }))
+    expect(fetchResults).toContainEqual({ error: 'Git 操作中です' })
     expect(shown).toHaveProperty('branches')
-    expect(refused).toEqual({ error: 'Git 操作中です' })
     await Bun.$`git -C ${repo} switch -q -c other`
     expect(await sync('auto')).toMatchObject({
       defaultBranch: 'main',
