@@ -71,6 +71,7 @@ export async function findTerminal(agent: Target) {
       address: current.address,
       threadPrefix,
       starting: !threadPrefix && isStarting(info),
+      selection: threadPrefix ? provider.modelFromTitle?.(info.title, threadPrefix) : undefined,
       context: threadPrefix && provider.context ? provider.context(info.title, threadPrefix) : null,
       status: info.status?.app === provider.statusApp ? String(info.status.state) : undefined,
     }

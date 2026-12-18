@@ -61,6 +61,7 @@
 
 ## Antigravity（agy）
 
+- 端末タイトルにコンテキスト使用量とモデル名、エフォートを出す。agy 1.6.0 では送信前の会話 ID が空の場合があり、モデル情報だけは空の ID でも使う。モデル名の末尾にエフォートが付く場合はバッジとの重複を避ける。旧形式のタイトルで起動済みの端末ではフッターから読み取る。
 - Linux では、agy は進行中の会話の presence lock ファイルを開いたままにする。プロセスが開いているファイルから、進行中の会話 ID を特定する（`src/server/providers/agy.ts`）。
 - `/new` は、最初の発言で transcript が作られる前に lock を取る。transcript がない lock も、進行中の会話として扱う（`src/server/providers/agy.ts`）。
 - `--dangerously-skip-permissions` は `--mode` と独立している。フルアクセスを指定した場合はフッターの実行モードより起動時の指定を優先して表示する。

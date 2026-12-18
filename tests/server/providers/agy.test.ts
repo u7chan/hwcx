@@ -1,6 +1,9 @@
+import { parseModelInfo } from '../../../src/server/providers/model-info'
 import { expect, test } from 'bun:test'
 import {
   agyContext,
+  agyModel,
+  agyTitleOptions,
   agyThreadStats,
   insertByTime,
   parseAgyMessages,
@@ -191,4 +194,43 @@ test('Antigravity thread stats count explicit user inputs and the latest input t
     turns: 1,
     contextTokens: 200,
   })
+})
+
+test('Antigravity title carries the selected model and context without a status line', async () => {
+  const id = crypto.randomUUID()
+  const input = JSON.stringify({
+    conversation_id: id,
+    context_window: { total_input_tokens: 8, context_window_size: 100, used_percentage: 10 },
+    model: {
+      id: 'Gemini 4 Hydrogen (Low)',
+      display_name: 'Gemini 4 Hydrogen (Low)',
+      effort: 'low',
+    },
+  })
+  const command = JSON.parse(agyTitleOptions[1]).title.command
+  const title = (await Bun.$`printf %s ${input} | sh -c ${command}`.quiet().text()).trim()
+  const selection = agyModel(title, id)
+  expect(parseModelInfo('agy', '', selection)).toMatchObject({
+    model: 'Gemini 4 Hydrogen',
+    id: 'gemini-4-hydrogen',
+    effort: 'low',
+  })
+  expect(parseModelInfo('agy', 'plan · Gemini 4 Hydrogen · high', selection)).toMatchObject({
+    permissionMode: 'plan',
+    effort: 'low',
+  })
+  expect(agyContext(title, id)).toEqual({ tokens: 8, window: 100, compactPercent: 10 })
+  expect(agyModel(title, crypto.randomUUID())).toBeUndefined()
+  expect(agyModel(title.replace(id, ''), id)).toEqual(selection)
+})
+
+test('Antigravity keeps fixed-effort models and ignores incomplete titles', () => {
+  const id = crypto.randomUUID()
+  const prefix = `agy ${id} 0 0 0`
+  const fixed = agyModel(prefix + ' ["Gemini 4 Neon",null]', id)
+  expect(fixed?.displayName).toBe('Gemini 4 Neon')
+  expect(fixed?.effort).toBeUndefined()
+  for (const suffix of ['', ' [null,null]', ' ["Gemini', ' [invalid]']) {
+    expect(agyModel(prefix + suffix, id)).toBeUndefined()
+  }
 })

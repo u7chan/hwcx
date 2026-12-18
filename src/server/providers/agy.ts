@@ -9,18 +9,40 @@ import { completeRecords } from './records'
 
 const root = homedir() + '/.gemini/antigravity-cli'
 
-export const agyContextInTitleOptions = [
-  '--settings',
-  JSON.stringify({
-    title: {
-      type: 'command',
-      command: `bun -e 'const {conversation_id:id,context_window:c}=await Bun.stdin.json(); console.log("agy",id,c.total_input_tokens,c.context_window_size,c.used_percentage)'`,
-    },
-  }),
-]
+function titleOptions(command: string) {
+  return ['--settings', JSON.stringify({ title: { type: 'command', command } })]
+}
+
+export const legacyAgyTitleOptions = titleOptions(
+  `bun -e 'const {conversation_id:id,context_window:c}=await Bun.stdin.json(); console.log("agy",id,c.total_input_tokens,c.context_window_size,c.used_percentage)'`,
+)
+
+export const agyTitleOptions = titleOptions(
+  `bun -e 'const {conversation_id:id,context_window:c,model:m}=await Bun.stdin.json(); console.log("agy",id,c.total_input_tokens,c.context_window_size,c.used_percentage,JSON.stringify([m?.display_name||m?.id,m?.effort]))'`,
+)
+
+export function agyModel(title: string, id: string) {
+  const match = /^agy ([a-f0-9-]*) \S+ \S+ \S+ (\[.*\])$/.exec(title)
+  if (!match || (match[1] && match[1] !== id)) return
+  try {
+    const [label, level] = JSON.parse(match[2])
+    if (typeof label !== 'string' || !/^[\w][\w .()+/-]{0,79}$/.test(label)) return
+    const effort =
+      typeof level === 'string' && /^(none|low|medium|high|xhigh|max)$/.test(level)
+        ? level
+        : undefined
+    const displayName =
+      effort && label.toLowerCase().endsWith(' (' + effort + ')')
+        ? label.slice(0, -effort.length - 3)
+        : label
+    return { model: displayName.toLowerCase().replace(/ +/g, '-'), displayName, effort }
+  } catch {
+    return
+  }
+}
 
 export function agyContext(title: string, id: string) {
-  const match = /^agy ([a-f0-9-]+) (\d+) (\d+) (\d+(?:\.\d+)?)$/.exec(title)
+  const match = /^agy ([a-f0-9-]+) (\d+) (\d+) (\d+(?:\.\d+)?)(?: .*)?$/.exec(title)
   if (!match || match[1] !== id) return null
   const usage = contextUsage(Number(match[2]), Number(match[3]))
   const compactPercent = Number(match[4])

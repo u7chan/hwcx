@@ -37,7 +37,7 @@ function parsePermissionMode(cli: Provider, footer: string[]) {
   }
 }
 
-type Selection = Pick<Target, 'model' | 'effort'>
+type Selection = Pick<Target, 'model' | 'effort'> & { displayName?: string }
 
 export function claudeSelection(
   agent: Selection,
@@ -58,6 +58,13 @@ export function parseModelInfo(cli: Provider, screen: string, selection?: Select
     .map((line) => line.trim())
     .reverse()
   const permissionMode = parsePermissionMode(cli, footer)
+  if (cli === 'agy' && selection?.displayName && selection.model)
+    return {
+      id: selection.model,
+      model: selection.displayName,
+      effort: selection.effort,
+      permissionMode,
+    }
   if (cli === 'claude' && selection?.model) {
     const id = selection.model
     const model = id

@@ -4,6 +4,7 @@ import type { Message } from '../conversation/history'
 import type { ThreadSummary } from '../conversation/threads'
 import {
   agyContext,
+  agyModel,
   agySession,
   applyAgyStops,
   listAgyThreads,
@@ -41,6 +42,7 @@ type Definition = {
     apply(dir: string, threadPrefix: string, messages: Message[]): Promise<void>
   }
   session(info: TerminalInfo, cwd: string): Promise<string | undefined> | string | undefined
+  modelFromTitle?(title: string, threadPrefix: string): ReturnType<typeof agyModel>
   context?(title: string, threadPrefix: string): ContextUsage | null
   listThreads(cwd: string): Promise<ThreadSummary[]>
   readHistory(threadPrefix: string, cwd: string, active: boolean): Promise<History | null>
@@ -89,6 +91,7 @@ export const providers: Record<Provider, Definition> = {
     stopLog: { record: recordAgyStop, apply: applyAgyStops },
     session: (info, cwd) => agySession(info.pid, cwd),
     context: agyContext,
+    modelFromTitle: agyModel,
     listThreads: listAgyThreads,
     readHistory: async (id) => ({
       messages: await readAgyHistory(id),

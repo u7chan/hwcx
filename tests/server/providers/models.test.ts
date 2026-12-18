@@ -189,3 +189,12 @@ test('permission flags are provider-specific and retained when resuming', async 
     'accept-edits',
   ])
 })
+
+test('existing Antigravity terminals with the context-only title still match', () => {
+  const agent = { ...target, cli: 'agy' as const }
+  const command = `bun -e 'const {conversation_id:id,context_window:c}=await Bun.stdin.json(); console.log("agy",id,c.total_input_tokens,c.context_window_size,c.used_percentage)'`
+  const args = ['agy', '--settings', JSON.stringify({ title: { type: 'command', command } })]
+  expect(matchesCommand(agent, args)).toBe(true)
+  expect(matchesCommand(agent, [...args, '--conversation', crypto.randomUUID()])).toBe(true)
+  expect(matchesCommand(agent, ['agy', '--settings', '{}'])).toBe(false)
+})

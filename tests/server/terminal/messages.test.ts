@@ -47,6 +47,7 @@ function prepare(
     address: 't1',
     threadPrefix: current,
     starting: false,
+    selection: undefined,
     context: null,
     status: 'idle',
   }

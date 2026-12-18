@@ -2,7 +2,7 @@ import type { permissionModes, Provider, PermissionMode } from '../../shared/pro
 import type { Target } from '../projects/agents'
 import { dirname } from 'node:path'
 import { mkdir } from 'node:fs/promises'
-import { agyContextInTitleOptions } from './agy'
+import { agyTitleOptions, legacyAgyTitleOptions } from './agy'
 import { contextDir } from './claude'
 import { uuidPattern } from '../uuid'
 
@@ -70,7 +70,7 @@ export function launchCommand(agent: Target) {
 }
 
 function options(cli: Target['cli']) {
-  return cli === 'agy' ? agyContextInTitleOptions : cli === 'claude' ? claudeOptions : []
+  return cli === 'agy' ? agyTitleOptions : cli === 'claude' ? claudeOptions : []
 }
 
 export async function prepareCommand(agent: Target, resumedThread?: string) {
@@ -84,7 +84,10 @@ export async function prepareCommand(agent: Target, resumedThread?: string) {
 }
 
 export function matchesCommand(agent: Target, args: string[]) {
-  const expected = [...launchCommand(agent), ...options(agent.cli)]
+  const expected = launchCommand(agent)
+  if (agent.cli === 'agy' && args[expected.length + 1] === legacyAgyTitleOptions[1])
+    expected.push(...legacyAgyTitleOptions)
+  else expected.push(...options(agent.cli))
   if (agent.cli === 'codex' && args.length === expected.length + codexResumeOptions.length + 2)
     expected.push(...codexResumeOptions)
   const extra = args.slice(expected.length)

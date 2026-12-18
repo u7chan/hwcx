@@ -44,7 +44,11 @@ export async function readConversation(agent: Target) {
     readModelSources(agent, terminal.address, threadPrefix),
   ])
   if (!history) return null
-  const modelInfo = parseModelInfo(cli, sources.screen, history.selection ?? sources.selection)
+  const modelInfo = parseModelInfo(
+    cli,
+    sources.screen,
+    terminal.selection ?? history.selection ?? sources.selection,
+  )
   const context = history.context ?? terminal.context
   if (modelInfo && history.modelId?.startsWith(modelInfo.id)) modelInfo.id = history.modelId
   return {
