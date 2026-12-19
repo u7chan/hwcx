@@ -93,6 +93,7 @@ export function createApi(dir: string, overrides: Partial<Dependencies> = {}) {
       conversationRoutes(dir, selectAgent, {
         events,
         queues: messages.queues,
+        exchanges: messages.exchanges,
         getHistory,
         send,
         getThreads,

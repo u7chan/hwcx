@@ -36,7 +36,9 @@ export function messagingOptions({ id, cli }: Target, create = false, dir = auth
       description: 'Agent messages',
     })
     writeSettings(plugin + '/mcp_config.json', {
-      mcpServers: { hwcx: { serverUrl: url, tools: { list_agents: {}, send_message: {} } } },
+      mcpServers: {
+        hwcx: { serverUrl: url, tools: { list_agents: {}, request: {}, respond: {}, notify: {} } },
+      },
     })
   }
   return ['--add-dir', workspace]

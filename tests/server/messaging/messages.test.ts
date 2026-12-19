@@ -72,7 +72,9 @@ async function setup(
 test('approval covers one sending conversation and one destination project', async () => {
   const { sender, send, sent, decide, change, messages } = await setup()
   expect(await send('claude')).toBe('sent')
-  expect(sent).toEqual(['claude:[hwcx agent ' + sender + ']\nhello'])
+  expect(sent[0]).toMatch(
+    new RegExp('^claude:\\[hwcx agent ' + sender + ' notify [a-f0-9-]{36}\\]\nhello$'),
+  )
   const first = send('target0')
   expect(await send('target1')).toBe('approval_pending')
   await decide(true)
@@ -130,7 +132,9 @@ test('MCP authenticates the sender and exposes only listing and messaging', asyn
   const list = await (await call('tools/list')).json()
   expect(list.result.tools.map((t: { name: string }) => t.name)).toEqual([
     'list_agents',
-    'send_message',
+    'request',
+    'respond',
+    'notify',
   ])
   const recipient = 'deadbeef0123456789abcdef'
   writeSettings(
@@ -146,7 +150,8 @@ test('MCP authenticates the sender and exposes only listing and messaging', asyn
     name: 'send_message',
     arguments: { id: 'claude', text: '/clear', sender: 'target0' },
   })
-  expect(sent).toEqual(['claude:[hwcx agent ' + sender + ']\n/clear'])
+  expect(sent[0]).toContain('claude:[hwcx agent ' + sender + ' notify ')
+  expect(sent[0]).toEndWith(']\n/clear')
 })
 
 test('a short ID resolves globally before checking project permissions', async () => {
@@ -211,7 +216,7 @@ test('queued agent sends are available to conversation stop and queue display', 
     result: async () => 'queued',
   })
   expect(await send('agy')).toBe('queued')
-  expect(messages.queues.joinedText('agy')).toBe('[hwcx agent ' + sender + ']\nhello')
+  expect(messages.queues.joinedText('agy')).toContain('[hwcx agent ' + sender + ' notify ')
   expect(
     messages.queues.waiting('agy', { working: true, blocked: false, messages: [] }),
   ).toHaveLength(1)
@@ -233,4 +238,206 @@ test('Antigravity receives only its plugin directory and legacy tokens are inval
   expect(validCaller(dir, id, token)).toBe(true)
   await Bun.write(dir + '/messaging/' + id + '/token.json', JSON.stringify('legacy'))
   expect(validCaller(dir, id, 'legacy')).toBe(false)
+})
+
+test('request and response are paired on both sides, restricted to their threads and persisted', async () => {
+  const { dir, sender } = await setup()
+  const peer = 'b'.repeat(24)
+  writeSettings(
+    dir + '/agents.json',
+    savedAgents(dir).map((a) => (a.id === 'claude' ? { ...a, id: peer } : a)),
+  )
+  const sessions = new Map([
+    [sender, crypto.randomUUID()],
+    [peer, crypto.randomUUID()],
+  ])
+  const original = sessions.get(sender)!
+  const received = new Map<string, string>()
+  const create = () =>
+    new AgentMessages(
+      dir,
+      new HistoryEvents(),
+      async (a) => ({
+        threadPrefix: sessions.get(a.id),
+        address: a.id,
+        status: 'idle',
+        starting: false,
+        context: null,
+        selection: undefined,
+      }),
+      async (text, _events, _expected, target) => {
+        received.set(target.id, text)
+        return 'sent'
+      },
+    )
+  const signal = new AbortController().signal
+  let service = create()
+  const id = crypto.randomUUID()
+  expect(await service.deliver(sender, peer, 'question', signal, { kind: 'request', id })).toBe(
+    'sent',
+  )
+  const history = (agent: string) =>
+    service.exchanges.history(
+      agent,
+      sessions.get(agent)!,
+      received.has(agent)
+        ? [{ role: 'user', timestampMs: Date.now(), text: received.get(agent)! }]
+        : [],
+      [],
+    ).messages
+  expect(history(sender)[0].exchange?.paired).toBeUndefined()
+  expect(history(peer)[0].text).toBe('question')
+  service = create()
+  expect(await service.respond(sender, id, 'fake', signal)).toBe('unknown_request')
+  sessions.set(sender, crypto.randomUUID())
+  expect(history(sender)).toEqual([])
+  expect(await service.respond(peer, id, 'late', signal)).toBe('changed')
+  sessions.set(sender, original)
+  const reply = service.respond(peer, id, 'answer', signal)
+  expect(await service.respond(peer, id, 'duplicate', signal)).toBe('already_answered')
+  expect(await reply).toBe('sent')
+  service = create()
+  expect(await service.respond(peer, id, 'duplicate', signal)).toBe('already_answered')
+  for (const agent of [sender, peer]) {
+    const items = history(agent)
+    expect(items.map((m) => m.text)).toEqual(['question', 'answer'])
+    expect(items.map((m) => m.exchange?.direction)).toEqual(
+      agent === sender ? ['to', 'from'] : ['from', 'to'],
+    )
+    expect(items.every((m) => m.exchange?.id === id && m.exchange.paired)).toBe(true)
+  }
+  const notify = crypto.randomUUID()
+  expect(await service.deliver(sender, peer, 'FYI', signal, { kind: 'notify', id: notify })).toBe(
+    'sent',
+  )
+  expect(await service.respond(peer, notify, 'bad', signal)).toBe('unknown_request')
+})
+
+test('MCP returns a request ID and routes respond to the requester without accepting a redirect', async () => {
+  const { dir, sender } = await setup()
+  const peer = 'b'.repeat(24)
+  writeSettings(
+    dir + '/agents.json',
+    savedAgents(dir).map((a) => (a.id === 'claude' ? { ...a, id: peer } : a)),
+  )
+  const calls: string[] = []
+  const sessions: Record<string, string> = {
+    [sender]: crypto.randomUUID(),
+    [peer]: crypto.randomUUID(),
+  }
+  let fail = false
+  const service = new AgentMessages(
+    dir,
+    new HistoryEvents(),
+    async (a) => ({
+      threadPrefix: sessions[a.id],
+      address: a.id,
+      status: 'idle',
+      starting: false,
+      context: null,
+      selection: undefined,
+    }),
+    async (text, _events, _expected, target) => {
+      if (fail) return 'changed'
+      calls.push(target.id + ':' + text)
+      return 'sent'
+    },
+  )
+  const invoke = async (agent: string, name: string, args: object) => {
+    const config = messagingOptions(findTarget(dir, agent)!, true, dir)[1]
+    const url =
+      agent === sender ? JSON.parse(config.split('=')[1]) : JSON.parse(config).mcpServers.hwcx.url
+    const res = await handleMcp(
+      new Request(url, {
+        method: 'POST',
+        body: JSON.stringify({
+          id: 1,
+          jsonrpc: '2.0',
+          method: 'tools/call',
+          params: { name, arguments: args },
+        }),
+      }),
+      dir,
+      service,
+    )
+    return (await res.json()).result.content[0].text
+  }
+  const { requestId, status } = JSON.parse(
+    await invoke(sender, 'request', { id: peer.slice(0, 6), text: 'check' }),
+  )
+  expect(status).toBe('sent')
+  expect(calls).toEqual([peer + ':[hwcx agent ' + sender + ' request ' + requestId + ']\ncheck'])
+  const before = sessions[peer]
+  sessions[peer] = crypto.randomUUID()
+  expect(await invoke(peer, 'respond', { requestId, text: 'wrong session' })).toBe('changed')
+  sessions[peer] = before
+  fail = true
+  expect(await invoke(peer, 'respond', { requestId, text: 'failure' })).toBe('changed')
+  fail = false
+  expect(await invoke(peer, 'respond', { requestId, id: 'target0', text: 'done' })).toBe('sent')
+  expect(calls[1]).toBe(sender + ':[hwcx agent ' + peer + ' response ' + requestId + ']\ndone')
+  expect(await invoke(peer, 'notify', { id: sender, text: 'progress' })).toBe('sent')
+  expect(calls[2]).toContain(sender + ':[hwcx agent ' + peer + ' notify ')
+})
+
+test('Antigravity combined input keeps user text and separate cards for each queued delivery', async () => {
+  const { messages, sender, sent } = await setup({
+    status: 'working',
+    result: async () => 'queued',
+  })
+  const signal = new AbortController().signal
+  for (const kind of ['request', 'notify'] as const) {
+    expect(
+      await messages.deliver(sender, 'agy', kind + '\nbody', signal, {
+        kind,
+        id: crypto.randomUUID(),
+      }),
+    ).toBe('queued')
+  }
+  const incoming = sent.map((line) => line.slice(4))
+  const text = ['first', incoming[0], incoming[1], 'last'].join('\n')
+  const { messages: items } = messages.exchanges.history(
+    'agy',
+    'receiver',
+    [{ role: 'user', text, timestampMs: 1000 }],
+    [],
+  )
+  expect(items.map((m) => m.text)).toEqual(['first', 'request\nbody', 'notify\nbody', 'last'])
+  expect(items.map((m) => m.exchange?.kind)).toEqual([undefined, 'request', 'notify', undefined])
+  expect(
+    messages.exchanges.history('agy', 'changed', [{ role: 'user', text, timestampMs: 1000 }], [])
+      .messages,
+  ).toHaveLength(1)
+})
+
+test('new Codex threads can receive requests before their short title resolves', async () => {
+  const { dir, sender } = await setup()
+  const id = 'c'.repeat(24)
+  writeSettings(dir + '/agents.json', [...savedAgents(dir), { ...savedAgents(dir)[0], id }])
+  const thread = crypto.randomUUID()
+  const service = new AgentMessages(
+    dir,
+    new HistoryEvents(),
+    async (a) => ({
+      threadPrefix: a.id === sender ? thread : thread.slice(0, 18),
+      status: 'idle',
+      starting: false,
+      address: a.id,
+      context: null,
+      selection: undefined,
+    }),
+    async (_text, _events, expected) => {
+      expect(expected).toBe(thread.slice(0, 18))
+      return 'sent'
+    },
+    async () => undefined,
+  )
+  const requestId = crypto.randomUUID()
+  expect(
+    await service.deliver(sender, id, 'hello', new AbortController().signal, {
+      kind: 'request',
+      id: requestId,
+    }),
+  ).toBe('sent')
+  expect(service.exchanges.request(requestId)?.targetSession).toBeNull()
 })

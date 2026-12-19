@@ -74,6 +74,11 @@ function scrollPositionKey(agentId: string, thread: string) {
   return `${agentId}:${thread}`
 }
 
+function exchangeKey(message: HistoryMessage) {
+  const exchange = message.exchange
+  return exchange?.id ? exchange.kind + '-' + exchange.id : undefined
+}
+
 function HistoryEnd({
   last,
   agentId,
@@ -143,7 +148,7 @@ function HistoryEnd({
     <>
       <div ref={lastMessageEnd} />
       {queued.map((message, i) => (
-        <MessageItem key={i} message={message} />
+        <MessageItem key={exchangeKey(message) ?? i} message={message} />
       ))}
       {canSendNow.value && (
         <button
@@ -221,13 +226,15 @@ const History = memo(function History({ agentId }: { agentId: string }) {
       </div>
     )
   if (!history.length) return <NewConversation />
+  let position = 0
 
   return (
     <>
-      {history.map((message, i) => {
+      {history.map((message) => {
+        const key = exchangeKey(message) ?? position++
         if (!showTools && (message.ranBy === 'agent' || message.role === 'notification'))
-          return <TurnNotice key={i} message={message} />
-        return <MessageItem key={i} message={message} />
+          return <TurnNotice key={key} message={message} />
+        return <MessageItem key={key} message={message} />
       })}
       <HistoryEnd
         key={thread}

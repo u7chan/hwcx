@@ -1,5 +1,6 @@
-import { parseAgentMessage, shortAgentId } from '../../shared/messaging'
-import { projectsState, agentIconPath } from './projects-store'
+import { shortAgentId, type Exchange } from '../../shared/messaging'
+import { agentHash } from './navigation-store'
+import { projectsState } from './projects-store'
 import { memo } from 'hono/jsx/dom'
 import { formatClock } from './clock'
 import { splitCommandNames } from './command-names'
@@ -117,7 +118,20 @@ export function TurnNotice({ message }: { message: HistoryMessage }) {
   )
 }
 
-function AgentSender({ id }: { id: string }) {
+const exchangeLabels = { request: 'Request', response: 'Response', notify: 'Notify' }
+
+function ExchangeCard({ message, exchange }: { message: HistoryMessage; exchange: Exchange }) {
+  const { peer: id, direction, kind, paired } = exchange
+  const text = message.content.value
+  const pairKind = kind === 'request' ? 'response' : 'request'
+  const status =
+    kind === 'response'
+      ? '依頼へ'
+      : paired
+        ? '返信済み'
+        : direction === 'to'
+          ? '返信待ち'
+          : '未返信'
   const state = projectsState.value
   const projects = state.status === 'ready' ? state.projects : []
   const project = projects.find((p) => p.agents.some((a) => a.id === id))
@@ -126,30 +140,76 @@ function AgentSender({ id }: { id: string }) {
     id,
     projects.flatMap((p) => p.agents),
   )
+  function jump() {
+    const target = document.getElementById('exchange-' + pairKind + '-' + exchange.id)
+    if (!(target instanceof HTMLDetailsElement)) return
+    target.open = true
+    target.scrollIntoView({ block: 'center' })
+    target.querySelector('summary')?.focus({ preventScroll: true })
+  }
   return (
-    <div class="agent-sender">
-      <StrokeIcon path={agentIconPath} size={18} />
-      <strong>{sender?.name ?? 'エージェント'}</strong>
-      {project && <span>{project.name}</span>}
-      <code>{short}</code>
-    </div>
+    <article
+      class={'message agent-message' + (message.queued ? ' queued-message' : '')}
+      data-direction={direction}
+      style={{ '--peer-length': String(short.length) }}
+    >
+      <details id={exchange.id ? 'exchange-' + kind + '-' + exchange.id : undefined}>
+        <summary>
+          <span class="agent-sender">
+            <StrokeIcon path="m9 6 6 6-6 6" size={16} />
+            {direction === 'from' ? 'From' : 'To'}
+            <strong>{sender?.name ?? 'エージェント'}</strong>
+            {project && <span>{project.name}</span>}
+          </span>
+          <span class="exchange-kind">
+            {exchangeLabels[kind]}
+            {kind === 'request' && !paired && <span>{status}</span>}
+            {message.queued && <span>待機中</span>}
+          </span>
+          <span class="exchange-preview">{text}</span>
+        </summary>
+        <div class="exchange-body">
+          <p>{text}</p>
+          <div class="message-meta">
+            {message.timestampMs != null && <small>{formatClock(message.timestampMs)}</small>}
+            <CopyButton text={text} />
+          </div>
+        </div>
+      </details>
+      {project ? (
+        <a class="exchange-peer" href={agentHash(project.id, id)}>
+          {short}
+          <StrokeIcon path="M5 15 15 5M5 5h10v10" size={14} />
+        </a>
+      ) : (
+        <code class="exchange-peer">{short}</code>
+      )}
+      {paired && (
+        <button type="button" class="exchange-pair" onClick={jump}>
+          {status}
+          <StrokeIcon
+            path={kind === 'request' ? 'M12 4v16m-6-6 6 6 6-6' : 'M12 20V4m-6 6 6-6 6 6'}
+            size={14}
+          />
+        </button>
+      )}
+      <TurnNotice message={message} />
+    </article>
   )
 }
 
 export const MessageItem = memo(({ message }: { message: HistoryMessage }) => {
-  const incoming = message.role === 'user' ? parseAgentMessage(message.content.value) : undefined
-  const text =
-    incoming?.body ??
-    (message.role === 'user' || message.role === 'assistant' ? message.content.value : '')
+  if (message.exchange)
+    return (
+      <ExchangeCard
+        key={message.exchange.id ?? message.content.value}
+        message={message}
+        exchange={message.exchange}
+      />
+    )
+  const text = message.content.value
   return (
-    <article
-      class={
-        incoming
-          ? 'message agent-message' + (message.queued ? ' queued-message' : '')
-          : messageClass(message)
-      }
-    >
-      {incoming && <AgentSender id={incoming.sender} />}
+    <article class={messageClass(message)}>
       {message.role === 'compaction' ? (
         <div class="turn-notice history-divider">圧縮しました</div>
       ) : message.role === 'command' || message.role === 'notification' ? (

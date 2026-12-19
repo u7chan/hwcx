@@ -1,3 +1,4 @@
+import { Exchanges } from './exchanges'
 import { messagingDir } from './config'
 import { MessageQueues } from '../conversation/queue'
 import { providers } from '../providers/providers'
@@ -23,6 +24,8 @@ export function destinations(dir: string) {
 }
 
 export class AgentMessages {
+  readonly exchanges: Exchanges
+  private responding = new Set<string>()
   readonly queues = new MessageQueues()
   private approving = new Set<string>()
   private pending = new Map<string, { request: SendApproval; finish: (allow: boolean) => void }>()
@@ -31,7 +34,10 @@ export class AgentMessages {
     private events: HistoryEvents,
     private find = findTerminal,
     private send = sendMessage,
-  ) {}
+    private resolveCodex = resumableCodexThread,
+  ) {
+    this.exchanges = new Exchanges(dir)
+  }
 
   current() {
     return this.pending.values().next().value?.request ?? null
@@ -47,7 +53,7 @@ export class AgentMessages {
   private async sessionId(source: Target) {
     const prefix = (await this.find(source))?.threadPrefix
     if (prefix && source.cli === 'codex' && prefix.length < 36)
-      return resumableCodexThread(prefix, source.cwd)
+      return this.resolveCodex(prefix, source.cwd)
     return prefix
   }
 
@@ -69,7 +75,36 @@ export class AgentMessages {
     })
   }
 
-  async deliver(sender: string, destination: string, text: string, signal: AbortSignal) {
+  async respond(sender: string, requestId: string, text: string, signal: AbortSignal) {
+    const request = this.exchanges.request(requestId)
+    if (!request || request.recipient !== sender) return 'unknown_request'
+    if (this.responding.has(requestId) || this.exchanges.answered(requestId))
+      return 'already_answered'
+    this.responding.add(requestId)
+    try {
+      return await this.deliver(sender, request.sender, text, signal, {
+        kind: 'response',
+        id: requestId,
+        sourceSession: request.targetSession,
+        targetSession: request.session,
+      })
+    } finally {
+      this.responding.delete(requestId)
+    }
+  }
+
+  async deliver(
+    sender: string,
+    destination: string,
+    text: string,
+    signal: AbortSignal,
+    protocol:
+      | { kind: 'request' | 'notify'; id: string }
+      | { kind: 'response'; id: string; sourceSession: string | null; targetSession: string } = {
+      kind: 'notify',
+      id: crypto.randomUUID(),
+    },
+  ) {
     if (
       typeof destination !== 'string' ||
       typeof text !== 'string' ||
@@ -102,6 +137,28 @@ export class AgentMessages {
       (!recipient.threadPrefix && !providers[target.cli].sendsToUnknownConversation)
     )
       return 'unavailable'
+    const targetSession =
+      target.cli === 'codex' && recipient.threadPrefix && recipient.threadPrefix.length < 36
+        ? await this.resolveCodex(recipient.threadPrefix, target.cwd)
+        : recipient.threadPrefix
+    if (protocol.kind === 'response') {
+      if (
+        targetSession !== protocol.targetSession ||
+        (protocol.sourceSession && session !== protocol.sourceSession)
+      )
+        return 'changed'
+      if (!protocol.sourceSession) {
+        const history = await providers[source.cli].readHistory(session, source.cwd, true)
+        if (
+          !history?.messages.some(
+            (m) =>
+              m.role === 'user' &&
+              m.text.startsWith('[hwcx agent ' + id + ' request ' + protocol.id + ']'),
+          )
+        )
+          return 'changed'
+      }
+    }
     const key = JSON.stringify([sender, session, to.projectId])
     const path = messagingDir(this.dir, sender, source.cli) + '/approvals.json'
     const needsApproval =
@@ -129,9 +186,25 @@ export class AgentMessages {
       )
         return 'changed'
       if (signal.aborted) return 'cancelled'
-      const message = '[hwcx agent ' + sender + ']\n' + text
+      const message =
+        '[hwcx agent ' + sender + ' ' + protocol.kind + ' ' + protocol.id + ']\n' + text
+      this.exchanges.reserve({
+        kind: protocol.kind,
+        id: protocol.id,
+        sender,
+        session,
+        recipient: id,
+        targetSession: targetSession ?? null,
+        text,
+      })
       const sentAtMs = Date.now()
-      const result = await this.send(message, this.events, recipient.threadPrefix, target)
+      let result
+      try {
+        result = await this.send(message, this.events, recipient.threadPrefix, target)
+      } finally {
+        const success = result === 'sent' || result === 'queued'
+        this.exchanges.complete(protocol.id, protocol.kind, success ? sentAtMs : null)
+      }
       if (result !== 'sent' && result !== 'queued') return result
       if (result === 'queued') this.queues.add(id, message, sentAtMs)
       this.events.changed()

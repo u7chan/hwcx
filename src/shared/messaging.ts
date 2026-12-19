@@ -11,6 +11,14 @@ export function shortAgentId(id: string, agents: readonly { id: string }[]) {
   return id.slice(0, length)
 }
 
+export type Exchange = {
+  kind: 'request' | 'response' | 'notify'
+  peer: string
+  direction: 'from' | 'to'
+  id?: string
+  paired?: boolean
+}
+
 export function parseAgentMessage(text: string) {
   const match = /^\[hwcx agent ([a-f0-9]{24})\]\r?\n/.exec(text)
   if (match && text.slice(match[0].length).trim())

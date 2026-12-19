@@ -351,11 +351,62 @@
 }
 
 .agent-message {
+  --accent: light-dark(#08685d,#81e1cd);
+  position: relative;
   border-radius: 12px;
   border: 1px solid light-dark(#b5dcd6, #285752);
   background: light-dark(#f0faf7, #102b2d);
-  padding: 12px 14px 0;
-
+  padding: 0 14px;
+  &[data-direction='to'] {
+    --accent: light-dark(#6740a5,#ceafff);
+    background: light-dark(#f7f3ff, #251f39);
+    border-color: light-dark(#d9c9f4, #51406e);
+  }
+  & summary {
+    list-style: none;
+    cursor: pointer;
+    padding-bottom: 10px;
+    &::-webkit-details-marker {
+      display: none;
+    }
+    &:active {
+      opacity: 0.7;
+    }
+  }
+  & details[open] .agent-sender svg {
+    transform: rotate(90deg);
+  }
+  & details::details-content {
+    display: grid;
+    grid-template-rows: 0fr;
+  }
+  & details[open]::details-content {
+    grid-template-rows: 1fr;
+  }
+  & .exchange-body {
+    min-height: 0;
+    min-width: 0;
+    overflow: clip;
+  }
+  & details[open] .exchange-preview {
+    block-size: 0;
+    opacity: 0;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    & .agent-sender svg {
+      transition: transform 0.2s ease;
+    }
+    & details::details-content {
+      transition:
+        grid-template-rows 0.25s ease,
+        content-visibility 0.25s allow-discrete;
+    }
+    & .exchange-preview {
+      transition:
+        block-size 0.25s ease,
+        opacity 0.18s ease;
+    }
+  }
   & .message-meta {
     justify-content: flex-end;
   }
@@ -367,33 +418,83 @@
     margin: 0;
   }
 }
-
-.agent-sender {
+.agent-sender,
+.exchange-kind,
+.exchange-peer,
+.exchange-pair {
   display: flex;
   align-items: center;
-  gap: 8px;
-  margin-bottom: 8px;
+  color: var(--accent);
+  gap: 6px;
   font-size: 14px;
-  color: light-dark(#08685d, #81e1cd);
-  & svg,
-  & code {
+  & svg {
     flex: none;
   }
+}
+.agent-sender {
+  height: 44px;
+  padding-right: min(44%, calc(var(--peer-length) * 8px + 34px));
   & strong,
   & span {
-    overflow: hidden;
     white-space: nowrap;
     text-overflow: ellipsis;
+    overflow: hidden;
   }
   & span {
     font-size: 12px;
     color: var(--color-text-muted);
   }
-  & code {
-    margin-left: auto;
-    font: 12px var(--font-mono);
-    padding: 2px 6px;
-    border-radius: 6px;
-    background: light-dark(#d7f1eb, #184640);
+}
+.agent-message:has(.exchange-pair) .exchange-kind {
+  padding-right: 98px;
+  flex-wrap: wrap;
+}
+.exchange-kind {
+  min-height: 44px;
+  gap: 10px;
+  font-size: 13px;
+  font-weight: 600;
+  & span {
+    font-weight: 400;
+    color: var(--color-text-muted);
+  }
+}
+.exchange-preview {
+  display: block;
+  block-size: 1lh;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  margin-top: 0;
+  font-size: 14px;
+}
+.exchange-peer,
+.exchange-pair {
+  position: absolute;
+  top: 0;
+  right: 6px;
+  box-sizing: border-box;
+  min-height: 44px;
+  padding: 0 8px;
+  background: transparent;
+  border: 0;
+  text-decoration: none;
+  font: 13px var(--font-mono);
+  max-width: 44%;
+  overflow-wrap: anywhere;
+  line-height: 14px;
+  &:active {
+    opacity: 0.65;
+  }
+}
+.exchange-pair {
+  top: 44px;
+  font-family: inherit;
+}
+@media (hover: hover) and (pointer: fine) {
+  .agent-message summary:hover .agent-sender strong,
+  a.exchange-peer:hover,
+  .exchange-pair:hover {
+    text-decoration: underline;
   }
 }

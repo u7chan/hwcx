@@ -27,6 +27,7 @@ import {
 
 type TerminalInfo = { pid: number; title: string }
 type History = {
+  sessionId?: string
   messages: Message[]
   context: ContextUsage | null
   modelId: string | null

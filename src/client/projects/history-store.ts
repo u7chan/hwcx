@@ -220,10 +220,13 @@ function applyHistory(data: HistoryUpdate) {
   if (pending && !messages.length) return
   if (!Array.isArray(history) || before.length !== keep || messages.length) {
     const arrivedWhileViewing = Array.isArray(history) && sameThread
+    const replacedMessages = before.slice(keep).filter((item) => !item.exchange?.id)
+    let position = 0
     historyState.value = [
       ...before.slice(0, keep),
-      ...messages.map((message, i) => {
-        const replaced = before[keep + i]
+      ...messages.map((message) => {
+        if (message.exchange?.id) return toMessage(message)
+        const replaced = replacedMessages[position++]
         const reveal = replaced ? replaced.reveal : message.role === 'assistant'
         return toMessage(message, arrivedWhileViewing && reveal)
       }),

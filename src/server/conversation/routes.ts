@@ -1,3 +1,4 @@
+import type { Exchanges } from '../messaging/exchanges'
 import { historyDelta, type History } from './delta'
 import { Hono } from 'hono'
 import type { AuthBindings } from '../auth/auth'
@@ -44,6 +45,7 @@ export function conversationRoutes(
   selectAgent: ReturnType<typeof agentSelector>,
   {
     events,
+    exchanges,
     queues,
     getHistory,
     send,
@@ -52,6 +54,7 @@ export function conversationRoutes(
     stop,
     previews,
   }: {
+    exchanges: Exchanges
     queues: MessageQueues
     events: HistoryEvents
     getHistory: typeof readConversation
@@ -146,10 +149,12 @@ export function conversationRoutes(
     return {
       ...history,
       compactingSinceMs: display.compactingSinceMs,
-      messages,
-      ...(queued.length
-        ? { queued: queued.map((message) => messageAttachments(dir, message)) }
-        : {}),
+      ...exchanges.history(
+        agent.id,
+        history.sessionId ?? history.threadPrefix,
+        messages,
+        queued.map((message) => messageAttachments(dir, message)),
+      ),
     }
   }
 

@@ -1,3 +1,5 @@
+import { AgentMessages } from '../../../src/server/messaging/messages'
+import { HistoryEvents } from '../../../src/server/conversation/events'
 import { rmSync } from 'node:fs'
 import { afterEach, beforeEach, expect, test } from 'bun:test'
 import { createApi } from '../../../src/server/api'
@@ -167,4 +169,66 @@ test('conversation routes history and delivery to the selected CLI', async () =>
     'send claude',
     'send agy',
   ])
+})
+
+test('conversation history includes only outgoing cards for the resolved thread and pairs queued replies', async () => {
+  const sender = 'a'.repeat(24)
+  const id = crypto.randomUUID()
+  const session = crypto.randomUUID()
+  const messages = new AgentMessages(dir, new HistoryEvents())
+  const exchange = {
+    id,
+    kind: 'request' as const,
+    sender: 'codex',
+    recipient: sender,
+    session,
+    targetSession: 'other',
+    text: 'question',
+  }
+  messages.exchanges.reserve(exchange)
+  messages.exchanges.complete(id, 'request', 1000)
+  const otherId = crypto.randomUUID()
+  messages.exchanges.reserve({ ...exchange, id: otherId, session: crypto.randomUUID() })
+  messages.exchanges.complete(otherId, 'request', 1200)
+  const app = createApi(dir, {
+    messages,
+    getHistory: async () => ({
+      messages: [{ role: 'user', text: '[hwcx agent ' + sender + ']\nold', timestampMs: 500 }],
+      modelInfo: null,
+      threadPrefix: session.slice(0, 18),
+      sessionId: session,
+      working: true,
+      blocked: false,
+    }),
+  })
+  messages.exchanges.reserve({
+    id,
+    kind: 'response',
+    sender,
+    session: 'other',
+    recipient: 'codex',
+    targetSession: session,
+    text: 'answer',
+  })
+  messages.exchanges.complete(id, 'response', 2000)
+  messages.queues.add('codex', '[hwcx agent ' + sender + ' response ' + id + ']\nanswer', 2000)
+  const response = await authorized(app, '/conversation/history?agentId=codex')
+  const history = await response.json()
+  expect(history.messages).toHaveLength(2)
+  expect(history.messages[0].exchange).toEqual({ direction: 'from', peer: sender, kind: 'notify' })
+  expect(history.messages[1].exchange).toEqual({
+    direction: 'to',
+    peer: sender,
+    kind: 'request',
+    paired: true,
+    id,
+  })
+  expect(history.queued[0].exchange).toEqual({
+    direction: 'from',
+    peer: sender,
+    kind: 'response',
+    paired: true,
+    id,
+  })
+  expect(history.queued[0].text).toBe('answer')
 })

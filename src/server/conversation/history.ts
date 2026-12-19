@@ -1,3 +1,4 @@
+import type { Exchange } from '../../shared/messaging'
 import type { Target } from '../projects/agents'
 import type { LinkedFile } from './linked-files'
 import { requireCli } from '../terminal/installation'
@@ -6,12 +7,13 @@ import { parseModelInfo, readModelSources } from '../providers/model-info'
 import { providers } from '../providers/providers'
 
 export type Message = {
+  exchange?: Exchange
   images?: string[]
   files?: string[]
   references?: string[]
   links?: LinkedFile[]
   commits?: string[]
-  role: 'user' | 'assistant' | 'command' | 'notification' | 'compaction'
+  role: 'exchange' | 'user' | 'assistant' | 'command' | 'notification' | 'compaction'
   text: string
   ranBy?: 'user' | 'agent'
   description?: string
@@ -57,6 +59,7 @@ export async function readConversation(agent: Target) {
   if (modelInfo && history.modelId?.startsWith(modelInfo.id)) modelInfo.id = history.modelId
   return {
     messages: history.messages,
+    ...(history.sessionId ? { sessionId: history.sessionId } : {}),
     ...(context ? { context } : {}),
     ...(history.cacheExpiresAt ? { cacheExpiresAt: history.cacheExpiresAt } : {}),
     modelInfo,

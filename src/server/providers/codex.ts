@@ -287,6 +287,7 @@ export function readCodexHistory(threadPrefix: string, cwd: string, active: bool
       cursor = page.nextCursor
     } while (cursor)
     return {
+      sessionId: thread.id,
       messages: codexHistoryMessages(turns.reverse(), active),
       context: await readCodexContextFromTail(thread.path),
       modelId: null,

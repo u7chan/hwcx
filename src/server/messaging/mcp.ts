@@ -8,16 +8,26 @@ const tools = [
     description: 'List hwcx agents with project, name and destination ID.',
     inputSchema: { type: 'object', properties: {} },
   },
-  {
-    name: 'send_message',
-    description:
-      'Send a message to another hwcx agent by ID. Cross-project sends require user approval. Delivery is asynchronous. For requests needing an answer, ask the recipient to reply via send_message to the ID in the [hwcx agent ID] header. Return results there without polling. Never auto-reply to acknowledgements.',
-    inputSchema: {
-      type: 'object',
-      properties: { id: { type: 'string' }, text: { type: 'string', maxLength: 16000 } },
-      required: ['id', 'text'],
-    },
-  },
+  ...(['request', 'respond', 'notify'] as const).map((name) => {
+    const key = name === 'respond' ? 'requestId' : 'id'
+    return {
+      name,
+      description: {
+        request:
+          'Ask another agent by destination id for a reply. Returns a requestId after delivery. Continue asynchronously without polling. The response arrives in this conversation.',
+        respond:
+          'Answer a received request once. Use the requestId after request in [hwcx agent SENDER request REQUEST_ID]. The server routes the response to the original conversation. Never reply to a response or notification.',
+        notify:
+          'Send one-way information by destination id. No reply expected. Do not use for questions.',
+      }[name],
+      inputSchema: {
+        type: 'object',
+        properties: { [key]: { type: 'string' }, text: { type: 'string', maxLength: 16000 } },
+        required: [key, 'text'],
+        additionalProperties: false,
+      },
+    }
+  }),
 ]
 
 export async function handleMcp(req: Request, dir: string, messages: AgentMessages) {
@@ -63,11 +73,23 @@ export async function handleMcp(req: Request, dir: string, messages: AgentMessag
         ),
       )
     }
-    if (params?.name !== 'send_message') return error(-32602, 'Unknown tool')
+    const name = params?.name
+    if (!['request', 'respond', 'notify', 'send_message'].includes(name))
+      return error(-32602, 'Unknown tool')
     const args = params.arguments
-    if (typeof args?.id !== 'string' || typeof args.text !== 'string')
+    const destination = name === 'respond' ? args?.requestId : args?.id
+    if (typeof destination !== 'string' || typeof args.text !== 'string')
       return error(-32602, 'Invalid arguments')
-    const status = await messages.deliver(sender, args.id, args.text, req.signal)
+    const id = crypto.randomUUID()
+    const status =
+      name === 'respond'
+        ? await messages.respond(sender, destination, args.text, req.signal)
+        : await messages.deliver(sender, destination, args.text, req.signal, {
+            kind: name === 'request' ? 'request' : 'notify',
+            id,
+          })
+    if (name === 'request' && (status === 'sent' || status === 'queued'))
+      return result(JSON.stringify({ status, requestId: id }))
     return result(status, status !== 'sent' && status !== 'queued')
   } catch {
     return result('Delivery unavailable', true)
