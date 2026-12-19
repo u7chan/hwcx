@@ -1,0 +1,88 @@
+import { signal } from 'hono/jsx/signal'
+import { api } from '../api'
+import { agentHash, currentHash } from './navigation-store'
+import {
+  draftFiles,
+  readDraft,
+  readDraftReferences,
+  writeDraft,
+  writeDraftReferences,
+} from './drafts'
+
+export const restoredFiles = signal<{ hash: string; files: File[]; error?: string } | null>(null)
+
+export function watchDraftFiles() {
+  const hash = currentHash.value
+  restoredFiles.value = null
+  if (!hash.startsWith('#chat/')) return
+  let active = true
+  void draftFiles(hash).then(
+    (files) => {
+      if (active) restoredFiles.value = { hash, files }
+    },
+    () => {
+      if (active)
+        restoredFiles.value = { hash, files: [], error: '添付ファイルを復元できませんでした' }
+    },
+  )
+  return () => {
+    active = false
+  }
+}
+
+export async function saveDraftFiles(hash: string, files: File[]) {
+  if (currentHash.value === hash) restoredFiles.value = { hash, files }
+  await draftFiles(hash, files)
+}
+
+export const draftRestorations = signal(0)
+
+export async function restoreDraft(
+  projectId: string,
+  agentId: string,
+  {
+    unsent,
+    attachments = [],
+    references = [],
+  }: {
+    unsent: string
+    attachments?: { batch: string; name: string }[]
+    references?: string[]
+  },
+) {
+  const hash = agentHash(projectId, agentId)
+  let error = ''
+  const files = await Promise.all(
+    attachments.map(async ({ batch, name }) => {
+      try {
+        const response = await api.conversation.attachments[':batch'][':name'].$get({
+          param: { batch, name },
+        })
+        if (!response.ok) throw new Error()
+        const blob = await response.blob()
+        return new File([blob], name.replace(/^[1-8]-/, ''), { type: blob.type })
+      } catch {
+        error = '復元できなかった添付ファイルがあります'
+        return null
+      }
+    }),
+  )
+  const recovered = files.filter((file) => file !== null)
+  if (recovered.length) {
+    try {
+      const current = restoredFiles.value
+      const existing = current?.hash === hash ? current.files : await draftFiles(hash)
+      await saveDraftFiles(hash, [...recovered, ...existing])
+    } catch {
+      error = '添付ファイルの下書きを保存できませんでした'
+    }
+  }
+  if (references.length)
+    writeDraftReferences(projectId, agentId, [
+      ...new Set([...references, ...readDraftReferences(projectId, agentId)]),
+    ])
+  const draft = readDraft(projectId, agentId)
+  writeDraft(projectId, agentId, [unsent, draft].filter(Boolean).join('\n'))
+  draftRestorations.value++
+  return error
+}

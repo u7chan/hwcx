@@ -1,0 +1,59 @@
+import { computed, effect, signal, untracked } from 'hono/jsx/signal'
+import type { AgentStatuses } from '../../shared/project'
+import { openUpdateStream } from '../update-stream'
+import { selectedAgentId } from './projects-store'
+import { api } from '../api'
+
+const fetchedAgentStatuses = signal<AgentStatuses>({})
+const seenDoneAgentIds = signal<ReadonlySet<string>>(new Set())
+
+export const agentStatuses = computed(() => {
+  const seen = seenDoneAgentIds.value
+  return Object.fromEntries(
+    Object.entries(fetchedAgentStatuses.value).map(([id, status]) => [
+      id,
+      status.state === 'done' && seen.has(id) ? { ...status, state: 'idle' } : status,
+    ]),
+  )
+})
+
+export const hasWorkingAgent = computed(() =>
+  Object.values(agentStatuses.value).some(({ state }) => state === 'working'),
+)
+
+export function watchAgentStatuses() {
+  const visible = signal(!document.hidden)
+  document.addEventListener('visibilitychange', () => {
+    visible.value = !document.hidden
+  })
+
+  effect(() => {
+    const statuses = fetchedAgentStatuses.value
+    const openedId = selectedAgentId.value
+    const seenIds = [...untracked(() => seenDoneAgentIds.value)].filter(
+      (id) => statuses[id]?.state === 'done',
+    )
+    if (visible.value && openedId && statuses[openedId]?.state === 'done') seenIds.push(openedId)
+    seenDoneAgentIds.value = new Set(seenIds)
+  })
+
+  const icon = document.querySelector<HTMLLinkElement>('link[rel="icon"]')!
+  const base = icon.href
+  effect(() => {
+    const states = new Set(Object.values(agentStatuses.value).map(({ state }) => state))
+    if (states.has('confirm')) states.add('blocked')
+    const status = ['blocked', 'done', 'working'].find((state) => states.has(state))
+    const href = status ? base + '?status=' + status : base
+    if (icon.href !== href) icon.href = href
+  })
+
+  openUpdateStream<AgentStatuses>(
+    '/api' + api.agents.statuses.$path(),
+    (statuses) => {
+      fetchedAgentStatuses.value = statuses
+    },
+    () => {
+      fetchedAgentStatuses.value = {}
+    },
+  )
+}

@@ -1,4 +1,4 @@
-import { hasWorkingAgent } from './projects/projects-store'
+import { hasWorkingAgent } from './projects/agent-status-store'
 import './logo.css'
 
 export function Logo() {

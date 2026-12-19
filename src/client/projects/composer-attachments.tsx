@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'hono/jsx'
-import { saveDraftFiles } from './projects-store'
+import { saveDraftFiles } from './drafts-store'
 import { draftReferences, setDraftReferences } from './references-store'
 import { StrokeIcon, fileIconPath } from './stroke-icon'
 import { ImagePreview } from './image-preview'

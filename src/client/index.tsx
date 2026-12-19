@@ -18,14 +18,11 @@ import { followSystemTheme } from './settings/theme-store'
 import { loadCoreStatus } from './core/core-store'
 import { Usage, UsageDialog } from './usage/usage'
 import { watchUsage } from './usage/usage-store'
-import {
-  currentHash,
-  getSelectedAgent,
-  loadProjects,
-  loadModels,
-  watchAgentStatuses,
-  watchDraftFiles,
-} from './projects/projects-store'
+import { currentHash } from './projects/navigation-store'
+import { getSelectedAgent, loadProjects } from './projects/projects-store'
+import { loadModels } from './projects/models-store'
+import { watchAgentStatuses } from './projects/agent-status-store'
+import { watchDraftFiles } from './projects/drafts-store'
 
 function App() {
   const agent = getSelectedAgent()

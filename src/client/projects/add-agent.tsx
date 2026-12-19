@@ -13,7 +13,8 @@ import {
   type Provider,
 } from '../../shared/project'
 import { ProviderIcon } from './provider-icons'
-import { createAgent, catalog, loadModels } from './projects-store'
+import { createAgent } from './projects-store'
+import { catalog, loadModels } from './models-store'
 import { ModeSwitch } from '../mode-switch'
 import { SelectBox } from '../select-box'
 import { ToggleSwitch } from '../toggle-switch'

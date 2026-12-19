@@ -10,13 +10,9 @@ import { openUpdateStream } from '../update-stream'
 import { imageTypes } from '../../shared/attachments'
 import { isShellCommand } from '../../shared/shell-command'
 import { isSlashCommand, plainTextHint } from '../../shared/slash-command'
-import {
-  conversationMode,
-  getSelectedAgent,
-  restartingAgentIds,
-  restoreDraft,
-  selectedAgentId,
-} from './projects-store'
+import { conversationMode } from './navigation-store'
+import { getSelectedAgent, restartingAgentIds, selectedAgentId } from './projects-store'
+import { restoreDraft } from './drafts-store'
 
 export const contextUsage = signal<ContextUsage | null>(null)
 export const cacheExpiresAt = signal<number | null>(null)

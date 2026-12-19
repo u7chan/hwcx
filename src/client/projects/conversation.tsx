@@ -16,12 +16,8 @@ import { AttentionIcon, Spinner } from './status-icon'
 import type { Agent } from '../../shared/project'
 import { AgentPlace } from './agent-place'
 import { ProviderIcon } from './provider-icons'
-import {
-  conversationMode,
-  getSelectedAgent,
-  restartingAgentIds,
-  setConversationMode,
-} from './projects-store'
+import { conversationMode, setConversationMode } from './navigation-store'
+import { getSelectedAgent, restartingAgentIds } from './projects-store'
 import {
   type HistoryMessage,
   currentThread,

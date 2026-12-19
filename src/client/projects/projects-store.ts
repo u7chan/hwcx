@@ -1,15 +1,9 @@
-import {
-  draftFiles,
-  readDraft,
-  readDraftReferences,
-  writeDraft,
-  writeDraftReferences,
-} from './drafts'
+import { agentHash, currentHash, navigate } from './navigation-store'
+import { draftFiles, writeDraft, writeDraftReferences } from './drafts'
 import { showMessage } from '../dialog-store'
-import { computed, effect, signal, untracked } from 'hono/jsx/signal'
-import type { AgentStatuses, Project, Provider, Catalog, Agent } from '../../shared/project'
+import { computed, signal } from 'hono/jsx/signal'
+import type { Project, Provider, Agent } from '../../shared/project'
 import { api } from '../api'
-import { openUpdateStream } from '../update-stream'
 import { readStorage, writeStorage } from '../storage'
 
 type ProjectsState =
@@ -49,95 +43,6 @@ export async function loadProjects() {
   } catch {
     projectsState.value = { status: 'error' }
   }
-}
-
-export const currentHash = signal(location.hash)
-
-window.addEventListener('hashchange', () => {
-  if (currentHash.value === location.hash) return
-  navigate(location.hash, 'GUI')
-})
-
-export function agentHash(projectId: string, agentId: string) {
-  return `#chat/${encodeURIComponent(projectId)}/${encodeURIComponent(agentId)}`
-}
-
-export const restoredFiles = signal<{ hash: string; files: File[]; error?: string } | null>(null)
-
-export function watchDraftFiles() {
-  const hash = currentHash.value
-  restoredFiles.value = null
-  if (!hash.startsWith('#chat/')) return
-  let active = true
-  void draftFiles(hash).then(
-    (files) => {
-      if (active) restoredFiles.value = { hash, files }
-    },
-    () => {
-      if (active)
-        restoredFiles.value = { hash, files: [], error: '添付ファイルを復元できませんでした' }
-    },
-  )
-  return () => {
-    active = false
-  }
-}
-
-export async function saveDraftFiles(hash: string, files: File[]) {
-  if (currentHash.value === hash) restoredFiles.value = { hash, files }
-  await draftFiles(hash, files)
-}
-
-export const draftRestorations = signal(0)
-
-export async function restoreDraft(
-  projectId: string,
-  agentId: string,
-  {
-    unsent,
-    attachments = [],
-    references = [],
-  }: {
-    unsent: string
-    attachments?: { batch: string; name: string }[]
-    references?: string[]
-  },
-) {
-  const hash = agentHash(projectId, agentId)
-  let error = ''
-  const files = await Promise.all(
-    attachments.map(async ({ batch, name }) => {
-      try {
-        const response = await api.conversation.attachments[':batch'][':name'].$get({
-          param: { batch, name },
-        })
-        if (!response.ok) throw new Error()
-        const blob = await response.blob()
-        return new File([blob], name.replace(/^[1-8]-/, ''), { type: blob.type })
-      } catch {
-        error = '復元できなかった添付ファイルがあります'
-        return null
-      }
-    }),
-  )
-  const recovered = files.filter((file) => file !== null)
-  if (recovered.length) {
-    try {
-      const current = restoredFiles.value
-      const existing = current?.hash === hash ? current.files : await draftFiles(hash)
-      await saveDraftFiles(hash, [...recovered, ...existing])
-    } catch {
-      error = '添付ファイルの下書きを保存できませんでした'
-    }
-  }
-  if (references.length)
-    writeDraftReferences(projectId, agentId, [
-      ...new Set([...references, ...readDraftReferences(projectId, agentId)]),
-    ])
-  const draft = readDraft(projectId, agentId)
-  writeDraft(projectId, agentId, [unsent, draft].filter(Boolean).join('\n'))
-  draftRestorations.value++
-  return error
 }
 
 export function getSelectedAgent() {
@@ -189,72 +94,6 @@ export async function renameAgent(projectId: string, agentId: string, name: stri
   } catch {
     return failure
   }
-}
-
-export const conversationMode = signal<'GUI' | 'TUI'>('GUI')
-
-export function setConversationMode(mode: 'GUI' | 'TUI') {
-  conversationMode.value = mode
-}
-
-function navigate(hash: string, mode: 'GUI' | 'TUI') {
-  location.hash = hash
-  currentHash.value = location.hash
-  conversationMode.value = mode
-}
-
-const fetchedAgentStatuses = signal<AgentStatuses>({})
-const seenDoneAgentIds = signal<ReadonlySet<string>>(new Set())
-
-export const agentStatuses = computed(() => {
-  const seen = seenDoneAgentIds.value
-  return Object.fromEntries(
-    Object.entries(fetchedAgentStatuses.value).map(([id, status]) => [
-      id,
-      status.state === 'done' && seen.has(id) ? { ...status, state: 'idle' } : status,
-    ]),
-  )
-})
-
-export const hasWorkingAgent = computed(() =>
-  Object.values(agentStatuses.value).some(({ state }) => state === 'working'),
-)
-
-export function watchAgentStatuses() {
-  const visible = signal(!document.hidden)
-  document.addEventListener('visibilitychange', () => {
-    visible.value = !document.hidden
-  })
-
-  effect(() => {
-    const statuses = fetchedAgentStatuses.value
-    const openedId = selectedAgentId.value
-    const seenIds = [...untracked(() => seenDoneAgentIds.value)].filter(
-      (id) => statuses[id]?.state === 'done',
-    )
-    if (visible.value && openedId && statuses[openedId]?.state === 'done') seenIds.push(openedId)
-    seenDoneAgentIds.value = new Set(seenIds)
-  })
-
-  const icon = document.querySelector<HTMLLinkElement>('link[rel="icon"]')!
-  const base = icon.href
-  effect(() => {
-    const states = new Set(Object.values(agentStatuses.value).map(({ state }) => state))
-    if (states.has('confirm')) states.add('blocked')
-    const status = ['blocked', 'done', 'working'].find((state) => states.has(state))
-    const href = status ? base + '?status=' + status : base
-    if (icon.href !== href) icon.href = href
-  })
-
-  openUpdateStream<AgentStatuses>(
-    '/api' + api.agents.statuses.$path(),
-    (statuses) => {
-      fetchedAgentStatuses.value = statuses
-    },
-    () => {
-      fetchedAgentStatuses.value = {}
-    },
-  )
 }
 
 export async function closeAgent(
@@ -329,18 +168,6 @@ export async function createAgent(
     return ''
   } catch {
     return 'エージェントを作成できませんでした'
-  }
-}
-
-export const catalog = signal<Catalog | null | undefined>(undefined)
-export async function loadModels() {
-  catalog.value = undefined
-  try {
-    const response = await api.models.$get()
-    if (!response.ok) throw new Error()
-    catalog.value = await response.json()
-  } catch {
-    catalog.value = null
   }
 }
 

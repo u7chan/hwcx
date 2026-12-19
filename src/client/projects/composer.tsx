@@ -1,4 +1,5 @@
-import { agentHash, draftRestorations, restoredFiles } from './projects-store'
+import { agentHash } from './navigation-store'
+import { draftRestorations, restoredFiles } from './drafts-store'
 import { readDraft, writeDraft } from './drafts'
 import { openFiles } from './file-preview-store'
 import { AttachmentList, useAttachments } from './composer-attachments'
