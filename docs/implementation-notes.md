@@ -37,6 +37,7 @@
 
 ## Codex
 
+- 手動圧縮は `thread/turns/list` に `contextCompaction` だけのターンとして残るため、開始時刻を使って `/compact` の発言を補う。通常のターン内での圧縮には発言を補わない。圧縮処理中に `compacted` の後にも `token_count` が出るため、`ContextCompaction` の `item_completed` でも使用量をリセットする（`src/server/providers/codex.ts`）。
 - モデルとエフォートは app-server の `thread/list` が返す `model` と `reasoningEffort` を使う。未保存の会話では起動設定を使い、不足分はフッターから補う。保存済みの設定は、端末で変更してから次の送信まで古い場合がある。
 - 同じ会話を2つの Codex で開くと、片方に「This conversation is open in another app」と表示される。hc の状態は idle でも、この画面では `/resume` が効かない。履歴から別の会話を選んだときは、ロック画面の端末だけを `codex resume <ID>` で起動し直す。再開時は更新確認で止まらないよう `check_for_update_on_startup=false` を起動引数で渡す（`src/server/terminal/messages.ts`、`src/server/providers/commands.ts`）。
 - 別に起動した app-server からは、CLI で進行中のターンが「中断」と報告されることがある。端末が作業中なら、最後のターンを進行中として扱う（`src/server/providers/codex.ts`）。

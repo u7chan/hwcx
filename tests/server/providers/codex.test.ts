@@ -133,7 +133,9 @@ test('Codex keeps standalone and mid-turn compaction boundaries in order', () =>
     ],
     false,
   )
+  expect(messages[0]).toEqual({ role: 'user', text: '/compact', timestampMs: 1000 })
   expect(messages.map((message) => message.role)).toEqual([
+    'user',
     'compaction',
     'user',
     'compaction',
@@ -197,6 +199,17 @@ test('Codex uses the latest window, ignoring cumulative usage and incomplete wri
   expect(codexContext(usage(500) + '\n{"type":"compacted"}')).toBeNull()
   expect(codexContext(usage(-1))).toBeNull()
   expect(contextUsage(5, 0)).toBeNull()
+})
+
+test('Codex hides the usage emitted during compaction until the next token count', () => {
+  const completed = JSON.stringify({
+    type: 'event_msg',
+    payload: { type: 'item_completed', item: { type: 'ContextCompaction' } },
+  })
+  const log = [usage(400), '{"type":"compacted"}', usage(500), completed].join('\n')
+  expect(codexContext(log)).toBeNull()
+  expect(codexThreadStats(log).contextTokens).toBeNull()
+  expect(codexContext(log + '\n' + usage(600))?.tokens).toBe(600)
 })
 
 test('Codex reads a usage record spanning chunks behind large tool output', async () => {

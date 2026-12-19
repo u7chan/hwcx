@@ -99,6 +99,8 @@ export function codexMessages(turn: Turn) {
           timestampMs: item.startedAtMs ?? unixMs(turn.startedAt),
         })
     } else if (item.type === 'contextCompaction') {
+      if (turn.items.length === 1)
+        result.push({ role: 'user', text: '/compact', timestampMs: unixMs(turn.startedAt) })
       result.push({ role: 'compaction', text: '', timestampMs: null })
     } else if (item.type === 'imageGeneration') {
       const url = item.savedPath && savedImageUrl(item.savedPath)
@@ -294,7 +296,12 @@ export function readCodexHistory(threadPrefix: string, cwd: string, active: bool
 
 export function codexContext(content: string) {
   for (const line of content.split('\n').reverse()) {
-    if (!line.includes('"token_count"') && !line.includes('"compacted"')) continue
+    if (
+      !line.includes('"token_count"') &&
+      !line.includes('"compacted"') &&
+      !line.includes('"ContextCompaction"')
+    )
+      continue
     let row
     try {
       row = JSON.parse(line)
@@ -302,7 +309,10 @@ export function codexContext(content: string) {
       continue
     }
     if (row.type === 'compacted') return null
-    if (row.type !== 'event_msg' || row.payload?.type !== 'token_count') continue
+    if (row.type !== 'event_msg') continue
+    if (row.payload?.type === 'item_completed' && row.payload.item?.type === 'ContextCompaction')
+      return null
+    if (row.payload?.type !== 'token_count') continue
     const info = row.payload.info
     if (info) return contextUsage(info.last_token_usage?.total_tokens, info.model_context_window)
   }
