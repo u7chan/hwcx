@@ -247,21 +247,40 @@
   align-items: center;
   gap: 8px;
   font-weight: 600;
-
-  & small {
-    margin-left: auto;
-    color: var(--color-danger);
-    font-weight: 500;
-  }
 }
 
 .usage-version {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4px;
+  margin: -8px 0 -8px auto;
+  min-width: 44px;
+  min-height: 44px;
   font-size: 12px;
   font-weight: 400;
   color: var(--color-text-muted);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  text-decoration: none;
+
+  & span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  & svg {
+    flex: none;
+  }
+
+  &:active {
+    color: var(--color-primary);
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    &:hover {
+      color: var(--color-primary);
+    }
+  }
 }
 
 .usage-columns {

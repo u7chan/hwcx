@@ -10,7 +10,7 @@ import { OptionsMenu } from './options-menu'
 import { slideMenu } from './slide-menu'
 import { unregisterProject } from './projects-store'
 import { Spinner } from './status-icon'
-import { StrokeIcon, fetchIconPath, pullIconPath } from './stroke-icon'
+import { StrokeIcon, externalLinkIconPath, fetchIconPath, pullIconPath } from './stroke-icon'
 
 const copyIconPath =
   'M15 5V4a1 1 0 0 0-1-1H4a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h1M10 8h9a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-9a2 2 0 0 1-2-2v-9a2 2 0 0 1 2-2Z'
@@ -130,10 +130,7 @@ export function ProjectMenu({ project }: { project: Project }) {
               <StrokeIcon path={page.icon} />
               {page.label}
               <span class="external-mark">
-                <StrokeIcon
-                  path="M15 3h6v6M10 14 21 3M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"
-                  size={16}
-                />
+                <StrokeIcon path={externalLinkIconPath} size={16} />
               </span>
             </a>
           ))}

@@ -1,11 +1,18 @@
 import { providerLabels, type Provider } from '../../shared/project'
 import { Dialog, showDialog } from '../dialog'
 import { ProviderIcon } from '../projects/provider-icons'
+import { StrokeIcon, externalLinkIconPath } from '../projects/stroke-icon'
 import { Spinner } from '../projects/status-icon'
 import { usageDisplay } from '../settings/display-store'
 import { now, refreshUsage, refreshingUsage, skeletonRowCount, usages } from './usage-store'
 import { fetchedText, usageView, type WindowView } from './usage-view'
 import './usage.css'
+
+const releaseUrls: Record<Provider, string> = {
+  codex: 'https://github.com/openai/codex/releases',
+  claude: 'https://github.com/anthropics/claude-code/releases',
+  agy: 'https://github.com/google-antigravity/antigravity-cli/releases',
+}
 
 const usageDialog: { current: HTMLDialogElement | null } = { current: null }
 
@@ -70,9 +77,19 @@ export function UsageDialog() {
           <div class="usage-provider">
             <ProviderIcon id={provider} />
             {providerLabels[provider]}
-            {version && <span class="usage-version">v{version}</span>}
-            {failed && <small role="alert">取得に失敗</small>}
+            {version && (
+              <a
+                class="usage-version"
+                href={releaseUrls[provider]}
+                target="_blank"
+                rel="noreferrer"
+              >
+                <span>v{version}</span>
+                <StrokeIcon path={externalLinkIconPath} size={14} />
+              </a>
+            )}
           </div>
+          {failed && <small role="alert">取得に失敗</small>}
           <div class="usage-columns" data-outdated={String(outdated)}>
             <UsageColumn title="5時間" window={fiveHour} />
             <UsageColumn title="週" window={week} />
