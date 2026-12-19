@@ -350,9 +350,10 @@
   font-weight: 600;
 }
 
-.conversation:has(.chat:not([hidden]) .composer.expanded:not([hidden])):not(
+.workspace:has(.chat:not([hidden]) .composer.expanded:not([hidden])):not(
     :has(.chat > .messages > .working:not([hidden]))
   ) {
+  & > .resizer::before,
   & .conversation-header {
     display: none;
   }
