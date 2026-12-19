@@ -288,7 +288,7 @@ export function conversationRoutes(
           } else if (text.trim() === '/new') {
             text = providers[cli].newConversationCommand
           } else if (isSlashCommand(text)) {
-            if (!providers[cli].allowsSlashCommandsFromGui)
+            if (!providers[cli].allowsSlashCommandsFromGui && text.trim() !== '/compact')
               return c.json({ error: 'このコマンドはTUIで実行してください。' + plainTextHint }, 400)
           } else if (text.startsWith('/')) {
             text = ' ' + text

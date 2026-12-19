@@ -56,12 +56,12 @@ test('text that only starts with a slash is delivered as a message, not a comman
   for (const text of messages) expect(await post(text)).toBe(200)
   expect(received).toEqual(messages.map((text) => ' ' + text))
   expect(await post('/tmp/a.png と比べて', [new File(['note'], 'b.txt')])).toBe(200)
-  for (const text of ['/model', ' /model', '/plugin:run now', '/model\nopus'])
+  for (const text of ['/compact extra', '/model', ' /model', '/plugin:run now', '/model\nopus'])
     expect(await post(text)).toBe(400)
   expect(received).toHaveLength(messages.length + 1)
 })
 
-test('compact targets the current Codex or Claude thread and respects the agy restriction', async () => {
+test('compact targets the current thread for all providers', async () => {
   const sent: string[][] = []
   const app = createApi(dir, {
     send: async (text, events, thread, agent) => {
@@ -76,11 +76,12 @@ test('compact targets the current Codex or Claude thread and respects the agy re
       headers: { cookie },
       body: messageForm({ text: '/compact', threadPrefix: 'active' }),
     })
-    expect(response.status).toBe(agent === 'agy' ? 400 : 200)
+    expect(response.status).toBe(200)
   }
   expect(sent).toEqual([
     ['codex', 'active', '/compact'],
     ['claude', 'active', '/compact'],
+    ['agy', 'active', '/compact'],
   ])
 })
 

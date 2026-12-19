@@ -27,7 +27,7 @@ import { StrokeIcon, fileIconPath, unlockIconPath } from './stroke-icon'
 import { ComposerUsage } from '../usage/usage'
 import './composer.css'
 
-function ContextMeter({ provider }: { provider: Agent['provider'] }) {
+function ContextMeter() {
   const usage = contextUsage.value
   if (!usage) return null
   const { tokens, window, compactAt, compactPercent } = usage
@@ -89,24 +89,22 @@ function ContextMeter({ provider }: { provider: Agent['provider'] }) {
               </tr>
             </tbody>
           </table>
-          {provider !== 'agy' && (
-            <button
-              type="button"
-              class="compact-context"
-              disabled={!canCompact.value}
-              onClick={() => void sendMessage('/compact')}
-            >
-              {compacting.value ? (
-                <Spinner />
-              ) : (
-                <StrokeIcon
-                  size={16}
-                  path="M3 3h18M3 21h18M12 3v7m-3-3 3 3 3-3M12 21v-7m-3 3 3-3 3 3"
-                />
-              )}
-              コンテキストを圧縮
-            </button>
-          )}
+          <button
+            type="button"
+            class="compact-context"
+            disabled={!canCompact.value}
+            onClick={() => void sendMessage('/compact')}
+          >
+            {compacting.value ? (
+              <Spinner />
+            ) : (
+              <StrokeIcon
+                size={16}
+                path="M3 3h18M3 21h18M12 3v7m-3-3 3 3 3-3M12 21v-7m-3 3 3-3 3 3"
+              />
+            )}
+            コンテキストを圧縮
+          </button>
         </>
       )}
     >
@@ -676,7 +674,7 @@ function MessageForm({
         ) : (
           <ComposerUsage provider={agent.provider} />
         )}
-        <ContextMeter provider={agent.provider} />
+        <ContextMeter />
       </div>
       {stop && empty && !hasFiles ? (
         <button key="stop" type="button" class="send" disabled={stopping} onClick={stop}>
