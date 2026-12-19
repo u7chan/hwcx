@@ -13,6 +13,7 @@ import { render } from 'hono/jsx/dom'
 import { Projects } from './projects/projects'
 import { Conversation } from './projects/conversation'
 import { StrokeIcon } from './projects/stroke-icon'
+import { readStorage, writeStorage } from './storage'
 import { Resizer } from './resizer'
 import { loadSelfRestartSettings } from './settings/self-restart-store'
 import { Settings } from './settings/settings'
@@ -26,11 +27,16 @@ import { loadModels } from './projects/models-store'
 import { watchAgentStatuses } from './projects/agent-status-store'
 import { watchDraftFiles } from './projects/drafts-store'
 
+let sidebarWidth = Number(readStorage('sidebar-width'))
+
 function App() {
   const agent = getSelectedAgent()
 
   return (
-    <div class="workspace">
+    <div
+      class="workspace"
+      style={sidebarWidth > 0 ? { '--sidebar-width': `${sidebarWidth}px` } : undefined}
+    >
       <MessageDialog />
       <Messaging />
       <UsageDialog />
@@ -49,6 +55,11 @@ function App() {
         onResize={(left, handle) =>
           handle.parentElement!.style.setProperty('--sidebar-width', `${left}px`)
         }
+        onResizeEnd={(handle) => {
+          sidebarWidth = handle.getBoundingClientRect().left
+          handle.parentElement!.style.setProperty('--sidebar-width', `${sidebarWidth}px`)
+          writeStorage('sidebar-width', String(sidebarWidth))
+        }}
       />
       {agent ? (
         <Conversation key={currentHash.value} agent={agent} />
