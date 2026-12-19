@@ -424,7 +424,8 @@ function PreviewBody({ split }: { split: boolean }) {
 
 const minPaneWidth = 400
 const minSideBySideWidth = 2 * minPaneWidth
-const minTreeBesidePreviewWidth = 3 * minPaneWidth
+const minChatBesidePanesWidth = 320
+const minTreeBesidePreviewWidth = minChatBesidePanesWidth + 2 * minPaneWidth
 
 type Panes = 'tree' | 'page' | 'both'
 

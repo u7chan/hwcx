@@ -126,13 +126,13 @@
   }
 
   &:has(> .file-preview[data-panes='both']) {
-    --tree-beside-preview-width: clamp(400px, var(--tree-width, 400px), 100% - 800px);
+    --tree-beside-preview-width: clamp(400px, var(--tree-width, 400px), 100% - 720px);
     --clamped-preview-width: calc(
       var(--tree-beside-preview-width) +
         clamp(
           400px,
           var(--preview-width, (100% - var(--tree-beside-preview-width)) / 2),
-          100% - 400px - var(--tree-beside-preview-width)
+          100% - 320px - var(--tree-beside-preview-width)
         )
     );
   }
