@@ -148,3 +148,17 @@
 - `Prism.tokenize` だけでは、JSX の本文がコードとして扱われ、PHP も解析できない。`before-tokenize` と `after-tokenize` のフックも実行する（`src/client/projects/syntax.ts`）。
 - YAML の標準文法は、`http://x/#y` の `#y` をコメントとして扱い、`|` による複数行文字列を空行で打ち切る。この2つは自前のパターンに差し替える（`src/client/projects/prism.ts`）。
 - 差分は、まとまりごとに変更前と変更後を別々に解析する。複数行のコメントや文字列の途中から始まるまとまりでは、色分けがずれることがある（`src/client/projects/diff.ts`）。
+
+## 手動圧縮の実測（#16）
+
+2026-12-19 に hc 0.1.23 と tmp の3端末で、GUI の圧縮ボタンと TUI のキー入力を確認した。hc 内からの `hc send` は送信元タグ付きの通常発言になったため、TUI では `hc keys` を使った。3端末とも成功時に working → done、中断操作（`hc interrupt`）で working → idle を観測した。GUI でも更新ストリーム経由で圧縮中から完了に変わり、使用量が消えた。working は通常の発言でも同じなので、それだけでは圧縮を識別できない。
+
+| CLI                 | 実行中                                                             | 成功時                                                                                            | 中断時                                                      |
+| ------------------- | ------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------- | ----------------------------------------------------------- |
+| Codex 0.179.0       | task_started のみ。turns/list 由来の表示には発言も区切りもまだない | compacted → token_count → ContextCompaction の item_completed → task_complete。単独の圧縮ターン   | turn_aborted が残るが、圧縮の発言も区切りも復元できなかった |
+| Claude Code 2.1.353 | コマンドはまだ記録されない                                         | compact_boundary の compactMetadata.trigger は manual。その後に開始時刻付きのコマンドが追記された | コマンドも区切りも残らなかった                              |
+| Antigravity 1.6.1   | USER_INPUT に /compact が残る                                      | SYSTEM の CHECKPOINT が DONE。created_at は入力と同じ秒で、完了を観測した時刻とは異なる           | USER_INPUT だけが残った                                     |
+
+会話画面と一覧では Codex は同じログの末尾と全体、Claude は使用量ファイルと応答の usage、Antigravity は端末タイトルと transcript をそれぞれ参照する。圧縮完了後に次の応答の使用量が記録されるまで、完了直前の値やタイトルに残った値は使えない。
+
+ブラウザーを再読み込みしてもサーバー内の送信情報は使える。hwcx 自体の再起動で失うと、履歴と hc を改めて読むだけでは Codex と Claude の実行中の操作種別や中断した操作を特定できない。Antigravity は直近の入力と working の開始時刻を照合できる。手動操作の成功は3端末とも履歴から復元できた。自動圧縮と CLI 自体の処理失敗は未再現。単独ターンや CHECKPOINT だけで手動と断定できるかは未確認。
