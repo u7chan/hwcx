@@ -437,6 +437,28 @@ function ProjectList() {
   )
 }
 
+function ListScopeSwitch({ onSwitch }: { onSwitch: () => void }) {
+  return (
+    <span class="list-scope view-switch mode-switch" role="group">
+      {listScopes.map(([value, label, icon]) => (
+        <button
+          key={value}
+          type="button"
+          title={label}
+          aria-pressed={listScope.value === value ? 'true' : 'false'}
+          onClick={() => {
+            setListScope(value)
+            onSwitch()
+          }}
+        >
+          <StrokeIcon path={icon} />
+          <span>{label}</span>
+        </button>
+      ))}
+    </span>
+  )
+}
+
 export function Projects() {
   const heading = useRef<HTMLDivElement>(null)
   const scroller = useRef<HTMLDivElement>(null)
@@ -452,23 +474,7 @@ export function Projects() {
   return (
     <>
       <div class="projects-heading" ref={heading}>
-        <span class="list-scope view-switch mode-switch" role="group">
-          {listScopes.map(([value, label, icon]) => (
-            <button
-              key={value}
-              type="button"
-              title={label}
-              aria-pressed={listScope.value === value ? 'true' : 'false'}
-              onClick={() => {
-                setListScope(value)
-                scrollToFirstProject()
-              }}
-            >
-              <StrokeIcon path={icon} />
-              <span>{label}</span>
-            </button>
-          ))}
-        </span>
+        <ListScopeSwitch onSwitch={scrollToFirstProject} />
         <AddProject />
       </div>
       <div class="project-scroll" ref={scroller}>
