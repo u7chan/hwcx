@@ -108,18 +108,32 @@
 .command-message {
   margin-block: var(--space-md);
 
+  & + .command-message {
+    margin-top: 0;
+  }
+
+  &:has(+ .command-message) {
+    margin-bottom: 0;
+  }
+
   & details {
-    border: 1px solid var(--color-border);
+    border: 1px solid transparent;
     border-radius: var(--radius-md);
-    background: light-dark(#f8fafc, #131d33);
     font-family: var(--font-mono);
     font-size: 13px;
   }
 
+  & details[open],
+  &.user-command details {
+    border-color: var(--color-border);
+    background: light-dark(#f8fafc, #131d33);
+  }
+
   & summary {
     overflow: hidden;
-    padding: var(--space-md) var(--space-lg);
-    color: light-dark(#334155, #cbd5e1);
+    padding: 12px var(--space-lg);
+    border-radius: inherit;
+    color: var(--color-text-subtle);
     list-style: none;
     text-overflow: ellipsis;
     white-space: nowrap;
@@ -133,6 +147,21 @@
       margin-right: var(--space-sm);
       vertical-align: -2px;
     }
+
+    &:active {
+      background: var(--color-hover);
+    }
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    & summary:hover {
+      background: var(--color-hover);
+    }
+  }
+
+  & details[open] summary,
+  &.user-command summary {
+    color: light-dark(#334155, #cbd5e1);
   }
 
   & .command-name {
@@ -145,14 +174,8 @@
     font-weight: 600;
   }
 
-  & details[data-failed] {
-    border-color: light-dark(#fca5a5, #963c46);
-    background: light-dark(#fef2f2, #301c29);
-
-    & summary,
-    & .command-name {
-      color: var(--color-danger);
-    }
+  & details[data-failed] :is(summary svg, .command-name, .task-status) {
+    color: var(--color-danger);
   }
 
   & details::details-content {
