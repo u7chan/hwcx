@@ -1,4 +1,4 @@
-import { type Child, useLayoutEffect, useRef, useState } from 'hono/jsx'
+import { type Child, useEffect, useLayoutEffect, useRef, useState } from 'hono/jsx'
 import type { WorkspaceFile } from '../../server/conversation/workspace-tree'
 import { FileIcon, FolderIcon } from './file-icon'
 import {
@@ -397,6 +397,10 @@ export function FileTree({
   useLayoutEffect(() => {
     if (!hidden) list.current?.scrollTo(0, rememberedListScroll())
   }, [hidden])
+  const previewPath = filePreview.value?.path
+  useEffect(() => {
+    list.current?.querySelector('[aria-current="true"]')?.scrollIntoView({ block: 'nearest' })
+  }, [previewPath])
   function searchFor(text: string) {
     setFileSearch(text)
     list.current?.scrollTo(0, 0)

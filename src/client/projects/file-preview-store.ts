@@ -10,6 +10,7 @@ import { type DiffLine, highlightDiff, parseDiff } from './diff'
 import {
   fileTreeState,
   loadWorkspaceFiles,
+  openFoldersAbove,
   restoreFileTree,
   setFileSearch,
 } from './file-tree-store'
@@ -316,6 +317,12 @@ export function openFilePreview(file: PreviewFile, showsDiff = false) {
   const loading = loadFilePreview(file)
   filePreviewShown.value = true
   return loading
+}
+
+export function openLinkedFile(file: PreviewFile) {
+  if (fileListShown.peek() && previewBesideChat.peek() && treeBesidePreview.peek())
+    openFoldersAbove(file.path)
+  return openFilePreview(file)
 }
 
 export async function loadFilePreview({ path, view, change, withheld, anchor }: PreviewFile) {

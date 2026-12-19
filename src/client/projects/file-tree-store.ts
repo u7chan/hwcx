@@ -156,6 +156,13 @@ export function toggleFolder(path: string) {
   openFolders.value = folders
 }
 
+export function openFoldersAbove(path: string) {
+  const folders = new Set(openFolders.value)
+  for (let end = path.indexOf('/'); end > 0; end = path.indexOf('/', end + 1))
+    folders.add(path.slice(0, end))
+  if (folders.size !== openFolders.value.size) openFolders.value = folders
+}
+
 export async function loadWorkspaceFiles() {
   const agentId = selectedAgentId.peek()!
   let error = ''

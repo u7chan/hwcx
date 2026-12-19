@@ -2,7 +2,7 @@ import { memo, useLayoutEffect, useRef, useMemo, useState, type Child } from 'ho
 import { parseCsv } from './csv'
 import { highlighted } from './highlighted'
 import { lineIndents } from './indents'
-import { filePreviewKind, fileUrl, openFilePreview } from './file-preview-store'
+import { filePreviewKind, fileUrl, openLinkedFile } from './file-preview-store'
 import { markdownTarget } from './markdown-link'
 import { Markdown } from './markdown'
 import { type Token, highlightLines, languageOfFile } from './syntax'
@@ -178,7 +178,7 @@ function MarkdownPreview({ text, path, anchor }: { text: string; path: string; a
         class="markdown-link"
         onClick={() => {
           if (target.path === path) jump(target.anchor)
-          else void openFilePreview({ ...target, view })
+          else void openLinkedFile({ ...target, view })
         }}
       >
         {label}
