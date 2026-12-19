@@ -1,13 +1,8 @@
-import { agentHash, draftRestorations, restoredFiles, saveDraftFiles } from './projects-store'
+import { agentHash, draftRestorations, restoredFiles } from './projects-store'
 import { readDraft, writeDraft } from './drafts'
 import { openFiles } from './file-preview-store'
-import { ImagePreview } from './image-preview'
-import {
-  imageTypes,
-  maxAttachmentBytes,
-  maxAttachments,
-  maxReferences,
-} from '../../shared/attachments'
+import { AttachmentList, useAttachments } from './composer-attachments'
+import { draggedReference } from './references-store'
 import { useEffect, useId, useRef, useState } from 'hono/jsx'
 import { InfoHint } from './info-hint'
 import { permissionLabels, type Agent } from '../../shared/project'
@@ -25,10 +20,8 @@ import {
 import { now } from '../usage/usage-store'
 import { CachePie, cacheRemaining } from './cache-pie'
 import { appendQuote, requestQuote, requestedQuote } from './quote-store'
-import { ReferenceChip } from './reference-chip'
-import { draftReferences, draggedReference, setDraftReferences } from './references-store'
 import { ProviderIcon } from './provider-icons'
-import { StrokeIcon, fileIconPath, skillsOffIconPath, unlockIconPath } from './stroke-icon'
+import { StrokeIcon, skillsOffIconPath, unlockIconPath } from './stroke-icon'
 import { ComposerUsage } from '../usage/usage'
 import './composer.css'
 
@@ -260,10 +253,6 @@ function ModelInfo({ agent }: { agent: Agent }) {
   )
 }
 
-type Attachment = { id: number; file: File; url?: string; removing?: boolean }
-
-let nextAttachmentId = 0
-
 const paperclipPath =
   'm21.44 11.05-9.19 9.19a6 6 0 0 1-8.49-8.49l8.57-8.57A4 4 0 1 1 18 8.84l-8.59 8.57a2 2 0 0 1-2.83-2.83l8.49-8.48'
 
@@ -274,23 +263,6 @@ function clipboardFiles(data: DataTransfer) {
     const file = item.kind === 'file' ? item.getAsFile() : null
     return file ? [file] : []
   })
-}
-
-function acceptFiles(files: File[], room: number) {
-  const accepted: File[] = []
-  let warning = ''
-  for (const file of files) {
-    if (accepted.length >= room) {
-      warning = `ファイルは最大${maxAttachments}個までです`
-      break
-    }
-    if (!file.size || file.size > maxAttachmentBytes) {
-      warning = `空でない${maxAttachmentBytes / 1024 / 1024}MB以下のファイルを添付してください`
-      continue
-    }
-    accepted.push(file)
-  }
-  return { accepted, warning }
 }
 
 function usesTouchKeyboard() {
@@ -318,19 +290,6 @@ function bounceHeight(form: HTMLFormElement, resize: () => void) {
       { duration: 340 },
     )
   })
-}
-
-async function shrinkAway(element: HTMLElement) {
-  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return
-  await element
-    .animate(
-      [
-        { transform: 'scale(1)', opacity: 1 },
-        { transform: 'scale(.55)', opacity: 0 },
-      ],
-      { duration: 170, easing: 'ease-in', fill: 'forwards' },
-    )
-    .finished.catch(() => {})
 }
 
 type Props = {
@@ -383,78 +342,13 @@ function MessageForm({
   const initialText = initialShellMode ? initialDraft.slice(1) : initialDraft
   const [shellMode, setShellMode] = useState(initialShellMode)
   const [empty, setEmpty] = useState(!initialText.trim())
-  const urls = useRef(new Set<string>())
-  function toAttachment(file: File): Attachment {
-    const id = nextAttachmentId++
-    if (!imageTypes.includes(file.type)) return { id, file }
-    const url = URL.createObjectURL(file)
-    urls.current.add(url)
-    return { id, file, url }
-  }
-  const [attachments, setAttachments] = useState<Attachment[]>(() => files.map(toAttachment))
-  const [notice, setNotice] = useState(error ?? '')
-  function persist(list: Attachment[]) {
-    void saveDraftFiles(
-      hash,
-      list.map((item) => item.file),
-    ).catch(() => setNotice('添付ファイルの下書きを保存できませんでした'))
-  }
-  useEffect(
-    () => () => {
-      for (const url of urls.current) URL.revokeObjectURL(url)
-    },
-    [],
-  )
-  function release(attachment: Attachment) {
-    if (!attachment.url) return
-    URL.revokeObjectURL(attachment.url)
-    urls.current.delete(attachment.url)
-  }
-  const references = draftReferences(agent.projectId, agent.id)
-  const shownReferences = useRef(references.length)
-  useEffect(() => {
-    if (references.length > shownReferences.current) focusInput()
-    shownReferences.current = references.length
-  }, [references.length])
-  const hasFiles = attachments.length > 0 || references.length > 0
-  const limitWarning =
-    attachments.length > maxAttachments
-      ? `ファイルを${maxAttachments}個以下に減らしてください`
-      : references.length > maxReferences
-        ? `参照を${maxReferences}個以下に減らしてください`
-        : ''
   function focusInput() {
     if (!usesTouchKeyboard()) input.current?.focus({ preventScroll: true })
   }
-  function addFiles(added: File[]) {
-    focusInput()
-    const { accepted, warning } = acceptFiles(added, maxAttachments - attachments.length)
-    setNotice(warning)
-    if (!accepted.length) return
-    const next = [...attachments, ...accepted.map(toAttachment)]
-    setAttachments(next)
-    persist(next)
-  }
-  async function removeReference(path: string, element: HTMLElement) {
-    await shrinkAway(element)
-    setDraftReferences(
-      agent.projectId,
-      agent.id,
-      draftReferences(agent.projectId, agent.id).filter((item) => item !== path),
-    )
-  }
-  async function remove(attachment: Attachment, element: HTMLElement) {
-    setNotice('')
-    persist(attachments.filter((item) => item.id !== attachment.id && !item.removing))
-    setAttachments((list) =>
-      list.map((item) => (item.id === attachment.id ? { ...item, removing: true } : item)),
-    )
-    await shrinkAway(element)
-    setAttachments((list) => list.filter((item) => item.id !== attachment.id))
-    release(attachment)
-  }
-  const removing = attachments.some((attachment) => attachment.removing)
-  const canAttach = !busy && !removing && !shellMode && attachments.length < maxAttachments
+
+  const draft = useAttachments(agent, hash, files, error, focusInput)
+  const { attachments, references, hasFiles, limitWarning, removing, addFiles } = draft
+  const canAttach = !busy && !removing && !shellMode && draft.canAdd
   const [draggingFiles, setDraggingFiles] = useState(false)
   function applyInput(field: HTMLTextAreaElement, composing: boolean) {
     const entersShellMode = !shellMode && !composing && isShellCommand(agent.provider, field.value)
@@ -523,11 +417,7 @@ function MessageForm({
           field.value = typed
           setShellMode(shellMode)
         } else {
-          attachments.forEach(release)
-          setAttachments([])
-          setNotice('')
-          if (attachments.length) persist([])
-          if (references.length) setDraftReferences(agent.projectId, agent.id, [])
+          draft.clear()
           if (readDraft(agent.projectId, agent.id) === text)
             writeDraft(agent.projectId, agent.id, '')
           setEmpty(true)
@@ -535,52 +425,7 @@ function MessageForm({
         }
       }}
     >
-      <div class="attachments" hidden={!hasFiles && !notice}>
-        {references.map((path) => (
-          <div class="attachment file" key={path}>
-            <ReferenceChip path={path} among={references} />
-            <button
-              type="button"
-              class="remove-attachment"
-              disabled={busy}
-              onPointerDown={(event) => event.preventDefault()}
-              onClick={(event) =>
-                removeReference(path, (event.currentTarget as HTMLButtonElement).parentElement!)
-              }
-            >
-              ×
-            </button>
-          </div>
-        ))}
-        {attachments.map((attachment, index) => (
-          <div class={attachment.url ? 'attachment' : 'attachment file'} key={attachment.id}>
-            {attachment.url ? (
-              <ImagePreview
-                src={attachment.url}
-                alt={`添付画像${index + 1}`}
-                disabled={busy || attachment.removing}
-              />
-            ) : (
-              <span class="file-chip">
-                <StrokeIcon path={fileIconPath} size={18} />
-                <span>{attachment.file.name}</span>
-              </span>
-            )}
-            <button
-              type="button"
-              class="remove-attachment"
-              disabled={busy || attachment.removing}
-              onPointerDown={(event) => event.preventDefault()}
-              onClick={(event) =>
-                remove(attachment, (event.currentTarget as HTMLButtonElement).parentElement!)
-              }
-            >
-              ×
-            </button>
-          </div>
-        ))}
-        {(limitWarning || notice) && <small role="alert">{limitWarning || notice}</small>}
-      </div>
+      <AttachmentList draft={draft} busy={busy} />
       <textarea
         ref={input}
         name="text"
