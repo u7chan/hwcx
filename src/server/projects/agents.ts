@@ -1,4 +1,6 @@
+import { randomBytes } from 'node:crypto'
 import { rmSync } from 'node:fs'
+import { shortAgentId } from '../../shared/messaging'
 import type { Agent, Provider } from '../../shared/project'
 import { registeredProject, registeredProjects } from './registry'
 import { readSettings, writeSettings } from '../settings'
@@ -13,6 +15,14 @@ type SavedAgent = Agent & { projectId: string }
 
 export function savedAgents(dir: string): SavedAgent[] {
   return readSettings(dir + '/agents.json', [])
+}
+
+export function newAgentId(dir: string) {
+  const taken = new Set(savedAgents(dir).map((agent) => shortAgentId(agent.id)))
+  let id
+  do id = randomBytes(12).toString('hex')
+  while (taken.has(shortAgentId(id)))
+  return id
 }
 
 export function readNames(dir: string): Record<string, string> {

@@ -6,6 +6,7 @@ import { handleMcp } from '../../../src/server/messaging/mcp'
 import { messagingOptions, validCaller } from '../../../src/server/messaging/config'
 import { findTarget, savedAgents } from '../../../src/server/projects/agents'
 import { writeSettings } from '../../../src/server/settings'
+import { publicAgentId } from '../../../src/shared/messaging'
 
 async function setup(
   options: { status?: string; result?: () => Promise<'sent' | 'queued' | 'changed'> } = {},
@@ -70,10 +71,10 @@ async function setup(
 }
 
 test('approval covers one sending conversation and one destination project', async () => {
-  const { sender, send, sent, decide, change, messages } = await setup()
+  const { send, sent, decide, change, messages } = await setup()
   expect(await send('claude')).toBe('sent')
   expect(sent[0]).toMatch(
-    new RegExp('^claude:\\[hwcx agent ' + sender + ' notify [a-f0-9-]{36}\\]\nhello$'),
+    new RegExp('^claude:\\[hwcx agent hwcx_aaaaaa notify [a-f0-9-]{36}\\]\nhello$'),
   )
   const first = send('target0')
   expect(await send('target1')).toBe('approval_pending')
@@ -142,43 +143,38 @@ test('MCP authenticates the sender and exposes only listing and messaging', asyn
     savedAgents(dir).map((a) => (a.id === 'agy' ? { ...a, id: recipient } : a)),
   )
   const agents = await (await call('tools/call', { name: 'list_agents' })).json()
-  expect(agents.result.content[0].text).toContain('deadbe')
+  expect(agents.result.content[0].text).toContain('"hwcx_deadbe"')
   expect(agents.result.content[0].text).not.toContain(recipient)
-  expect(agents.result.content[0].text).toContain('target1')
-  expect(agents.result.content[0].text).not.toContain(sender)
+  expect(agents.result.content[0].text).not.toContain('hwcx_aaaaaa')
   await call('tools/call', {
     name: 'send_message',
     arguments: { id: 'claude', text: '/clear', sender: 'target0' },
   })
-  expect(sent[0]).toContain('claude:[hwcx agent ' + sender + ' notify ')
+  expect(sent[0]).toContain('claude:[hwcx agent hwcx_aaaaaa notify ')
   expect(sent[0]).toEndWith(']\n/clear')
 })
 
-test('a short ID resolves globally before checking project permissions', async () => {
+test('an agent ID resolves globally before checking project permissions', async () => {
   const { dir, send, decide, sent } = await setup()
   const agents = savedAgents(dir)
   const id = 'abcdef0123456789abcdef01'
+  const withTarget = agents.map((a) => (a.id === 'target0' ? { ...a, id } : a))
   writeSettings(
     dir + '/agents.json',
-    agents.map((a) =>
-      a.id === 'target0'
-        ? { ...a, id }
-        : a.id === 'claude'
-          ? { ...a, id: 'abcdef99' + id.slice(8) }
-          : a,
-    ),
+    withTarget.map((a) => (a.id === 'claude' ? { ...a, id: 'abcdef99' + id.slice(8) } : a)),
   )
-  expect(await send('abcdef')).toBe('ambiguous')
-  expect(await send('abcde')).toBe('unavailable')
-  expect(await send('aaaaaa')).toBe('invalid')
-  const first = send('abcdef01')
+  expect(await send('hwcx_abcdef')).toBe('ambiguous')
+  writeSettings(dir + '/agents.json', withTarget)
+  expect(await send('hwcx_abcde')).toBe('unavailable')
+  expect(await send('abcdef01')).toBe('unavailable')
+  expect(await send('hwcx_aaaaaa')).toBe('invalid')
+  const first = send('hwcx_abcdef')
   await decide(false)
   expect(await first).toBe('denied')
   expect(sent).toEqual([])
-  const second = send('abcdef01')
+  const second = send('abcdef')
   await decide(true)
   expect(await second).toBe('sent')
-  expect(await send(id)).toBe('sent')
 })
 
 test('a blocked destination never requests approval', async () => {
@@ -216,7 +212,9 @@ test('queued agent sends are available to conversation stop and queue display', 
     result: async () => 'queued',
   })
   expect(await send('agy')).toBe('queued')
-  expect(messages.queues.joinedText('agy')).toContain('[hwcx agent ' + sender + ' notify ')
+  expect(messages.queues.joinedText('agy')).toContain(
+    '[hwcx agent ' + publicAgentId(sender) + ' notify ',
+  )
   expect(
     messages.queues.waiting('agy', { working: true, blocked: false, messages: [] }),
   ).toHaveLength(1)
@@ -379,10 +377,12 @@ test('MCP returns a request ID and routes respond to the requester without accep
     return (await res.json()).result.content[0].text
   }
   const { requestId, status } = JSON.parse(
-    await invoke(sender, 'request', { id: peer.slice(0, 6), text: 'check' }),
+    await invoke(sender, 'request', { id: publicAgentId(peer), text: 'check' }),
   )
   expect(status).toBe('sent')
-  expect(calls).toEqual([peer + ':[hwcx agent ' + sender + ' request ' + requestId + ']\ncheck'])
+  expect(calls).toEqual([
+    peer + ':[hwcx agent ' + publicAgentId(sender) + ' request ' + requestId + ']\ncheck',
+  ])
   const before = sessions[peer]
   sessions[peer] = crypto.randomUUID()
   expect(await invoke(peer, 'respond', { requestId, text: 'wrong session' })).toBe('changed')
@@ -391,9 +391,11 @@ test('MCP returns a request ID and routes respond to the requester without accep
   expect(await invoke(peer, 'respond', { requestId, text: 'failure' })).toBe('changed')
   fail = false
   expect(await invoke(peer, 'respond', { requestId, id: 'target0', text: 'done' })).toBe('sent')
-  expect(calls[1]).toBe(sender + ':[hwcx agent ' + peer + ' response ' + requestId + ']\ndone')
-  expect(await invoke(peer, 'notify', { id: sender, text: 'progress' })).toBe('sent')
-  expect(calls[2]).toContain(sender + ':[hwcx agent ' + peer + ' notify ')
+  expect(calls[1]).toBe(
+    sender + ':[hwcx agent ' + publicAgentId(peer) + ' response ' + requestId + ']\ndone',
+  )
+  expect(await invoke(peer, 'notify', { id: publicAgentId(sender), text: 'progress' })).toBe('sent')
+  expect(calls[2]).toContain(sender + ':[hwcx agent ' + publicAgentId(peer) + ' notify ')
 })
 
 test('Antigravity combined input keeps user text and separate cards for each queued delivery', async () => {

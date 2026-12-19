@@ -7,7 +7,7 @@ export function placeMenu(menu: HTMLElement, trigger: HTMLElement, menuHeight: n
   const above = innerHeight - rect.bottom < menuHeight && rect.top > innerHeight - rect.bottom
   menu.style.top = above ? 'auto' : rect.bottom + 'px'
   menu.style.bottom = above ? innerHeight - rect.top + 'px' : 'auto'
-  menu.style.right = Math.min(innerWidth - rect.right, innerWidth - 224) + 'px'
+  menu.style.right = Math.min(innerWidth - rect.right, innerWidth - 268) + 'px'
 }
 
 export function OptionsMenu({

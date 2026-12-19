@@ -15,7 +15,7 @@
   margin: 0;
   inset: auto;
   padding: 4px;
-  width: 212px;
+  width: 256px;
 
   & button.danger {
     color: var(--color-danger);

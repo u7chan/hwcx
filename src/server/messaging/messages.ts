@@ -5,7 +5,7 @@ import { providers } from '../providers/providers'
 import { readSettings, writeSettings } from '../settings'
 import { resumableCodexThread } from '../providers/codex'
 import type { Target } from '../projects/agents'
-import type { SendApproval } from '../../shared/messaging'
+import { publicAgentId, type SendApproval } from '../../shared/messaging'
 import { findTarget, projectList } from '../projects/agents'
 import type { HistoryEvents } from '../conversation/events'
 import { findTerminal } from '../terminal/terminal'
@@ -115,10 +115,9 @@ export class AgentMessages {
       return 'invalid'
     const agents = destinations(this.dir)
     const from = agents.find((a) => a.id === sender)
+    const shortId = /^(?:hwcx_)?([a-f0-9]{6})$/.exec(destination)?.[1]
     const matches = agents.filter(
-      (a) =>
-        a.id === destination ||
-        (/^[a-f0-9]{6,23}$/.test(destination) && a.id.startsWith(destination)),
+      (a) => a.id === destination || (shortId && a.id.startsWith(shortId)),
     )
     if (matches.length > 1) return 'ambiguous'
     const to = matches[0]
@@ -153,7 +152,9 @@ export class AgentMessages {
           !history?.messages.some(
             (m) =>
               m.role === 'user' &&
-              m.text.startsWith('[hwcx agent ' + id + ' request ' + protocol.id + ']'),
+              m.text.startsWith(
+                '[hwcx agent ' + publicAgentId(id) + ' request ' + protocol.id + ']',
+              ),
           )
         )
           return 'changed'
@@ -187,7 +188,14 @@ export class AgentMessages {
         return 'changed'
       if (signal.aborted) return 'cancelled'
       const message =
-        '[hwcx agent ' + sender + ' ' + protocol.kind + ' ' + protocol.id + ']\n' + text
+        '[hwcx agent ' +
+        publicAgentId(sender) +
+        ' ' +
+        protocol.kind +
+        ' ' +
+        protocol.id +
+        ']\n' +
+        text
       this.exchanges.reserve({
         kind: protocol.kind,
         id: protocol.id,

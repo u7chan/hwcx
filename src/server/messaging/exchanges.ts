@@ -1,7 +1,7 @@
 import { Database } from 'bun:sqlite'
 import { existsSync, chmodSync } from 'node:fs'
 import type { Message } from '../conversation/history'
-import { parseAgentMessage, type Exchange } from '../../shared/messaging'
+import { publicAgentId, type Exchange } from '../../shared/messaging'
 
 type Delivery = {
   id: string
@@ -85,15 +85,6 @@ export class Exchanges {
     const received = new Map<string, { exchange: Exchange; index: number }>()
     const incoming = (message: Message, index: number): Message[] => {
       if (message.role !== 'user' || !message.text.includes('[hwcx agent ')) return [message]
-      const legacy = parseAgentMessage(message.text)
-      if (legacy)
-        return [
-          {
-            ...message,
-            text: legacy.body,
-            exchange: { peer: legacy.sender, direction: 'from', kind: 'notify' },
-          },
-        ]
       if (!available) return [message]
       const parts: Message[] = []
       const text = message.text.replaceAll('\r\n', '\n')
@@ -103,7 +94,7 @@ export class Exchanges {
         if (body.trim()) parts.push({ ...message, text: body })
       }
       for (const match of text.matchAll(
-        /^\[hwcx agent ([a-f0-9]{24}) (request|response|notify) ([a-f0-9-]{36})\]\n/gm,
+        /^\[hwcx agent (hwcx_[a-f0-9]{6}) (request|response|notify) ([a-f0-9-]{36})\]\n/gm,
       )) {
         const [, sender, kind, id] = match
         if (match.index < offset || received.has(id)) continue
@@ -114,7 +105,7 @@ export class Exchanges {
           .get(id, kind)
         if (
           !record ||
-          record.sender !== sender ||
+          publicAgentId(record.sender) !== sender ||
           record.recipient !== agent ||
           (record.targetSession && record.targetSession !== session)
         )
@@ -129,7 +120,12 @@ export class Exchanges {
         const end = start + body.length
         if (!text.startsWith(body, start) || !/^\s*(?:\n|$)/.test(text.slice(end))) continue
         addText(match.index)
-        const exchange: Exchange = { peer: sender, direction: 'from', kind: record.kind, id }
+        const exchange: Exchange = {
+          peer: record.sender,
+          direction: 'from',
+          kind: record.kind,
+          id,
+        }
         received.set(id, { exchange, index: index + parts.length })
         parts.push({ role: 'user', timestampMs: message.timestampMs, text: record.text, exchange })
         offset = end

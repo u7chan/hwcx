@@ -110,7 +110,7 @@ export function AgentMenu({
               }}
             >
               <StrokeIcon path="M15 5V4Q15 3 14 3H4Q3 3 3 4V14Q3 15 4 15H5M8 10Q8 8 10 8H19Q21 8 21 10V19Q21 21 19 21H10Q8 21 8 19Z" />
-              送信先 ID をコピー
+              エージェント ID をコピー
             </button>
             {movable && (
               <button

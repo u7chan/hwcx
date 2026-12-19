@@ -469,7 +469,7 @@
 }
 .agent-sender {
   height: 44px;
-  padding-right: min(44%, calc(var(--peer-length) * 8px + 34px));
+  padding-right: min(44%, 82px);
   & strong,
   & span {
     white-space: nowrap;

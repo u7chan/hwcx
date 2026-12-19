@@ -1,11 +1,12 @@
-import { shortAgentId } from '../../shared/messaging'
+import { publicAgentId } from '../../shared/messaging'
 import { validCaller } from './config'
 import { type AgentMessages, destinations } from './messages'
 
 const tools = [
   {
     name: 'list_agents',
-    description: 'List hwcx agents with project, name and destination ID.',
+    description:
+      'List hwcx agents with project, name and agent ID (hwcx_ followed by 6 hex characters).',
     inputSchema: { type: 'object', properties: {} },
   },
   ...(['request', 'respond', 'notify'] as const).map((name) => {
@@ -14,11 +15,11 @@ const tools = [
       name,
       description: {
         request:
-          'Ask another agent by destination id for a reply. Returns a requestId after delivery. Continue asynchronously without polling. The response arrives in this conversation.',
+          'Ask another hwcx agent for a reply by agent ID such as hwcx_1a2b3c. Returns a requestId after delivery. Continue asynchronously without polling. The response arrives in this conversation.',
         respond:
           'Answer a received request once. Use the requestId after request in [hwcx agent SENDER request REQUEST_ID]. The server routes the response to the original conversation. Never reply to a response or notification.',
         notify:
-          'Send one-way information by destination id. No reply expected. Do not use for questions.',
+          'Send one-way information to another hwcx agent by agent ID such as hwcx_1a2b3c. No reply expected. Do not use for questions.',
       }[name],
       inputSchema: {
         type: 'object',
@@ -65,7 +66,7 @@ export async function handleMcp(req: Request, dir: string, messages: AgentMessag
           agents
             .filter((a) => a.id !== sender)
             .map(({ id, name, provider, project }) => ({
-              id: shortAgentId(id, agents),
+              id: publicAgentId(id),
               name,
               provider,
               project,

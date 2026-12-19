@@ -27,8 +27,8 @@ import {
   type Agent,
   type AgentStatuses,
 } from '../../shared/project'
-import { randomBytes } from 'node:crypto'
 import {
+  newAgentId,
   removableWorktreeRoot,
   removeAgent,
   reorderAgents,
@@ -220,7 +220,7 @@ export function projectRoutes(
           !project.worktrees.some((tree) => tree.id === input.worktreeId && tree.available)
         )
           return c.json({ error: '作業先が見つかりません' }, 400)
-        const agent = { ...input, id: randomBytes(12).toString('hex') }
+        const agent = { ...input, id: newAgentId(dir) }
         writeSettings(dir + '/agents.json', [...savedAgents(dir), { ...agent, projectId }])
         try {
           const target = findTarget(dir, agent.id)!

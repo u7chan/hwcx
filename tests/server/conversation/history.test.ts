@@ -193,7 +193,7 @@ test('conversation history includes only outgoing cards for the resolved thread 
   const app = createApi(dir, {
     messages,
     getHistory: async () => ({
-      messages: [{ role: 'user', text: '[hwcx agent ' + sender + ']\nold', timestampMs: 500 }],
+      messages: [{ role: 'user', text: 'old', timestampMs: 500 }],
       modelInfo: null,
       threadPrefix: session.slice(0, 18),
       sessionId: session,
@@ -211,11 +211,11 @@ test('conversation history includes only outgoing cards for the resolved thread 
     text: 'answer',
   })
   messages.exchanges.complete(id, 'response', 2000)
-  messages.queues.add('codex', '[hwcx agent ' + sender + ' response ' + id + ']\nanswer', 2000)
+  messages.queues.add('codex', '[hwcx agent hwcx_aaaaaa response ' + id + ']\nanswer', 2000)
   const response = await authorized(app, '/conversation/history?agentId=codex')
   const history = await response.json()
   expect(history.messages).toHaveLength(2)
-  expect(history.messages[0].exchange).toEqual({ direction: 'from', peer: sender, kind: 'notify' })
+  expect(history.messages[0]).not.toHaveProperty('exchange')
   expect(history.messages[1].exchange).toEqual({
     direction: 'to',
     peer: sender,

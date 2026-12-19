@@ -130,10 +130,7 @@ function ExchangeCard({ message, exchange }: { message: HistoryMessage; exchange
   const projects = state.status === 'ready' ? state.projects : []
   const project = projects.find((p) => p.agents.some((a) => a.id === id))
   const sender = project?.agents.find((a) => a.id === id)
-  const short = shortAgentId(
-    id,
-    projects.flatMap((p) => p.agents),
-  )
+  const short = shortAgentId(id)
   function jump() {
     const target = document.getElementById('exchange-' + pairKind + '-' + exchange.id)
     if (!(target instanceof HTMLDetailsElement)) return
@@ -146,7 +143,6 @@ function ExchangeCard({ message, exchange }: { message: HistoryMessage; exchange
       class={'message agent-message' + (message.queued ? ' queued-message' : '')}
       data-direction={direction}
       data-awaiting-response={awaitingResponse || undefined}
-      style={{ '--peer-length': String(short.length) }}
     >
       <details id={exchange.id ? 'exchange-' + kind + '-' + exchange.id : undefined}>
         <summary>

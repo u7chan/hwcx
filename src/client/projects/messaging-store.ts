@@ -1,5 +1,4 @@
-import { projectsState } from './projects-store'
-import { shortAgentId } from '../../shared/messaging'
+import { publicAgentId } from '../../shared/messaging'
 import { signal } from 'hono/jsx/signal'
 import type { SendApproval } from '../../shared/messaging'
 import { api } from '../api'
@@ -17,16 +16,8 @@ function notify(text: string) {
 }
 
 export async function copyAgentId(id: string, button: HTMLButtonElement) {
-  const state = projectsState.value
-  const destination =
-    state.status === 'ready'
-      ? shortAgentId(
-          id,
-          state.projects.flatMap((p) => p.agents),
-        )
-      : id
-  const copied = await copyText(destination, button).catch(() => false)
-  notify(copied ? '送信先 ID をコピーしました' : 'コピーできませんでした')
+  const copied = await copyText(publicAgentId(id), button).catch(() => false)
+  notify(copied ? 'エージェント ID をコピーしました' : 'コピーできませんでした')
 }
 
 export function watchApprovals() {
