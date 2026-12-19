@@ -130,6 +130,7 @@
 - `git diff` は `@@` の行に直前の見出しや関数名を添えるが、80バイトで切り詰めるため日本語が途中で壊れ、文字コードを判定できなくなる。そのため、差分を返すときにこの部分を取り除く（`src/server/conversation/workspace-tree.ts`）。
 - `.env` などを誤って表示しないよう、隠しファイルは Git に登録済みのものだけを一覧に出し、中身もその対象に限って返す（`src/server/conversation/workspace-tree.ts`、`src/server/conversation/linked-files.ts`）。
 - ワークツリー間でリモート追跡ブランチを共有するため、Fetch はリポジトリ単位で実行する。Pull は作業ファイルも更新するため、選択したワークツリーでのみ実行する。
+- 登録プロジェクトが多くても負荷が集中しないよう、自動の状態取得はクライアントから同時に2件まで、サーバーの `git fetch` は全体で同時に4件までに絞る。ブラウザの同時接続数（HTTP/1.1 では同じホストに6本）を Git の取得で埋めると、ほかの API が待たされるため、クライアント側でも絞る（`src/client/projects/git-store.ts`、`src/server/projects/sync.ts`）。
 - `git for-each-ref` の `%(upstream:track)` はロケールによって表記が変わる。`LC_ALL=C` を指定して `ahead`、`behind`、`[gone]` を読み取る。
 
 ## 自己再起動

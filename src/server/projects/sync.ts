@@ -3,8 +3,27 @@ import { gitSync } from './repositories'
 import { registeredProject } from './registry'
 import type { BranchSync, Worktree } from '../../shared/project'
 
-const fetchedAt = new Map<string, number>()
+const autoFetchIntervalMs = 5 * 60_000
+const maxConcurrentFetches = 4
+const fetchFailure = 'Fetch できませんでした。接続とアクセス権を確認してください'
+const lastFetches = new Map<string, { at: number; succeeded: boolean }>()
 const running = new Set<string>()
+const waitingForFetchSlot: (() => void)[] = []
+let activeFetches = 0
+
+async function fetchInTurn(root: string) {
+  while (activeFetches >= maxConcurrentFetches)
+    await new Promise<void>((resolve) => waitingForFetchSlot.push(resolve))
+  activeFetches++
+  try {
+    const succeeded = await runGit(root, 'fetch', '--all')
+    lastFetches.set(root, { at: Date.now(), succeeded })
+    return succeeded
+  } finally {
+    activeFetches--
+    waitingForFetchSlot.shift()?.()
+  }
+}
 
 async function runGit(path: string, ...args: string[]) {
   const proc = Bun.spawn(['git', '-c', 'core.hooksPath=/dev/null', ...args], {
@@ -93,13 +112,12 @@ export async function syncProject(
         return {
           error: 'Pull できませんでした。ブランチの分岐、作業中の変更、接続を確認してください',
         }
-    } else if (
-      !runningElsewhere &&
-      (action === 'fetch' || Date.now() - (fetchedAt.get(root) ?? 0) >= 60000)
-    ) {
-      if (!(await runGit(root, 'fetch', '--all')))
-        return { error: 'Fetch できませんでした。接続とアクセス権を確認してください' }
-      fetchedAt.set(root, Date.now())
+    } else if (!runningElsewhere) {
+      const last = lastFetches.get(root)
+      const fresh = !!last && Date.now() - last.at < autoFetchIntervalMs
+      if (action === 'fetch' || !fresh) {
+        if (!(await fetchInTurn(root))) return { error: fetchFailure }
+      } else if (!last.succeeded) return { error: fetchFailure }
     }
     return {
       hasRemote: true,

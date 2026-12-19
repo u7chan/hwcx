@@ -348,6 +348,9 @@ function IdleProjects({ projects, open }: { projects: Project[]; open: boolean }
           <li key={project.id}>
             <RepositoryIcon repository={project.repository} />
             <span class="active-project-name">{project.name}</span>
+            <span class="active-git-count">
+              <GitCount projectId={project.id} />
+            </span>
             <AddAgent project={project} />
             <ProjectMenu project={project} />
           </li>

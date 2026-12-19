@@ -74,3 +74,36 @@ test('fetch shares tracking refs and pull fast-forwards only the requested workt
     rmSync(dir, { recursive: true, force: true })
   }
 })
+
+test('an automatic refresh repeats a recent fetch failure instead of fetching again', async () => {
+  const dir = mkdtempSync(tmpdir() + '/hwcx-sync-')
+  try {
+    const remote = dir + '/remote'
+    const repo = dir + '/repo'
+    await Bun.$`git init -q -b main ${remote}`
+    await Bun.$`git -C ${remote} -c user.name=test -c user.email=test@example.org commit -qm init --allow-empty`
+    await Bun.$`git clone -q ${remote} ${repo}`
+    await Bun.write(dir + '/projects.json', JSON.stringify([{ id: 'tmp', path: repo }]))
+    const app = createApi(dir)
+    const headers = {
+      'Content-Type': 'application/json',
+      cookie: (await submit(app, 'register')).headers.get('set-cookie')!.split(';')[0]!,
+    }
+    const sync = async (action: string) => {
+      const response = await app.request('/projects/tmp/git', {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({ action }),
+      })
+      return response.json()
+    }
+    await Bun.$`mv ${remote} ${remote}-moved`
+    expect(await sync('auto')).toHaveProperty('error')
+    await Bun.$`mv ${remote}-moved ${remote}`
+    expect(await sync('auto')).toHaveProperty('error')
+    expect(await sync('fetch')).toHaveProperty('branches')
+    expect(await sync('auto')).toHaveProperty('branches')
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})

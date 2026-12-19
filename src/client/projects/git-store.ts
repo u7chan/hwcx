@@ -42,14 +42,29 @@ export async function updateGit(projectId: string, action: GitAction, tree?: Wor
   }
 }
 
+const maxConcurrentRefreshes = 2
+let refreshing = false
+
+async function refreshInTurn(projectIds: string[]) {
+  refreshing = true
+  const waiting = [...projectIds]
+  async function work() {
+    for (let id = waiting.shift(); id; id = waiting.shift()) await updateGit(id, 'auto')
+  }
+  try {
+    await Promise.all(Array.from({ length: maxConcurrentRefreshes }, work))
+  } finally {
+    refreshing = false
+  }
+}
+
 export function watchGit() {
   const state = projectsState.value
   if (state.status !== 'ready') return
   function refresh() {
-    if (document.hidden || state.status !== 'ready') return
-    for (const project of state.projects) {
-      if (project.agents.length) void updateGit(project.id, 'auto')
-    }
+    if (document.hidden || refreshing || state.status !== 'ready') return
+    const activeFirst = state.projects.toSorted((a, b) => b.agents.length - a.agents.length)
+    void refreshInTurn(activeFirst.map((project) => project.id))
   }
   untracked(refresh)
   document.addEventListener('visibilitychange', refresh)
