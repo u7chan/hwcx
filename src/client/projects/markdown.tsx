@@ -1,4 +1,5 @@
 import { type Child, memo } from 'hono/jsx'
+import { agentIdPattern } from '../../shared/messaging'
 import { CopyButton } from './copy-button'
 import { highlighted } from './highlighted'
 import { highlightLines, languageNamed } from './syntax'
@@ -16,7 +17,7 @@ function syntax(...patterns: RegExp[]) {
   return new RegExp(`(${patterns.map((pattern) => pattern.source).join('|')})`, 'gi')
 }
 
-const inlineSyntax = syntax(code, bold, emphasis, sub, link, fileLink, bareUrl)
+const inlineSyntax = syntax(code, bold, emphasis, sub, link, fileLink, bareUrl, agentIdPattern)
 const previewSyntax = syntax(code, bold, emphasis, sub, /(?<!!)\[[^\]\n]+\]\([^\s)]+\)/, bareUrl)
 
 type LocalLink = (href: string, label: Child) => Child
@@ -24,9 +25,25 @@ type InlineLinks = {
   localLink?: LocalLink
   commits: readonly string[]
   openCommit?: (hash: string) => void
+  agentPage?: (id: string) => string | undefined
 }
 
-function CodeOrCommit({ text, commits, openCommit }: InlineLinks & { text: string }) {
+function AgentId({ href, children }: { href?: string; children: Child }) {
+  if (!href) return <>{children}</>
+  return (
+    <a class="agent-id-link" href={href}>
+      {children}
+    </a>
+  )
+}
+
+function CodeOrCommit({ text, commits, openCommit, agentPage }: InlineLinks & { text: string }) {
+  if (agentIdPattern.exec(text)?.[0] === text)
+    return (
+      <AgentId href={agentPage?.(text)}>
+        <code>{text}</code>
+      </AgentId>
+    )
   if (!openCommit || !commits.includes(text)) return <code>{text}</code>
   return (
     <button
@@ -47,6 +64,7 @@ function inline(text: string, links: InlineLinks): Child[] {
     if (part.startsWith('**')) return <strong>{inline(part.slice(2, -2), links)}</strong>
     if (part.startsWith('*')) return <strong>{inline(part.slice(1, -1), links)}</strong>
     if (/^<sub>/i.test(part)) return <sub>{inline(part.slice(5, -6), links)}</sub>
+    if (/^hwcx_/i.test(part)) return <AgentId href={links.agentPage?.(part)}>{part}</AgentId>
     const end = part.indexOf('](')
     const [url, label] = part.startsWith('[')
       ? [part.slice(end + 2, -1), part.slice(1, end)]
@@ -104,14 +122,16 @@ export function Markdown({
   commits = [],
   localLink,
   openCommit,
+  agentPage,
 }: {
   text: string
   reveal?: boolean
   localLink?: LocalLink
   commits?: readonly string[]
   openCommit?: (hash: string) => void
+  agentPage?: (id: string) => string | undefined
 }) {
-  const links = { commits, openCommit, localLink }
+  const links = { commits, openCommit, localLink, agentPage }
   const lines = text.split(/\r?\n/)
   const lineStarts = [0]
   for (const line of lines) lineStarts.push(lineStarts.at(-1)! + line.length + 1)

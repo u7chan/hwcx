@@ -17,7 +17,7 @@
     background: var(--color-fill);
   }
 
-  & :is(.commit-link, .markdown-link) {
+  & :is(.commit-link, .markdown-link, .agent-id-link) {
     text-align: inherit;
     overflow-wrap: anywhere;
     padding: 0;

@@ -12,6 +12,7 @@ import type { HistoryMessage } from './history-store'
 import { ImagePreview } from './image-preview'
 import { Markdown } from './markdown'
 import { ReferenceChip } from './reference-chip'
+import { agentPage, linkAgentIds } from './agent-id-link'
 import { StrokeIcon, fileIconPath } from './stroke-icon'
 import './message-item.css'
 
@@ -23,6 +24,7 @@ function AssistantBody({ message }: { message: HistoryMessage }) {
         reveal={message.reveal}
         commits={message.commits}
         openCommit={(hash) => void openCommitPreview(hash)}
+        agentPage={agentPage}
       />
       {!!message.images?.length && (
         <div class="message-images generated-images">
@@ -231,7 +233,7 @@ export const MessageItem = memo(({ message }: { message: HistoryMessage }) => {
               ))}
             </ul>
           )}
-          {text.trim() && <p>{text}</p>}
+          {text.trim() && <p>{linkAgentIds(text)}</p>}
         </>
       ) : (
         <AssistantBody message={message} />

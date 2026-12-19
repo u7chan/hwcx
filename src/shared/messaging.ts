@@ -1,5 +1,7 @@
 export type SendApproval = { id: string; from: string; to: string; project: string; text: string }
 
+export const agentIdPattern = /\bhwcx_[a-f0-9]{6}\b/
+
 export function shortAgentId(id: string) {
   return id.slice(0, 6)
 }

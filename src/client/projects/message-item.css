@@ -99,6 +99,11 @@
     background: var(--color-primary);
     color: white;
   }
+
+  & .agent-id-link {
+    color: inherit;
+    text-underline-offset: 3px;
+  }
 }
 
 .queued-message > :not(.message-meta) {
