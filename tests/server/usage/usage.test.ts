@@ -107,10 +107,18 @@ test('usage keeps its refresh intervals, joins running reads and keeps the last 
       },
     },
     () => time,
+    async () => result('2.1.353 (Claude Code)\n'),
   )
   const [first, joined] = await Promise.all([usage.refresh(false), usage.refresh(true)])
   expect(first).toEqual([
-    { provider: 'claude', failed: false, fiveHour: 'unlimited', week: 'unlimited', fetchedAt: 0 },
+    {
+      provider: 'claude',
+      version: '2.1.353',
+      failed: false,
+      fiveHour: 'unlimited',
+      week: 'unlimited',
+      fetchedAt: 0,
+    },
   ])
   expect(joined).toEqual(first)
   expect(reads).toBe(1)
@@ -125,6 +133,28 @@ test('usage keeps its refresh intervals, joins running reads and keeps the last 
   expect(reads).toBe(1)
   expect(await usage.refresh(true)).toEqual([{ ...first![0]!, failed: true }])
   expect(reads).toBe(2)
+})
+
+test('usage caches CLI versions independently of version command failures', async () => {
+  const windows = async () => ({ fiveHour: 'unlimited', week: 'unlimited' }) as const
+  const commands: string[] = []
+  const usage = createUsage(
+    { claude: windows, codex: windows, agy: windows },
+    () => 0,
+    async (provider, ...args) => {
+      commands.push([provider, ...args].join(' '))
+      if (provider === 'claude') throw new Error()
+      return result(provider === 'codex' ? 'codex-cli 0.179.0' : '1.6.1')
+    },
+  )
+  await usage.refresh(false)
+  await usage.refresh(true)
+  expect(commands).toEqual(['claude --version', 'codex --version', 'agy --version'])
+  expect(usage.list().map(({ version, failed }) => [version, failed])).toEqual([
+    [null, false],
+    ['0.179.0', false],
+    ['1.6.1', false],
+  ])
 })
 
 test('usage routes require a login', async () => {

@@ -65,11 +65,12 @@ export function UsageDialog() {
 
   return (
     <Dialog dialogRef={usageDialog} title="利用枠" closesOnOutsideTap>
-      {rows.map(({ provider, failed, fiveHour, week, outdated }) => (
+      {rows.map(({ provider, version, failed, fiveHour, week, outdated }) => (
         <div key={provider} class="usage-detail">
           <div class="usage-provider">
             <ProviderIcon id={provider} />
             {providerLabels[provider]}
+            {version && <span class="usage-version">v{version}</span>}
             {failed && <small role="alert">取得に失敗</small>}
           </div>
           <div class="usage-columns" data-outdated={String(outdated)}>

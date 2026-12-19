@@ -6,6 +6,7 @@ export type UsageWindows = { fiveHour: UsageWindow; week: UsageWindow }
 
 export type ProviderUsage = {
   provider: Provider
+  version: string | null
   failed: boolean
   fiveHour: UsageWindow | null
   week: UsageWindow | null
