@@ -47,18 +47,15 @@
   }
 
   & .agent-controls > [role='group'] {
-    position: relative;
-    isolation: isolate;
     overflow: hidden;
     background: var(--color-fill);
     border-radius: 12px;
 
     &::before {
-      content: '';
-      position: absolute;
       inset: 0 50% 0 0;
-      z-index: -1;
+      border-radius: 0;
       background: var(--color-primary);
+      box-shadow: none;
     }
   }
 

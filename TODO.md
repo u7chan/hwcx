@@ -14,12 +14,6 @@
 - プロジェクト一覧のほかに、画面遷移・状態監視・favicon・モデル一覧も入っている。役割ごとに store を分ける。
 - 時期：このファイルに次の機能を足すとき。
 
-## 切り替えスイッチの見た目をまとめる
-
-- 場所：`src/client/mode-switch.css`（2つ）、`src/client/settings/settings.css`、`src/client/projects/conversation.css`
-- 背面の帯の配置・色・影の指定が重複している。共通部分を1か所にまとめる。
-- 時期：スイッチの見た目を次に変えるとき。
-
 ## 添付付きの発言を返答前に停止したときの表示を確かめる
 
 - 場所：`src/server/terminal/messages.ts` の `stopMessage`

@@ -1,6 +1,37 @@
-.view-switch {
+.mode-switch {
   position: relative;
   isolation: isolate;
+
+  &::before {
+    content: '';
+    position: absolute;
+    inset: 3px 50% 3px 3px;
+    z-index: -1;
+    border-radius: 8px;
+    background: light-dark(white, #334155);
+    box-shadow: 0 1px 4px #0f172a22;
+  }
+
+  &:has(> button:nth-child(2)[aria-pressed='true'])::before {
+    transform: translateX(calc(100% + var(--switch-gap, 0px)));
+  }
+
+  &:has(> button:nth-child(3)[aria-pressed='true'])::before {
+    transform: translateX(calc(200% + var(--switch-gap, 0px) * 2));
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    &::before {
+      transition: transform 180ms ease-in-out;
+    }
+
+    & button {
+      transition: color 180ms ease-in-out;
+    }
+  }
+}
+
+.view-switch {
   display: grid;
   grid-template-columns: 1fr 1fr;
   overflow: hidden;
@@ -9,13 +40,7 @@
   background: light-dark(#e2e8f0, #1e293b);
 
   &::before {
-    content: '';
-    position: absolute;
-    inset: 3px 50% 3px 3px;
-    z-index: -1;
     border-radius: 9px;
-    background: light-dark(white, #334155);
-    box-shadow: 0 1px 4px #0f172a22;
   }
 
   & button {
@@ -37,22 +62,6 @@
   }
 }
 
-.mode-switch {
-  &:has(> button:last-child[aria-pressed='true'])::before {
-    transform: translateX(100%);
-  }
-
-  @media (prefers-reduced-motion: no-preference) {
-    &::before {
-      transition: transform 180ms ease-in-out;
-    }
-
-    & button {
-      transition: color 180ms ease-in-out;
-    }
-  }
-}
-
 .agent-dialog .project-modes {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -64,18 +73,7 @@
     background: transparent;
     color: var(--color-text-muted);
   }
-  position: relative;
-  isolation: isolate;
 
-  &::before {
-    content: '';
-    position: absolute;
-    inset: 3px 50% 3px 3px;
-    z-index: -1;
-    border-radius: 8px;
-    background: light-dark(white, #334155);
-    box-shadow: 0 1px 4px #0f172a22;
-  }
   & [aria-pressed='true'] {
     color: var(--color-link);
     font-weight: 600;

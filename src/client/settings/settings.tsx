@@ -42,7 +42,7 @@ function ThreeChoices<T extends string>({
   onChange: (value: T) => void
 }) {
   return (
-    <div class="three-choices" role="group">
+    <div class="project-modes three-choices mode-switch" role="group">
       {options.map(([option, label]) => (
         <button
           type="button"
