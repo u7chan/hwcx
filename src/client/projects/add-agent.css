@@ -29,6 +29,10 @@
   }
 }
 
+.fixed-worktree strong {
+  float: right;
+}
+
 .effort-control {
   & strong {
     float: right;

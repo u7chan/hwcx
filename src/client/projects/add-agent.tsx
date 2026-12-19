@@ -11,6 +11,7 @@ import {
   type PermissionMode,
   type Project,
   type Provider,
+  type Worktree,
 } from '../../shared/project'
 import { ProviderIcon } from './provider-icons'
 import { createAgent } from './projects-store'
@@ -20,6 +21,10 @@ import { SelectBox } from '../select-box'
 import { ToggleSwitch } from '../toggle-switch'
 import { readStorage, writeStorage } from '../storage'
 import './add-agent.css'
+
+function worktreeLabel({ branch, path }: Worktree) {
+  return branch === 'detached HEAD' ? branch + '（' + path.split('/').pop() + '）' : branch
+}
 
 export function AddAgent({ project }: { project: Project }) {
   const dialog = useRef<HTMLDialogElement>(null)
@@ -51,7 +56,8 @@ export function AddAgent({ project }: { project: Project }) {
   const [error, setError] = useState('')
   const [saving, setSaving] = useState(false)
   const [preferNewTree, setPreferNewTree] = useState(true)
-  const newTree = preferNewTree && !!project.worktreeBase
+  const canCreateTree = !!project.worktreeBase
+  const newTree = preferNewTree && canCreateTree
   const available = project.worktrees.find((t) => t.available)
   const tree = useRef<HTMLSelectElement>(null)
   return (
@@ -82,7 +88,7 @@ export function AddAgent({ project }: { project: Project }) {
         <form
           onSubmit={async (event) => {
             event.preventDefault()
-            if (waitingForModel || saving || !tree.current || !available) return
+            if (waitingForModel || saving || !available) return
             if (!name.trim()) return setError('名前を入力してください')
             setSaving(true)
             const message = await createAgent(project.id, {
@@ -92,7 +98,7 @@ export function AddAgent({ project }: { project: Project }) {
               skillsDisabled: canDisableSkills(provider) && !skillsOn,
               model: model?.id,
               effort,
-              worktreeId: newTree ? 'new' : tree.current.value,
+              worktreeId: newTree ? 'new' : (tree.current?.value ?? available.id),
             })
             setSaving(false)
             setError(message)
@@ -119,40 +125,50 @@ export function AddAgent({ project }: { project: Project }) {
                 </button>
               ))}
             </div>
-            <div class="worktree-picker">
-              作業先
-              <ModeSwitch
-                value={newTree}
-                options={[
-                  [true, '新しく作る', !project.worktreeBase],
-                  [false, '既存を使う'],
-                ]}
-                disabled={saving || !available}
-                onChange={(createTree) => {
-                  setPreferNewTree(createTree)
-                  save('worktree-mode', createTree ? 'new' : 'existing')
-                  setError('')
-                }}
-              />
-              <SelectBox hidden={newTree}>
-                <select ref={tree} disabled={saving || !available}>
-                  {project.worktrees.map((t) => (
-                    <option key={t.id} value={t.id} disabled={!t.available}>
-                      {t.branch === 'detached HEAD'
-                        ? t.branch + '（' + t.path.split('/').pop() + '）'
-                        : t.branch}
-                      {!t.available && '（利用不可）'}
-                    </option>
-                  ))}
-                </select>
-              </SelectBox>
-              {newTree ? (
-                <small>{project.worktreeBase} からワークツリーを自動作成</small>
-              ) : (
-                !project.worktreeBase && <small>新しく作るには初回コミットが必要です</small>
-              )}
-            </div>
-            {!available && <small>利用できる作業先がありません</small>}
+            {!available ? (
+              <small>利用できる作業先がありません</small>
+            ) : canCreateTree || project.worktrees.length > 1 ? (
+              <div class="worktree-picker">
+                作業先
+                {canCreateTree && (
+                  <ModeSwitch
+                    value={newTree}
+                    options={[
+                      [true, '新しく作る'],
+                      [false, '既存を使う'],
+                    ]}
+                    disabled={saving}
+                    onChange={(createTree) => {
+                      setPreferNewTree(createTree)
+                      save('worktree-mode', createTree ? 'new' : 'existing')
+                      setError('')
+                    }}
+                  />
+                )}
+                <SelectBox hidden={newTree}>
+                  <select ref={tree} disabled={saving}>
+                    {project.worktrees.map((t) => (
+                      <option key={t.id} value={t.id} disabled={!t.available}>
+                        {worktreeLabel(t)}
+                        {!t.available && '（利用不可）'}
+                      </option>
+                    ))}
+                  </select>
+                </SelectBox>
+                {newTree ? (
+                  <small>{project.worktreeBase} からワークツリーを自動作成</small>
+                ) : (
+                  !canCreateTree && <small>新しいワークツリーは初回コミット後に作れます</small>
+                )}
+              </div>
+            ) : (
+              <div class="worktree-picker">
+                <div class="fixed-worktree">
+                  作業先 <strong>{worktreeLabel(available)}</strong>
+                </div>
+                <small>新しいワークツリーは初回コミット後に作れます</small>
+              </div>
+            )}
             {models?.length ? (
               <label>
                 モデル
