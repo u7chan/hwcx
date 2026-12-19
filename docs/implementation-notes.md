@@ -72,6 +72,8 @@
 
 ## Antigravity（agy）
 
+長い入力は transcript の途中が `<truncated N bytes>` に置き換わる。エージェント間のメッセージは、省略前後の本文と省略された UTF-8 のバイト数が送信記録に一致した場合に全文を表示する。
+
 - 圧縮直後は端末タイトルに圧縮前の使用量が残る。transcript の `CHECKPOINT` が `DONE` になったら、次の `PLANNER_RESPONSE` に `input_tokens` が記録されるまで、会話画面と会話一覧の使用量を隠す。圧縮処理自体の入力トークン数は使わない（`src/server/providers/agy.ts`）。
 - 端末タイトルにコンテキスト使用量とモデル名、エフォートを出す。agy 1.6.0 では送信前の会話 ID が空の場合があり、モデル情報だけは空の ID でも使う。モデル名の末尾にエフォートが付く場合はバッジとの重複を避ける。旧形式のタイトルで起動済みの端末ではフッターから読み取る。
 - Linux では、agy は進行中の会話の presence lock ファイルを開いたままにする。プロセスが開いているファイルから、進行中の会話 ID を特定する（`src/server/providers/agy.ts`）。
