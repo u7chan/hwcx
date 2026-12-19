@@ -339,11 +339,21 @@
     }
   }
 
-  & .permission-mode {
-    flex: none;
-    &[data-permission-mode='bypass'] {
-      color: var(--color-danger);
+  & .permission-mode[data-permission-mode='bypass'] {
+    color: var(--color-danger);
+  }
+
+  & .skills-off {
+    margin-left: auto;
+
+    & .model-panel {
+      width: 240px;
+      white-space: normal;
     }
+  }
+
+  & :is(.skills-off, .permission-mode) {
+    flex: none;
 
     & .model-panel {
       right: 0;

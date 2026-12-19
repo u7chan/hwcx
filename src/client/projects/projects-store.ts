@@ -252,6 +252,7 @@ export async function createAgent(
     model: string | undefined
     effort: string | undefined
     permissionMode: Agent['permissionMode']
+    skillsDisabled: Agent['skillsDisabled']
     name: string
     provider: Provider
     worktreeId: string

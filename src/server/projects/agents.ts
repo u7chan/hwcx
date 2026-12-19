@@ -2,7 +2,7 @@ import type { Agent, Provider } from '../../shared/project'
 import { registeredProject, registeredProjects } from './registry'
 import { readSettings, writeSettings } from '../settings'
 
-export type Target = Pick<Agent, 'model' | 'effort' | 'permissionMode'> & {
+export type Target = Pick<Agent, 'model' | 'effort' | 'permissionMode' | 'skillsDisabled'> & {
   id: string
   cli: Provider
   cwd: string
@@ -85,6 +85,7 @@ export function findTarget(dir: string, id: string): Target | undefined {
     model: agent.model,
     effort: agent.effort,
     permissionMode: agent.permissionMode,
+    skillsDisabled: agent.skillsDisabled,
     cwd: tree.path,
     name: 'hwcx-' + id,
   }

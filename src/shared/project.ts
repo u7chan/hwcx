@@ -38,8 +38,13 @@ export function isPermissionMode(provider: Provider, mode: unknown): mode is Per
   return permissionModes[provider].some((value) => value === mode)
 }
 
+export function canDisableSkills(provider: Provider) {
+  return provider !== 'agy'
+}
+
 export type Agent = {
   permissionMode?: PermissionMode
+  skillsDisabled?: boolean
   provider: Provider
   model?: string
   effort?: string

@@ -132,10 +132,12 @@ test('created agents persist and route requests to distinct terminals in the sel
     { provider: 'claude', permissionMode: 'plan' },
     { provider: 'agy', permissionMode: 'plan' },
     { permissionMode: 'unknown' },
+    { provider: 'agy', skillsDisabled: true },
+    { skillsDisabled: 'yes' },
   ])
     expect((await post(invalid)).status).toBe(400)
-  const a = await (await post({ permissionMode: 'bypass' })).json()
-  const b = await (await post()).json()
+  const a = await (await post({ permissionMode: 'bypass', skillsDisabled: true })).json()
+  const b = await (await post({ skillsDisabled: false })).json()
   expect(a).toMatchObject({ provider: 'codex', name: '開発', worktreeId: 'main' })
   expect(a.id).not.toBe(b.id)
   expect(opened).toEqual([a.id, b.id])
@@ -145,6 +147,7 @@ test('created agents persist and route requests to distinct terminals in the sel
       expect(target.cwd).toBe(dir + '/sandbox')
       expect(target.cli).toBe('codex')
       expect(target.permissionMode).toBe(target.id === a.id ? 'bypass' : undefined)
+      expect(target.skillsDisabled).toBe(target.id === a.id)
       expect(target.name.length).toBeLessThanOrEqual(32)
       calls.push(target.name)
       return null

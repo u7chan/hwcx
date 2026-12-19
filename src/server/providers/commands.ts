@@ -40,8 +40,13 @@ const permissionArgs: {
   },
 }
 
+const skillsOffArgs = {
+  claude: ['--disallowedTools', 'Skill'],
+  codex: ['-c', 'skills.include_instructions=false'],
+}
+
 export function launchCommand(agent: Target) {
-  const { cli, model, effort } = agent
+  const { cli, model, effort, skillsDisabled } = agent
   const modes: Partial<Record<PermissionMode, string[]>> = permissionArgs[cli]
   const permissions = agent.permissionMode ? modes[agent.permissionMode] : []
   if (!permissions) throw new Error('Unsupported permission mode')
@@ -57,6 +62,7 @@ export function launchCommand(agent: Target) {
       ...permissions,
       ...(model ? ['--model', model] : []),
       ...(effort ? ['--effort', effort] : []),
+      ...(skillsDisabled ? skillsOffArgs.claude : []),
     ]
   return [
     'codex',
@@ -64,6 +70,7 @@ export function launchCommand(agent: Target) {
     ...permissions,
     ...(model ? ['-m', model] : []),
     ...(effort ? ['-c', `model_reasoning_effort="${effort}"`] : []),
+    ...(skillsDisabled ? skillsOffArgs.codex : []),
     '-c',
     'tui.terminal_title=["thread-id"]',
   ]

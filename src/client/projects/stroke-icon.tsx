@@ -41,3 +41,6 @@ export const fetchIconPath =
   'M6 16a4.5 4.5 0 0 1-.8-8.9A7 7 0 0 1 18.5 8a4 4 0 0 1-.5 8M12 11v10m-4-4 4 4 4-4'
 
 export const pullIconPath = 'M12 3v13m-5-5 5 5 5-5M5 21h14'
+
+export const skillsOffIconPath =
+  'M12 3l1.9 5.8a2 2 0 0 0 1.3 1.3L21 12l-5.8 1.9a2 2 0 0 0-1.3 1.3L12 21l-1.9-5.8a2 2 0 0 0-1.3-1.3L3 12l5.8-1.9a2 2 0 0 0 1.3-1.3Z M3 3l18 18'

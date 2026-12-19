@@ -190,6 +190,22 @@ test('permission flags are provider-specific and retained when resuming', async 
   ])
 })
 
+test('disabled skills add a fixed flag that is retained when resuming', async () => {
+  const thread = '00000000-0000-4000-8000-000000000002'
+  for (const [cli, flags] of [
+    ['claude', ['--disallowedTools', 'Skill']],
+    ['codex', ['-c', 'skills.include_instructions=false']],
+  ] as const) {
+    const agent = { ...target, cli, skillsDisabled: true }
+    const command = await prepareCommand(agent, thread)
+    const start = command.indexOf(flags[1]) - 1
+    expect(command.slice(start, start + 2)).toEqual([...flags])
+    expect(matchesCommand(agent, command)).toBe(true)
+    expect(matchesCommand({ ...target, cli }, command)).toBe(false)
+    expect(matchesCommand(agent, await prepareCommand({ ...target, cli }, thread))).toBe(false)
+  }
+})
+
 test('existing Antigravity terminals with the context-only title still match', () => {
   const agent = { ...target, cli: 'agy' as const }
   const command = `bun -e 'const {conversation_id:id,context_window:c}=await Bun.stdin.json(); console.log("agy",id,c.total_input_tokens,c.context_window_size,c.used_percentage)'`

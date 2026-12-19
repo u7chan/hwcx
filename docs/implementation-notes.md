@@ -35,6 +35,9 @@
 - フォルダーの信頼確認が出ている間、Claude Code と Antigravity の状態は blocked になるが、Codex の状態は空のままで、hc のイベントも出ない。そのため5秒後に状態を読み直し、会話が見つからなければ TUI での確認を案内する（`src/server/conversation/events.ts`）。
 - Codex と Claude Code は、信頼済みリポジトリから作ったワークツリーでは信頼確認を出さない。Antigravity はワークツリーごとに出す。新規作成時は、起動した端末が idle かつ会話 ID がないときだけ `/new` を1回送る。blocked なら送らず、GUI から TUI での確認を案内する（`src/server/terminal/messages.ts`）。
 
+- スキルを無効にする起動引数は、Claude Code が `--disallowedTools Skill`、Codex が `-c skills.include_instructions=false`。どちらも固定の引数のため、起動済みの端末との照合にそのまま使える。Claude Code の `--disable-slash-commands` もスキル一覧を消せるが、TUI の `/clear`・`/resume` まで動かなくなるため使わない。`--disallowedTools Skill` は `Skill` ツールと一覧をモデルから外すだけで、人が打つ `/スキル名` は動く。Codex の設定は `### Available skills` の一覧を渡さないだけで、`$スキル名` を明示すれば動く。グローバル・プロジェクト・`.system`・プラグイン由来のスキルがすべて対象になる。Antigravity（1.6.1）は起動オプションや `--settings` でスキルを外せず、`.agents/skills.json` の `exclude` はワークツリー内のファイルを書き換える必要があるため対象外とする（`src/server/providers/commands.ts`）。
+- グローバルのスキルだけを外す方法は、3つの CLI とも読み込み先を差し替えられず、スキルの走査と個別の指定が必要になるため採らない（#14）。
+
 ## Codex
 
 - 手動圧縮は `thread/turns/list` に `contextCompaction` だけのターンとして残るため、開始時刻を使って `/compact` の発言を補う。通常のターン内での圧縮には発言を補わない。圧縮処理中に `compacted` の後にも `token_count` が出るため、`ContextCompaction` の `item_completed` でも使用量をリセットする（`src/server/providers/codex.ts`）。

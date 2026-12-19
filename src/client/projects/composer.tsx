@@ -23,7 +23,7 @@ import { appendQuote, requestQuote, requestedQuote } from './quote-store'
 import { ReferenceChip } from './reference-chip'
 import { draftReferences, draggedReference, setDraftReferences } from './references-store'
 import { ProviderIcon } from './provider-icons'
-import { StrokeIcon, fileIconPath, unlockIconPath } from './stroke-icon'
+import { StrokeIcon, fileIconPath, skillsOffIconPath, unlockIconPath } from './stroke-icon'
 import { ComposerUsage } from '../usage/usage'
 import './composer.css'
 
@@ -223,6 +223,21 @@ function ModelInfo({ agent }: { agent: Agent }) {
         </span>
       )}
       <CacheTimer />
+      {agent.skillsDisabled && (
+        <span class="skills-off">
+          <InfoHint
+            details={() => (
+              <span>
+                スキル無効：モデルが自分からはスキルを使いません。TUI で
+                {agent.provider === 'codex' ? ' $スキル名 ' : ' /スキル名 '}
+                を入力すると使えます
+              </span>
+            )}
+          >
+            {() => <StrokeIcon size={16} path={skillsOffIconPath} />}
+          </InfoHint>
+        </span>
+      )}
       {mode && (
         <span class="permission-mode" data-permission-mode={mode}>
           <InfoHint details={() => <span>権限の変更は TUI で行います</span>}>

@@ -7,6 +7,7 @@ import {
   permissionLabels,
   permissionModes,
   isPermissionMode,
+  canDisableSkills,
   type PermissionMode,
   type Project,
   type Provider,
@@ -15,6 +16,7 @@ import { ProviderIcon } from './provider-icons'
 import { createAgent, catalog, loadModels } from './projects-store'
 import { ModeSwitch } from '../mode-switch'
 import { SelectBox } from '../select-box'
+import { ToggleSwitch } from '../toggle-switch'
 import { readStorage, writeStorage } from '../storage'
 import './add-agent.css'
 
@@ -22,6 +24,7 @@ export function AddAgent({ project }: { project: Project }) {
   const dialog = useRef<HTMLDialogElement>(null)
   const [provider, setProvider] = useState<Provider>('codex')
   const [permissionMode, setPermissionMode] = useState<PermissionMode | undefined>(undefined)
+  const [skillsOn, setSkillsOn] = useState(true)
   const [modelId, setModelId] = useState('')
   const [level, setLevel] = useState('')
   const models = catalog.value?.[provider]
@@ -39,6 +42,7 @@ export function AddAgent({ project }: { project: Project }) {
     setProvider(id)
     const mode = read('permission:' + id)
     setPermissionMode(isPermissionMode(id, mode) ? mode : undefined)
+    setSkillsOn(read('skills:' + id) !== 'off')
     selectModel(id, read('model:' + id))
   }
   const waitingForModel = !!modelId && catalog.value === undefined
@@ -84,6 +88,7 @@ export function AddAgent({ project }: { project: Project }) {
               name: name.trim(),
               provider,
               permissionMode,
+              skillsDisabled: canDisableSkills(provider) && !skillsOn,
               model: model?.id,
               effort,
               worktreeId: newTree ? 'new' : tree.current.value,
@@ -249,6 +254,20 @@ export function AddAgent({ project }: { project: Project }) {
                 </small>
               )}
             </label>
+            {canDisableSkills(provider) && (
+              <div>
+                <ToggleSwitch
+                  label="スキル"
+                  on={skillsOn}
+                  disabled={saving}
+                  onChange={(on) => {
+                    save('skills:' + provider, on ? 'on' : 'off')
+                    setSkillsOn(on)
+                  }}
+                />
+                {!skillsOn && <small>モデルが自分からはスキルを使いません</small>}
+              </div>
+            )}
             <label>
               エージェント名
               <input
