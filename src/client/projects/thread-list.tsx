@@ -22,7 +22,7 @@ export function ThreadList({ close }: { close: () => void }) {
       </div>
     )
   if (typeof list === 'string') return <div role="status">{list}</div>
-  if (!list.length) return <div>会話履歴はありません。</div>
+  if (!list.length) return <div>会話履歴はありません</div>
   return (
     <div class="thread-list">
       {list.map((thread) => {

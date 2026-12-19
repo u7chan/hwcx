@@ -2,7 +2,7 @@ import { providerLabels, type Provider } from '../../shared/project'
 
 export class NotInstalledError extends Error {
   constructor(name: string, command: string) {
-    super(`${name} が未導入です。\nサーバーに ${command} コマンドが見つかりません。`)
+    super(`${name} が未導入です。\nサーバーに ${command} コマンドが見つかりません`)
   }
 }
 

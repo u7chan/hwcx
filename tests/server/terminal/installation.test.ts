@@ -29,8 +29,8 @@ esac
   writeFileSync(bin + '/hc', script, { mode: 0o755 })
 }
 
-const hcMissing = 'herdr-core が未導入です。\nサーバーに hc コマンドが見つかりません。'
-const codexMissing = 'Codex が未導入です。\nサーバーに codex コマンドが見つかりません。'
+const hcMissing = 'herdr-core が未導入です。\nサーバーに hc コマンドが見つかりません'
+const codexMissing = 'Codex が未導入です。\nサーバーに codex コマンドが見つかりません'
 
 test('a conversation keeps its stream open and names the missing hc', async () => {
   const response = await authorized(createApi(dir), '/conversation/events?agentId=codex')

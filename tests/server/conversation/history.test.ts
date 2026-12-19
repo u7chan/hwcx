@@ -81,7 +81,7 @@ for (const [cli, name] of [
     const response = await authorized(app, '/conversation/history?agentId=' + cli)
     expect(response.status).toBe(200)
     expect(await response.json()).toEqual({
-      tuiNotice: `TUIで${name}を開き、確認を済ませてください。`,
+      tuiNotice: `TUIで${name}を開き、確認を済ませてください`,
       stopped: false,
       switchable: false,
     })
@@ -91,7 +91,7 @@ for (const [cli, name] of [
     const app = createApi(dir, { getHistory: async () => 'stopped' as const })
     const response = await authorized(app, '/conversation/history?agentId=' + cli)
     expect(await response.json()).toEqual({
-      tuiNotice: `TUIで${name}を起動してください。`,
+      tuiNotice: `TUIで${name}を起動してください`,
       stopped: true,
       switchable: false,
     })
@@ -102,7 +102,7 @@ test('Antigravity lets the GUI start a conversation when none is open', async ()
   const app = createApi(dir, { getHistory: async () => null })
   const response = await authorized(app, '/conversation/history?agentId=agy')
   expect(await response.json()).toEqual({
-    tuiNotice: 'TUIでAntigravityを開き、確認を済ませてください。',
+    tuiNotice: 'TUIでAntigravityを開き、確認を済ませてください',
     stopped: false,
     switchable: true,
   })

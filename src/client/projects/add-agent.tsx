@@ -143,10 +143,10 @@ export function AddAgent({ project }: { project: Project }) {
               {newTree ? (
                 <small>{project.worktreeBase} からワークツリーを自動作成</small>
               ) : (
-                !project.worktreeBase && <small>新しく作るには初回コミットが必要です。</small>
+                !project.worktreeBase && <small>新しく作るには初回コミットが必要です</small>
               )}
             </div>
-            {!available && <small>利用できる作業先がありません。</small>}
+            {!available && <small>利用できる作業先がありません</small>}
             {models?.length ? (
               <label>
                 モデル
@@ -175,7 +175,7 @@ export function AddAgent({ project }: { project: Project }) {
               </small>
             ) : (
               <>
-                <small>モデル一覧を取得できないため、CLI の設定を使います。</small>
+                <small>モデル一覧を取得できないため、CLI の設定を使います</small>
                 {catalog.value === null && (
                   <button type="button" onClick={loadModels}>
                     モデルを再取得
@@ -244,8 +244,8 @@ export function AddAgent({ project }: { project: Project }) {
               {permissionMode === 'bypass' && (
                 <small class="permission-warning">
                   {provider === 'codex'
-                    ? 'サンドボックスと確認を無効にします。'
-                    : 'ツールの使用確認を省略します。'}
+                    ? 'サンドボックスと確認を無効にします'
+                    : 'ツールの使用確認を省略します'}
                 </small>
               )}
             </label>

@@ -113,7 +113,7 @@ export function conversationRoutes(
     if (!history || typeof history !== 'object') temporaryFiles.delete(agent.id)
     if (history === 'stopped')
       return {
-        tuiNotice: `TUIで${providerLabels[agent.cli]}を起動してください。`,
+        tuiNotice: `TUIで${providerLabels[agent.cli]}を起動してください`,
         stopped: true,
         switchable: false,
       }

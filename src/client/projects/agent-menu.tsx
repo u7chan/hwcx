@@ -209,20 +209,20 @@ export function AgentMenu({
                 <code>{worktreeId}</code>
                 <small>
                   ブランチと会話履歴は残ります。Git
-                  の管理対象から除外したファイルもフォルダーごと削除されます。
+                  の管理対象から除外したファイルもフォルダーごと削除されます
                 </small>
               </>
             ) : (
               <>
                 <span>「{name}」を終了しますか？</span>
-                <small>端末を終了し、一覧から削除します。会話履歴は残ります。</small>
+                <small>端末を終了し、一覧から削除します。会話履歴は残ります</small>
               </>
             )}
             {warning === 'blocked' ? (
               <span role="alert">入力待ちです。回答せずに終了しますか？</span>
             ) : (
               (busy || warning === 'working') && (
-                <span role="alert">実行中の作業が中断されます。</span>
+                <span role="alert">実行中の作業が中断されます</span>
               )
             )}
           </div>

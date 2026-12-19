@@ -199,7 +199,7 @@ export function AddProject() {
                     disabled={busy}
                     onClick={() =>
                       showMessage(`「${parts.at(-1)}」を Git で初期化して登録しますか？`, {
-                        description: 'このフォルダーで git init を実行します。',
+                        description: 'このフォルダーで git init を実行します',
                         label: '初期化する',
                         onConfirm: () => register(folder.path, undefined, true),
                       })

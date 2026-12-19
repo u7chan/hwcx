@@ -15,7 +15,7 @@ self.addEventListener('fetch', (event) => {
             body { margin: 0; display: grid; place-content: center; min-height: 100dvh; text-align: center }
             a { display: inline-block; padding: 14px 24px }
           </style>
-          <h1>HWCX</h1><p>サーバーに接続できません。</p><a href="/">再試行</a></html>`,
+          <h1>HWCX</h1><p>サーバーに接続できません</p><a href="/">再試行</a></html>`,
           { headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' } },
         ),
     ),

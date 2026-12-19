@@ -178,8 +178,8 @@ function CacheTimer() {
             </div>
             <p>
               {tone === 'expired'
-                ? '次の送信でキャッシュを作り直します。'
-                : '期限内に送ると読み込みが安くなり、期限が 1 時間延びます。モデルやエフォートの変更、圧縮で切れます。'}
+                ? '次の送信でキャッシュを作り直します'
+                : '期限内に送ると読み込みが安くなり、期限が 1 時間延びます。モデルやエフォートの変更、圧縮で切れます'}
             </p>
           </>
         )}
@@ -224,7 +224,7 @@ function ModelInfo({ agent }: { agent: Agent }) {
       <CacheTimer />
       {mode && (
         <span class="permission-mode" data-permission-mode={mode}>
-          <InfoHint details={() => <span>権限の変更は TUI で行います。</span>}>
+          <InfoHint details={() => <span>権限の変更は TUI で行います</span>}>
             {() => (
               <>
                 {mode === 'bypass' && <StrokeIcon size={16} path={unlockIconPath} />}

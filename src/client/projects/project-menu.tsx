@@ -179,7 +179,7 @@ export function ProjectMenu({ project }: { project: Project }) {
             onClick={() => {
               menu.current?.hidePopover()
               showMessage(`「${project.name}」の登録を解除しますか？`, {
-                description: 'リポジトリと作業ファイルは残ります。',
+                description: 'リポジトリと作業ファイルは残ります',
                 label: '解除する',
                 onConfirm: async () => {
                   setRemoving(true)

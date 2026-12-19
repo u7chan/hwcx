@@ -244,7 +244,7 @@ export function TerminalView({ agentId }: { agentId: string }) {
         '\r\n' +
           (code === failedToOpenCode && reason
             ? reason.replace('\n', '\r\n')
-            : '接続終了。TUIを開き直すと再接続します。'),
+            : '接続終了。TUIを開き直すと再接続します'),
       )
     const encoder = new TextEncoder()
     terminal.onData((data) => {

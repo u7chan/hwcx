@@ -60,7 +60,7 @@ type Definition = {
 export const providers: Record<Provider, Definition> = {
   codex: {
     statusApp: 'codex',
-    tuiNotice: `TUIで${providerLabels.codex}を開き、確認を済ませてください。`,
+    tuiNotice: `TUIで${providerLabels.codex}を開き、確認を済ませてください`,
     newConversationCommand: '/clear',
     allowsSlashCommandsFromGui: true,
     startsConversationFromGui: false,
@@ -73,7 +73,7 @@ export const providers: Record<Provider, Definition> = {
   },
   claude: {
     statusApp: 'claude-code',
-    tuiNotice: `TUIで${providerLabels.claude}を開き、確認を済ませてください。`,
+    tuiNotice: `TUIで${providerLabels.claude}を開き、確認を済ませてください`,
     newConversationCommand: '/clear',
     allowsSlashCommandsFromGui: true,
     startsConversationFromGui: false,
@@ -90,7 +90,7 @@ export const providers: Record<Provider, Definition> = {
   },
   agy: {
     statusApp: 'antigravity',
-    tuiNotice: `TUIで${providerLabels.agy}を開き、確認を済ませてください。`,
+    tuiNotice: `TUIで${providerLabels.agy}を開き、確認を済ませてください`,
     newConversationCommand: '/new',
     allowsSlashCommandsFromGui: false,
     startsConversationFromGui: true,
