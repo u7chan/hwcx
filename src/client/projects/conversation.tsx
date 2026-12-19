@@ -229,13 +229,7 @@ const History = memo(function History({ agentId }: { agentId: string }) {
   return (
     <>
       {history.map((message, i) => {
-        const compactCommand =
-          (message.role === 'user' || message.slashCommand) &&
-          message.content.value.trim() === '/compact'
-        if (
-          compactCommand ||
-          (!showTools && (message.ranBy === 'agent' || message.role === 'notification'))
-        )
+        if (!showTools && (message.ranBy === 'agent' || message.role === 'notification'))
           return <TurnNotice key={i} message={message} />
         return <MessageItem key={i} message={message} />
       })}
