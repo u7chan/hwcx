@@ -190,11 +190,12 @@ function AgentBranch({
 }
 
 function AgentCache({ expiresAt }: { expiresAt: number }) {
-  const { remainingPercent, tone } = cacheRemaining(expiresAt, now.value)
+  const { remainingMinutes, remainingPercent, tone } = cacheRemaining(expiresAt, now.value)
   if (tone === 'expired') return null
   return (
     <span class="agent-cache" data-tone={tone}>
       <CachePie remainingPercent={remainingPercent} size={12} />
+      {remainingMinutes}m
     </span>
   )
 }

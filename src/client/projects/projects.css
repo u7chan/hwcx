@@ -523,7 +523,12 @@
 .agent-cache {
   flex: none;
   display: flex;
+  align-items: center;
+  gap: 4px;
   color: var(--color-text-subtle);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
 
   &[data-tone='soon'] {
     color: var(--color-warning);
