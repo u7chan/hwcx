@@ -145,6 +145,12 @@ pre code {
   }
 }
 
+@property --sidebar-width {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 300px;
+}
+
 @media (min-width: 768px) {
   .workspace {
     display: grid;
