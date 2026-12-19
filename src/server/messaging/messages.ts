@@ -1,3 +1,6 @@
+import { messagingDir } from './config'
+import { MessageQueues } from '../conversation/queue'
+import { providers } from '../providers/providers'
 import { readSettings, writeSettings } from '../settings'
 import { resumableCodexThread } from '../providers/codex'
 import type { Target } from '../projects/agents'
@@ -20,10 +23,9 @@ export function destinations(dir: string) {
 }
 
 export class AgentMessages {
-  private pending = new Map<
-    string,
-    { key: string; request: SendApproval; finish: (allow: boolean) => void }
-  >()
+  readonly queues = new MessageQueues()
+  private approving = new Set<string>()
+  private pending = new Map<string, { request: SendApproval; finish: (allow: boolean) => void }>()
   constructor(
     private dir: string,
     private events: HistoryEvents,
@@ -36,7 +38,10 @@ export class AgentMessages {
   }
 
   decide(id: string, allow: boolean) {
-    this.pending.get(id)?.finish(allow)
+    const item = this.pending.get(id)
+    if (!item) return false
+    item.finish(allow)
+    return true
   }
 
   private async sessionId(source: Target) {
@@ -46,7 +51,7 @@ export class AgentMessages {
     return prefix
   }
 
-  private confirm(key: string, request: SendApproval, signal: AbortSignal) {
+  private confirm(request: SendApproval, signal: AbortSignal) {
     return new Promise<boolean>((resolve) => {
       const cancel = () => finish(false)
       const finish = (allow: boolean) => {
@@ -57,16 +62,16 @@ export class AgentMessages {
         resolve(allow)
       }
       const timer = setTimeout(cancel, 50000)
-      this.pending.set(request.id, { key, request, finish })
+      this.pending.set(request.id, { request, finish })
       signal.addEventListener('abort', cancel, { once: true })
       this.events.changed()
       if (signal.aborted) cancel()
     })
   }
 
-  async deliver(sender: string, id: string, text: string, signal: AbortSignal) {
+  async deliver(sender: string, destination: string, text: string, signal: AbortSignal) {
     if (
-      sender === id ||
+      typeof destination !== 'string' ||
       typeof text !== 'string' ||
       !text.trim() ||
       text.length > 16000 ||
@@ -75,46 +80,71 @@ export class AgentMessages {
       return 'invalid'
     const agents = destinations(this.dir)
     const from = agents.find((a) => a.id === sender)
-    const to = agents.find((a) => a.id === id)
+    const matches = agents.filter(
+      (a) =>
+        a.id === destination ||
+        (/^[a-f0-9]{6,23}$/.test(destination) && a.id.startsWith(destination)),
+    )
+    if (matches.length > 1) return 'ambiguous'
+    const to = matches[0]
+    if (!from || !to) return 'unavailable'
+    const id = to.id
+    if (id === sender) return 'invalid'
     const source = findTarget(this.dir, sender)
     const target = findTarget(this.dir, id)
-    if (!from || !to || !source || !target) return 'unavailable'
+    if (!source || !target) return 'unavailable'
     const session = await this.sessionId(source)
     const recipient = await this.find(target)
     if (!session || !recipient) return 'unavailable'
+    if (recipient.status === 'blocked') return 'blocked'
+    if (
+      !['idle', 'done', 'working'].includes(recipient.status ?? '') ||
+      (!recipient.threadPrefix && !providers[target.cli].sendsToUnknownConversation)
+    )
+      return 'unavailable'
     const key = JSON.stringify([sender, session, to.projectId])
-    const path = this.dir + '/messaging/' + sender + '/approvals.json'
+    const path = messagingDir(this.dir, sender, source.cli) + '/approvals.json'
     const needsApproval =
       from.projectId !== to.projectId && !readSettings<string[]>(path, []).includes(key)
-    if (needsApproval) {
-      if (Array.from(this.pending.values()).some((item) => item.key === key))
-        return 'approval_pending'
-      const approved = await this.confirm(
-        key,
-        {
-          id: crypto.randomUUID(),
-          from: from.project + ' / ' + from.name,
-          to: to.project + ' / ' + to.name,
-          project: to.project,
-          text,
-        },
-        signal,
+    if (this.approving.has(key)) return 'approval_pending'
+    if (needsApproval) this.approving.add(key)
+    try {
+      if (needsApproval) {
+        const approved = await this.confirm(
+          {
+            id: crypto.randomUUID(),
+            from: from.project + ' / ' + from.name,
+            to: to.project + ' / ' + to.name,
+            project: to.project,
+            text,
+          },
+          signal,
+        )
+        if (!approved) return 'denied'
+      }
+      if (
+        (await this.sessionId(source)) !== session ||
+        !findTarget(this.dir, id) ||
+        !findTarget(this.dir, sender)
       )
-      if (!approved) return 'denied'
+        return 'changed'
+      if (signal.aborted) return 'cancelled'
+      const message = '[hwcx agent ' + sender + ']\n' + text
+      const sentAtMs = Date.now()
+      const result = await this.send(message, this.events, recipient.threadPrefix, target)
+      if (result !== 'sent' && result !== 'queued') return result
+      if (result === 'queued') this.queues.add(id, message, sentAtMs)
+      this.events.changed()
+      if (needsApproval) {
+        try {
+          writeSettings(path, [...readSettings<string[]>(path, []), key])
+        } catch {
+          console.error('Failed to persist messaging approval')
+        }
+      }
+      return result
+    } finally {
+      if (needsApproval) this.approving.delete(key)
     }
-    if (
-      (await this.sessionId(source)) !== session ||
-      !findTarget(this.dir, id) ||
-      !findTarget(this.dir, sender)
-    )
-      return 'changed'
-    if (signal.aborted) return 'cancelled'
-    if (needsApproval) writeSettings(path, [...readSettings<string[]>(path, []), key])
-    return this.send(
-      '[hwcx agent ' + sender + ']\n' + text,
-      this.events,
-      recipient.threadPrefix,
-      target,
-    )
   }
 }

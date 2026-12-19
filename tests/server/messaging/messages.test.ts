@@ -3,11 +3,13 @@ import { createSandbox } from '../../helpers'
 import { HistoryEvents } from '../../../src/server/conversation/events'
 import { AgentMessages } from '../../../src/server/messaging/messages'
 import { handleMcp } from '../../../src/server/messaging/mcp'
-import { messagingOptions } from '../../../src/server/messaging/config'
+import { messagingOptions, validCaller } from '../../../src/server/messaging/config'
 import { findTarget, savedAgents } from '../../../src/server/projects/agents'
 import { writeSettings } from '../../../src/server/settings'
 
-async function setup() {
+async function setup(
+  options: { status?: string; result?: () => Promise<'sent' | 'queued' | 'changed'> } = {},
+) {
   const dir = await createSandbox()
   const sender = 'a'.repeat(24)
   const agents = savedAgents(dir)
@@ -34,7 +36,7 @@ async function setup() {
       async (agent) => ({
         threadPrefix: agent.id === sender ? thread : 'receiver',
         address: agent.id,
-        status: 'idle',
+        status: options.status ?? 'idle',
         starting: false,
         context: null,
         selection: undefined,
@@ -42,7 +44,7 @@ async function setup() {
       async (text, _events, expected, target) => {
         expect(expected).toBe('receiver')
         sent.push(target.id + ':' + text)
-        return 'sent'
+        return options.result ? options.result() : 'sent'
       },
     )
   let messages = createMessages()
@@ -130,7 +132,14 @@ test('MCP authenticates the sender and exposes only listing and messaging', asyn
     'list_agents',
     'send_message',
   ])
+  const recipient = 'deadbeef0123456789abcdef'
+  writeSettings(
+    dir + '/agents.json',
+    savedAgents(dir).map((a) => (a.id === 'agy' ? { ...a, id: recipient } : a)),
+  )
   const agents = await (await call('tools/call', { name: 'list_agents' })).json()
+  expect(agents.result.content[0].text).toContain('deadbe')
+  expect(agents.result.content[0].text).not.toContain(recipient)
   expect(agents.result.content[0].text).toContain('target1')
   expect(agents.result.content[0].text).not.toContain(sender)
   await call('tools/call', {
@@ -138,4 +147,90 @@ test('MCP authenticates the sender and exposes only listing and messaging', asyn
     arguments: { id: 'claude', text: '/clear', sender: 'target0' },
   })
   expect(sent).toEqual(['claude:[hwcx agent ' + sender + ']\n/clear'])
+})
+
+test('a short ID resolves globally before checking project permissions', async () => {
+  const { dir, send, decide, sent } = await setup()
+  const agents = savedAgents(dir)
+  const id = 'abcdef0123456789abcdef01'
+  writeSettings(
+    dir + '/agents.json',
+    agents.map((a) =>
+      a.id === 'target0'
+        ? { ...a, id }
+        : a.id === 'claude'
+          ? { ...a, id: 'abcdef99' + id.slice(8) }
+          : a,
+    ),
+  )
+  expect(await send('abcdef')).toBe('ambiguous')
+  expect(await send('abcde')).toBe('unavailable')
+  expect(await send('aaaaaa')).toBe('invalid')
+  const first = send('abcdef01')
+  await decide(false)
+  expect(await first).toBe('denied')
+  expect(sent).toEqual([])
+  const second = send('abcdef01')
+  await decide(true)
+  expect(await second).toBe('sent')
+  expect(await send(id)).toBe('sent')
+})
+
+test('a blocked destination never requests approval', async () => {
+  const { messages, send } = await setup({ status: 'blocked' })
+  expect(await send('target0')).toBe('blocked')
+  expect(messages.current()).toBeNull()
+})
+
+test('approval remains exclusive during delivery and is not saved after failure', async () => {
+  const delivery = Promise.withResolvers<'changed'>()
+  const started = Promise.withResolvers<void>()
+  const { messages, send, decide } = await setup({
+    result: () => {
+      started.resolve()
+      return delivery.promise
+    },
+  })
+  const first = send('target0')
+  await Bun.sleep(1)
+  const id = messages.current()!.id
+  expect(messages.decide(id, true)).toBe(true)
+  expect(messages.decide(id, true)).toBe(false)
+  await started.promise
+  expect(await send('target1')).toBe('approval_pending')
+  delivery.resolve('changed')
+  expect(await first).toBe('changed')
+  const retry = send('target1')
+  await decide(false)
+  expect(await retry).toBe('denied')
+})
+
+test('queued agent sends are available to conversation stop and queue display', async () => {
+  const { messages, sender, send } = await setup({
+    status: 'working',
+    result: async () => 'queued',
+  })
+  expect(await send('agy')).toBe('queued')
+  expect(messages.queues.joinedText('agy')).toBe('[hwcx agent ' + sender + ']\nhello')
+  expect(
+    messages.queues.waiting('agy', { working: true, blocked: false, messages: [] }),
+  ).toHaveLength(1)
+})
+
+test('Antigravity receives only its plugin directory and legacy tokens are invalid', async () => {
+  const { dir } = await setup()
+  const id = 'b'.repeat(24)
+  writeSettings(
+    dir + '/agents.json',
+    savedAgents(dir).map((a) => (a.id === 'agy' ? { ...a, id } : a)),
+  )
+  const agent = findTarget(dir, id)!
+  const [, workspace] = messagingOptions(agent, true, dir)
+  expect(workspace).toBe(dir + '/messaging/agy-' + id + '/plugin')
+  expect(await Bun.file(workspace + '/token.json').exists()).toBe(false)
+  const config = await Bun.file(workspace + '/.agents/plugins/hwcx/mcp_config.json').json()
+  const token = config.mcpServers.hwcx.serverUrl.split('/').at(-1)
+  expect(validCaller(dir, id, token)).toBe(true)
+  await Bun.write(dir + '/messaging/' + id + '/token.json', JSON.stringify('legacy'))
+  expect(validCaller(dir, id, 'legacy')).toBe(false)
 })

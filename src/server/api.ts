@@ -56,11 +56,15 @@ export function createApi(dir: string, overrides: Partial<Dependencies> = {}) {
   const selectAgent = agentSelector(dir, closing)
   const selfRestart = createSelfRestart(dir)
   return createAuth(dir, (id) => events.disconnect(id))
-    .get('/approval', (c) =>
-      events.subscribe(c.env.session!, c.req.raw.signal, () =>
-        Promise.resolve({ request: messages.current() }),
-      ),
-    )
+    .get('/approval', (c) => {
+      let previous: ReturnType<AgentMessages['current']> | undefined
+      return events.subscribe(c.env.session!, c.req.raw.signal, async () => {
+        const request = messages.current()
+        if (request === previous) return
+        previous = request
+        return { request }
+      })
+    })
     .post(
       '/approval',
       validator('json', (body: { id: string; allow: boolean }, c) =>
@@ -70,7 +74,7 @@ export function createApi(dir: string, overrides: Partial<Dependencies> = {}) {
       ),
       (c) => {
         const { id, allow } = c.req.valid('json')
-        messages.decide(id, allow)
+        if (!messages.decide(id, allow)) return c.json({ error: 'expired' }, 409)
         return c.json({ ok: true })
       },
     )
@@ -88,6 +92,7 @@ export function createApi(dir: string, overrides: Partial<Dependencies> = {}) {
       '/',
       conversationRoutes(dir, selectAgent, {
         events,
+        queues: messages.queues,
         getHistory,
         send,
         getThreads,

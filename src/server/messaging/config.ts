@@ -1,16 +1,25 @@
 import { mkdirSync } from 'node:fs'
 import { authDir } from '../auth/credentials'
-import type { Target } from '../projects/agents'
+import { savedAgents, type Target } from '../projects/agents'
 import { readSettings, writeSettings } from '../settings'
+
+export function messagingDir(dir: string, id: string, cli: Target['cli']) {
+  return dir + '/messaging/' + (cli === 'agy' ? 'agy-' : '') + id
+}
+
+export function legacyPluginDir(id: string) {
+  return authDir + '/messaging/' + id
+}
 
 export function messagingOptions({ id, cli }: Target, create = false, dir = authDir) {
   if (!/^[a-f0-9]{24}$/.test(id)) return []
-  const workspace = dir + '/messaging/' + id
-  const path = workspace + '/token.json'
+  const state = messagingDir(dir, id, cli)
+  const workspace = state + '/plugin'
+  const path = state + '/token.json'
   let token = readSettings<string>(path, '')
   if (!token) {
     if (!create) return []
-    mkdirSync(workspace, { recursive: true, mode: 0o700 })
+    mkdirSync(state, { recursive: true, mode: 0o700 })
     token = crypto.randomUUID()
     writeSettings(path, token)
   }
@@ -34,9 +43,9 @@ export function messagingOptions({ id, cli }: Target, create = false, dir = auth
 }
 
 export function validCaller(dir: string, id: string, token: string) {
+  if (!/^[a-f0-9]{24}$/.test(id) || !token) return false
+  const agent = savedAgents(dir).find((agent) => agent.id === id)
   return (
-    /^[a-f0-9]{24}$/.test(id) &&
-    !!token &&
-    readSettings(dir + '/messaging/' + id + '/token.json', '') === token
+    !!agent && readSettings(messagingDir(dir, id, agent.provider) + '/token.json', '') === token
   )
 }

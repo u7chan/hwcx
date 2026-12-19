@@ -349,3 +349,51 @@
     }
   }
 }
+
+.agent-message {
+  border-radius: 12px;
+  border: 1px solid light-dark(#b5dcd6, #285752);
+  background: light-dark(#f0faf7, #102b2d);
+  padding: 12px 14px 0;
+
+  & .message-meta {
+    justify-content: flex-end;
+  }
+  & .copy-button {
+    width: 44px;
+    height: 44px;
+  }
+  & p {
+    margin: 0;
+  }
+}
+
+.agent-sender {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+  font-size: 14px;
+  color: light-dark(#08685d, #81e1cd);
+  & svg,
+  & code {
+    flex: none;
+  }
+  & strong,
+  & span {
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+  & span {
+    font-size: 12px;
+    color: var(--color-text-muted);
+  }
+  & code {
+    margin-left: auto;
+    font: 12px var(--font-mono);
+    padding: 2px 6px;
+    border-radius: 6px;
+    background: light-dark(#d7f1eb, #184640);
+  }
+}

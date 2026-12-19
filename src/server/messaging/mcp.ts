@@ -1,3 +1,4 @@
+import { shortAgentId } from '../../shared/messaging'
 import { validCaller } from './config'
 import { type AgentMessages, destinations } from './messages'
 
@@ -10,7 +11,7 @@ const tools = [
   {
     name: 'send_message',
     description:
-      'Send a message to another hwcx agent by ID. Cross-project sends require user approval. Delivery is asynchronous. Reply only when requested and never auto-reply to acknowledgements.',
+      'Send a message to another hwcx agent by ID. Cross-project sends require user approval. Delivery is asynchronous. For requests needing an answer, ask the recipient to reply via send_message to the ID in the [hwcx agent ID] header. Return results there without polling. Never auto-reply to acknowledgements.',
     inputSchema: {
       type: 'object',
       properties: { id: { type: 'string' }, text: { type: 'string', maxLength: 16000 } },
@@ -49,7 +50,18 @@ export async function handleMcp(req: Request, dir: string, messages: AgentMessag
     if (params?.name === 'list_agents') {
       const agents = destinations(dir)
       if (!agents.some((a) => a.id === sender)) return result('Unknown sender', true)
-      return result(JSON.stringify(agents.filter((a) => a.id !== sender)))
+      return result(
+        JSON.stringify(
+          agents
+            .filter((a) => a.id !== sender)
+            .map(({ id, name, provider, project }) => ({
+              id: shortAgentId(id, agents),
+              name,
+              provider,
+              project,
+            })),
+        ),
+      )
     }
     if (params?.name !== 'send_message') return error(-32602, 'Unknown tool')
     const args = params.arguments

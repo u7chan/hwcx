@@ -1,4 +1,4 @@
-import { messagingOptions } from '../messaging/config'
+import { legacyPluginDir, messagingOptions } from '../messaging/config'
 import type { permissionModes, Provider, PermissionMode } from '../../shared/project'
 import type { Target } from '../projects/agents'
 import { dirname } from 'node:path'
@@ -101,7 +101,10 @@ export function matchesCommand(agent: Target, args: string[]) {
   if (agent.cli === 'agy' && args[expected.length + 1] === legacyAgyTitleOptions[1])
     expected.push(...legacyAgyTitleOptions)
   else expected.push(...options(agent.cli))
-  const messaging = messagingOptions(agent)
+  const messaging =
+    agent.cli === 'agy' && args[expected.length + 1] === legacyPluginDir(agent.id)
+      ? ['--add-dir', legacyPluginDir(agent.id)]
+      : messagingOptions(agent)
   if (messaging.every((arg, i) => args[expected.length + i] === arg)) expected.push(...messaging)
   if (agent.cli === 'codex' && args.length === expected.length + codexResumeOptions.length + 2)
     expected.push(...codexResumeOptions)

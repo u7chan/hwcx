@@ -4,7 +4,7 @@ import './messaging.css'
 export function Messaging() {
   const request = approval.value
   return (
-    <>
+    <div class="messaging">
       {request && (
         <section class="send-approval" key={request.id}>
           <strong>別のプロジェクトへの送信を許可しますか？</strong>
@@ -24,6 +24,6 @@ export function Messaging() {
           {notice.value}
         </div>
       )}
-    </>
+    </div>
   )
 }

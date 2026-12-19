@@ -22,7 +22,7 @@ import { workspaceDiff, workspaceFiles } from './workspace-tree'
 import type { agentSelector } from '../projects/routes'
 import type { HistoryEvents } from './events'
 import { Compactions } from './compaction'
-import { MessageQueues } from './queue'
+import type { MessageQueues } from './queue'
 import { isShellCommand } from '../../shared/shell-command'
 import { isSlashCommand, plainTextHint } from '../../shared/slash-command'
 import type { listThreads, readConversation } from './history'
@@ -44,6 +44,7 @@ export function conversationRoutes(
   selectAgent: ReturnType<typeof agentSelector>,
   {
     events,
+    queues,
     getHistory,
     send,
     getThreads,
@@ -51,6 +52,7 @@ export function conversationRoutes(
     stop,
     previews,
   }: {
+    queues: MessageQueues
     events: HistoryEvents
     getHistory: typeof readConversation
     send: typeof sendMessage
@@ -61,7 +63,6 @@ export function conversationRoutes(
   },
 ) {
   const temporaryFiles = new Map<string, Set<string>>()
-  const queues = new MessageQueues()
   const compactions = new Compactions(() => events.changed())
 
   const interrupting = new Set<string>()

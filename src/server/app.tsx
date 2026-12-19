@@ -148,7 +148,7 @@ export function createServer(dir: string) {
         const ip = server.requestIP(req)?.address
         if (ip !== '127.0.0.1' || req.headers.get('host') !== '127.0.0.1:3000')
           return new Response(null, { status: 403 })
-        server.timeout(req, 65)
+        server.timeout(req, 130)
         return handleMcp(req, dir, messages)
       }
       if (path === '/api/projects/clone') server.timeout(req, 150)

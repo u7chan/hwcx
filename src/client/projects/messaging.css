@@ -54,3 +54,6 @@
   max-width: 95%;
   pointer-events: none;
 }
+.messaging {
+  display: contents;
+}
