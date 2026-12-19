@@ -13,7 +13,10 @@ function selectedRange(messages: HTMLElement) {
   const selection = getSelection()
   if (!selection?.rangeCount || selection.isCollapsed) return
   const range = selection.getRangeAt(0)
-  if (messages.contains(range.commonAncestorContainer)) return range
+  const selected = range.commonAncestorContainer
+  if (!messages.contains(selected)) return
+  const selectedElement = selected instanceof Element ? selected : selected.parentElement
+  if (!selectedElement?.closest('.command-message')) return range
 }
 
 function positionAbove(range: Range, toolbar: HTMLElement, messages: HTMLElement) {
