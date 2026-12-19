@@ -1,3 +1,4 @@
+import { copyAgentId } from './messaging-store'
 import { showDialog } from '../dialog'
 import { Spinner } from './status-icon'
 import { useRef, useState } from 'hono/jsx'
@@ -64,7 +65,7 @@ export function AgentMenu({
     <span class="dialog-group">
       <OptionsMenu
         triggerClass="agent-options"
-        menuHeight={movable ? 244 : linked ? 200 : 156}
+        menuHeight={movable && linked ? 288 : movable || linked ? 244 : 200}
         menuRef={menu}
         onOpen={() => setChoosingMove(false)}
       >
@@ -100,6 +101,16 @@ export function AgentMenu({
             <button type="button" onClick={() => open(rename.current)}>
               <StrokeIcon path="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z" />
               名前を変更
+            </button>
+            <button
+              type="button"
+              onClick={async (event) => {
+                await copyAgentId(agentId, event.currentTarget as HTMLButtonElement)
+                menu.current?.hidePopover()
+              }}
+            >
+              <StrokeIcon path="M15 5V4Q15 3 14 3H4Q3 3 3 4V14Q3 15 4 15H5M8 10Q8 8 10 8H19Q21 8 21 10V19Q21 21 19 21H10Q8 21 8 19Z" />
+              送信先 ID をコピー
             </button>
             {movable && (
               <button

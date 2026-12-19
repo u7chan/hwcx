@@ -1,3 +1,4 @@
+import { rmSync } from 'node:fs'
 import type { Agent, Provider } from '../../shared/project'
 import { registeredProject, registeredProjects } from './registry'
 import { readSettings, writeSettings } from '../settings'
@@ -26,6 +27,7 @@ export function removeAgent(dir: string, id: string) {
     dir + '/agents.json',
     saved.filter((item) => item.id !== id),
   )
+  if (/^[a-f0-9]{24}$/.test(id)) rmSync(dir + '/messaging/' + id, { recursive: true, force: true })
   const names = readNames(dir)
   const key = agent.projectId + '/' + id
   if (key in names) {

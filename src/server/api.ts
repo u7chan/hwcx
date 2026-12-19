@@ -1,3 +1,4 @@
+import { AgentMessages } from './messaging/messages'
 import { validator } from 'hono/validator'
 import { createAuth } from './auth/auth'
 import { HistoryEvents } from './conversation/events'
@@ -18,6 +19,7 @@ async function readCoreStatus(): Promise<{ core: { name: string }; version: stri
 }
 
 type Dependencies = {
+  messages: AgentMessages
   getStatus: typeof readCoreStatus
   getHistory: typeof readConversation
   send: typeof sendMessage
@@ -49,10 +51,29 @@ export function createApi(dir: string, overrides: Partial<Dependencies> = {}) {
     usage = createUsage(),
     previews = new PagePreviews(),
   } = overrides
+  const messages = overrides.messages ?? new AgentMessages(dir, events)
   const closing = new Set<string>()
   const selectAgent = agentSelector(dir, closing)
   const selfRestart = createSelfRestart(dir)
   return createAuth(dir, (id) => events.disconnect(id))
+    .get('/approval', (c) =>
+      events.subscribe(c.env.session!, c.req.raw.signal, () =>
+        Promise.resolve({ request: messages.current() }),
+      ),
+    )
+    .post(
+      '/approval',
+      validator('json', (body: { id: string; allow: boolean }, c) =>
+        typeof body?.id === 'string' && typeof body.allow === 'boolean'
+          ? body
+          : c.json({ error: 'invalid' }, 400),
+      ),
+      (c) => {
+        const { id, allow } = c.req.valid('json')
+        messages.decide(id, allow)
+        return c.json({ ok: true })
+      },
+    )
     .get('/terminal', selectAgent, (c) => {
       if (c.req.header('Origin') !== new URL(c.req.url).origin)
         return c.json({ error: 'forbidden' }, 403)

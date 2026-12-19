@@ -1,3 +1,4 @@
+import { messagingOptions } from '../messaging/config'
 import type { Agent, AgentStatus, AgentStatuses, Provider } from '../../shared/project'
 import type { Target } from '../projects/agents'
 import { providers } from '../providers/providers'
@@ -89,7 +90,7 @@ async function findOrStart(agent: Target, resumedThread?: string) {
   const current = await findTerminal(agent)
   if (current) return current.address
   await requireCli(agent.cli)
-  const command = await prepareCommand(agent, resumedThread)
+  const command = await prepareCommand(agent, resumedThread, messagingOptions(agent, true))
   const result =
     await Bun.$`hc run --json --bg --no-parent --name ${name} --label app=hwcx --cwd ${cwd} -- ${command}`
       .quiet()

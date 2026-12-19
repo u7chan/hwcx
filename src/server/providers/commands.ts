@@ -1,3 +1,4 @@
+import { messagingOptions } from '../messaging/config'
 import type { permissionModes, Provider, PermissionMode } from '../../shared/project'
 import type { Target } from '../projects/agents'
 import { dirname } from 'node:path'
@@ -80,11 +81,16 @@ function options(cli: Target['cli']) {
   return cli === 'agy' ? agyTitleOptions : cli === 'claude' ? claudeOptions : []
 }
 
-export async function prepareCommand(agent: Target, resumedThread?: string) {
+export async function prepareCommand(
+  agent: Target,
+  resumedThread?: string,
+  messaging: string[] = [],
+) {
   if (agent.cli === 'claude') await mkdir(contextDir, { recursive: true, mode: 0o700 })
   return [
     ...launchCommand(agent),
     ...options(agent.cli),
+    ...messaging,
     ...(resumedThread && agent.cli === 'codex' ? codexResumeOptions : []),
     ...(resumedThread ? [resumeFlags[agent.cli], resumedThread] : []),
   ]
@@ -95,6 +101,8 @@ export function matchesCommand(agent: Target, args: string[]) {
   if (agent.cli === 'agy' && args[expected.length + 1] === legacyAgyTitleOptions[1])
     expected.push(...legacyAgyTitleOptions)
   else expected.push(...options(agent.cli))
+  const messaging = messagingOptions(agent)
+  if (messaging.every((arg, i) => args[expected.length + i] === arg)) expected.push(...messaging)
   if (agent.cli === 'codex' && args.length === expected.length + codexResumeOptions.length + 2)
     expected.push(...codexResumeOptions)
   const extra = args.slice(expected.length)

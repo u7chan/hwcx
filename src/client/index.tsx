@@ -1,3 +1,5 @@
+import { Messaging } from './projects/messaging'
+import { watchApprovals } from './projects/messaging-store'
 import { Logo } from './logo'
 import { watchGit } from './projects/git-store'
 import './global.css'
@@ -30,6 +32,7 @@ function App() {
   return (
     <div class="workspace">
       <MessageDialog />
+      <Messaging />
       <UsageDialog />
       <aside class="sidebar">
         <header class="app-header">
@@ -90,4 +93,5 @@ void checkSession().then((ok) => {
   void loadProjects()
   void loadModels()
   watchAgentStatuses()
+  watchApprovals()
 })

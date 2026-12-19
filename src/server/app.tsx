@@ -1,3 +1,6 @@
+import { AgentMessages } from './messaging/messages'
+import { handleMcp } from './messaging/mcp'
+import { HistoryEvents } from './conversation/events'
 import { logo } from './logo'
 import { version as notoVersion } from '@fontsource-variable/noto-sans-jp/package.json'
 import { streamSSE } from 'hono/streaming'
@@ -10,7 +13,12 @@ import { maxAttachmentBytes, maxAttachments } from '../shared/attachments'
 import type { AuthBindings } from './auth/auth'
 import { startedRevision } from './self-restart/revision'
 
-const updatePaths = ['/api/conversation/events', '/api/agents/statuses', '/dev/reload']
+const updatePaths = [
+  '/api/approval',
+  '/api/conversation/events',
+  '/api/agents/statuses',
+  '/dev/reload',
+]
 
 export function createServer(dir: string) {
   const app = new Hono<{ Bindings: AuthBindings }>()
@@ -36,7 +44,9 @@ export function createServer(dir: string) {
 
   app.get('/health', (c) => c.json({ status: 'ok' }))
   const previews = new PagePreviews()
-  app.route('/api', createApi(dir, { previews }))
+  const events = new HistoryEvents()
+  const messages = new AgentMessages(dir, events)
+  app.route('/api', createApi(dir, { previews, events, messages }))
   app.route('/preview', previewRoutes(previews))
   app.get(
     '/manifest.webmanifest',
@@ -134,6 +144,13 @@ export function createServer(dir: string) {
     websocket: websocket(sockets),
     async fetch(req: Request, server: Bun.Server<SocketData>) {
       const path = new URL(req.url).pathname
+      if (path.startsWith('/mcp/')) {
+        const ip = server.requestIP(req)?.address
+        if (ip !== '127.0.0.1' || req.headers.get('host') !== '127.0.0.1:3000')
+          return new Response(null, { status: 403 })
+        server.timeout(req, 65)
+        return handleMcp(req, dir, messages)
+      }
       if (path === '/api/projects/clone') server.timeout(req, 150)
       if (path === '/api/conversation/send') server.timeout(req, 75)
       if (path === '/api/self-restart/failure') server.timeout(req, 0)
