@@ -124,7 +124,7 @@
   }
 
   & details[open] {
-    margin-block: var(--space-md);
+    margin-bottom: var(--space-md);
   }
 
   & details[open],
