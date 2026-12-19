@@ -118,20 +118,14 @@ export function TurnNotice({ message }: { message: HistoryMessage }) {
   )
 }
 
-const exchangeLabels = { request: 'Request', response: 'Response', notify: 'Notify' }
+const exchangeLabels = { request: '依頼', response: '応答', notify: '通知' }
 
 function ExchangeCard({ message, exchange }: { message: HistoryMessage; exchange: Exchange }) {
   const { peer: id, direction, kind, paired } = exchange
   const text = message.content.value
   const pairKind = kind === 'request' ? 'response' : 'request'
-  const status =
-    kind === 'response'
-      ? '依頼へ'
-      : paired
-        ? '返信済み'
-        : direction === 'to'
-          ? '返信待ち'
-          : '未返信'
+  const pairLabel = kind === 'response' ? '依頼へ' : '応答へ'
+  const awaitingResponse = kind === 'request' && direction === 'to' && !paired && !message.queued
   const state = projectsState.value
   const projects = state.status === 'ready' ? state.projects : []
   const project = projects.find((p) => p.agents.some((a) => a.id === id))
@@ -151,6 +145,7 @@ function ExchangeCard({ message, exchange }: { message: HistoryMessage; exchange
     <article
       class={'message agent-message' + (message.queued ? ' queued-message' : '')}
       data-direction={direction}
+      data-awaiting-response={awaitingResponse || undefined}
       style={{ '--peer-length': String(short.length) }}
     >
       <details id={exchange.id ? 'exchange-' + kind + '-' + exchange.id : undefined}>
@@ -163,7 +158,9 @@ function ExchangeCard({ message, exchange }: { message: HistoryMessage; exchange
           </span>
           <span class="exchange-kind">
             {exchangeLabels[kind]}
-            {kind === 'request' && !paired && <span>{status}</span>}
+            {kind === 'request' && !paired && (
+              <span>{direction === 'to' ? '応答待ち' : '未応答'}</span>
+            )}
             {message.queued && <span>待機中</span>}
           </span>
           <span class="exchange-preview">{text}</span>
@@ -186,7 +183,7 @@ function ExchangeCard({ message, exchange }: { message: HistoryMessage; exchange
       )}
       {paired && (
         <button type="button" class="exchange-pair" onClick={jump}>
-          {status}
+          {pairLabel}
           <StrokeIcon
             path={kind === 'request' ? 'M12 4v16m-6-6 6 6 6-6' : 'M12 20V4m-6 6 6-6 6 6'}
             size={14}

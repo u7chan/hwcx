@@ -418,6 +418,42 @@
     margin: 0;
   }
 }
+@property --awaiting-light-angle {
+  syntax: '<angle>';
+  inherits: false;
+  initial-value: 0deg;
+}
+.agent-message[data-awaiting-response] {
+  @media (prefers-reduced-motion: reduce) {
+    border-color: var(--accent);
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    &::before {
+      content: '';
+      position: absolute;
+      inset: -1px;
+      padding: 1.5px;
+      border-radius: inherit;
+      background: conic-gradient(
+        from var(--awaiting-light-angle),
+        transparent 0deg 250deg,
+        color-mix(in srgb, var(--accent) 40%, transparent) 310deg,
+        var(--accent) 350deg,
+        transparent 360deg
+      );
+      mask:
+        linear-gradient(#000 0 0) content-box exclude,
+        linear-gradient(#000 0 0);
+      pointer-events: none;
+      animation: awaiting-light-orbit 3.5s linear infinite;
+    }
+  }
+}
+@keyframes awaiting-light-orbit {
+  to {
+    --awaiting-light-angle: 360deg;
+  }
+}
 .agent-sender,
 .exchange-kind,
 .exchange-peer,
