@@ -23,11 +23,17 @@ test('AGY groups and orders variants and launches the selected slug', () => {
   ])
 })
 
-test('AGY offers only numbered Gemini models', () => {
+test('AGY offers numbered Gemini models and Helium', () => {
   const models = agyModels(
-    'gemini-4-neon-low\tGemini 4 Neon (Low)\ngemini-pro-orchestrator\tOrchestrator (Carbon)\nclaude-opus-5-5-low\tClaude Opus 5.5 (Low)',
+    'gemini-4-neon-low\tGemini 4 Neon (Low)\ngemini-helium-high\tGemini Helium (High)\ngemini-pro-orchestrator\tOrchestrator (Carbon)\nclaude-opus-5-5-low\tClaude Opus 5.5 (Low)',
   )
-  expect(models.map((m) => m.id)).toEqual(['gemini-4-neon'])
+  expect(models.map((m) => m.id)).toEqual(['gemini-4-neon', 'gemini-helium'])
+  expect(models[1]?.efforts).toEqual(['high'])
+  expect(launchCommand({ ...target, cli: 'agy', model: models[1]!.id, effort: 'high' })).toEqual([
+    'agy',
+    '--model',
+    'gemini-helium-high',
+  ])
 })
 
 test('Codex preserves catalog order of levels and uses the chosen level', () => {
