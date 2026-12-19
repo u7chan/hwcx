@@ -228,6 +228,9 @@
   @media (prefers-reduced-motion: no-preference) {
     & details {
       interpolate-size: allow-keywords;
+      transition:
+        border-color 0.25s ease,
+        background-color 0.25s ease;
     }
 
     & summary svg {
