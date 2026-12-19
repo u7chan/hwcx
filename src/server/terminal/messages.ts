@@ -111,8 +111,8 @@ export async function stopMessage(
   }
   const { returnedPrompt } = providers[agent.cli]
   if (!returnedPrompt) return { unsent: '' }
+  await terminal.sleep(claudePromptRestoreMs)
   if (compacting && agent.cli === 'claude') {
-    await terminal.sleep(claudePromptRestoreMs)
     if (claudeReturnedCompact(await terminal.readScreen(target.address)))
       await terminal.pressKeys(target.address, 'ctrl+c')
     return { unsent: '' }

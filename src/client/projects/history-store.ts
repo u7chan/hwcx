@@ -350,9 +350,12 @@ export async function stopMessage() {
   try {
     const response = await api.conversation.stop.$post({ query: query(), json: { threadPrefix } })
     const data = await readJson(response)
-    if ('unsent' in data && data.unsent) restoreDraft(agent.projectId, agent.id, data.unsent)
+    const restoreError =
+      'unsent' in data && data.unsent !== undefined
+        ? await restoreDraft(agent.projectId, agent.id, { ...data, unsent: data.unsent })
+        : ''
     if (view !== refreshHistory) return
-    if ('error' in data) sendError.value = data.error
+    sendError.value = 'error' in data ? data.error : restoreError
     if (Number(response.status) !== 401) await view()
   } catch {
     if (view === refreshHistory) sendError.value = '停止を確認できません。TUIを確認してください'

@@ -303,3 +303,39 @@ test('only accepted compactions enter the history of the selected thread', async
     messages: [{ role: 'user', text: '/compact', timestampMs: result.compactingSinceMs }],
   })
 })
+
+test('stopping Claude restores stored attachments separately from the prompt', async () => {
+  const batch = crypto.randomUUID()
+  const name = '1-資料.html'
+  const path = `${dir}/attachments/${batch}/${name}`
+  await Bun.write(path, '<p>hello</p>')
+  const block = `<attached_files>\n- ${path}\n</attached_files>`
+  let unsent = block
+  const app = createApi(dir, { stop: async () => ({ unsent }) })
+  const cookie = (await submit(app, 'register')).headers.get('set-cookie')!.split(';')[0]!
+  const stop = async () =>
+    (
+      await app.request('/conversation/stop?agentId=claude', {
+        method: 'POST',
+        headers: { cookie, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ threadPrefix: 'active' }),
+      })
+    ).json()
+  const attachments = [{ batch, name }]
+  expect(await stop()).toEqual({ ok: true, unsent: '', attachments })
+  unsent = '確認して\n\n<referenced_files>\n- README.md\n</referenced_files>\n\n' + block
+  expect(await stop()).toEqual({
+    ok: true,
+    unsent: '確認して',
+    references: ['README.md'],
+    attachments,
+  })
+  unsent = block.replace(path, '/tmp/other.txt')
+  expect(await stop()).toEqual({ ok: true, unsent })
+  const url = `/conversation/attachments/${batch}/${name}`
+  expect((await app.request(url)).status).toBe(401)
+  const response = await app.request(url, { headers: { cookie } })
+  expect(response.headers.get('Content-Disposition')).toBe('attachment')
+  expect(await response.text()).toBe('<p>hello</p>')
+  expect((await app.request(url + '%2Fother', { headers: { cookie } })).status).toBe(404)
+})

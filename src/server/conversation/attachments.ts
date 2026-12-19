@@ -85,38 +85,54 @@ function isStoredName(name: string) {
   return legacyImageNamePattern.test(name) || storedNamePattern.test(name)
 }
 
-export function imageFile(dir: string, batch: string, name: string) {
-  if (!uuidPattern.test(batch) || !isStoredName(name) || !imageExtensionPattern.test(name))
-    return null
+export function storedFile(dir: string, batch: string, name: string) {
+  if (!uuidPattern.test(batch) || !isStoredName(name)) return null
   return Bun.file(join(dir, 'attachments', batch, name))
 }
 
+export function imageFile(dir: string, batch: string, name: string) {
+  return imageExtensionPattern.test(name) ? storedFile(dir, batch, name) : null
+}
+
 function sentFiles(dir: string, paths: string[]) {
+  if (paths.length > maxAttachments) return null
   const prefix = join(dir, 'attachments') + '/'
-  const images = []
-  const files = []
+  const stored = []
   for (const path of paths) {
     if (!path.startsWith(prefix)) return null
     const parts = path.slice(prefix.length).split('/')
     const [batch, name] = parts
     if (parts.length !== 2 || !batch || !name || !uuidPattern.test(batch) || !isStoredName(name))
       return null
-    if (imageExtensionPattern.test(name)) images.push(`/api/conversation/images/${batch}/${name}`)
-    else files.push(name.replace(/^[1-8]-/, ''))
+    stored.push({ batch, name })
   }
-  return { ...(images.length ? { images } : {}), ...(files.length ? { files } : {}) }
+  return stored
+}
+
+export function splitAttachments(dir: string, content: string) {
+  const attached = splitListBlock('attached_files', content)
+  const attachments = sentFiles(dir, attached.paths)
+  const { text, paths } = splitListBlock('referenced_files', attachments ? attached.text : content)
+  return {
+    text,
+    ...(attachments?.length ? { attachments } : {}),
+    ...(paths.length ? { references: paths } : {}),
+  }
 }
 
 export function messageAttachments(dir: string, message: Message): Message {
   if (message.role !== 'user') return message
-  const content = unwrapPastedContent(message.text)
-  const attached = splitListBlock('attached_files', content)
-  const sent = attached.paths.length <= maxAttachments && sentFiles(dir, attached.paths)
-  const referenced = splitListBlock('referenced_files', sent ? attached.text : content)
+  const { attachments = [], ...content } = splitAttachments(dir, unwrapPastedContent(message.text))
+  const images = []
+  const files = []
+  for (const { batch, name } of attachments) {
+    if (imageExtensionPattern.test(name)) images.push(`/api/conversation/images/${batch}/${name}`)
+    else files.push(name.replace(/^[1-8]-/, ''))
+  }
   return {
     ...message,
-    ...sent,
-    text: referenced.text,
-    ...(referenced.paths.length ? { references: referenced.paths } : {}),
+    ...content,
+    ...(images.length ? { images } : {}),
+    ...(files.length ? { files } : {}),
   }
 }

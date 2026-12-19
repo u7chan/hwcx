@@ -2,7 +2,12 @@ import { agentHash, draftRestorations, restoredFiles, saveDraftFiles } from './p
 import { readDraft, writeDraft } from './drafts'
 import { openFiles } from './file-preview-store'
 import { ImagePreview } from './image-preview'
-import { imageTypes, maxAttachmentBytes, maxAttachments } from '../../shared/attachments'
+import {
+  imageTypes,
+  maxAttachmentBytes,
+  maxAttachments,
+  maxReferences,
+} from '../../shared/attachments'
 import { useEffect, useId, useRef, useState } from 'hono/jsx'
 import { InfoHint } from './info-hint'
 import { permissionLabels, type Agent } from '../../shared/project'
@@ -412,6 +417,12 @@ function MessageForm({
     shownReferences.current = references.length
   }, [references.length])
   const hasFiles = attachments.length > 0 || references.length > 0
+  const limitWarning =
+    attachments.length > maxAttachments
+      ? `ファイルを${maxAttachments}個以下に減らしてください`
+      : references.length > maxReferences
+        ? `参照を${maxReferences}個以下に減らしてください`
+        : ''
   function focusInput() {
     if (!usesTouchKeyboard()) input.current?.focus({ preventScroll: true })
   }
@@ -497,7 +508,8 @@ function MessageForm({
       onSubmit={async (event) => {
         event.preventDefault()
         const field = input.current
-        if (!field || disabled || removing || (!field.value.trim() && !hasFiles)) return
+        if (!field || disabled || limitWarning || removing || (!field.value.trim() && !hasFiles))
+          return
         const typed = field.value
         const text = (shellMode ? '!' : '') + typed
         field.value = ''
@@ -567,7 +579,7 @@ function MessageForm({
             </button>
           </div>
         ))}
-        {notice && <small role="alert">{notice}</small>}
+        {(limitWarning || notice) && <small role="alert">{limitWarning || notice}</small>}
       </div>
       <textarea
         ref={input}
@@ -705,7 +717,7 @@ function MessageForm({
           key="send"
           type="submit"
           class="send"
-          disabled={disabled || removing || (empty && !hasFiles)}
+          disabled={disabled || !!limitWarning || removing || (empty && !hasFiles)}
         >
           <StrokeIcon size={24} strokeWidth={2.4} path="M12 21V3m-7 7 7-7 7 7" />
         </button>

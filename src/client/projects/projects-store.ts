@@ -1,4 +1,10 @@
-import { draftFiles, readDraft, writeDraft, writeDraftReferences } from './drafts'
+import {
+  draftFiles,
+  readDraft,
+  readDraftReferences,
+  writeDraft,
+  writeDraftReferences,
+} from './drafts'
 import { showMessage } from '../dialog-store'
 import { computed, effect, signal, untracked } from 'hono/jsx/signal'
 import type { AgentStatuses, Project, Provider, Catalog, Agent } from '../../shared/project'
@@ -84,10 +90,54 @@ export async function saveDraftFiles(hash: string, files: File[]) {
 
 export const draftRestorations = signal(0)
 
-export function restoreDraft(projectId: string, agentId: string, text: string) {
+export async function restoreDraft(
+  projectId: string,
+  agentId: string,
+  {
+    unsent,
+    attachments = [],
+    references = [],
+  }: {
+    unsent: string
+    attachments?: { batch: string; name: string }[]
+    references?: string[]
+  },
+) {
+  const hash = agentHash(projectId, agentId)
+  let error = ''
+  const files = await Promise.all(
+    attachments.map(async ({ batch, name }) => {
+      try {
+        const response = await api.conversation.attachments[':batch'][':name'].$get({
+          param: { batch, name },
+        })
+        if (!response.ok) throw new Error()
+        const blob = await response.blob()
+        return new File([blob], name.replace(/^[1-8]-/, ''), { type: blob.type })
+      } catch {
+        error = '復元できなかった添付ファイルがあります'
+        return null
+      }
+    }),
+  )
+  const recovered = files.filter((file) => file !== null)
+  if (recovered.length) {
+    try {
+      const current = restoredFiles.value
+      const existing = current?.hash === hash ? current.files : await draftFiles(hash)
+      await saveDraftFiles(hash, [...recovered, ...existing])
+    } catch {
+      error = '添付ファイルの下書きを保存できませんでした'
+    }
+  }
+  if (references.length)
+    writeDraftReferences(projectId, agentId, [
+      ...new Set([...references, ...readDraftReferences(projectId, agentId)]),
+    ])
   const draft = readDraft(projectId, agentId)
-  writeDraft(projectId, agentId, [text, draft].filter(Boolean).join('\n'))
+  writeDraft(projectId, agentId, [unsent, draft].filter(Boolean).join('\n'))
   draftRestorations.value++
+  return error
 }
 
 export function getSelectedAgent() {

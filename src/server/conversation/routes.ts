@@ -4,6 +4,8 @@ import type { AuthBindings } from '../auth/auth'
 import { validator } from 'hono/validator'
 import {
   attachmentFiles,
+  storedFile,
+  splitAttachments,
   imageExtensionPattern,
   imageFile,
   messageAttachments,
@@ -233,7 +235,11 @@ export function conversationRoutes(
             return c.json({ error: 'この会話はすでに処理中ではありません' }, 409)
           if (result !== 'unconfirmed') {
             compactions.stop(agent.id, threadPrefix)
-            const unsent = result.unsent ? { unsent: result.unsent } : {}
+            const { text, ...files } =
+              agent.cli === 'claude'
+                ? splitAttachments(dir, result.unsent)
+                : { text: result.unsent }
+            const unsent = result.unsent ? { unsent: text, ...files } : { unsent: undefined }
             if (returnsQueuedTextOnInterrupt) queues.clear(agent.id)
             try {
               await stopLog?.record(dir, threadPrefix, time)
@@ -359,6 +365,18 @@ export function conversationRoutes(
         }
       },
     )
+    .get('/conversation/attachments/:batch/:name', async (c) => {
+      const { batch, name } = c.req.param()
+      const file = storedFile(dir, batch, name)
+      if (!file || !(await file.exists())) return c.notFound()
+      return new Response(file, {
+        headers: {
+          'Content-Disposition': 'attachment',
+          'Cache-Control': 'private, no-store',
+          'X-Content-Type-Options': 'nosniff',
+        },
+      })
+    })
     .get('/conversation/images/:batch/:name', async (c) => {
       const { batch, name } = c.req.param()
       return (await imageResponse(imageFile(dir, batch, name))) ?? c.notFound()
