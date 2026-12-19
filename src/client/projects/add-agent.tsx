@@ -255,18 +255,15 @@ export function AddAgent({ project }: { project: Project }) {
               )}
             </label>
             {canDisableSkills(provider) && (
-              <div>
-                <ToggleSwitch
-                  label="スキル"
-                  on={skillsOn}
-                  disabled={saving}
-                  onChange={(on) => {
-                    save('skills:' + provider, on ? 'on' : 'off')
-                    setSkillsOn(on)
-                  }}
-                />
-                {!skillsOn && <small>モデルが自分からはスキルを使いません</small>}
-              </div>
+              <ToggleSwitch
+                label="スキル"
+                on={skillsOn}
+                disabled={saving}
+                onChange={(on) => {
+                  save('skills:' + provider, on ? 'on' : 'off')
+                  setSkillsOn(on)
+                }}
+              />
             )}
             <label>
               エージェント名
