@@ -51,6 +51,7 @@
 
 ## Claude Code
 
+- 手動圧縮の完了時に、開始時刻が付いた `/compact` が `compact_boundary` の後に記録される。開始時刻が区切り以前なら、会話には発言を先に表示する（`src/server/providers/claude.ts`）。
 - プラグインディレクトリの引数は、既存の端末と照合するため `src/server` から見た相対表記のまま渡す。表記を変えると、起動済みの端末を同じエージェントの端末と判定できなくなる（`src/server/providers/commands.ts`）。
 - Claude Code のモデルは `session.start` で取得し、メインの `turn.step` ごとにリクエストのモデルとエフォートで更新する。初回送信までは GUI の起動設定で補い、送信後にエフォートが省略された場合は表示しない。コンテキスト使用量とは更新のタイミングが異なるため、同じディレクトリの `<sessionId>.model.json` に保存する。
 - ステータスラインの `used_percentage` は、v2.1.336 からモデルの上限ではなく自動圧縮ウィンドウ（100万トークンのモデルでは標準で40万）に対する割合になった。hwcx の割合はモデルの上限に対する値のため、両者は一致しない。実際に圧縮が始まる目安は、`$.session.usage` に `breakdown` を渡したときだけ `autoCompactThreshold` で得られる。自動圧縮がオフのときは値がない（`claude-mod/hooks/register.mjs`）。

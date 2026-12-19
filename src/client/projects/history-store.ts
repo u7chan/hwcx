@@ -27,7 +27,7 @@ export const modelInfo = signal<{
   permissionMode?: keyof typeof permissionLabels
 } | null>(null)
 export const working = signal(false)
-const compactThread = signal<string | undefined>(undefined)
+const compaction = signal<{ thread: string; startedAtMs: number } | undefined>(undefined)
 export const blocked = signal(false)
 export const starting = signal(false)
 export const historyState = signal<
@@ -42,17 +42,6 @@ export const historyStatus = computed(() => {
   if (history === null) return 'loading'
   if (Array.isArray(history)) return 'ready'
   return typeof history === 'string' ? 'error' : 'tui'
-})
-
-export const workingSinceMs = computed(() => {
-  const history = historyState.value
-  if (!working.value || !Array.isArray(history)) return null
-  return (
-    history.findLast(
-      (message) =>
-        (message.role === 'user' && !message.sentMidTurn) || message.role === 'notification',
-    )?.timestampMs ?? null
-  )
 })
 
 export const queuedMessages = signal<HistoryMessage[]>([])
@@ -100,7 +89,7 @@ export function watchHistory() {
   modelInfo.value = null
   currentThread.value = undefined
   working.value = false
-  compactThread.value = undefined
+  compaction.value = undefined
   blocked.value = false
   starting.value = false
   historyState.value = null
@@ -113,7 +102,7 @@ export function watchHistory() {
   function connect() {
     disconnect = openUpdateStream<HistoryUpdate>(path, applyHistory, () => {
       working.value = false
-      compactThread.value = undefined
+      compaction.value = undefined
       blocked.value = false
       if (historyState.value === null) historyState.value = '接続できません。再読み込みしてください'
       else sendError.value = '接続できません。再読み込みしてください'
@@ -187,7 +176,7 @@ function hideArrivedSendingMessage(messages: Message[]) {
 }
 
 function applyHistory(data: HistoryUpdate) {
-  if (!sending.value && !('working' in data && data.working)) compactThread.value = undefined
+  if (!sending.value && !('working' in data && data.working)) compaction.value = undefined
   starting.value = 'starting' in data
   if ('starting' in data) {
     historyState.value = null
@@ -251,10 +240,22 @@ export const sendError = signal('')
 export const stopping = signal(false)
 export const compacting = computed(
   () =>
-    !!compactThread.value &&
-    compactThread.value === currentThread.value &&
+    !!compaction.value &&
+    compaction.value.thread === currentThread.value &&
     (!!sending.value || working.value),
 )
+export const workingSinceMs = computed(() => {
+  if (compacting.value) return compaction.value?.startedAtMs ?? null
+  const history = historyState.value
+  if (!working.value || !Array.isArray(history)) return null
+  return (
+    history.findLast(
+      (message) =>
+        (message.role === 'user' && !message.sentMidTurn) || message.role === 'notification',
+    )?.timestampMs ?? null
+  )
+})
+
 export const canSwitchConversation = computed(() => {
   if (sending.value || working.value || stopping.value || blocked.value) return false
   const history = historyState.value
@@ -385,7 +386,9 @@ export async function sendMessage(text: string, files: File[] = [], references: 
   const compact = text.trim() === '/compact'
   if (compact && !canCompact.value) return false
   const queued = working.value
-  if (!queued) compactThread.value = compact ? previous : undefined
+  if (!queued)
+    compaction.value =
+      compact && previous ? { thread: previous, startedAtMs: Date.now() } : undefined
   sending.value = command ?? 'message'
   sendError.value = ''
   let draftTimer: number | undefined
@@ -471,7 +474,7 @@ export async function sendMessage(text: string, files: File[] = [], references: 
       sending.value = null
       sendingMessage.value = null
       waitingForTuiDraft.value = false
-      if (compact && sendError.value) compactThread.value = undefined
+      if (compact && sendError.value) compaction.value = undefined
     }
   }
 }

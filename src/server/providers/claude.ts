@@ -141,9 +141,21 @@ export function parseClaudeHistory(content: string, id: string, cwd: string) {
     }
     const slashCommand = typeof body === 'string' ? userSlashCommand.exec(body) : null
     if (role === 'user' && slashCommand) {
+      const text = [slashCommand[1], slashCommand[2]!.trim()].filter(Boolean).join(' ')
+      const boundary = messages.at(-1)
+      if (
+        slashCommand[1] === '/compact' &&
+        boundary?.role === 'compaction' &&
+        timestampMs != null &&
+        boundary.timestampMs != null &&
+        timestampMs <= boundary.timestampMs
+      ) {
+        messages.splice(messages.length - 1, 0, { role: 'user', text, timestampMs })
+        continue
+      }
       messages.push({
         role: 'command',
-        text: [slashCommand[1], slashCommand[2]!.trim()].filter(Boolean).join(' '),
+        text,
         ranBy: 'user',
         slashCommand: true,
         output: '',

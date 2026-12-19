@@ -264,6 +264,35 @@ test('Claude shows background task notifications instead of treating them as use
   ])
 })
 
+test('Claude places the manual compact request before its boundary despite log order', () => {
+  const timestamp = '2026-01-01T00:00:08Z'
+  const started = '2026-01-01T00:00:00Z'
+  const rows = [
+    { type: 'system', subtype: 'compact_boundary', timestamp },
+    {
+      type: 'user',
+      timestamp: started,
+      message: {
+        role: 'user',
+        content:
+          '<command-name>/compact</command-name><command-message>compact</command-message><command-args></command-args>',
+      },
+    },
+    {
+      type: 'user',
+      timestamp,
+      message: { role: 'user', content: '<local-command-stdout>Compacted</local-command-stdout>' },
+    },
+  ]
+  const content = rows
+    .map((row) => JSON.stringify({ ...row, sessionId: 'active', cwd: sandbox }))
+    .join('\n')
+  expect(parseClaudeHistory(content, 'active', sandbox).messages).toEqual([
+    { role: 'user', text: '/compact', timestampMs: Date.parse(started) },
+    { role: 'compaction', text: '', timestampMs: Date.parse(timestamp) },
+  ])
+})
+
 test('Claude keeps the compaction time of the main conversation only', () => {
   const boundary = {
     type: 'system',
