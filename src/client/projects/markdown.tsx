@@ -74,6 +74,10 @@ function revealDelay(offset: number, length: number) {
   return { animationDelay: `${Math.round(lastStartMs * easeOutCubicInverse(offset / length))}ms` }
 }
 
+function tableCell(text: string, links: CommitLinks) {
+  return text.split(/<br\s*\/?>/i).map((part, i) => [i ? <br /> : '', ...inline(part, links)])
+}
+
 function cells(line: string) {
   return line
     .trim()
@@ -140,7 +144,7 @@ export function Markdown({
               <thead>
                 <tr>
                   {headers.map((cell) => (
-                    <th>{inline(cell, links)}</th>
+                    <th>{tableCell(cell, links)}</th>
                   ))}
                 </tr>
               </thead>
@@ -148,7 +152,7 @@ export function Markdown({
                 {rows.map((row) => (
                   <tr>
                     {headers.map((_, index) => (
-                      <td>{inline(row[index] ?? '', links)}</td>
+                      <td>{tableCell(row[index] ?? '', links)}</td>
                     ))}
                   </tr>
                 ))}

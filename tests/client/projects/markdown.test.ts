@@ -45,3 +45,11 @@ test('literal asterisks in code, multiplication and globs remain unchanged', () 
   const html = String(Markdown({ text: '`*luna*` 2*3*4 a * b * c *.ts *.js' }))
   expect(html).toContain('<code>*luna*</code> 2*3*4 a * b * c *.ts *.js')
 })
+
+test('br tags in table cells become line breaks', () => {
+  const html = String(
+    Markdown({ text: '| A<br>B |\n| --- |\n| **できる**<BR/>オプションなし<br />（27 件） |' }),
+  )
+  expect(html).toContain('<th>A<br/>B</th>')
+  expect(html).toContain('<td><strong>できる</strong><br/>オプションなし<br/>（27 件）</td>')
+})
