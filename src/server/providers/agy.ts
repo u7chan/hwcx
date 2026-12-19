@@ -106,11 +106,8 @@ export async function listAgyThreads(cwd: string) {
 }
 
 export function agyThreadStats(content: string) {
-  let contextTokens: number | null = null
-  for (const row of completeRecords(content))
-    if (typeof row?.input_tokens === 'number')
-      contextTokens = row.input_tokens + (row.cache_read_tokens ?? 0)
-  const turns = parseAgyMessages(content).filter((message) => message.role === 'user').length
+  const { messages, contextTokens } = parseAgyHistory(content)
+  const turns = messages.filter((message) => message.role === 'user').length
   return { turns, contextTokens }
 }
 
@@ -147,7 +144,9 @@ function conversationImages(content: unknown, id: string) {
   )
 }
 
-export function parseAgyMessages(content: string, id = '') {
+export function parseAgyHistory(content: string, id = '') {
+  let contextTokens: number | null = null
+  let contextPending = false
   const messages: Message[] = []
   let awaitingResults: (Message | undefined)[] = []
   const foundImages = new Set<string>()
@@ -167,10 +166,16 @@ export function parseAgyMessages(content: string, id = '') {
     const timestampMs = Date.parse(row?.created_at) || null
     if (row?.type === 'CHECKPOINT') {
       if (row.status === 'DONE' && row.source === 'SYSTEM') {
+        contextTokens = null
+        contextPending = true
         showUnansweredImages()
         messages.push({ role: 'compaction', text: '', timestampMs })
       }
       continue
+    }
+    if (row?.type === 'PLANNER_RESPONSE' && typeof row.input_tokens === 'number') {
+      contextTokens = row.input_tokens + (row.cache_read_tokens ?? 0)
+      contextPending = false
     }
     if (row?.source !== 'USER_EXPLICIT')
       for (const url of conversationImages(row?.content, id)) {
@@ -227,7 +232,7 @@ export function parseAgyMessages(content: string, id = '') {
     }
   }
   showUnansweredImages()
-  return messages
+  return { messages, contextTokens, contextPending }
 }
 
 export function parseAgyUserShellCommands(content: string, id: string) {
@@ -268,10 +273,19 @@ function transcript(id: string) {
 export async function readAgyHistory(id: string) {
   const file = transcript(id)
   const history = Bun.file(root + '/history.jsonl')
-  return insertByTime(
-    (await file.exists()) ? parseAgyMessages(await file.text(), id) : [],
-    (await history.exists()) ? parseAgyUserShellCommands(await history.text(), id) : [],
+  const { messages, contextPending } = parseAgyHistory(
+    (await file.exists()) ? await file.text() : '',
+    id,
   )
+  const commands = (await history.exists())
+    ? parseAgyUserShellCommands(await history.text(), id)
+    : []
+  return {
+    messages: insertByTime(messages, commands),
+    contextPending,
+    context: null,
+    modelId: null,
+  }
 }
 
 function stopsPath(dir: string, id: string) {

@@ -52,7 +52,7 @@ export async function readConversation(agent: Target) {
     sources.screen,
     terminal.selection ?? history.selection ?? sources.selection,
   )
-  const context = history.context ?? terminal.context
+  const context = history.context ?? (history.contextPending ? null : terminal.context)
   if (modelInfo && history.modelId?.startsWith(modelInfo.id)) modelInfo.id = history.modelId
   return {
     messages: history.messages,

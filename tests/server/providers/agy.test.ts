@@ -6,10 +6,27 @@ import {
   agyTitleOptions,
   agyThreadStats,
   insertByTime,
-  parseAgyMessages,
+  parseAgyHistory,
   parseAgyThreads,
   parseAgyUserShellCommands,
 } from '../../../src/server/providers/agy'
+
+function parseAgyMessages(content: string, id = '') {
+  return parseAgyHistory(content, id).messages
+}
+
+test('Antigravity waits for fresh response usage after a completed checkpoint', () => {
+  const reply = { type: 'PLANNER_RESPONSE', source: 'MODEL', input_tokens: 100 }
+  const checkpoint = { type: 'CHECKPOINT', source: 'SYSTEM', status: 'DONE', input_tokens: 120 }
+  const rows: object[] = [reply, { ...checkpoint, status: 'FAILED' }]
+  const transcript = () => rows.map((row) => JSON.stringify(row)).join('\n')
+  expect(parseAgyHistory(transcript())).toMatchObject({ contextTokens: 100, contextPending: false })
+  rows.push(checkpoint, { type: 'USER_INPUT' })
+  expect(parseAgyHistory(transcript()).contextPending).toBe(true)
+  expect(agyThreadStats(transcript()).contextTokens).toBeNull()
+  rows.push({ ...reply, input_tokens: 10, cache_read_tokens: 15 })
+  expect(parseAgyHistory(transcript())).toMatchObject({ contextTokens: 25, contextPending: false })
+})
 
 const sandbox = '/test/repo'
 
