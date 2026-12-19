@@ -57,14 +57,14 @@
     appearance: none;
     width: 42px;
     height: 42px;
-    background: transparent;
+    opacity: 0;
   }
 
   & input::-moz-range-thumb {
     width: 42px;
     height: 42px;
     border: none;
-    background: transparent;
+    opacity: 0;
   }
 }
 
