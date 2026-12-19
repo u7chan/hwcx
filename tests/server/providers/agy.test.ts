@@ -104,6 +104,14 @@ test('Antigravity shows run_command calls with output and user shell commands by
   expect(
     parseAgyMessages(transcript.join('\n').replace('code 0.', 'code 1.'))[1]?.commandFailed,
   ).toBe(true)
+  expect(
+    parseAgyMessages(
+      transcript
+        .join('\n')
+        .replace('Created At: x', 'Created At: 2026-01-01T21:00:00+09:00')
+        .replace('Completed At: y', 'Completed At: 2026-01-01T21:00:12+09:00'),
+    )[1]?.durationMs,
+  ).toBe(12000)
   expect(messages).toEqual([
     { role: 'user', text: 'run', timestampMs },
     {

@@ -337,3 +337,25 @@ test('Claude threads list the latest conversations and follow messages added lat
     await rm(dir, { recursive: true })
   }
 })
+
+test('Claude measures a Bash tool call from its call to its result', () => {
+  const row = (role: string, timestamp: string, content: unknown) =>
+    JSON.stringify({
+      type: role,
+      cwd: sandbox,
+      sessionId: 'active',
+      timestamp,
+      message: { role, content },
+    })
+  const history = [
+    row('assistant', '2026-01-01T00:00:01Z', [
+      { type: 'tool_use', id: 'one', name: 'Bash', input: { command: 'sleep 3' } },
+    ]),
+    row('user', '2026-01-01T00:00:04.500Z', [
+      { type: 'tool_result', tool_use_id: 'one', content: '' },
+    ]),
+  ]
+  expect(parseClaudeHistory(history.join('\n'), 'active', sandbox).messages[0]?.durationMs).toBe(
+    3500,
+  )
+})

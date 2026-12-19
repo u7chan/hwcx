@@ -122,6 +122,13 @@ function agyCommandOutput(content: string) {
   return text.replace(/^Created At: .*\n(?:Completed At: .*\n)?/, '')
 }
 
+function agyCommandDurationMs(content: string) {
+  const times = /^Created At: (.+)\r?\nCompleted At: (.+)$/m.exec(content)
+  if (!times) return
+  const durationMs = Date.parse(times[2]!) - Date.parse(times[1]!)
+  return Number.isFinite(durationMs) ? durationMs : undefined
+}
+
 function decodeToolArgument(value: string) {
   try {
     const decoded = JSON.parse(value)
@@ -169,6 +176,8 @@ export function parseAgyMessages(content: string, id = '') {
       const command = awaitingResults.shift()
       if (command && typeof row.content === 'string') {
         command.output = agyCommandOutput(row.content)
+        const durationMs = agyCommandDurationMs(row.content)
+        if (durationMs != null) command.durationMs = durationMs
         if (/^Command exited with code -?[1-9]\d*\./m.test(row.content.split('Command output:')[0]))
           command.commandFailed = true
       }

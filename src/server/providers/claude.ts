@@ -196,6 +196,8 @@ export function parseClaudeHistory(content: string, id: string, cwd: string) {
       if (command) {
         command.output = toolOutput(part.content)
         if (part.is_error) command.commandFailed = true
+        if (command.timestampMs != null && timestampMs != null)
+          command.durationMs = timestampMs - command.timestampMs
       }
     }
   }

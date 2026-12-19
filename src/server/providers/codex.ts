@@ -35,6 +35,7 @@ type Turn = {
         source: string
         status?: string
         exitCode?: number | null
+        durationMs?: number | null
         aggregatedOutput?: string | null
         startedAtMs?: number | null
       }
@@ -113,6 +114,7 @@ export function codexMessages(turn: Turn) {
           ? { commandFailed: true }
           : {}),
         output: item.aggregatedOutput ?? '',
+        ...(item.durationMs != null ? { durationMs: item.durationMs } : {}),
         timestampMs: item.startedAtMs ?? unixMs(turn.startedAt),
       })
     } else if (

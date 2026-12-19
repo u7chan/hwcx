@@ -2,6 +2,7 @@ import { memo } from 'hono/jsx/dom'
 import { formatClock } from './clock'
 import { splitCommandNames } from './command-names'
 import { CopyButton } from './copy-button'
+import { formatElapsed } from './elapsed'
 import { FileLinks } from './file-preview'
 import { openCommitPreview } from './file-preview-store'
 import type { HistoryMessage } from './history-store'
@@ -51,6 +52,8 @@ const taskStatusLabels: Record<string, string | undefined> = {
   stopped: 'タスク停止',
 }
 
+const longCommandMs = 1000
+
 function CommandBody({ message }: { message: HistoryMessage }) {
   return (
     <details data-failed={message.commandFailed || message.taskStatus === 'failed' || undefined}>
@@ -66,22 +69,27 @@ function CommandBody({ message }: { message: HistoryMessage }) {
             event.preventDefault()
         }}
       >
-        <StrokeIcon path="m9 6 6 6-6 6" size={14} strokeWidth={2.2} />
-        {message.description && <span class="command-description">{message.description}</span>}
-        <span class="command-line">
-          {message.role === 'notification' ? (
-            <span class="task-status">
-              {taskStatusLabels[message.taskStatus ?? ''] ?? 'タスク通知'}
-            </span>
-          ) : (
-            !message.slashCommand && '$ '
-          )}
-          {message.role === 'command' && !message.slashCommand
-            ? splitCommandNames(message.content.value).map(({ text, isName }) =>
-                isName ? <span class="command-name">{text}</span> : text,
-              )
-            : message.content.value}
+        <span class="command-text">
+          <StrokeIcon path="m9 6 6 6-6 6" size={14} strokeWidth={2.2} />
+          {message.description && <span class="command-description">{message.description}</span>}
+          <span class="command-line">
+            {message.role === 'notification' ? (
+              <span class="task-status">
+                {taskStatusLabels[message.taskStatus ?? ''] ?? 'タスク通知'}
+              </span>
+            ) : (
+              !message.slashCommand && '$ '
+            )}
+            {message.role === 'command' && !message.slashCommand
+              ? splitCommandNames(message.content.value).map(({ text, isName }) =>
+                  isName ? <span class="command-name">{text}</span> : text,
+                )
+              : message.content.value}
+          </span>
         </span>
+        {message.durationMs != null && message.durationMs >= longCommandMs && (
+          <small class="command-duration">{formatElapsed(message.durationMs)}</small>
+        )}
       </summary>
       {message.output && <pre>{message.output}</pre>}
       {message.outputUnrecorded && (

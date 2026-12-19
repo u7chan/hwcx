@@ -5,7 +5,7 @@ setInterval(() => {
   now.value = Date.now()
 }, 1000)
 
-function formatElapsed(ms: number) {
+export function formatElapsed(ms: number) {
   const total = Math.max(0, Math.floor(ms / 1000))
   const seconds = total % 60
   const minutes = Math.floor(total / 60) % 60
