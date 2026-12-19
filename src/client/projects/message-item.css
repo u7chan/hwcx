@@ -123,6 +123,10 @@
     font-size: 13px;
   }
 
+  & details[open] {
+    margin-block: var(--space-md);
+  }
+
   & details[open],
   &.user-command details {
     border-color: var(--color-divider);
