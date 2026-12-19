@@ -1,3 +1,4 @@
+import { toggleDetails } from './toggle-details'
 import { gitStates, updateGit } from './git-store'
 import { GitHubIcon } from './github-icon'
 import { ProjectMenu } from './project-menu'
@@ -334,7 +335,7 @@ function ProjectView({ project, movable }: { project: Project; movable: boolean 
 function IdleProjects({ projects, open }: { projects: Project[]; open: boolean }) {
   return (
     <details class="idle-projects" open={open}>
-      <summary>
+      <summary onClick={toggleDetails}>
         <StrokeIcon path="m9 6 6 6-6 6" size={16} />
         ほかのプロジェクト
       </summary>

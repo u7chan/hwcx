@@ -1,3 +1,4 @@
+import { toggleDetails } from './toggle-details'
 import { shortAgentId, type Exchange } from '../../shared/messaging'
 import { agentHash } from './navigation-store'
 import { projectsState } from './projects-store'
@@ -64,14 +65,18 @@ function CommandBody({ message }: { message: HistoryMessage }) {
     <details data-failed={message.commandFailed || message.taskStatus === 'failed' || undefined}>
       <summary
         onClick={(event) => {
-          if (!event.detail || !(event.currentTarget instanceof HTMLElement)) return
           const selection = window.getSelection()
           if (
+            event.detail &&
+            event.currentTarget instanceof HTMLElement &&
             selection &&
             !selection.isCollapsed &&
             selection.containsNode(event.currentTarget, true)
-          )
+          ) {
             event.preventDefault()
+            return
+          }
+          toggleDetails(event)
         }}
       >
         <span class="command-text">
@@ -147,7 +152,7 @@ function ExchangeCard({ message, exchange }: { message: HistoryMessage; exchange
       data-awaiting-response={awaitingResponse || undefined}
     >
       <details id={exchange.id ? 'exchange-' + kind + '-' + exchange.id : undefined}>
-        <summary>
+        <summary onClick={toggleDetails}>
           <span class="agent-sender">
             <StrokeIcon path="m9 6 6 6-6 6" size={16} />
             {direction === 'from' ? 'From' : 'To'}

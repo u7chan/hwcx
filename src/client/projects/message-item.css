@@ -206,11 +206,6 @@
     color: var(--color-danger);
   }
 
-  & details::details-content {
-    block-size: 0;
-    overflow: clip;
-  }
-
   & details[open] {
     & .command-text {
       white-space: pre-wrap;
@@ -224,15 +219,10 @@
       border-end-start-radius: 0;
       border-end-end-radius: 0;
     }
-
-    &::details-content {
-      block-size: auto;
-    }
   }
 
   @media (prefers-reduced-motion: no-preference) {
     & details {
-      interpolate-size: allow-keywords;
       transition:
         border-color 0.25s ease,
         background-color 0.25s ease;
@@ -240,12 +230,6 @@
 
     & summary svg {
       transition: rotate 0.2s ease;
-    }
-
-    & details::details-content {
-      transition:
-        block-size 0.25s ease,
-        content-visibility 0.25s allow-discrete;
     }
   }
 
@@ -381,13 +365,6 @@
   & details[open] .agent-sender svg {
     transform: rotate(90deg);
   }
-  & details::details-content {
-    display: grid;
-    grid-template-rows: 0fr;
-  }
-  & details[open]::details-content {
-    grid-template-rows: 1fr;
-  }
   & .exchange-body {
     min-height: 0;
     min-width: 0;
@@ -400,16 +377,6 @@
   @media (prefers-reduced-motion: no-preference) {
     & .agent-sender svg {
       transition: transform 0.2s ease;
-    }
-    & details::details-content {
-      transition:
-        grid-template-rows 0.25s ease,
-        content-visibility 0.25s allow-discrete;
-    }
-    & .exchange-preview {
-      transition:
-        block-size 0.25s ease,
-        opacity 0.18s ease;
     }
   }
   & .message-meta {

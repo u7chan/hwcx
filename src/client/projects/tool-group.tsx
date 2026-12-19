@@ -1,3 +1,4 @@
+import { toggleDetails } from './toggle-details'
 import type { HistoryMessage } from './history-store'
 import { MessageItem } from './message-item'
 import { StrokeIcon } from './stroke-icon'
@@ -24,7 +25,7 @@ export function ToolGroup({ tools, inProgress }: Omit<ToolRun, 'key'>) {
   ).length
   return (
     <details class="tool-group" open={!collapsible}>
-      <summary hidden={!collapsible}>
+      <summary onClick={toggleDetails} hidden={!collapsible}>
         <StrokeIcon path="m9 6 6 6-6 6" size={14} strokeWidth={2.2} />
         ツール {tools.length}件
         {!!failures && <span class="tool-group-failures">失敗 {failures}件</span>}
