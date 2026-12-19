@@ -1,6 +1,6 @@
 import type { Target } from '../projects/agents'
 import type { HistoryEvents } from '../conversation/events'
-import { claudeRejectedCommand } from '../providers/claude'
+import { claudeRejectedCommand, claudeReturnedCompact } from '../providers/claude'
 import {
   codexConversationLocked,
   codexRejectedCommand,
@@ -14,6 +14,7 @@ type SendResult =
   'sent' | 'queued' | 'working' | 'blocked' | 'unavailable' | 'changed' | 'unknownCommand'
 
 const claudeRejectionRecordedMs = 500
+const claudePromptRestoreMs = 250
 const switchCheckIntervalMs = 200
 const maxSwitchChecks = 25
 const delivering = new Set<string>()
@@ -97,6 +98,7 @@ export async function stopMessage(
   agent: Target,
   expected: string,
   queuedText: string,
+  compacting = false,
   terminal: Terminal = hcTerminal,
 ): Promise<'changed' | 'unconfirmed' | { unsent: string }> {
   const target = await terminal.find(agent)
@@ -109,6 +111,12 @@ export async function stopMessage(
   }
   const { returnedPrompt } = providers[agent.cli]
   if (!returnedPrompt) return { unsent: '' }
+  if (compacting && agent.cli === 'claude') {
+    await terminal.sleep(claudePromptRestoreMs)
+    if (claudeReturnedCompact(await terminal.readScreen(target.address)))
+      await terminal.pressKeys(target.address, 'ctrl+c')
+    return { unsent: '' }
+  }
   const screen = await terminal.readScreen(target.address)
   const unsent = returnedPrompt(screen, await terminal.readMessages(agent, expected)) ?? ''
   if (unsent) await terminal.pressKeys(target.address, 'ctrl+c')

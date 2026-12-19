@@ -74,6 +74,7 @@ export async function findTerminal(agent: Target) {
     const threadPrefix = await provider.session(info, cwd)
     return {
       address: current.address,
+      ...(typeof info.status_ms === 'number' ? { statusSinceMs: Number(info.status_ms) } : {}),
       threadPrefix,
       starting: !threadPrefix && isStarting(info),
       selection: threadPrefix ? provider.modelFromTitle?.(info.title, threadPrefix) : undefined,

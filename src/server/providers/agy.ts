@@ -1,7 +1,7 @@
 import { appendFile, readdir, readlink } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import type { Message } from '../conversation/history'
-import { contextUsage } from '../conversation/context'
+import { contextUsage, type ContextUsage } from '../conversation/context'
 import { generatedImageUrl } from '../conversation/generated-images'
 import { uuidPattern as uuid } from '../uuid'
 import { maxThreads, threadTitle, type ThreadSummary } from '../conversation/threads'
@@ -270,7 +270,7 @@ function transcript(id: string) {
   return Bun.file(root + '/brain/' + id + '/.system_generated/logs/transcript.jsonl')
 }
 
-export async function readAgyHistory(id: string) {
+export async function readAgyHistory(id: string, context: ContextUsage | null = null) {
   const file = transcript(id)
   const history = Bun.file(root + '/history.jsonl')
   const { messages, contextPending } = parseAgyHistory(
@@ -282,8 +282,7 @@ export async function readAgyHistory(id: string) {
     : []
   return {
     messages: insertByTime(messages, commands),
-    contextPending,
-    context: null,
+    context: contextPending ? null : context,
     modelId: null,
   }
 }

@@ -101,7 +101,8 @@ function prepare(
     closed: () => closed,
     interrupted: () => interrupted,
     sendQueuedNow: () => sendQueuedNow(agent, current, terminal),
-    stop: (returnedText: string) => stopMessage(agent, current, returnedText, terminal),
+    stop: (returnedText: string, compacting = false) =>
+      stopMessage(agent, current, returnedText, compacting, terminal),
     send: (text: string, expected: string | undefined = current) =>
       sendMessage(text, events, expected, agent, terminal),
     sendToUnknownThread: (text: string) => sendMessage(text, events, undefined, agent, terminal),
@@ -300,4 +301,17 @@ test('a prompt that Claude returned to its input is cleared and handed back', as
   expect(await stop('❯ tell me\n────', [{ ...prompt, turnEndStatus: 'interrupted' }])).toEqual(
     untouched,
   )
+})
+
+test('Claude clears only the restored bare command when stopping GUI compaction', async () => {
+  const stop = async (screen: string, compacting = true) => {
+    const agent = prepare('claude', { before: { status: 'working' }, screen })
+    expect(await agent.stop('', compacting)).toEqual({ unsent: '' })
+    return agent.pressed
+  }
+  expect(await stop('❯ /compact  <optional custom summarization instructions>')).toEqual(['ctrl+c'])
+  expect(await stop('❯ /compact')).toEqual(['ctrl+c'])
+  expect(await stop('❯ /compact keep this')).toEqual([])
+  expect(await stop('❯ /compact', false)).toEqual([])
+  expect(await stop('❯ /compact\n❯ draft')).toEqual([])
 })

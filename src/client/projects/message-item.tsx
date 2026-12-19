@@ -108,7 +108,9 @@ export function TurnNotice({ message }: { message: HistoryMessage }) {
       {message.turnEndStatus === 'interrupted' && (
         <div class="turn-notice history-divider">停止しました</div>
       )}
-      {message.turnEndStatus === 'failed' && <div class="turn-notice">応答に失敗しました</div>}
+      {message.turnEndStatus === 'failed' && (
+        <div class="turn-notice">{message.failureReason ?? '応答に失敗しました'}</div>
+      )}
     </>
   )
 }

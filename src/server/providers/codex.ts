@@ -101,7 +101,8 @@ export function codexMessages(turn: Turn) {
     } else if (item.type === 'contextCompaction') {
       if (turn.items.length === 1)
         result.push({ role: 'user', text: '/compact', timestampMs: unixMs(turn.startedAt) })
-      result.push({ role: 'compaction', text: '', timestampMs: null })
+      if (turn.items.length !== 1 || turn.status === 'completed')
+        result.push({ role: 'compaction', text: '', timestampMs: null })
     } else if (item.type === 'imageGeneration') {
       const url = item.savedPath && savedImageUrl(item.savedPath)
       if (!url) continue

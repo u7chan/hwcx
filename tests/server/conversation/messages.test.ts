@@ -64,6 +64,13 @@ test('text that only starts with a slash is delivered as a message, not a comman
 test('compact targets the current thread for all providers', async () => {
   const sent: string[][] = []
   const app = createApi(dir, {
+    getHistory: async () => ({
+      messages: [],
+      modelInfo: null,
+      threadPrefix: 'active',
+      working: false,
+      blocked: false,
+    }),
     send: async (text, events, thread, agent) => {
       sent.push([agent.cli, thread!, text])
       return 'sent' as const
@@ -263,4 +270,36 @@ test('confirmed Antigravity stops survive reload and stay with the interrupted t
     { role: 'assistant', text: 'partial', timestampMs: start + 100, turnEndStatus: 'interrupted' },
     { role: 'user', text: 'next', timestampMs: expect.any(Number) },
   ])
+})
+
+test('only accepted compactions enter the history of the selected thread', async () => {
+  let accepted = false
+  const app = createApi(dir, {
+    getHistory: async () => ({
+      messages: [],
+      modelInfo: null,
+      threadPrefix: 'active',
+      working: false,
+      blocked: false,
+    }),
+    send: async () => (accepted ? ('sent' as const) : ('unavailable' as const)),
+  })
+  const cookie = (await submit(app, 'register')).headers.get('set-cookie')!.split(';')[0]!
+  const send = (threadPrefix: string) =>
+    app.request('/conversation/send?agentId=claude', {
+      method: 'POST',
+      headers: { cookie },
+      body: messageForm({ text: '/compact', threadPrefix }),
+    })
+  const history = async () =>
+    (await app.request('/conversation/history?agentId=claude', { headers: { cookie } })).json()
+  expect((await send('active')).ok).toBe(false)
+  accepted = true
+  expect((await send('other')).ok).toBe(false)
+  expect(await history()).toMatchObject({ messages: [] })
+  const result = await (await send('active')).json()
+  expect(await history()).toMatchObject({
+    compactingSinceMs: result.compactingSinceMs,
+    messages: [{ role: 'user', text: '/compact', timestampMs: result.compactingSinceMs }],
+  })
 })

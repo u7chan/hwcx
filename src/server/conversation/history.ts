@@ -24,6 +24,7 @@ export type Message = {
   sentMidTurn?: boolean
   timestampMs: number | null
   durationMs?: number
+  failureReason?: string
   turnEndStatus?: 'working' | 'completed' | 'interrupted' | 'failed'
 }
 
@@ -43,7 +44,7 @@ export async function readConversation(agent: Target) {
   const { threadPrefix } = terminal
   const active = terminal.status === 'working' || terminal.status === 'blocked'
   const [history, sources] = await Promise.all([
-    providers[cli].readHistory(threadPrefix, cwd, active),
+    providers[cli].readHistory(threadPrefix, cwd, active, terminal.context),
     readModelSources(agent, terminal.address, threadPrefix),
   ])
   if (!history) return null
@@ -52,7 +53,7 @@ export async function readConversation(agent: Target) {
     sources.screen,
     terminal.selection ?? history.selection ?? sources.selection,
   )
-  const context = history.context ?? (history.contextPending ? null : terminal.context)
+  const { context } = history
   if (modelInfo && history.modelId?.startsWith(modelInfo.id)) modelInfo.id = history.modelId
   return {
     messages: history.messages,
@@ -60,6 +61,7 @@ export async function readConversation(agent: Target) {
     ...(history.cacheExpiresAt ? { cacheExpiresAt: history.cacheExpiresAt } : {}),
     modelInfo,
     threadPrefix,
+    ...(terminal.statusSinceMs ? { statusSinceMs: terminal.statusSinceMs } : {}),
     working: terminal.status === 'working',
     blocked: terminal.status === 'blocked',
   }

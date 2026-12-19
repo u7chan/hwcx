@@ -19,6 +19,7 @@ import { workspaceFile } from './workspace-files'
 import { workspaceDiff, workspaceFiles } from './workspace-tree'
 import type { agentSelector } from '../projects/routes'
 import type { HistoryEvents } from './events'
+import { Compactions } from './compaction'
 import { MessageQueues } from './queue'
 import { isShellCommand } from '../../shared/shell-command'
 import { isSlashCommand, plainTextHint } from '../../shared/slash-command'
@@ -59,6 +60,7 @@ export function conversationRoutes(
 ) {
   const temporaryFiles = new Map<string, Set<string>>()
   const queues = new MessageQueues()
+  const compactions = new Compactions(() => events.changed())
 
   const interrupting = new Set<string>()
 
@@ -129,9 +131,10 @@ export function conversationRoutes(
       }
     await providers[agent.cli].stopLog?.apply(dir, history.threadPrefix, history.messages)
     const queued = queues.waiting(agent.id, history)
+    const display = compactions.apply(agent.id, history)
     const temporaryPaths = new Set<string>()
     const messages = await Promise.all(
-      history.messages.map((message) =>
+      display.messages.map((message) =>
         withMentionedFiles(agent, messageAttachments(dir, message), temporaryPaths),
       ),
     )
@@ -139,6 +142,7 @@ export function conversationRoutes(
     else temporaryFiles.delete(agent.id)
     return {
       ...history,
+      compactingSinceMs: display.compactingSinceMs,
       messages,
       ...(queued.length
         ? { queued: queued.map((message) => messageAttachments(dir, message)) }
@@ -219,10 +223,16 @@ export function conversationRoutes(
           const time = Date.now()
           if (interrupting.has(agent.id)) return c.json({ error: '割り込み中です' }, 409)
           const queuedText = returnsQueuedTextOnInterrupt ? queues.joinedText(agent.id) : ''
-          const result = await stop(agent, threadPrefix, queuedText)
+          const result = await stop(
+            agent,
+            threadPrefix,
+            queuedText,
+            compactions.active(agent.id, threadPrefix),
+          )
           if (result === 'changed')
             return c.json({ error: 'この会話はすでに処理中ではありません' }, 409)
           if (result !== 'unconfirmed') {
+            compactions.stop(agent.id, threadPrefix)
             const unsent = result.unsent ? { unsent: result.unsent } : {}
             if (returnsQueuedTextOnInterrupt) queues.clear(agent.id)
             try {
@@ -293,6 +303,11 @@ export function conversationRoutes(
           } else if (text.startsWith('/')) {
             text = ' ' + text
           }
+          const compact = text.trim() === '/compact'
+          const snapshot = compact ? await getHistory(agent) : null
+          const before = typeof snapshot === 'object' ? snapshot : null
+          if (compact && (!before || before.threadPrefix !== input.threadPrefix))
+            return c.json({ error: '送信前に状態が変わりました。もう一度送信してください' }, 409)
           let sentAtMs = 0
           const result = await withAttachments(
             dir,
@@ -302,6 +317,7 @@ export function conversationRoutes(
             async (message) => {
               sentAtMs = Date.now()
               const result = await send(message, events, input.threadPrefix, agent)
+              if (result === 'sent' && before) compactions.accept(agent.id, before, sentAtMs)
               if (result === 'queued') queues.add(agent.id, message, sentAtMs)
               return result
             },
@@ -326,6 +342,7 @@ export function conversationRoutes(
           if (result === 'sent' || result === 'queued') {
             events.changed()
             if (result === 'queued') return c.json({ ok: true, queuedAtMs: sentAtMs }, 200)
+            if (before) return c.json({ ok: true, compactingSinceMs: sentAtMs }, 200)
             return c.json({ ok: true }, 200)
           }
           const errors = {

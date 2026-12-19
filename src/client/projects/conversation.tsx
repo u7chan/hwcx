@@ -309,7 +309,7 @@ export function Conversation({ agent }: { agent: Agent & { projectId: string } }
   if (loading) lastLoading.current = loading
   const needsTui = status === 'tui'
   const composerHidden = restarting || status === 'loading' || needsTui
-  const busy = !!loading || !!sending.value
+  const busy = !!loading || !!sending.value || (compacting.value && !working.value)
   const canStop = working.value || stopping.value
   const sendDisabled =
     sendingNow.value || busy || stopping.value || blocked.value || status !== 'ready'
@@ -390,7 +390,7 @@ export function Conversation({ agent }: { agent: Agent & { projectId: string } }
             </>
           )}
         </div>
-        {!loading && (canStop || sending.value === 'message') && (
+        {!loading && (canStop || compacting.value || sending.value === 'message') && (
           <div class="live-status" role="status">
             <span class="typing">
               <span />

@@ -252,3 +252,10 @@ test('recognizes the Codex lock screen only at the terminal footer', () => {
   expect(codexConversationLocked('This conversation is open in another app')).toBe(false)
   expect(codexConversationLocked(lock + '\n› Ask Codex')).toBe(false)
 })
+
+test('standalone Codex compaction requires success before displaying a divider', () => {
+  for (const status of ['failed', 'interrupted', 'inProgress'] as const) {
+    const messages = codexMessages({ ...turn, status, items: [{ type: 'contextCompaction' }] })
+    expect(messages.map((m) => m.role)).toEqual(['user'])
+  }
+})

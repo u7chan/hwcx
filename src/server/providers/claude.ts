@@ -62,6 +62,7 @@ export function parseClaudeHistory(content: string, id: string, cwd: string) {
   const messages: Message[] = []
   const agentCommands = new Map<string, Message>()
   let compactedAt = 0
+  let compactTrigger: string | undefined
   let modelId: string | null = null
   let contextTokens: number | null = null
   const promptCache = promptCacheTracker(id)
@@ -74,6 +75,7 @@ export function parseClaudeHistory(content: string, id: string, cwd: string) {
       !row.isSidechain
     ) {
       compactedAt = Date.parse(row.timestamp)
+      compactTrigger = row.compactMetadata?.trigger
       messages.push({ role: 'compaction', text: '', timestampMs: compactedAt || null })
       contextTokens = null
     }
@@ -94,6 +96,20 @@ export function parseClaudeHistory(content: string, id: string, cwd: string) {
         timestampMs: Date.parse(row.timestamp) || null,
       })
       continue
+    }
+    if (
+      row.type === 'system' &&
+      row.subtype === 'local_command' &&
+      row.commandRun?.command === 'compact' &&
+      row.sessionId === id &&
+      !row.isSidechain &&
+      row.content === '<local-command-stdout>Not enough messages to compact.</local-command-stdout>'
+    ) {
+      const last = messages.at(-1)
+      if (last?.role === 'user' && /^\/compact(?:\s|$)/.test(last.text)) {
+        last.turnEndStatus = 'failed'
+        last.failureReason = 'メッセージが少ないため圧縮できません'
+      }
     }
     const role = row.type
     if (
@@ -142,15 +158,19 @@ export function parseClaudeHistory(content: string, id: string, cwd: string) {
     const slashCommand = typeof body === 'string' ? userSlashCommand.exec(body) : null
     if (role === 'user' && slashCommand) {
       const text = [slashCommand[1], slashCommand[2]!.trim()].filter(Boolean).join(' ')
-      const boundary = messages.at(-1)
-      if (
-        slashCommand[1] === '/compact' &&
-        boundary?.role === 'compaction' &&
-        timestampMs != null &&
-        boundary.timestampMs != null &&
-        timestampMs <= boundary.timestampMs
-      ) {
-        messages.splice(messages.length - 1, 0, { role: 'user', text, timestampMs })
+      if (slashCommand[1] === '/compact') {
+        const boundary = messages.at(-1)
+        const beforeBoundary =
+          boundary?.role === 'compaction' &&
+          (compactTrigger === 'manual' || compactTrigger == null) &&
+          (timestampMs != null && boundary.timestampMs != null
+            ? timestampMs <= boundary.timestampMs
+            : compactTrigger === 'manual')
+        messages.splice(messages.length - Number(beforeBoundary), 0, {
+          role: 'user',
+          text,
+          timestampMs,
+        })
         continue
       }
       messages.push({
@@ -241,12 +261,24 @@ export async function claudeRejectedCommand(
   return (await file.exists()) && hasUnknownClaudeCommand(await file.text(), command, sinceMs)
 }
 
+function claudeInput(screen: string) {
+  return screen
+    .split('\n')
+    .findLast((line) => line.startsWith('❯'))
+    ?.slice(1)
+    .trim()
+}
+
+export function claudeReturnedCompact(screen: string) {
+  const input = claudeInput(screen)
+  return input === '/compact' || input === '/compact  <optional custom summarization instructions>'
+}
+
 export function claudeReturnedPrompt(screen: string, messages: Message[]) {
   const last = messages.at(-1)
   if (last?.role !== 'user' || last.turnEndStatus) return
   const prompt = unwrapPastedContent(last.text)
-  const inputLine = screen.split('\n').findLast((line) => line.startsWith('❯'))
-  const input = inputLine?.slice(1).trim()
+  const input = claudeInput(screen)
   if (input && (input.startsWith('[Pasted text #') || prompt.startsWith(input))) return prompt
 }
 

@@ -27,7 +27,8 @@ export const modelInfo = signal<{
   permissionMode?: keyof typeof permissionLabels
 } | null>(null)
 export const working = signal(false)
-const compaction = signal<{ thread: string; startedAtMs: number } | undefined>(undefined)
+const terminalWorkingSinceMs = signal<number | undefined>(undefined)
+const compactingSinceMs = signal<number | undefined>(undefined)
 export const blocked = signal(false)
 export const starting = signal(false)
 export const historyState = signal<
@@ -89,7 +90,7 @@ export function watchHistory() {
   modelInfo.value = null
   currentThread.value = undefined
   working.value = false
-  compaction.value = undefined
+  compactingSinceMs.value = undefined
   blocked.value = false
   starting.value = false
   historyState.value = null
@@ -102,7 +103,7 @@ export function watchHistory() {
   function connect() {
     disconnect = openUpdateStream<HistoryUpdate>(path, applyHistory, () => {
       working.value = false
-      compaction.value = undefined
+      compactingSinceMs.value = undefined
       blocked.value = false
       if (historyState.value === null) historyState.value = '接続できません。再読み込みしてください'
       else sendError.value = '接続できません。再読み込みしてください'
@@ -176,7 +177,8 @@ function hideArrivedSendingMessage(messages: Message[]) {
 }
 
 function applyHistory(data: HistoryUpdate) {
-  if (!sending.value && !('working' in data && data.working)) compaction.value = undefined
+  terminalWorkingSinceMs.value = 'messages' in data && data.working ? data.statusSinceMs : undefined
+  compactingSinceMs.value = 'messages' in data ? data.compactingSinceMs : undefined
   starting.value = 'starting' in data
   if ('starting' in data) {
     historyState.value = null
@@ -234,20 +236,18 @@ function applyHistory(data: HistoryUpdate) {
   }
 }
 
-export const sending = signal<'message' | 'new' | 'resume' | null>(null)
+export const sending = signal<'message' | 'compact' | 'new' | 'resume' | null>(null)
 export const sendError = signal('')
 
 export const stopping = signal(false)
 export const compacting = computed(
-  () =>
-    !!compaction.value &&
-    compaction.value.thread === currentThread.value &&
-    (!!sending.value || working.value),
+  () => sending.value === 'compact' || compactingSinceMs.value != null,
 )
 export const workingSinceMs = computed(() => {
-  if (compacting.value) return compaction.value?.startedAtMs ?? null
+  if (compacting.value) return compactingSinceMs.value ?? null
   const history = historyState.value
   if (!working.value || !Array.isArray(history)) return null
+  if (terminalWorkingSinceMs.value != null) return terminalWorkingSinceMs.value
   return (
     history.findLast(
       (message) =>
@@ -257,7 +257,8 @@ export const workingSinceMs = computed(() => {
 })
 
 export const canSwitchConversation = computed(() => {
-  if (sending.value || working.value || stopping.value || blocked.value) return false
+  if (sending.value || compacting.value || working.value || stopping.value || blocked.value)
+    return false
   const history = historyState.value
   return !history || typeof history !== 'object' || Array.isArray(history) || history.switchable
 })
@@ -266,6 +267,7 @@ export const canCompact = computed(
     !!currentThread.value &&
     historyStatus.value === 'ready' &&
     !sending.value &&
+    !compacting.value &&
     !working.value &&
     !blocked.value &&
     !stopping.value,
@@ -375,6 +377,7 @@ export async function sendMessage(text: string, files: File[] = [], references: 
   const command = text.trim() === '/new' ? 'new' : /^\/resume\s/.test(text.trim()) ? 'resume' : null
   if (
     sending.value ||
+    (compacting.value && !working.value) ||
     (!text.trim() && !files.length && !references.length) ||
     (!command && !Array.isArray(history))
   )
@@ -386,10 +389,7 @@ export async function sendMessage(text: string, files: File[] = [], references: 
   const compact = text.trim() === '/compact'
   if (compact && !canCompact.value) return false
   const queued = working.value
-  if (!queued)
-    compaction.value =
-      compact && previous ? { thread: previous, startedAtMs: Date.now() } : undefined
-  sending.value = command ?? 'message'
+  sending.value = compact ? 'compact' : (command ?? 'message')
   sendError.value = ''
   let draftTimer: number | undefined
   try {
@@ -441,10 +441,12 @@ export async function sendMessage(text: string, files: File[] = [], references: 
       return true
     }
     if (compact) {
-      for (let attempt = 0; attempt < 20; attempt++) {
-        if (view !== refreshHistory || working.value || !compacting.value) break
-        await new Promise((resolve) => setTimeout(resolve, 100))
-      }
+      if (
+        historyState.value === history &&
+        'compactingSinceMs' in data &&
+        typeof data.compactingSinceMs === 'number'
+      )
+        compactingSinceMs.value = data.compactingSinceMs
       return true
     }
     if (command) {
@@ -460,6 +462,7 @@ export async function sendMessage(text: string, files: File[] = [], references: 
       const message = outgoing(queuedAtMs)
       if (queuedAtMs) queuedMessages.value = [...queuedMessages.value, message]
       else {
+        terminalWorkingSinceMs.value = undefined
         working.value = true
         historyState.value = [...history, { ...message, pending: true }]
       }
@@ -474,7 +477,6 @@ export async function sendMessage(text: string, files: File[] = [], references: 
       sending.value = null
       sendingMessage.value = null
       waitingForTuiDraft.value = false
-      if (compact && sendError.value) compaction.value = undefined
     }
   }
 }

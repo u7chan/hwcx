@@ -29,7 +29,6 @@ type TerminalInfo = { pid: number; title: string }
 type History = {
   messages: Message[]
   context: ContextUsage | null
-  contextPending?: boolean
   modelId: string | null
   cacheExpiresAt?: number | null
   selection?: { model?: string; effort?: string }
@@ -54,7 +53,12 @@ type Definition = {
   context?(title: string, threadPrefix: string): ContextUsage | null
   cacheExpiry?(threadPrefix: string, cwd: string): Promise<number | null>
   listThreads(cwd: string): Promise<ThreadSummary[]>
-  readHistory(threadPrefix: string, cwd: string, active: boolean): Promise<History | null>
+  readHistory(
+    threadPrefix: string,
+    cwd: string,
+    active: boolean,
+    terminalContext?: ContextUsage | null,
+  ): Promise<History | null>
   resumableThread(threadPrefix: string, cwd: string): Promise<string | undefined>
 }
 
@@ -103,7 +107,7 @@ export const providers: Record<Provider, Definition> = {
     context: agyContext,
     modelFromTitle: agyModel,
     listThreads: listAgyThreads,
-    readHistory: readAgyHistory,
+    readHistory: (id, _cwd, _active, context) => readAgyHistory(id, context),
     resumableThread: async (id) => ((await readAgyHistory(id)).messages.length ? id : undefined),
   },
 }

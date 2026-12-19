@@ -391,3 +391,68 @@ test('Claude measures a Bash tool call from its call to its result', () => {
     3500,
   )
 })
+
+test('Claude compact commands are user messages even before completion and after automatic boundaries', () => {
+  const command = {
+    type: 'user',
+    sessionId: 'active',
+    cwd: sandbox,
+    timestamp: '2026-01-01T00:00:01Z',
+    message: {
+      role: 'user',
+      content:
+        '<command-name>/compact</command-name><command-message>compact</command-message><command-args></command-args>',
+    },
+  }
+  const boundary = {
+    type: 'system',
+    sessionId: 'active',
+    subtype: 'compact_boundary',
+    timestamp: '2026-01-01T00:00:02Z',
+    compactMetadata: { trigger: 'auto' },
+  }
+  const roles = (rows: unknown[]) =>
+    parseClaudeHistory(
+      rows.map((row) => JSON.stringify(row)).join('\n'),
+      'active',
+      sandbox,
+    ).messages.map((m) => m.role)
+  expect(roles([command])).toEqual(['user'])
+  expect(roles([boundary, command])).toEqual(['compaction', 'user'])
+  expect(roles([{ ...boundary, compactMetadata: { trigger: 'manual' } }, command])).toEqual([
+    'user',
+    'compaction',
+  ])
+  expect(roles([command, boundary])).toEqual(['user', 'compaction'])
+})
+
+test('Claude records a rejected repeat compaction without a success divider', () => {
+  const rows = [
+    {
+      type: 'user',
+      message: {
+        role: 'user',
+        content:
+          '<command-name>/compact</command-name><command-message>compact</command-message><command-args></command-args>',
+      },
+    },
+    {
+      type: 'system',
+      subtype: 'local_command',
+      commandRun: { command: 'compact', args: '' },
+      content: '<local-command-stdout>Not enough messages to compact.</local-command-stdout>',
+    },
+  ]
+  const content = rows
+    .map((row) => JSON.stringify({ ...row, cwd: sandbox, sessionId: 'active' }))
+    .join('\n')
+  expect(parseClaudeHistory(content, 'active', sandbox).messages).toEqual([
+    {
+      role: 'user',
+      text: '/compact',
+      timestampMs: null,
+      turnEndStatus: 'failed',
+      failureReason: expect.any(String),
+    },
+  ])
+})
