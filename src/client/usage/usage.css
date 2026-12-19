@@ -304,7 +304,6 @@
     display: grid;
     place-items: center;
     margin-left: auto;
-    background: var(--color-fill);
 
     & > * {
       grid-area: 1 / 1;

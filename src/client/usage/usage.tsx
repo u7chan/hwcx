@@ -83,6 +83,7 @@ export function UsageDialog() {
         {fetchedText(fetchedAt, now.value)}
         <button
           type="button"
+          class="primary"
           disabled={refreshingUsage.value}
           onClick={() => void refreshUsage(true)}
         >
