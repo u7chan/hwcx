@@ -20,6 +20,7 @@ import {
   hasRawView,
   setDiffShown,
   setPreviewBesideChat,
+  setTreeBesidePreview,
   setSplitDiff,
   splitDiff,
   fileUrl,
@@ -38,6 +39,7 @@ import {
   setIndentGuides,
   setRawPreview,
   showFileList,
+  treeBesidePreview,
 } from './file-preview-store'
 import { AgentPlace } from './agent-place'
 import { formatDateTime } from './clock'
@@ -420,7 +422,11 @@ function PreviewBody({ split }: { split: boolean }) {
   )
 }
 
-const minSideBySideWidth = 800
+const minPaneWidth = 400
+const minSideBySideWidth = 2 * minPaneWidth
+const minTreeBesidePreviewWidth = 3 * minPaneWidth
+
+type Panes = 'tree' | 'page' | 'both'
 
 const firstPage = 1
 const fileFromListPage = 2
@@ -456,6 +462,7 @@ function useSideBySideWhenWide(
     if (!open || !preview || !conversation) return
     const place = () => {
       const sideBySide = conversation.clientWidth >= minSideBySideWidth
+      setTreeBesidePreview(conversation.clientWidth >= minTreeBesidePreviewWidth)
       const alreadyPlaced = preview.open && sideBySide === !preview.matches(':modal')
       if (alreadyPlaced) return
       const listScroll = rememberedListScroll()
@@ -495,37 +502,62 @@ function useSideBySideWhenWide(
 
 function useSlideBetweenPages(
   dialog: { current: HTMLDialogElement | null },
-  listing: boolean,
+  panes: Panes,
   browserMovesPage: { current: boolean },
 ) {
-  const wasListing = useRef(listing)
+  const shownPanes = useRef(panes)
   useLayoutEffect(() => {
     const movedByBrowser = browserMovesPage.current
     browserMovesPage.current = false
-    if (wasListing.current === listing) return
-    wasListing.current = listing
+    if (shownPanes.current === panes) return
+    const pageSwitched = shownPanes.current !== 'both' && panes !== 'both'
+    shownPanes.current = panes
+    const listing = panes === 'tree'
     const still =
+      !pageSwitched ||
       movedByBrowser ||
       previewRestored.peek() ||
       !dialog.current?.open ||
       matchMedia('(prefers-reduced-motion: reduce)').matches
     if (still) return
     dialog.current
-      ?.querySelector(listing ? '.file-tree' : '.preview-page')
+      ?.querySelector(listing ? '.tree-pane' : '.preview-page')
       ?.animate(
         { translate: [listing ? '-20px' : '20px', '0px'], opacity: [0, 1] },
         { duration: 200, easing: 'cubic-bezier(0.2, 0.8, 0.3, 1)' },
       )
-  }, [listing])
+  }, [panes])
 }
 
-function resizePreview(left: number, handle: HTMLElement) {
+function paneWidths(handle: HTMLElement) {
   const conversation = handle.closest<HTMLElement>('.conversation')!
   const { right, width } = conversation.getBoundingClientRect()
-  conversation.parentElement!.style.setProperty(
-    '--preview-width',
-    `${((right - left) / width) * 100}%`,
-  )
+  const dialog = handle.closest<HTMLElement>('.file-preview')!
+  return {
+    style: conversation.parentElement!.style,
+    conversationWidth: width,
+    panelLeft: dialog.getBoundingClientRect().left,
+    pageRight:
+      dialog.querySelector('.tree-pane:not([hidden])')?.getBoundingClientRect().left ?? right,
+    right,
+  }
+}
+
+function setPreviewWidth(style: CSSStyleDeclaration, width: number, conversationWidth: number) {
+  style.setProperty('--preview-width', `${(width / conversationWidth) * 100}%`)
+}
+
+function resizePanel(left: number, handle: HTMLElement, panes: Panes) {
+  const { style, conversationWidth, pageRight, right } = paneWidths(handle)
+  if (panes === 'tree') style.setProperty('--tree-width', `${right - left}px`)
+  else setPreviewWidth(style, pageRight - left, conversationWidth)
+}
+
+function resizeTreeBesidePreview(left: number, handle: HTMLElement) {
+  const { style, conversationWidth, panelLeft, right } = paneWidths(handle)
+  const treeLeft = Math.min(Math.max(left, panelLeft + minPaneWidth), right - minPaneWidth)
+  style.setProperty('--tree-width', `${right - treeLeft}px`)
+  setPreviewWidth(style, treeLeft - panelLeft, conversationWidth)
 }
 
 export function FilePreview() {
@@ -533,7 +565,9 @@ export function FilePreview() {
   const preview = filePreview.value
   const commit = commitPreview.value
   const listed = fileListShown.value
-  const listing = listed && !preview
+  const showsTree = listed && (!preview || (previewBesideChat.value && treeBesidePreview.value))
+  const showsPage = !listed || !!preview
+  const panes: Panes = showsTree && showsPage ? 'both' : showsTree ? 'tree' : 'page'
   const split = commit
     ? previewBesideChat.value && splitDiff.value
     : !!preview && hasDiff(preview) && canSplitDiff(preview) && splitDiff.value
@@ -548,13 +582,14 @@ export function FilePreview() {
   }
   const browserMovesPage = useRef(false)
   useSideBySideWhenWide(dialog, filePreviewShown.value, browserMovesPage)
-  useSlideBetweenPages(dialog, listing, browserMovesPage)
+  useSlideBetweenPages(dialog, panes, browserMovesPage)
   return (
     <dialog
       class="file-preview"
       ref={dialog}
       data-listed={String(listed)}
       data-split={String(split)}
+      data-panes={panes}
       closedby="closerequest"
       onClose={() => {
         const element = dialog.current
@@ -564,27 +599,31 @@ export function FilePreview() {
         void closeFilePreview(Promise.allSettled(slides))
       }}
     >
-      <header>
-        {!listing && (
-          <button
-            type="button"
-            class="preview-back"
-            title="戻る"
-            onClick={listed ? backToFileList : close}
-          >
-            <StrokeIcon path="M20 12H4m7-7-7 7 7 7" />
-          </button>
-        )}
-        {listing ? <AgentPlace /> : commit ? <CommitTitle commit={commit} /> : <PreviewTitle />}
-        {preview?.text !== undefined && !diffShown.value && <CopyButton text={preview.text} />}
-        {preview && <PreviewMenu preview={preview} addToInput={addToInput} />}
-        <button type="button" class="preview-close" title="閉じる" onClick={close}>
-          <StrokeIcon path="M6 6l12 12M18 6 6 18" />
-        </button>
-      </header>
-      <FileTree hidden={!listing} open={openFromList} addToInput={addToInput} />
-      {!listing && (
+      {showsPage && (
         <div class="preview-page">
+          <header>
+            {panes === 'page' && (
+              <button
+                type="button"
+                class="preview-back"
+                title="戻る"
+                onClick={listed ? backToFileList : close}
+              >
+                <StrokeIcon path="M20 12H4m7-7-7 7 7 7" />
+              </button>
+            )}
+            {commit ? <CommitTitle commit={commit} /> : <PreviewTitle />}
+            {preview?.text !== undefined && !diffShown.value && <CopyButton text={preview.text} />}
+            {preview && <PreviewMenu preview={preview} addToInput={addToInput} />}
+            <button
+              type="button"
+              class="preview-close"
+              title="閉じる"
+              onClick={panes === 'both' ? backToFileList : close}
+            >
+              <StrokeIcon path="M6 6l12 12M18 6 6 18" />
+            </button>
+          </header>
           {commit ? (
             <CommitBody commit={commit} split={split} />
           ) : (
@@ -595,7 +634,17 @@ export function FilePreview() {
           )}
         </div>
       )}
-      <Resizer onResize={resizePreview} />
+      <div class="tree-pane" hidden={!showsTree}>
+        <header>
+          <AgentPlace />
+          <button type="button" class="preview-close" title="閉じる" onClick={close}>
+            <StrokeIcon path="M6 6l12 12M18 6 6 18" />
+          </button>
+        </header>
+        <FileTree hidden={!showsTree} open={openFromList} addToInput={addToInput} />
+        {panes === 'both' && <Resizer onResize={resizeTreeBesidePreview} />}
+      </div>
+      <Resizer onResize={(left, handle) => resizePanel(left, handle, panes)} />
     </dialog>
   )
 }

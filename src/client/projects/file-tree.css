@@ -99,6 +99,10 @@
     background: var(--color-active);
   }
 
+  &:has(> :is(.tree-row, .found-row)[aria-current='true']) {
+    background: var(--color-active);
+  }
+
   @media (prefers-reduced-motion: no-preference) {
     transition: background-color 160ms;
   }

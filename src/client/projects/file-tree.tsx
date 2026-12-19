@@ -1,7 +1,13 @@
 import { type Child, useLayoutEffect, useRef, useState } from 'hono/jsx'
 import type { WorkspaceFile } from '../../server/conversation/workspace-tree'
 import { FileIcon, FolderIcon } from './file-icon'
-import { fileUrl, filePreviewKind, previewBesideChat, type PreviewFile } from './file-preview-store'
+import {
+  filePreview,
+  fileUrl,
+  filePreviewKind,
+  previewBesideChat,
+  type PreviewFile,
+} from './file-preview-store'
 import { FolderContent } from './folder-content'
 import { LineCounts } from './line-counts'
 import { Notice } from './notice'
@@ -82,6 +88,7 @@ function FileRow({
     class: found ? 'found-row' : 'tree-row',
     style: { '--depth': String(depth) },
     'data-dimmed': file.ignored || file.withheld ? 'true' : undefined,
+    'aria-current': filePreview.value?.path === file.path ? 'true' : undefined,
   }
   const content = (
     <>

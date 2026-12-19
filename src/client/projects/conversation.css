@@ -121,6 +121,22 @@
     --preview-openness: 1;
   }
 
+  &:has(> .file-preview[data-panes='tree']) {
+    --clamped-preview-width: clamp(400px, var(--tree-width, 400px), 100% - 400px);
+  }
+
+  &:has(> .file-preview[data-panes='both']) {
+    --tree-beside-preview-width: clamp(400px, var(--tree-width, 400px), 100% - 800px);
+    --clamped-preview-width: calc(
+      var(--tree-beside-preview-width) +
+        clamp(
+          400px,
+          var(--preview-width, (100% - var(--tree-beside-preview-width)) / 2),
+          100% - 400px - var(--tree-beside-preview-width)
+        )
+    );
+  }
+
   &:has(> .file-preview.side-by-side[data-split='true'][open]) {
     overflow-x: visible;
   }

@@ -49,6 +49,12 @@ export function setPreviewBesideChat(beside: boolean) {
   previewBesideChat.value = beside
 }
 
+export const treeBesidePreview = signal(false)
+
+export function setTreeBesidePreview(beside: boolean) {
+  treeBesidePreview.value = beside
+}
+
 export function canSplitDiff({ change }: PreviewFile) {
   return previewBesideChat.value && diffShown.value && change !== 'D'
 }
