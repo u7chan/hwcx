@@ -202,7 +202,8 @@ export function projectRoutes(
         const project = projectList(dir).find((item) => item.id === projectId)
         if (!project) return c.json({ error: 'プロジェクトが見つかりません' }, 404)
         const input = c.req.valid('json')
-        if (input.worktreeId === 'new') {
+        const newWorktree = input.worktreeId === 'new'
+        if (newWorktree) {
           const root = project.worktrees[0]
           if (!root?.available || !project.worktreeBase)
             return c.json({ error: '作成元が見つかりません' }, 400)
@@ -224,7 +225,7 @@ export function projectRoutes(
         writeSettings(dir + '/agents.json', [...savedAgents(dir), { ...agent, projectId }])
         try {
           const target = findTarget(dir, agent.id)!
-          const address = await open(target)
+          const address = await open({ ...target, newWorktree })
           await startAgyConversation(target, address, events)
         } catch (error) {
           console.error(c.req.path, error)

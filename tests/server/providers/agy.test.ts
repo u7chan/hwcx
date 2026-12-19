@@ -269,7 +269,7 @@ test('Antigravity title carries the selected model and context without a status 
       effort: 'low',
     },
   })
-  const command = JSON.parse(agyTitleOptions[1]).title.command
+  const command = JSON.parse(agyTitleOptions()[1]).title.command
   const title = (await Bun.$`printf %s ${input} | sh -c ${command}`.quiet().text()).trim()
   const selection = agyModel(title, id)
   expect(parseModelInfo('agy', '', selection)).toMatchObject({

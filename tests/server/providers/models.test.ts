@@ -220,3 +220,13 @@ test('existing Antigravity terminals with the context-only title still match', (
   expect(matchesCommand(agent, [...args, '--conversation', crypto.randomUUID()])).toBe(true)
   expect(matchesCommand(agent, ['agy', '--settings', '{}'])).toBe(false)
 })
+
+test('Antigravity trusts only the newly created worktree for its first launch', async () => {
+  const agent = { ...target, cli: 'agy' as const, cwd: '/tmp/new tree' }
+  const command = await prepareCommand({ ...agent, newWorktree: true })
+  const settings = (args: string[]) => JSON.parse(args[args.indexOf('--settings') + 1]!)
+  expect(settings(command).trustedWorkspaces).toEqual([agent.cwd])
+  expect(settings(await prepareCommand(agent)).trustedWorkspaces).toBeUndefined()
+  expect(matchesCommand(agent, command)).toBe(true)
+  expect(matchesCommand({ ...agent, cwd: '/tmp/other' }, command)).toBe(false)
+})

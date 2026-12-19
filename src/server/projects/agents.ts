@@ -9,6 +9,7 @@ export type Target = Pick<Agent, 'model' | 'effort' | 'permissionMode' | 'skills
   id: string
   cli: Provider
   cwd: string
+  newWorktree?: boolean
   name: string
 }
 type SavedAgent = Agent & { projectId: string }

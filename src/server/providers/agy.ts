@@ -9,17 +9,26 @@ import { completeRecords } from './records'
 
 const root = homedir() + '/.gemini/antigravity-cli'
 
-function titleOptions(command: string) {
-  return ['--settings', JSON.stringify({ title: { type: 'command', command } })]
+function titleOptions(command: string, cwd?: string) {
+  return [
+    '--settings',
+    JSON.stringify({
+      title: { type: 'command', command },
+      trustedWorkspaces: cwd ? [cwd] : undefined,
+    }),
+  ]
 }
 
 export const legacyAgyTitleOptions = titleOptions(
   `bun -e 'const {conversation_id:id,context_window:c}=await Bun.stdin.json(); console.log("agy",id,c.total_input_tokens,c.context_window_size,c.used_percentage)'`,
 )
 
-export const agyTitleOptions = titleOptions(
-  `bun -e 'const {conversation_id:id,context_window:c,model:m}=await Bun.stdin.json(); console.log("agy",id,c.total_input_tokens,c.context_window_size,c.used_percentage,JSON.stringify([m?.display_name||m?.id,m?.effort]))'`,
-)
+export function agyTitleOptions(cwd?: string) {
+  return titleOptions(
+    `bun -e 'const {conversation_id:id,context_window:c,model:m}=await Bun.stdin.json(); console.log("agy",id,c.total_input_tokens,c.context_window_size,c.used_percentage,JSON.stringify([m?.display_name||m?.id,m?.effort]))'`,
+    cwd,
+  )
+}
 
 export function agyModel(title: string, id: string) {
   const match = /^agy ([a-f0-9-]*) \S+ \S+ \S+ (\[.*\])$/.exec(title)
