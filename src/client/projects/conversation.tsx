@@ -8,6 +8,7 @@ import { addDraftReference, draggedReference, setDraggedReference } from './refe
 import { Composer } from './composer'
 import { ThreadList } from './thread-list'
 import { MessageItem, TurnNotice } from './message-item'
+import { ToolGroup, isGroupableToolCall, type KeyedMessage, type ToolRun } from './tool-group'
 import { useEffect, useRef, useState } from 'hono/jsx'
 import { TerminalView } from './terminal'
 import { StrokeIcon, warningIconPath } from './stroke-icon'
@@ -226,12 +227,29 @@ const History = memo(function History({ agentId }: { agentId: string }) {
       </div>
     )
   if (!history.length) return <NewConversation />
+  const currentTurnStart = history.findLastIndex((message) => message.role === 'user')
+  const turnInProgress = working.value
+  const rows: (KeyedMessage | ToolRun)[] = []
   let position = 0
+  history.forEach((message, index) => {
+    const row = { key: exchangeKey(message) ?? position++, message }
+    const previous = rows.at(-1)
+    if (!showTools || !isGroupableToolCall(message)) rows.push(row)
+    else if (previous && 'tools' in previous) previous.tools.push(row)
+    else
+      rows.push({
+        key: 'tools-' + row.key,
+        tools: [row],
+        inProgress: turnInProgress && index > currentTurnStart,
+      })
+  })
 
   return (
     <>
-      {history.map((message) => {
-        const key = exchangeKey(message) ?? position++
+      {rows.map((row) => {
+        if ('tools' in row)
+          return <ToolGroup key={row.key} tools={row.tools} inProgress={row.inProgress} />
+        const { key, message } = row
         if (!showTools && (message.ranBy === 'agent' || message.role === 'notification'))
           return <TurnNotice key={key} message={message} />
         return <MessageItem key={key} message={message} />
