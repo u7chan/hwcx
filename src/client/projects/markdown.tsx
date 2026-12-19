@@ -7,12 +7,13 @@ import './markdown.css'
 const code = /`[^`\n]+`/
 const bold = /\*\*[^*\n]+\*\*/
 const emphasis = /(?<![\w*\\])\*(?!\s)[^*\n]+(?<!\s)\*(?![\w*])/
+const sub = /<sub>(?:(?!<\/sub>)[^\n])+<\/sub>/
 const link = /\[[^\]\n]+\]\(https?:\/\/[^\s)]+\)/
 const fileLink = /\[[^\]\n]+\]\(file:\/\/[^\s)]+\)/
 const bareUrl = /https?:\/\/[\w.~:/?#@!$&'()+,;=%-]*[\w~/#@$&+=%-]/
 const inlineSyntax = new RegExp(
-  `(${[code, bold, emphasis, link, fileLink, bareUrl].map((syntax) => syntax.source).join('|')})`,
-  'g',
+  `(${[code, bold, emphasis, sub, link, fileLink, bareUrl].map((syntax) => syntax.source).join('|')})`,
+  'gi',
 )
 
 type CommitLinks = { commits: readonly string[]; openCommit?: (hash: string) => void }
@@ -37,6 +38,7 @@ function inline(text: string, links: CommitLinks): Child[] {
     if (part.startsWith('`')) return <CodeOrCommit text={part.slice(1, -1)} {...links} />
     if (part.startsWith('**')) return <strong>{inline(part.slice(2, -2), links)}</strong>
     if (part.startsWith('*')) return <strong>{inline(part.slice(1, -1), links)}</strong>
+    if (/^<sub>/i.test(part)) return <sub>{inline(part.slice(5, -6), links)}</sub>
     const end = part.indexOf('](')
     const [url, label] = part.startsWith('[')
       ? [part.slice(end + 2, -1), part.slice(1, end)]

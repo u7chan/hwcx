@@ -34,6 +34,8 @@ function decorate(element: HTMLElement, inner: string, format: Format) {
         : inner
     case 'STRONG':
       return markdown ? `**${inner}**` : inner
+    case 'SUB':
+      return markdown ? `<sub>${inner}</sub>` : inner
     case 'CODE':
       return markdown && element.parentElement?.tagName !== 'PRE' ? `\`${inner}\`` : inner
     case 'A': {

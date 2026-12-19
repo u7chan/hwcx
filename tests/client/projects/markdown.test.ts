@@ -53,3 +53,14 @@ test('br tags in table cells become line breaks', () => {
   expect(html).toContain('<th>A<br/>B</th>')
   expect(html).toContain('<td><strong>できる</strong><br/>オプションなし<br/>（27 件）</td>')
 })
+
+test('sub tags render as subscript outside code', () => {
+  const html = String(
+    Markdown({
+      text: '- **Claude Code** <sub>v2.1.123</sub>\n- <SUB>`v0.123.0`</SUB>\n- `<sub>literal</sub>` <sub>unclosed',
+    }),
+  )
+  expect(html).toContain('<li><strong>Claude Code</strong> <sub>v2.1.123</sub></li>')
+  expect(html).toContain('<li><sub><code>v0.123.0</code></sub></li>')
+  expect(html).toContain('<li><code>&lt;sub&gt;literal&lt;/sub&gt;</code> &lt;sub&gt;unclosed</li>')
+})

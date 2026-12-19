@@ -7,6 +7,10 @@
     padding-left: 1.5rem;
   }
 
+  & sub {
+    line-height: 0;
+  }
+
   & code:not(pre code) {
     padding-inline: 0.2em;
     border-radius: 4px;
