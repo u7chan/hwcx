@@ -1,3 +1,4 @@
+import { markdownImagePattern } from '../../shared/attachments'
 import { isAbsolute } from 'node:path'
 import type { Target } from '../projects/agents'
 import { mentionedCommits } from './commits'
@@ -37,26 +38,45 @@ export async function withMentionedFiles(
   temporaryPaths = new Set<string>(),
 ): Promise<Message> {
   if (message.role !== 'assistant') return message
-  const paths = (message.text.match(filePathPattern) ?? []).map(localPath)
+  const references = [...new Set(message.text.match(filePathPattern))]
+  const paths = references.map(localPath)
   const mentioned = new Set(paths)
-  const imagePaths = paths.filter((path) =>
-    agent.cli === 'claude' ? path.startsWith('/tmp/') : message.images || isAbsolute(path),
+  const inlinePaths = new Set(
+    (message.text.match(markdownImagePattern) ?? []).map((image) =>
+      image.slice(image.indexOf('](') + 2, -1),
+    ),
+  )
+  const imagePaths = references.filter((reference, i) =>
+    agent.cli === 'claude'
+      ? paths[i].startsWith('/tmp/')
+      : message.images || isAbsolute(paths[i]) || inlinePaths.has(reference),
   )
   const [urls, files, commits] = await Promise.all([
     Promise.all(
-      imagePaths.map((path) => mentionedImageUrl(agent, path, mentioned, temporaryPaths)),
+      imagePaths.map((path) =>
+        mentionedImageUrl(agent, localPath(path), mentioned, temporaryPaths),
+      ),
     ),
     Promise.all(paths.map((path) => linkedFile(agent.cwd, path, mentioned))),
     mentionedCommits(agent.cwd, message.text),
   ])
-  const images = [...new Set(urls.filter((url) => url !== undefined))]
+  const inlineImages: Record<string, string> = {}
+  for (const [i, url] of urls.entries()) {
+    if (url && inlinePaths.has(imagePaths[i])) inlineImages[imagePaths[i]] = url
+  }
+  const images = new Set(urls.filter((url) => url !== undefined))
+  const hasInlineImages = Object.keys(inlineImages).length > 0
+  if (hasInlineImages) {
+    for (const src of message.images ?? []) images.add(src)
+  }
   const links = [
     ...new Map(files.filter((file) => file !== null).map((file) => [file.path, file])).values(),
   ]
   for (const link of links) if (isAbsolute(link.path)) temporaryPaths.add(link.path)
   return {
     ...message,
-    ...(images.length ? { images } : {}),
+    ...(images.size ? { images: [...images] } : {}),
+    ...(hasInlineImages ? { inlineImages } : {}),
     ...(links.length ? { links } : {}),
     ...(commits.length ? { commits } : {}),
   }

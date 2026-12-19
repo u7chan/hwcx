@@ -339,6 +339,23 @@
   }
 }
 
+.markdown .message-images .thumbnail {
+  width: fit-content;
+  max-width: 100%;
+  min-height: 44px;
+  min-width: 44px;
+  aspect-ratio: auto;
+  outline-offset: -3px;
+
+  & img {
+    width: auto;
+    height: auto;
+    max-width: 100%;
+    max-height: 320px;
+    object-fit: contain;
+  }
+}
+
 .agent-message {
   --accent: light-dark(#08685d,#81e1cd);
   position: relative;

@@ -9,6 +9,7 @@ import { providers } from '../providers/providers'
 export type Message = {
   exchange?: Exchange
   images?: string[]
+  inlineImages?: Record<string, string>
   files?: string[]
   references?: string[]
   links?: LinkedFile[]

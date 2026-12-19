@@ -1,4 +1,4 @@
-import { useRef } from 'hono/jsx'
+import { useRef, useState } from 'hono/jsx'
 import './image-preview.css'
 
 export function ImagePreview({
@@ -11,6 +11,8 @@ export function ImagePreview({
   disabled?: boolean
 }) {
   const viewer = useRef<HTMLDialogElement>(null)
+  const [failed, setFailed] = useState<string>()
+  if (failed === src) return <>{alt}</>
   return (
     <>
       <button
@@ -20,7 +22,7 @@ export function ImagePreview({
         aria-haspopup="dialog"
         onClick={() => viewer.current?.showModal()}
       >
-        <img src={src} loading="lazy" alt={alt} />
+        <img src={src} loading="lazy" alt={alt} onError={() => setFailed(src)} />
       </button>
       <dialog class="image-viewer" ref={viewer} onClick={() => viewer.current?.close()}>
         <button type="button">

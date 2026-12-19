@@ -156,3 +156,29 @@ test('only image names inside a thread folder resolve to a generated image', () 
   expect(generatedImageFile('codex', '..', 'exec-1.png')).toBeNull()
   expect(generatedImageFile('claude', threadId, 'exec-1.png')).toBeNull()
 })
+
+test('Markdown images retain the exact reference and only resolve allowed files', async () => {
+  const cwd = dir + '/sandbox'
+  const path = dir + '/before.png'
+  await Bun.write(path, 'before')
+  await Bun.write(cwd + '/犬.png', 'after')
+  const encoded = `file://${cwd}/%E7%8A%AC.png`
+  const extra = '/api/conversation/generated-images/codex/x/other.png'
+  const agent = { id: 'codex', cli: 'codex' as const, cwd, name: '' }
+  const reply = {
+    role: 'assistant' as const,
+    text: `![前](${path}) ![後](犬.png) ![](${encoded}) ![なし](missing.png) ![外](https://example.org/a.png)`,
+    timestampMs: null,
+  }
+  const message = await withMentionedFiles(agent, reply)
+  expect(message.images).toHaveLength(2)
+  expect(message.images![0]).toContain(encodeURIComponent(path))
+  expect(message.images![1]).toContain(encodeURIComponent('犬.png'))
+  expect(message.inlineImages).toEqual({
+    [path]: message.images![0],
+    '犬.png': message.images![1],
+    [encoded]: message.images![1],
+  })
+  const mixed = await withMentionedFiles(agent, { ...reply, images: [extra] })
+  expect(mixed.images).toEqual([...message.images!, extra])
+})

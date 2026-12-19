@@ -1,5 +1,7 @@
 import { type Child, memo } from 'hono/jsx'
 import { agentIdPattern } from '../../shared/messaging'
+import { markdownImagePattern } from '../../shared/attachments'
+import { ImagePreview } from './image-preview'
 import { CopyButton } from './copy-button'
 import { highlighted } from './highlighted'
 import { highlightLines, languageNamed } from './syntax'
@@ -17,11 +19,22 @@ function syntax(...patterns: RegExp[]) {
   return new RegExp(`(${patterns.map((pattern) => pattern.source).join('|')})`, 'gi')
 }
 
-const inlineSyntax = syntax(code, bold, emphasis, sub, link, fileLink, bareUrl, agentIdPattern)
+const inlineSyntax = syntax(
+  code,
+  bold,
+  emphasis,
+  sub,
+  markdownImagePattern,
+  link,
+  fileLink,
+  bareUrl,
+  agentIdPattern,
+)
 const previewSyntax = syntax(code, bold, emphasis, sub, /(?<!!)\[[^\]\n]+\]\([^\s)]+\)/, bareUrl)
 
 type LocalLink = (href: string, label: Child) => Child
 type InlineLinks = {
+  image?: (path: string, alt: string) => Child
   localLink?: LocalLink
   commits: readonly string[]
   openCommit?: (hash: string) => void
@@ -66,6 +79,10 @@ function inline(text: string, links: InlineLinks): Child[] {
     if (/^<sub>/i.test(part)) return <sub>{inline(part.slice(5, -6), links)}</sub>
     if (/^hwcx_/i.test(part)) return <AgentId href={links.agentPage?.(part)}>{part}</AgentId>
     const end = part.indexOf('](')
+    if (part.startsWith('![')) {
+      const alt = part.slice(2, end)
+      return links.image?.(part.slice(end + 2, -1), alt) ?? alt
+    }
     const [url, label] = part.startsWith('[')
       ? [part.slice(end + 2, -1), part.slice(1, end)]
       : [part, part]
@@ -120,6 +137,8 @@ export function Markdown({
   text,
   reveal = false,
   commits = [],
+  images,
+  inlineImages,
   localLink,
   openCommit,
   agentPage,
@@ -127,11 +146,24 @@ export function Markdown({
   text: string
   reveal?: boolean
   localLink?: LocalLink
+  images?: string[]
+  inlineImages?: Record<string, string>
   commits?: readonly string[]
   openCommit?: (hash: string) => void
   agentPage?: (id: string) => string | undefined
 }) {
-  const links = { commits, openCommit, localLink, agentPage }
+  const remaining = new Set(images)
+  function image(path: string, alt: string) {
+    if (!inlineImages || !Object.hasOwn(inlineImages, path)) return alt
+    const src = inlineImages[path]
+    remaining.delete(src)
+    return (
+      <span class="message-images generated-images">
+        <ImagePreview src={src} alt={alt} />
+      </span>
+    )
+  }
+  const links = { commits, openCommit, localLink, agentPage, image }
   const lines = text.split(/\r?\n/)
   const lineStarts = [0]
   for (const line of lines) lineStarts.push(lineStarts.at(-1)! + line.length + 1)
@@ -226,5 +258,16 @@ export function Markdown({
     }
     blocks.push(<p style={style}>{inline(line, links)}</p>)
   }
-  return <div class={reveal ? 'markdown reveal' : 'markdown'}>{blocks}</div>
+  return (
+    <>
+      <div class={reveal ? 'markdown reveal' : 'markdown'}>{blocks}</div>
+      {remaining.size > 0 && (
+        <div class="message-images generated-images">
+          {[...remaining].map((src, index) => (
+            <ImagePreview key={src} src={src} alt={`生成画像${index + 1}`} />
+          ))}
+        </div>
+      )}
+    </>
+  )
 }

@@ -23,17 +23,12 @@ function AssistantBody({ message }: { message: HistoryMessage }) {
       <Markdown
         text={message.content.value}
         reveal={message.reveal}
+        images={message.images}
+        inlineImages={message.inlineImages}
         commits={message.commits}
         openCommit={(hash) => void openCommitPreview(hash)}
         agentPage={agentPage}
       />
-      {!!message.images?.length && (
-        <div class="message-images generated-images">
-          {message.images.map((src, index) => (
-            <ImagePreview key={index} src={src} alt={`生成画像${index + 1}`} />
-          ))}
-        </div>
-      )}
       {!!message.links?.length && <FileLinks links={message.links} />}
     </>
   )
