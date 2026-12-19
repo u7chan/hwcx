@@ -86,7 +86,10 @@ pre code {
 
 .workspace {
   box-sizing: border-box;
-  height: 100dvh;
+
+  @media not all and (min-width: 768px) {
+    height: 100dvh;
+  }
 }
 
 .sidebar {
@@ -153,6 +156,8 @@ pre code {
 
 @media (min-width: 768px) {
   .workspace {
+    position: fixed;
+    inset: 0;
     display: grid;
     --sidebar-width: clamp(300px, 30vw, 380px);
     --sidebar-handle-width: 24px;
