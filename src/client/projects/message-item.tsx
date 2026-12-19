@@ -87,8 +87,11 @@ function CommandBody({ message }: { message: HistoryMessage }) {
               : message.content.value}
           </span>
         </span>
+        {!!message.exitCode && (
+          <small class="command-meta exit-code">exit {message.exitCode}</small>
+        )}
         {message.durationMs != null && message.durationMs >= longCommandMs && (
-          <small class="command-duration">{formatElapsed(message.durationMs)}</small>
+          <small class="command-meta">{formatElapsed(message.durationMs)}</small>
         )}
       </summary>
       {message.output && <pre>{message.output}</pre>}

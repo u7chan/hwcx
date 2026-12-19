@@ -178,8 +178,11 @@ export function parseAgyMessages(content: string, id = '') {
         command.output = agyCommandOutput(row.content)
         const durationMs = agyCommandDurationMs(row.content)
         if (durationMs != null) command.durationMs = durationMs
-        if (/^Command exited with code -?[1-9]\d*\./m.test(row.content.split('Command output:')[0]))
-          command.commandFailed = true
+        const exitCode = /^Command exited with code (-?\d+)\./m.exec(
+          row.content.split('Command output:')[0]!,
+        )?.[1]
+        if (exitCode) command.exitCode = Number(exitCode)
+        if (command.exitCode) command.commandFailed = true
       }
     } else if (row?.type === 'USER_INPUT' && row.source === 'USER_EXPLICIT') {
       const text =

@@ -57,6 +57,7 @@
 - 権限モードはモデル行のすぐ下に `⏸ manual mode on` や `⏵⏵ auto mode on (shift+tab to cycle)` の形で表示される。manual のときもこの行は出る（`src/server/providers/model-info.ts`）。
 - `!` で実行したコマンドは、`<bash-input>` と、続く `<bash-stdout>`・`<bash-stderr>` で囲まれたユーザー発言として記録される（`src/server/providers/claude.ts`）。
 - Bash ツールの記録には所要時間がない。呼び出し（`tool_use`）の行と結果（`tool_result`）の行の `timestamp` の差を所要時間とするため、権限の確認待ちも含まれる。1つの応答で複数のツールを呼ぶと、呼び出しの行は生成された順に書かれ、実行は応答の生成が終わってから始まる。そのため、すぐ終わるコマンドでも1秒以上と測られることがある（`src/server/providers/claude.ts`）。
+- Bash ツールの結果には終了コードの項目もない。失敗（`is_error`）のときだけ、本文の先頭に `Exit code N` が入る。`grep` の一致なしのように、Claude Code が失敗とみなさない終了コードは `toolUseResult.returnCodeInterpretation`（`No matches found` など）に解釈だけが残り、`is_error` にならず、終了コードも取れない（`src/server/providers/claude.ts`）。
 - スラッシュコマンドは、`<command-name>`・`<command-message>`・`<command-args>` を並べたユーザー発言として記録される。出力は続く `<local-command-stdout>` に入り、ANSI エスケープを含むことがある（`src/server/providers/claude.ts`）。
 - 作業中に送った発言は、ツール実行の合間に読み取られると、ユーザー発言ではなく `attachment` 行の `queued_command` として記録される。応答の後に読み取られたときは、通常のユーザー発言になる。`queued_command` にはタスクの完了通知や別のエージェントからの連絡も入るため、`origin.kind` が `human` のものだけを表示する（`src/server/providers/claude.ts`）。
 - 返答が始まる前に中断すると、送った発言が TUI の入力欄へ戻り、残しておくと次の送信内容とつながってしまう。複数行や長い文は `[Pasted text #1 +3 lines]` のように略されるため、本文は会話の記録から取得して GUI に返し、入力欄は Ctrl+C 1回で消す。入力欄が空のときの Ctrl+C は終了の操作になるため、記録上の最後の発言が入力欄に残っていることを確かめてから送る。なお、待機中の発言があるときは、入力欄に戻さず続けて読み取る（`src/server/providers/claude.ts`、`src/server/terminal/messages.ts`）。
@@ -75,7 +76,7 @@
 - 待機中の発言があるときに中断すると、発言は送信されずに TUI の入力欄へ戻る。残しておくと次の送信内容とつながるため、行数分の Ctrl+U と Backspace で消す。Esc の2連打でも消えるが、入力欄が空だと巻き戻しメニューが開き、次の送信が捨てられる。Ctrl+C は2回で CLI が終了する（`src/server/terminal/messages.ts`）。
 - ツールをキャンセルしてもターンの中断にはならない。そのため GUI から停止を確認した時刻を別ファイルに記録し、中断の表示に使う（`src/server/providers/agy.ts`）。
 - `run_command` の引数は、JSON 文字列としてさらにエンコードされている。結果は ID を持たない `GENERIC` 行として、呼び出しと同じ順に続く（`src/server/providers/agy.ts`）。
-- `run_command` の結果の本文は、`Created At:` と `Completed At:` の行で始まる。所要時間はこの差から求めるため、秒単位になる（`src/server/providers/agy.ts`）。
+- `run_command` の結果の本文は、`Created At:` と `Completed At:` の行で始まる。所要時間はこの差から求めるため、秒単位になる。終了コードは続く `Command exited with code N.` の行から読む。行の `exit_code` は欠けることがあるため使わない（`src/server/providers/agy.ts`）。
 - `!` で実行したコマンドは transcript に残らず、`history.jsonl` に `type: "shell"` の行としてコマンドと時刻だけが残る。会話の DB やログにも出力は残らず、取得できない。そのため出力の代わりに、TUI で確認するよう案内する（`src/server/providers/agy.ts`）。
 - 貼り付けた文が `!` で始まっていても、シェルモードにはならず、通常の発言としてモデルに渡る。モデルが自分の判断で実行することがあるため、動いているように見える。`hc keys` では `!` を打てないため、GUI のシェルモードは Codex と Claude Code だけで使える（`src/shared/shell-command.ts`）。
 - 生成した画像は `brain/<会話の ID>/` の直下に保存される。サブエージェントが作った画像も親の会話のフォルダーに入り、親の transcript には `SYSTEM_MESSAGE` の本文としてパスが届く。そのため行の種類を問わず、自分の会話のフォルダー直下を指す画像のパスが最初に出た時点で生成されたとみなし、次の返信に付ける。作業用の画像が入る `scratch/` は対象にしない（`src/server/providers/agy.ts`）。

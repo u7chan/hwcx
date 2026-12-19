@@ -125,11 +125,14 @@ test('Claude shows user shell commands and Bash tool calls with their output', (
   ]
   const failed = [
     ...history.slice(0, 5),
-    row('user', [{ type: 'tool_result', tool_use_id: 'one', is_error: true, content: 'error' }]),
+    row('user', [
+      { type: 'tool_result', tool_use_id: 'one', is_error: true, content: 'Exit code 2\nerror' },
+    ]),
   ]
-  expect(parseClaudeHistory(failed.join('\n'), 'active', sandbox).messages[2]?.commandFailed).toBe(
-    true,
-  )
+  expect(parseClaudeHistory(failed.join('\n'), 'active', sandbox).messages[2]).toMatchObject({
+    exitCode: 2,
+    commandFailed: true,
+  })
   expect(parseClaudeHistory(history.join('\n'), 'active', sandbox).messages).toEqual([
     { role: 'command', text: 'ls -la', ranBy: 'user', output: 'a.txt\nwarn', timestampMs: null },
     { role: 'user', text: 'run it', timestampMs: null },

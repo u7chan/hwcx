@@ -114,6 +114,7 @@ export function codexMessages(turn: Turn) {
           ? { commandFailed: true }
           : {}),
         output: item.aggregatedOutput ?? '',
+        ...(item.exitCode != null ? { exitCode: item.exitCode } : {}),
         ...(item.durationMs != null ? { durationMs: item.durationMs } : {}),
         timestampMs: item.startedAtMs ?? unixMs(turn.startedAt),
       })

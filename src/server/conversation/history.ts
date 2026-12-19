@@ -17,6 +17,7 @@ export type Message = {
   description?: string
   slashCommand?: boolean
   commandFailed?: boolean
+  exitCode?: number
   taskStatus?: string
   output?: string
   outputUnrecorded?: boolean

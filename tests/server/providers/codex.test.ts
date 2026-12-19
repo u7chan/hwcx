@@ -90,8 +90,8 @@ test('Codex shows user and agent shell commands without the login shell wrapper'
       ...turn,
       status: 'completed',
       items: [{ ...command('false', 'agent'), exitCode: 1 }],
-    })[0]?.commandFailed,
-  ).toBe(true)
+    })[0],
+  ).toMatchObject({ exitCode: 1, commandFailed: true })
   expect(
     codexMessages({
       ...turn,

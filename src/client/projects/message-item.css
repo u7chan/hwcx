@@ -176,7 +176,7 @@
     white-space: nowrap;
   }
 
-  & .command-duration {
+  & .command-meta {
     flex: none;
     color: var(--color-text-subtle);
     font-size: 12px;
@@ -197,7 +197,7 @@
     font-weight: 600;
   }
 
-  & details[data-failed] :is(summary svg, .command-name, .task-status) {
+  & details[data-failed] :is(summary svg, .command-name, .task-status, .exit-code) {
     color: var(--color-danger);
   }
 
