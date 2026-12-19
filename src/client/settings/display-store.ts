@@ -13,7 +13,7 @@ export type UsageDisplay = UsageDirection | 'hidden'
 
 function storedUsageDisplay(): UsageDisplay {
   if (readStorage('showUsage') === 'off') return 'hidden'
-  return readStorage('usageDirection') === 'remaining' ? 'remaining' : 'used'
+  return readStorage('usageDirection') === 'used' ? 'used' : 'remaining'
 }
 
 export const usageDisplay = signal(storedUsageDisplay())
@@ -22,7 +22,7 @@ export const showUsage = computed(() => usageDisplay.value !== 'hidden')
 export function setUsageDisplay(display: UsageDisplay) {
   usageDisplay.value = display
   writeStorage('showUsage', display === 'hidden' ? 'off' : '')
-  writeStorage('usageDirection', display === 'remaining' ? display : '')
+  writeStorage('usageDirection', display === 'used' ? display : '')
 }
 
 export const autoInterrupt = signal(readStorage('autoInterrupt') === 'on')
