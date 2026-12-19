@@ -2,12 +2,6 @@
 
 完了した項目は、ブロックごと削除する。
 
-## `parseClaudeHistory` を分ける
-
-- 場所：`src/server/providers/claude.ts`
-- 約140行の1つのループで発言・シェル・スラッシュコマンド・通知・ツール結果を処理しており、判定の順番を変えると壊れる。行の種類ごとに関数に分ける。
-- 時期：Claude Code の記録の読み取りを次に変えるとき。
-
 ## `MessageForm` を分ける
 
 - 場所：`src/client/projects/composer.tsx`

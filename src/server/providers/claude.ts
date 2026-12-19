@@ -20,11 +20,11 @@ export async function claudeSession(pid: number, cwd: string) {
     return String(data.sessionId)
 }
 
-function isClearCommandOpeningSession(body: unknown) {
-  return typeof body === 'string' && body.startsWith('<command-name>/clear</command-name>')
+function isClearCommandOpeningSession(body: string) {
+  return body.startsWith('<command-name>/clear</command-name>')
 }
 
-function toolOutput(content: unknown) {
+function textContent(content: unknown) {
   if (typeof content === 'string') return content
   if (!Array.isArray(content)) return ''
   return content
@@ -33,12 +33,24 @@ function toolOutput(content: unknown) {
     .join('\n')
 }
 
+type TranscriptRow = ReturnType<typeof JSON.parse>
+
+type HistoryState = {
+  messages: Message[]
+  agentCommands: Map<string, Message>
+  compactedAt: number
+  compactTrigger: string | undefined
+  modelId: string | null
+  contextTokens: number | null
+}
+
 const userShellInput = /^<bash-input>([\s\S]*)<\/bash-input>$/
 const userShellOutput =
   /^<bash-stdout>([\s\S]*)<\/bash-stdout><bash-stderr>([\s\S]*)<\/bash-stderr>$/
 const userSlashCommand =
   /^<command-name>(\/[^<]+)<\/command-name>\s*<command-message>[\s\S]*?<\/command-message>\s*<command-args>([\s\S]*)<\/command-args>$/
 const userSlashOutput = /^<local-command-stdout>([\s\S]*)<\/local-command-stdout>$/
+const interruptedPrompt = /^\[Request interrupted by user(?: for tool use)?\]$/
 
 const taskNotification =
   /^<task-notification>([\s\S]*?)<summary>([\s\S]*)<\/summary>([\s\S]*)<\/task-notification>$/
@@ -58,122 +70,109 @@ function parseTaskNotification(body: string): Pick<Message, 'text' | 'taskStatus
   }
 }
 
-export function parseClaudeHistory(content: string, id: string, cwd: string) {
-  const messages: Message[] = []
-  const agentCommands = new Map<string, Message>()
-  let compactedAt = 0
-  let compactTrigger: string | undefined
-  let modelId: string | null = null
-  let contextTokens: number | null = null
-  const promptCache = promptCacheTracker(id)
-  for (const row of completeRecords(content)) {
-    promptCache.read(row)
-    if (
-      row.type === 'system' &&
-      row.subtype === 'compact_boundary' &&
-      row.sessionId === id &&
-      !row.isSidechain
-    ) {
-      compactedAt = Date.parse(row.timestamp)
-      compactTrigger = row.compactMetadata?.trigger
-      messages.push({ role: 'compaction', text: '', timestampMs: compactedAt || null })
-      contextTokens = null
+function readSystemRow(row: TranscriptRow, state: HistoryState) {
+  if (row.subtype === 'compact_boundary') {
+    state.compactedAt = Date.parse(row.timestamp)
+    state.compactTrigger = row.compactMetadata?.trigger
+    state.messages.push({ role: 'compaction', text: '', timestampMs: state.compactedAt || null })
+    state.contextTokens = null
+    return
+  }
+  if (
+    row.subtype === 'local_command' &&
+    row.commandRun?.command === 'compact' &&
+    row.content === '<local-command-stdout>Not enough messages to compact.</local-command-stdout>'
+  ) {
+    const last = state.messages.at(-1)
+    if (last?.role === 'user' && /^\/compact(?:\s|$)/.test(last.text)) {
+      last.turnEndStatus = 'failed'
+      last.failureReason = 'メッセージが少ないため圧縮できません'
     }
-    if (
-      row.type === 'attachment' &&
-      row.attachment?.type === 'queued_command' &&
-      row.attachment.commandMode === 'prompt' &&
-      row.attachment.origin?.kind === 'human' &&
-      typeof row.attachment.prompt === 'string' &&
-      !row.isSidechain &&
-      row.cwd === cwd &&
-      row.sessionId === id
-    ) {
-      messages.push({
-        role: 'user',
-        text: row.attachment.prompt,
-        sentMidTurn: true,
-        timestampMs: Date.parse(row.timestamp) || null,
-      })
-      continue
-    }
-    if (
-      row.type === 'system' &&
-      row.subtype === 'local_command' &&
-      row.commandRun?.command === 'compact' &&
-      row.sessionId === id &&
-      !row.isSidechain &&
-      row.content === '<local-command-stdout>Not enough messages to compact.</local-command-stdout>'
-    ) {
-      const last = messages.at(-1)
-      if (last?.role === 'user' && /^\/compact(?:\s|$)/.test(last.text)) {
-        last.turnEndStatus = 'failed'
-        last.failureReason = 'メッセージが少ないため圧縮できません'
-      }
-    }
-    const role = row.type
-    if (
-      (role !== 'user' && role !== 'assistant') ||
-      row.isMeta ||
-      row.isCompactSummary ||
-      row.isSidechain ||
-      row.cwd !== cwd ||
-      row.sessionId !== id ||
-      row.message?.role !== role
-    )
-      continue
-    if (role === 'assistant' && /^claude-[a-z0-9.-]+$/.test(row.message.model))
-      modelId = row.message.model
-    const usage = role === 'assistant' ? row.message.usage : null
-    if (usage)
-      contextTokens =
-        (usage.input_tokens ?? 0) +
-        (usage.cache_creation_input_tokens ?? 0) +
-        (usage.cache_read_input_tokens ?? 0)
-    const body = row.message.content
-    const timestampMs = Date.parse(row.timestamp) || null
-    if (role === 'user' && isClearCommandOpeningSession(body)) continue
-    if (role === 'user' && row.origin?.kind === 'task-notification' && typeof body === 'string') {
-      messages.push({ role: 'notification', ...parseTaskNotification(body), timestampMs })
-      continue
-    }
-    const shellInput = typeof body === 'string' ? userShellInput.exec(body) : null
-    if (role === 'user' && shellInput) {
-      messages.push({
-        role: 'command',
-        text: shellInput[1]!,
-        ranBy: 'user',
-        output: '',
-        timestampMs,
-      })
-      continue
-    }
-    const shellOutput = typeof body === 'string' ? userShellOutput.exec(body) : null
-    if (role === 'user' && shellOutput) {
-      const last = messages.at(-1)
-      if (last?.role === 'command' && last.ranBy === 'user')
-        last.output = [shellOutput[1], shellOutput[2]].filter(Boolean).join('\n')
-      continue
-    }
-    const slashCommand = typeof body === 'string' ? userSlashCommand.exec(body) : null
-    if (role === 'user' && slashCommand) {
-      const text = [slashCommand[1], slashCommand[2]!.trim()].filter(Boolean).join(' ')
-      if (slashCommand[1] === '/compact') {
-        const boundary = messages.at(-1)
-        const beforeBoundary =
-          boundary?.role === 'compaction' &&
-          (compactTrigger === 'manual' || compactTrigger == null) &&
-          (timestampMs != null && boundary.timestampMs != null
-            ? timestampMs <= boundary.timestampMs
-            : compactTrigger === 'manual')
-        messages.splice(messages.length - Number(beforeBoundary), 0, {
-          role: 'user',
-          text,
-          timestampMs,
-        })
-        continue
-      }
-      messages.push({
+  }
+}
+
+function readAttachmentRow(row: TranscriptRow, cwd: string, messages: Message[]) {
+  if (
+    row.cwd !== cwd ||
+    row.attachment?.type !== 'queued_command' ||
+    row.attachment.commandMode !== 'prompt' ||
+    row.attachment.origin?.kind !== 'human' ||
+    typeof row.attachment.prompt !== 'string'
+  )
+    return
+  messages.push({
+    role: 'user',
+    text: row.attachment.prompt,
+    sentMidTurn: true,
+    timestampMs: Date.parse(row.timestamp) || null,
+  })
+}
+
+function readAssistantMetadata(message: TranscriptRow, state: HistoryState) {
+  if (/^claude-[a-z0-9.-]+$/.test(message.model)) state.modelId = message.model
+  const usage = message.usage
+  if (usage)
+    state.contextTokens =
+      (usage.input_tokens ?? 0) +
+      (usage.cache_creation_input_tokens ?? 0) +
+      (usage.cache_read_input_tokens ?? 0)
+}
+
+function readUserNotification(
+  row: TranscriptRow,
+  body: string,
+  timestampMs: number | null,
+  messages: Message[],
+) {
+  if (row.origin?.kind !== 'task-notification') return false
+  messages.push({ role: 'notification', ...parseTaskNotification(body), timestampMs })
+  return true
+}
+
+function readUserShell(body: string, timestampMs: number | null, messages: Message[]) {
+  const shellInput = userShellInput.exec(body)
+  if (shellInput) {
+    messages.push({
+      role: 'command',
+      text: shellInput[1]!,
+      ranBy: 'user',
+      output: '',
+      timestampMs,
+    })
+    return true
+  }
+  const shellOutput = userShellOutput.exec(body)
+  if (shellOutput) {
+    const last = messages.at(-1)
+    if (last?.role === 'command' && last.ranBy === 'user')
+      last.output = [shellOutput[1], shellOutput[2]].filter(Boolean).join('\n')
+    return true
+  }
+  return false
+}
+
+function insertCompactCommand(text: string, timestampMs: number | null, state: HistoryState) {
+  const boundary = state.messages.at(-1)
+  const beforeBoundary =
+    boundary?.role === 'compaction' &&
+    (state.compactTrigger === 'manual' || state.compactTrigger == null) &&
+    (timestampMs != null && boundary.timestampMs != null
+      ? timestampMs <= boundary.timestampMs
+      : state.compactTrigger === 'manual')
+  state.messages.splice(state.messages.length - Number(beforeBoundary), 0, {
+    role: 'user',
+    text,
+    timestampMs,
+  })
+}
+
+function readUserSlashCommand(body: string, timestampMs: number | null, state: HistoryState) {
+  const slashCommand = userSlashCommand.exec(body)
+  if (slashCommand) {
+    const text = [slashCommand[1], slashCommand[2]!.trim()].filter(Boolean).join(' ')
+    if (slashCommand[1] === '/compact') insertCompactCommand(text, timestampMs, state)
+    else
+      state.messages.push({
         role: 'command',
         text,
         ranBy: 'user',
@@ -181,61 +180,98 @@ export function parseClaudeHistory(content: string, id: string, cwd: string) {
         output: '',
         timestampMs,
       })
-      continue
-    }
-    const slashOutput = typeof body === 'string' ? userSlashOutput.exec(body) : null
-    if (role === 'user' && slashOutput) {
-      const last = messages.at(-1)
-      if (last?.slashCommand) last.output = Bun.stripANSI(slashOutput[1]!).trim()
-      continue
-    }
-    const text =
-      typeof body === 'string'
-        ? body
-        : Array.isArray(body)
-          ? body
-              .filter((part) => part.type === 'text')
-              .map((part) => part.text)
-              .join('\n')
-          : ''
-    if (role === 'user' && /^\[Request interrupted by user(?: for tool use)?\]$/.test(text)) {
-      const last = messages.at(-1)
-      if (last) last.turnEndStatus = 'interrupted'
-      continue
-    }
-    if (text) messages.push({ role, text, timestampMs })
-    if (!Array.isArray(body)) continue
-    for (const part of body) {
-      if (
-        part.type === 'tool_use' &&
-        part.name === 'Bash' &&
-        typeof part.input?.command === 'string'
-      ) {
-        const command: Message = {
-          role: 'command',
-          text: part.input.command,
-          ranBy: 'agent',
-          ...(typeof part.input.description === 'string' && part.input.description
-            ? { description: part.input.description }
-            : {}),
-          output: '',
-          timestampMs,
-        }
-        agentCommands.set(part.id, command)
-        messages.push(command)
+    return true
+  }
+  const slashOutput = userSlashOutput.exec(body)
+  if (slashOutput) {
+    const last = state.messages.at(-1)
+    if (last?.slashCommand) last.output = Bun.stripANSI(slashOutput[1]!).trim()
+    return true
+  }
+  return false
+}
+
+function readToolParts(body: unknown[], timestampMs: number | null, state: HistoryState) {
+  for (const part of body as TranscriptRow[]) {
+    if (
+      part.type === 'tool_use' &&
+      part.name === 'Bash' &&
+      typeof part.input?.command === 'string'
+    ) {
+      const command: Message = {
+        role: 'command',
+        text: part.input.command,
+        ranBy: 'agent',
+        ...(typeof part.input.description === 'string' && part.input.description
+          ? { description: part.input.description }
+          : {}),
+        output: '',
+        timestampMs,
       }
-      const command = part.type === 'tool_result' && agentCommands.get(part.tool_use_id)
-      if (command) {
-        command.output = toolOutput(part.content)
-        if (part.is_error) command.commandFailed = true
-        const exitCode = part.is_error && /^Exit code (\d+)/.exec(command.output)?.[1]
-        if (exitCode) command.exitCode = Number(exitCode)
-        if (command.timestampMs != null && timestampMs != null)
-          command.durationMs = timestampMs - command.timestampMs
-      }
+      state.agentCommands.set(part.id, command)
+      state.messages.push(command)
+    }
+    const command = part.type === 'tool_result' && state.agentCommands.get(part.tool_use_id)
+    if (command) {
+      command.output = textContent(part.content)
+      if (part.is_error) command.commandFailed = true
+      const exitCode = part.is_error && /^Exit code (\d+)/.exec(command.output)?.[1]
+      if (exitCode) command.exitCode = Number(exitCode)
+      if (command.timestampMs != null && timestampMs != null)
+        command.durationMs = timestampMs - command.timestampMs
     }
   }
-  return { messages, modelId, compactedAt, contextTokens, cacheExpiresAt: promptCache.expiresAt }
+}
+
+function readMessageRow(row: TranscriptRow, cwd: string, state: HistoryState) {
+  const role = row.type
+  if (row.isMeta || row.isCompactSummary || row.cwd !== cwd || row.message?.role !== role) return
+  if (role === 'assistant') readAssistantMetadata(row.message, state)
+  const body = row.message.content
+  const timestampMs = Date.parse(row.timestamp) || null
+  if (role === 'user' && typeof body === 'string') {
+    if (
+      isClearCommandOpeningSession(body) ||
+      readUserNotification(row, body, timestampMs, state.messages) ||
+      readUserShell(body, timestampMs, state.messages) ||
+      readUserSlashCommand(body, timestampMs, state)
+    )
+      return
+  }
+  const text = textContent(body)
+  if (role === 'user' && interruptedPrompt.test(text)) {
+    const last = state.messages.at(-1)
+    if (last) last.turnEndStatus = 'interrupted'
+    return
+  }
+  if (text) state.messages.push({ role, text, timestampMs })
+  if (Array.isArray(body)) readToolParts(body, timestampMs, state)
+}
+
+export function parseClaudeHistory(content: string, id: string, cwd: string) {
+  const state: HistoryState = {
+    messages: [],
+    agentCommands: new Map(),
+    compactedAt: 0,
+    compactTrigger: undefined,
+    modelId: null,
+    contextTokens: null,
+  }
+  const promptCache = promptCacheTracker(id)
+  for (const row of completeRecords(content)) {
+    promptCache.read(row)
+    if (row.sessionId !== id || row.isSidechain) continue
+    if (row.type === 'system') readSystemRow(row, state)
+    else if (row.type === 'attachment') readAttachmentRow(row, cwd, state.messages)
+    else if (row.type === 'user' || row.type === 'assistant') readMessageRow(row, cwd, state)
+  }
+  return {
+    messages: state.messages,
+    modelId: state.modelId,
+    compactedAt: state.compactedAt,
+    contextTokens: state.contextTokens,
+    cacheExpiresAt: promptCache.expiresAt,
+  }
 }
 
 export function hasUnknownClaudeCommand(content: string, command: string, sinceMs: number) {
