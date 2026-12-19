@@ -48,7 +48,7 @@ function ContextMeter() {
         : 'light-dark(#3976e8, #639bff)'
   return (
     <InfoHint
-      details={() => (
+      details={(close) => (
         <>
           <div class="context-headline">
             {headline} <strong>{headlineValue}</strong>
@@ -93,7 +93,10 @@ function ContextMeter() {
             type="button"
             class="compact-context"
             disabled={!canCompact.value}
-            onClick={() => void sendMessage('/compact')}
+            onClick={() => {
+              close()
+              void sendMessage('/compact')
+            }}
           >
             {compacting.value ? (
               <Spinner />

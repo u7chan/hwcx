@@ -116,7 +116,7 @@ export function TurnNotice({ message }: { message: HistoryMessage }) {
 export const MessageItem = memo(({ message }: { message: HistoryMessage }) => (
   <article class={messageClass(message)}>
     {message.role === 'compaction' ? (
-      <div class="turn-notice history-divider">コンテキストを圧縮しました</div>
+      <div class="turn-notice history-divider">圧縮しました</div>
     ) : message.role === 'command' || message.role === 'notification' ? (
       <CommandBody message={message} />
     ) : message.role === 'user' ? (

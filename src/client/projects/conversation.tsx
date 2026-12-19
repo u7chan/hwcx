@@ -30,6 +30,7 @@ import {
   historyStatus,
   queuedMessages,
   canSendNow,
+  compacting,
   sendingNow,
   sendQueuedNow,
   starting,
@@ -228,7 +229,13 @@ const History = memo(function History({ agentId }: { agentId: string }) {
   return (
     <>
       {history.map((message, i) => {
-        if (!showTools && (message.ranBy === 'agent' || message.role === 'notification'))
+        const compactCommand =
+          (message.role === 'user' || message.slashCommand) &&
+          message.content.value.trim() === '/compact'
+        if (
+          compactCommand ||
+          (!showTools && (message.ranBy === 'agent' || message.role === 'notification'))
+        )
           return <TurnNotice key={i} message={message} />
         return <MessageItem key={i} message={message} />
       })}
@@ -397,7 +404,13 @@ export function Conversation({ agent }: { agent: Agent & { projectId: string } }
               <span />
             </span>
             <span class="live-label">
-              {stopping.value ? '停止中…' : canStop ? '処理中…' : '送信中…'}
+              {stopping.value
+                ? '停止中…'
+                : compacting.value
+                  ? '圧縮中…'
+                  : canStop
+                    ? '処理中…'
+                    : '送信中…'}
             </span>
             {workingSinceMs.value != null && <Elapsed sinceMs={workingSinceMs.value} />}
           </div>

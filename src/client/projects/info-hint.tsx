@@ -10,7 +10,7 @@ export function InfoHint({
 }: {
   copyValue?: string
   children: () => Child
-  details?: () => Child
+  details?: (close: () => void) => Child
 }) {
   const root = useRef<HTMLSpanElement>(null)
   const [open, setOpen] = useState(false)
@@ -65,7 +65,7 @@ export function InfoHint({
             <CopyButton text={copyValue} tabIndex={open ? 0 : -1} />
           </>
         ) : null}
-        {details?.()}
+        {details?.(() => setOpen(false))}
       </span>
     </span>
   )

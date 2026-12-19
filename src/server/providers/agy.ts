@@ -165,6 +165,13 @@ export function parseAgyMessages(content: string, id = '') {
   }
   for (const row of completeRecords(content)) {
     const timestampMs = Date.parse(row?.created_at) || null
+    if (row?.type === 'CHECKPOINT') {
+      if (row.status === 'DONE' && row.source === 'SYSTEM') {
+        showUnansweredImages()
+        messages.push({ role: 'compaction', text: '', timestampMs })
+      }
+      continue
+    }
     if (row?.source !== 'USER_EXPLICIT')
       for (const url of conversationImages(row?.content, id)) {
         if (foundImages.has(url)) continue

@@ -385,7 +385,7 @@ export async function sendMessage(text: string, files: File[] = [], references: 
   const compact = text.trim() === '/compact'
   if (compact && !canCompact.value) return false
   const queued = working.value
-  compactThread.value = compact ? previous : undefined
+  if (!queued) compactThread.value = compact ? previous : undefined
   sending.value = command ?? 'message'
   sendError.value = ''
   let draftTimer: number | undefined
@@ -437,7 +437,13 @@ export async function sendMessage(text: string, files: File[] = [], references: 
       await view?.()
       return true
     }
-    if (compact) return true
+    if (compact) {
+      for (let attempt = 0; attempt < 20; attempt++) {
+        if (view !== refreshHistory || working.value || !compacting.value) break
+        await new Promise((resolve) => setTimeout(resolve, 100))
+      }
+      return true
+    }
     if (command) {
       const target = text.trim().slice('/resume'.length).trim()
       await view?.((prefix) =>
@@ -465,7 +471,7 @@ export async function sendMessage(text: string, files: File[] = [], references: 
       sending.value = null
       sendingMessage.value = null
       waitingForTuiDraft.value = false
-      if (sendError.value) compactThread.value = undefined
+      if (compact && sendError.value) compactThread.value = undefined
     }
   }
 }

@@ -31,6 +31,31 @@ test('Antigravity displays user requests and Markdown without metadata or tool o
   ])
 })
 
+test('Antigravity shows only completed checkpoints for manual and automatic compaction', () => {
+  const created_at = '2026-01-01T12:00:00Z'
+  const checkpoint = { type: 'CHECKPOINT', source: 'SYSTEM', status: 'DONE', created_at }
+  const rows = [
+    {
+      type: 'USER_INPUT',
+      source: 'USER_EXPLICIT',
+      content: '<USER_REQUEST>\n/compact\n</USER_REQUEST>',
+    },
+    { ...checkpoint, status: 'RUNNING' },
+    checkpoint,
+    { type: 'PLANNER_RESPONSE', source: 'MODEL', content: 'reply' },
+    checkpoint,
+    { ...checkpoint, status: 'FAILED' },
+  ]
+  const messages = parseAgyMessages(rows.map((row) => JSON.stringify(row)).join('\n'))
+  const divider = { role: 'compaction', text: '', timestampMs: Date.parse(created_at) } as const
+  expect(messages).toEqual([
+    { role: 'user', text: '/compact', timestampMs: null },
+    divider,
+    { role: 'assistant', text: 'reply', timestampMs: null },
+    divider,
+  ])
+})
+
 test('Antigravity lists sandbox threads by last prompt with the first prompt as title', () => {
   const id = crypto.randomUUID()
   const other = crypto.randomUUID()
