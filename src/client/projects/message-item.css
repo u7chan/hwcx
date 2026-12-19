@@ -169,6 +169,11 @@
     font-weight: 600;
   }
 
+  & details:not([open]) .command-description + .command-line,
+  & details[open] .command-description {
+    display: none;
+  }
+
   & .task-status {
     margin-right: var(--space-sm);
     font-weight: 600;

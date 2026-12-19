@@ -110,7 +110,12 @@ test('Claude shows user shell commands and Bash tool calls with their output', (
     row('user', '<bash-stdout>a.txt</bash-stdout><bash-stderr>warn</bash-stderr>'),
     row('user', 'run it'),
     row('assistant', [
-      { type: 'tool_use', id: 'one', name: 'Bash', input: { command: 'cat a.txt' } },
+      {
+        type: 'tool_use',
+        id: 'one',
+        name: 'Bash',
+        input: { command: 'cat a.txt', description: 'Show a.txt' },
+      },
     ]),
     row('assistant', [{ type: 'tool_use', id: 'two', name: 'Read', input: { path: 'a.txt' } }]),
     row('user', [
@@ -128,7 +133,14 @@ test('Claude shows user shell commands and Bash tool calls with their output', (
   expect(parseClaudeHistory(history.join('\n'), 'active', sandbox).messages).toEqual([
     { role: 'command', text: 'ls -la', ranBy: 'user', output: 'a.txt\nwarn', timestampMs: null },
     { role: 'user', text: 'run it', timestampMs: null },
-    { role: 'command', text: 'cat a.txt', ranBy: 'agent', output: 'hello', timestampMs: null },
+    {
+      role: 'command',
+      text: 'cat a.txt',
+      ranBy: 'agent',
+      description: 'Show a.txt',
+      output: 'hello',
+      timestampMs: null,
+    },
     { role: 'assistant', text: 'ok', timestampMs: null },
   ])
 })

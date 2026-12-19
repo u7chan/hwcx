@@ -14,6 +14,7 @@ export type Message = {
   role: 'user' | 'assistant' | 'command' | 'notification' | 'compaction'
   text: string
   ranBy?: 'user' | 'agent'
+  description?: string
   slashCommand?: boolean
   commandFailed?: boolean
   taskStatus?: string

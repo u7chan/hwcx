@@ -1,7 +1,7 @@
 type Format = 'markdown' | 'plain'
 
 const unselectable =
-  'button:not(.commit-link), .message-meta, .message-files, .message-links, .turn-notice, details:not([open]) > :not(summary)'
+  'button:not(.commit-link), .message-meta, .message-files, .message-links, .turn-notice, details:not([open]) > :not(summary), details:not([open]) .command-description + .command-line, details[open] .command-description'
 
 function listMarker(item: HTMLElement) {
   const list = item.parentElement

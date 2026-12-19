@@ -67,18 +67,21 @@ function CommandBody({ message }: { message: HistoryMessage }) {
         }}
       >
         <StrokeIcon path="m9 6 6 6-6 6" size={14} strokeWidth={2.2} />
-        {message.role === 'notification' ? (
-          <span class="task-status">
-            {taskStatusLabels[message.taskStatus ?? ''] ?? 'タスク通知'}
-          </span>
-        ) : (
-          !message.slashCommand && '$ '
-        )}
-        {message.role === 'command' && !message.slashCommand
-          ? splitCommandNames(message.content.value).map(({ text, isName }) =>
-              isName ? <span class="command-name">{text}</span> : text,
-            )
-          : message.content.value}
+        {message.description && <span class="command-description">{message.description}</span>}
+        <span class="command-line">
+          {message.role === 'notification' ? (
+            <span class="task-status">
+              {taskStatusLabels[message.taskStatus ?? ''] ?? 'タスク通知'}
+            </span>
+          ) : (
+            !message.slashCommand && '$ '
+          )}
+          {message.role === 'command' && !message.slashCommand
+            ? splitCommandNames(message.content.value).map(({ text, isName }) =>
+                isName ? <span class="command-name">{text}</span> : text,
+              )
+            : message.content.value}
+        </span>
       </summary>
       {message.output && <pre>{message.output}</pre>}
       {message.outputUnrecorded && (

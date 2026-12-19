@@ -85,7 +85,10 @@ test('Antigravity shows run_command calls with output and user shell commands by
       source: 'MODEL',
       tool_calls: [
         call('read_file', { Path: '"a.txt"' }),
-        call('run_command', { CommandLine: '"echo done | wc -c"' }),
+        call('run_command', {
+          CommandLine: '"echo done | wc -c"',
+          toolSummary: '"Count characters"',
+        }),
       ],
     },
     { type: 'GENERIC', source: 'MODEL', content: 'file contents' },
@@ -103,7 +106,14 @@ test('Antigravity shows run_command calls with output and user shell commands by
   ).toBe(true)
   expect(messages).toEqual([
     { role: 'user', text: 'run', timestampMs },
-    { role: 'command', text: 'echo done | wc -c', ranBy: 'agent', output: '5\n', timestampMs },
+    {
+      role: 'command',
+      text: 'echo done | wc -c',
+      ranBy: 'agent',
+      description: 'Count characters',
+      output: '5\n',
+      timestampMs,
+    },
     { role: 'assistant', text: 'ok', timestampMs },
   ])
   const id = crypto.randomUUID()

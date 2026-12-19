@@ -189,12 +189,15 @@ export function parseAgyMessages(content: string, id = '') {
         unansweredImages = []
       }
       awaitingResults = (Array.isArray(row.tool_calls) ? row.tool_calls : []).map(
-        (call: { name?: string; args?: { CommandLine?: string } }) => {
+        (call: { name?: string; args?: { CommandLine?: string; toolSummary?: string } }) => {
           if (call.name !== 'run_command' || typeof call.args?.CommandLine !== 'string') return
+          const description =
+            typeof call.args.toolSummary === 'string' && decodeToolArgument(call.args.toolSummary)
           const command: Message = {
             role: 'command',
             text: decodeToolArgument(call.args.CommandLine),
             ranBy: 'agent',
+            ...(description ? { description } : {}),
             output: '',
             timestampMs,
           }

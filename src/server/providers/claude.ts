@@ -183,6 +183,9 @@ export function parseClaudeHistory(content: string, id: string, cwd: string) {
           role: 'command',
           text: part.input.command,
           ranBy: 'agent',
+          ...(typeof part.input.description === 'string' && part.input.description
+            ? { description: part.input.description }
+            : {}),
           output: '',
           timestampMs,
         }
