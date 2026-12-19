@@ -64,3 +64,17 @@ test('sub tags render as subscript outside code', () => {
   expect(html).toContain('<li><sub><code>v0.123.0</code></sub></li>')
   expect(html).toContain('<li><code>&lt;sub&gt;literal&lt;/sub&gt;</code> &lt;sub&gt;unclosed</li>')
 })
+
+test('relative links are parsed only in previews and outside code', () => {
+  const text = '[手順](./setup.md#起動) `[例](example.md)` [外部](https://example.com)'
+  const targets: string[] = []
+  Markdown({
+    text,
+    localLink: (href, label) => {
+      targets.push(href)
+      return label
+    },
+  })
+  expect(targets).toEqual(['./setup.md#起動'])
+  expect(String(Markdown({ text }))).toContain('[手順](./setup.md#起動)')
+})

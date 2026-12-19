@@ -404,6 +404,7 @@ function PreviewBody({ split }: { split: boolean }) {
   if (preview?.text !== undefined && (raw || preview.view === 'text'))
     return (
       <TextPreview
+        anchor={preview.anchor}
         text={preview.text}
         path={preview.path}
         raw={raw}

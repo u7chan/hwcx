@@ -11,14 +11,22 @@ const sub = /<sub>(?:(?!<\/sub>)[^\n])+<\/sub>/
 const link = /\[[^\]\n]+\]\(https?:\/\/[^\s)]+\)/
 const fileLink = /\[[^\]\n]+\]\(file:\/\/[^\s)]+\)/
 const bareUrl = /https?:\/\/[\w.~:/?#@!$&'()+,;=%-]*[\w~/#@$&+=%-]/
-const inlineSyntax = new RegExp(
-  `(${[code, bold, emphasis, sub, link, fileLink, bareUrl].map((syntax) => syntax.source).join('|')})`,
-  'gi',
-)
 
-type CommitLinks = { commits: readonly string[]; openCommit?: (hash: string) => void }
+function syntax(...patterns: RegExp[]) {
+  return new RegExp(`(${patterns.map((pattern) => pattern.source).join('|')})`, 'gi')
+}
 
-function CodeOrCommit({ text, commits, openCommit }: CommitLinks & { text: string }) {
+const inlineSyntax = syntax(code, bold, emphasis, sub, link, fileLink, bareUrl)
+const previewSyntax = syntax(code, bold, emphasis, sub, /(?<!!)\[[^\]\n]+\]\([^\s)]+\)/, bareUrl)
+
+type LocalLink = (href: string, label: Child) => Child
+type InlineLinks = {
+  localLink?: LocalLink
+  commits: readonly string[]
+  openCommit?: (hash: string) => void
+}
+
+function CodeOrCommit({ text, commits, openCommit }: InlineLinks & { text: string }) {
   if (!openCommit || !commits.includes(text)) return <code>{text}</code>
   return (
     <button
@@ -32,8 +40,8 @@ function CodeOrCommit({ text, commits, openCommit }: CommitLinks & { text: strin
   )
 }
 
-function inline(text: string, links: CommitLinks): Child[] {
-  return text.split(inlineSyntax).map((part, i) => {
+function inline(text: string, links: InlineLinks): Child[] {
+  return text.split(links.localLink ? previewSyntax : inlineSyntax).map((part, i) => {
     if (i % 2 === 0) return part
     if (part.startsWith('`')) return <CodeOrCommit text={part.slice(1, -1)} {...links} />
     if (part.startsWith('**')) return <strong>{inline(part.slice(2, -2), links)}</strong>
@@ -43,7 +51,9 @@ function inline(text: string, links: CommitLinks): Child[] {
     const [url, label] = part.startsWith('[')
       ? [part.slice(end + 2, -1), part.slice(1, end)]
       : [part, part]
-    if (url.startsWith('file:')) return <>{inline(label, links)}</>
+    if (links.localLink && !/^https?:\/\//i.test(url) && !/^file:/i.test(url))
+      return links.localLink(url, inline(label, { commits: [] }))
+    if (/^file:/i.test(url)) return <>{inline(label, links)}</>
     return (
       <a href={url} target="_blank" rel="noreferrer">
         {label}
@@ -76,7 +86,7 @@ function revealDelay(offset: number, length: number) {
   return { animationDelay: `${Math.round(lastStartMs * easeOutCubicInverse(offset / length))}ms` }
 }
 
-function tableCell(text: string, links: CommitLinks) {
+function tableCell(text: string, links: InlineLinks) {
   return text.split(/<br\s*\/?>/i).map((part, i) => [i ? <br /> : '', ...inline(part, links)])
 }
 
@@ -92,14 +102,16 @@ export function Markdown({
   text,
   reveal = false,
   commits = [],
+  localLink,
   openCommit,
 }: {
   text: string
   reveal?: boolean
+  localLink?: LocalLink
   commits?: readonly string[]
   openCommit?: (hash: string) => void
 }) {
-  const links = { commits, openCommit }
+  const links = { commits, openCommit, localLink }
   const lines = text.split(/\r?\n/)
   const lineStarts = [0]
   for (const line of lines) lineStarts.push(lineStarts.at(-1)! + line.length + 1)

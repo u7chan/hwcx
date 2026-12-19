@@ -1,7 +1,9 @@
-import { memo, useMemo, useState, type Child } from 'hono/jsx'
+import { memo, useLayoutEffect, useRef, useMemo, useState, type Child } from 'hono/jsx'
 import { parseCsv } from './csv'
 import { highlighted } from './highlighted'
 import { lineIndents } from './indents'
+import { filePreviewKind, fileUrl, openFilePreview } from './file-preview-store'
+import { markdownTarget } from './markdown-link'
 import { Markdown } from './markdown'
 import { type Token, highlightLines, languageOfFile } from './syntax'
 import './text-preview.css'
@@ -138,14 +140,62 @@ function CodePreview({ table, ...code }: CodeProps & { table: boolean }) {
   )
 }
 
-export const TextPreview = memo(
-  ({ text, path, raw, indentGuides }: CodeProps & { raw: boolean }) => {
-    if (!raw && /\.md$/i.test(path))
+function MarkdownPreview({ text, path, anchor }: { text: string; path: string; anchor?: string }) {
+  const panel = useRef<HTMLDivElement>(null)
+  function jump(fragment: string) {
+    const root = panel.current
+    if (!root) return
+    if (!fragment) {
+      root.scrollTop = 0
+      return
+    }
+    const target = fragment.toLowerCase()
+    for (const heading of root.querySelectorAll('h1,h2,h3,h4,h5,h6')) {
+      const title = heading.textContent.trim().toLowerCase()
+      const slug = title.replace(/[^\p{L}\p{N}\p{M}\s_-]/gu, '').replace(/\s/g, '-')
+      if (title === target || slug === target) {
+        heading.scrollIntoView({ block: 'start' })
+        return
+      }
+    }
+  }
+  useLayoutEffect(() => {
+    if (anchor) jump(anchor)
+  }, [path, anchor])
+  function localLink(href: string, label: Child) {
+    const target = markdownTarget(path, href)
+    if (!target) return label
+    const view = filePreviewKind(target.path)
+    if (view === 'pdf')
       return (
-        <div class="text-preview">
-          <Markdown text={text} />
-        </div>
+        <a href={fileUrl(target.path)} target="_blank" rel="noreferrer">
+          {label}
+        </a>
       )
+    return (
+      <button
+        type="button"
+        class="markdown-link"
+        onClick={() => {
+          if (target.path === path) jump(target.anchor)
+          else void openFilePreview({ ...target, view })
+        }}
+      >
+        {label}
+      </button>
+    )
+  }
+  return (
+    <div class="text-preview" ref={panel}>
+      <Markdown text={text} localLink={localLink} />
+    </div>
+  )
+}
+
+export const TextPreview = memo(
+  ({ text, path, raw, indentGuides, anchor }: CodeProps & { raw: boolean; anchor?: string }) => {
+    if (!raw && /\.md$/i.test(path))
+      return <MarkdownPreview text={text} path={path} anchor={anchor} />
     const table = !raw && /\.csv$/i.test(path)
     return (
       <CodePreview

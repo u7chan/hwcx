@@ -18,6 +18,7 @@ import { selectedAgentId } from './projects-store'
 
 export type PreviewFile = Pick<WorkspaceFile, 'path' | 'change' | 'withheld'> & {
   view: LinkedFile['view'] | 'image'
+  anchor?: string
 }
 
 export type FilePreviewState = PreviewFile & {
@@ -317,8 +318,8 @@ export function openFilePreview(file: PreviewFile, showsDiff = false) {
   return loading
 }
 
-export async function loadFilePreview({ path, view, change, withheld }: PreviewFile) {
-  const opening = { path, view, change, withheld }
+export async function loadFilePreview({ path, view, change, withheld, anchor }: PreviewFile) {
+  const opening = { path, view, change, withheld, anchor }
   commitPreview.value = null
   filePreview.value = opening
   if (hasDiff(opening)) void loadDiff(path)
