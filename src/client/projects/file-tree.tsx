@@ -301,7 +301,7 @@ function FileRows({ open }: { open: OpenFile }) {
   if (!tree && !fileListError.value)
     return (
       <p class="preview-notice">
-        <Spinner label="読み込み中" size={24} />
+        <Spinner size={24} />
       </p>
     )
   return (
@@ -425,7 +425,6 @@ export function FileTree({
         {fileSearch.value && (
           <button
             type="button"
-            title="消す"
             onPointerDown={(event) => event.preventDefault()}
             onClick={() => searchFor('')}
           >

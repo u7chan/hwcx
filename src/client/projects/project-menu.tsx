@@ -64,7 +64,7 @@ function GitMenuItems({ project }: { project: Project }) {
         Fetch
         <span class="menu-note">
           {state?.busy && state.busy !== 'pull' ? (
-            <Spinner label="更新中" />
+            <Spinner />
           ) : (
             state?.error && <span class="git-behind">!</span>
           )}
@@ -80,7 +80,7 @@ function GitMenuItems({ project }: { project: Project }) {
         <span class="menu-branch">{branch}</span>
         <span class="menu-note">
           {state?.busy === 'pull' ? (
-            <Spinner label="更新中" />
+            <Spinner />
           ) : (
             pullBlocker || (!!sync?.behind && <span class="git-behind">↓{sync.behind}</span>)
           )}

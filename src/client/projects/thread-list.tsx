@@ -18,7 +18,7 @@ export function ThreadList({ close }: { close: () => void }) {
   if (list === null)
     return (
       <div role="status">
-        <Spinner label="読み込み中" size={24} />
+        <Spinner size={24} />
       </div>
     )
   if (typeof list === 'string') return <div role="status">{list}</div>

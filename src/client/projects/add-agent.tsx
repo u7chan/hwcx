@@ -193,7 +193,7 @@ export function AddAgent({ project }: { project: Project }) {
               </label>
             ) : catalog.value === undefined ? (
               <small>
-                <Spinner label="モデルを取得中" />
+                <Spinner />
               </small>
             ) : (
               <>

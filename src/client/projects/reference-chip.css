@@ -1,0 +1,32 @@
+.model-hint:has(> .model-trigger > .file-chip) {
+  min-width: 0;
+  max-width: 100%;
+
+  & > .model-trigger {
+    max-width: 100%;
+    min-width: 0;
+  }
+
+  & > .model-trigger:active > .file-chip {
+    background: var(--color-active);
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    & > .model-trigger:hover > .file-chip {
+      border-color: var(--color-border);
+    }
+  }
+
+  & > .model-panel {
+    color: var(--color-text);
+  }
+
+  .message-files & > .model-panel {
+    top: 100%;
+    bottom: auto;
+    left: auto;
+    right: 0;
+    margin-top: 4px;
+    transform-origin: 70% top;
+  }
+}

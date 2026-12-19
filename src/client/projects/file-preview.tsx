@@ -118,7 +118,7 @@ function formatSize(bytes: number) {
 function PreviewTitle() {
   const path = filePreview.value?.path ?? ''
   return (
-    <strong class="preview-title" title={path}>
+    <strong class="preview-title">
       {path && <FilePath key={path} path={splitPath(path).name} />}
     </strong>
   )
@@ -232,7 +232,7 @@ function SplitToggle() {
 
 function CommitTitle({ commit }: { commit: CommitPreviewState }) {
   return (
-    <strong class="preview-title commit-title" title={commit.subject}>
+    <strong class="preview-title commit-title">
       <InfoHint
         copyValue={commit.fullHash}
         details={() => (
@@ -339,7 +339,7 @@ function DiffBody({ split }: { split: boolean }) {
 function PreviewLoading() {
   return (
     <p class="preview-notice">
-      <Spinner label="読み込み中" size={24} />
+      <Spinner size={24} />
     </p>
   )
 }
@@ -605,12 +605,7 @@ export function FilePreview() {
         <div class="preview-page">
           <header>
             {panes === 'page' && (
-              <button
-                type="button"
-                class="preview-back"
-                title="戻る"
-                onClick={listed ? backToFileList : close}
-              >
+              <button type="button" class="preview-back" onClick={listed ? backToFileList : close}>
                 <StrokeIcon path="M20 12H4m7-7-7 7 7 7" />
               </button>
             )}
@@ -620,7 +615,6 @@ export function FilePreview() {
             <button
               type="button"
               class="preview-close"
-              title="閉じる"
               onClick={panes === 'both' ? backToFileList : close}
             >
               <StrokeIcon path="M6 6l12 12M18 6 6 18" />
@@ -639,7 +633,7 @@ export function FilePreview() {
       <div class="tree-pane" hidden={!showsTree}>
         <header>
           <AgentPlace />
-          <button type="button" class="preview-close" title="閉じる" onClick={close}>
+          <button type="button" class="preview-close" onClick={close}>
             <StrokeIcon path="M6 6l12 12M18 6 6 18" />
           </button>
         </header>

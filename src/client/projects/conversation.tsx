@@ -49,12 +49,10 @@ import './conversation.css'
 const actions = [
   {
     command: '/new',
-    label: '新しい会話',
     path: 'M11 4H6a3 3 0 0 0-3 3v11a3 3 0 0 0 3 3h11a3 3 0 0 0 3-3v-5 M17.5 3.5a2.12 2.12 0 0 1 3 3L12 15l-4 1 1-4z',
   },
   {
     command: '/resume',
-    label: '履歴から会話を再開',
     path: 'M3 4v5h5 M3.5 9a9 9 0 1 1 0 6 M12 7v5l3.5 2',
   },
 ]
@@ -171,7 +169,6 @@ function HistoryEnd({
         <button
           type="button"
           disabled={!showJump}
-          title="一番下へ"
           onMouseDown={(event) => event.preventDefault()}
           onClick={() => end.current?.scrollIntoView({ block: 'end' })}
         >
@@ -292,7 +289,7 @@ function ConversationAlert() {
     <div class="conversation-alert" role="alert">
       <StrokeIcon path={warningIconPath} />
       <span>{text}</span>
-      <button type="button" title="閉じる" onClick={dismissAlert}>
+      <button type="button" onClick={dismissAlert}>
         <StrokeIcon path="M6 6l12 12M18 6 6 18" size={18} />
       </button>
     </div>
@@ -340,13 +337,12 @@ export function Conversation({ agent }: { agent: Agent & { projectId: string } }
         <a class="back-to-projects" href="#">
           <StrokeIcon path="M20 12H4m7-7-7 7 7 7" />
         </a>
-        <h2 title={agent.name}>{agent.name}</h2>
+        <h2>{agent.name}</h2>
         <div hidden={mode !== 'GUI'} class="conversation-actions" role="group">
-          {actions.map(({ command, label, path }) => (
+          {actions.map(({ command, path }) => (
             <button
               key={command}
               type="button"
-              title={label}
               disabled={busy || !canSwitchConversation.value}
               onClick={() => void submit(command)}
             >
@@ -359,7 +355,6 @@ export function Conversation({ agent }: { agent: Agent & { projectId: string } }
             {(['GUI', 'TUI'] as const).map((option) => (
               <button
                 key={option}
-                title={option}
                 type="button"
                 aria-pressed={mode === option ? 'true' : 'false'}
                 onClick={() => setConversationMode(option)}

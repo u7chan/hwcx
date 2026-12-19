@@ -506,7 +506,7 @@ function MessageForm({
       >
         <StrokeIcon size={22} strokeWidth={2.2} path="M12 5v14M5 12h14" />
       </button>
-      <button type="button" class="browse-files" title="ファイルを見る" onClick={openFiles}>
+      <button type="button" class="browse-files" onClick={openFiles}>
         <StrokeIcon
           size={21}
           strokeWidth={2}

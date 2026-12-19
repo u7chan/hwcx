@@ -212,7 +212,7 @@ export function AddProject() {
             )}
             {loading && (
               <small role="status">
-                <Spinner label="読み込み中" />
+                <Spinner />
               </small>
             )}
           </div>
