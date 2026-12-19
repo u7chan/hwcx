@@ -37,6 +37,7 @@
 
 - スキルを無効にする起動引数は、Claude Code が `--disallowedTools Skill`、Codex が `-c skills.include_instructions=false`。どちらも固定の引数のため、起動済みの端末との照合にそのまま使える。Claude Code の `--disable-slash-commands` もスキル一覧を消せるが、TUI の `/clear`・`/resume` まで動かなくなるため使わない。`--disallowedTools Skill` は `Skill` ツールと一覧をモデルから外すだけで、人が打つ `/スキル名` は動く。Codex の設定は `### Available skills` の一覧を渡さないだけで、`$スキル名` を明示すれば動く。グローバル・プロジェクト・`.system`・プラグイン由来のスキルがすべて対象になる。Antigravity（1.6.1）は起動オプションや `--settings` でスキルを外せず、`.agents/skills.json` の `exclude` はワークツリー内のファイルを書き換える必要があるため対象外とする（`src/server/providers/commands.ts`）。
 - グローバルのスキルだけを外す方法は、3つの CLI とも読み込み先を差し替えられず、スキルの走査と個別の指定が必要になるため採らない（#14）。
+- スキルをオフにしても、スキルのファイルはディスクに残る。人がスキルの一覧や利用を頼むと、モデルは `find` で探し、`SKILL.md` を `Read` で読んで手順に従う。ファイルまで読めなくする方法は採らない。Claude Code の `Read(...)` の拒否ルールは Bash の `cat` を止められない。mount namespace を分けて tmpfs で覆う方法は、一般ユーザーでは Ubuntu の AppArmor による user namespace の制限で `unshare` の `uid_map` 書き込みが拒否され、bwrap は Sysbox のコンテナ内で `/` の remount に失敗する。root で分ければ動くが、hwcx が sudo を使ってエージェントを起動することになるため採らない。どの方法でも、エージェントが sudo や docker グループの権限を持つ限り、`umount` や `docker run -v` で外せるため厳密には隠せない。
 
 ## Codex
 
