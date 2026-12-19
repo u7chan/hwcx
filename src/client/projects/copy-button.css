@@ -3,36 +3,16 @@
     width: 16px;
     height: 16px;
   }
-  & path {
-    transform-origin: center;
-    transition:
-      transform 220ms cubic-bezier(0.2, 1.6, 0.4, 1),
-      opacity 140ms,
-      d 220ms;
-  }
-  & .copy-check,
-  &[data-copied='true'] .copy-back,
-  &[data-copied='true'] .copy-front {
+  &[data-copied='true'] .copy-back {
     opacity: 0;
     transform: scale(0.4);
   }
-  &[data-copied='true'] .copy-check {
-    opacity: 1;
-    transform: scale(1);
-  }
-  @supports (d: path('M0 0')) {
-    & .copy-check {
-      display: none;
-    }
-    &[data-copied='true'] .copy-front {
-      opacity: 1;
-      transform: scale(1);
-      d: path('M4 12 Q4 12 4 12 L9 17 Q9 17 9 17 L20 6 Q20 6 20 6 L9 17 Q9 17 9 17 L4 12');
-    }
-  }
-  @media (prefers-reduced-motion: reduce) {
-    & path {
-      transition: none;
+  @media (prefers-reduced-motion: no-preference) {
+    & .copy-back {
+      transform-origin: center;
+      transition:
+        transform 220ms cubic-bezier(0.2, 1.6, 0.4, 1),
+        opacity 140ms;
     }
   }
 }

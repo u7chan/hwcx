@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'hono/jsx'
+import { useEffect, useLayoutEffect, useRef, useState } from 'hono/jsx'
 import './copy-button.css'
 
 function copyWithoutClipboardApi(text: string, button: HTMLButtonElement) {
@@ -32,6 +32,9 @@ export async function copyText(text: string, button: HTMLButtonElement) {
   }
 }
 
+const copyPath = 'M8 10 Q8 8 10 8 L19 8 Q21 8 21 10 L21 19 Q21 21 19 21 L10 21 Q8 21 8 19 L8 10'
+const checkPath = 'M4 12 Q4 12 4 12 L9 17 Q9 17 9 17 L20 6 Q20 6 20 6 L9 17 Q9 17 9 17 L4 12'
+
 export function CopyButton({
   text,
   label,
@@ -42,6 +45,15 @@ export function CopyButton({
   tabIndex?: number
 }) {
   const [copied, setCopied] = useState(false)
+  const animation = useRef<SVGAnimateElement>(null)
+  const previousCopied = useRef(false)
+  useLayoutEffect(() => {
+    if (previousCopied.current === copied) return
+    previousCopied.current = copied
+    if (matchMedia('(prefers-reduced-motion: no-preference)').matches) {
+      animation.current?.beginElement()
+    }
+  }, [copied])
   useEffect(() => {
     if (!copied) return
     const timer = setTimeout(() => setCopied(false), 1600)
@@ -69,11 +81,16 @@ export function CopyButton({
         aria-hidden="true"
       >
         <path class="copy-back" d="M15 5V4Q15 3 14 3H4Q3 3 3 4V14Q3 15 4 15H5" />
-        <path
-          class="copy-front"
-          d="M8 10 Q8 8 10 8 L19 8 Q21 8 21 10 L21 19 Q21 21 19 21 L10 21 Q8 21 8 19 L8 10"
-        />
-        <path class="copy-check" d="M4 12 9 17 20 6" />
+        <path d={copied ? checkPath : copyPath}>
+          <animate
+            ref={animation}
+            attributeName="d"
+            from={copied ? copyPath : checkPath}
+            to={copied ? checkPath : copyPath}
+            dur="220ms"
+            begin="indefinite"
+          />
+        </path>
       </svg>
       {label}
     </button>
