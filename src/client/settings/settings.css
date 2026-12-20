@@ -134,3 +134,232 @@
   font-size: 12px;
   color: var(--color-text-subtle);
 }
+
+.agent-dialog .mcp-subpage {
+  & > .mcp-header {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px var(--dialog-padding);
+    overflow: visible;
+
+    & .dialog-back {
+      min-width: 0;
+      margin: 0 0 0 -8px;
+      text-align: left;
+      text-wrap: auto;
+
+      & svg {
+        flex: none;
+      }
+
+      &:active {
+        background: var(--color-active);
+      }
+    }
+  }
+
+  & .mcp-back-title {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  & .mcp-refresh {
+    flex: none;
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    margin: 0 -13px 0 auto;
+    padding: 0;
+    background: transparent;
+    color: var(--color-text-muted);
+
+    &:enabled:active {
+      background: var(--color-active);
+    }
+
+    &:disabled {
+      cursor: default;
+    }
+  }
+
+  & .mcp-providers {
+    flex: none;
+    padding: 0 var(--dialog-padding) 12px;
+
+    & .provider-options button {
+      font-size: clamp(11.5px, 3.6vw, 13px);
+      white-space: nowrap;
+
+      &:active {
+        background: var(--color-active);
+      }
+    }
+  }
+
+  & .dialog-body {
+    gap: 12px;
+  }
+
+  & .mcp-error {
+    padding: 10px 12px;
+    border-radius: var(--radius-md);
+    background: light-dark(#fef2f2, #3b1318);
+    color: var(--color-danger);
+    font-size: 13px;
+    line-height: 1.5;
+    text-wrap: auto;
+  }
+
+  & .mcp-loading {
+    display: grid;
+    place-items: center;
+    padding: 24px 0;
+    color: var(--color-text-muted);
+  }
+
+  & .mcp-list {
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+    overflow: clip;
+  }
+
+  & .mcp-server {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+    box-sizing: border-box;
+    min-height: 54px;
+    padding: 10px 12px;
+    border-radius: 0;
+    text-align: left;
+    text-wrap: auto;
+    outline-offset: -2px;
+
+    & + .mcp-server {
+      border-top: 1px solid var(--color-divider);
+    }
+
+    & > svg {
+      flex: none;
+      color: var(--color-text-subtle);
+    }
+  }
+
+  & button.mcp-server {
+    &:active {
+      background: var(--color-active);
+    }
+  }
+
+  & .mcp-server-body {
+    flex: 1;
+    min-width: 0;
+    display: grid;
+    gap: 4px;
+  }
+
+  & .mcp-server-main {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    min-width: 0;
+  }
+
+  & .mcp-server-name {
+    min-width: 0;
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--color-text-strong);
+    overflow-wrap: anywhere;
+  }
+
+  & .mcp-status {
+    flex: none;
+    display: inline-flex;
+    align-items: center;
+    padding: 1px 7px;
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: 600;
+    line-height: 1.5;
+    white-space: nowrap;
+    background: var(--color-fill);
+    color: var(--color-text-muted);
+
+    &[data-tone='ok'] {
+      background: light-dark(#dcfce7, #14532d);
+      color: var(--color-success);
+    }
+
+    &[data-tone='warning'] {
+      background: light-dark(#fef3c7, #451a03);
+      color: var(--color-warning);
+    }
+
+    &[data-tone='danger'] {
+      background: light-dark(#fee2e2, #450a0a);
+      color: var(--color-danger);
+    }
+  }
+
+  & .mcp-server-meta {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    font-size: 12px;
+    color: var(--color-text-muted);
+  }
+
+  & .mcp-tool-count {
+    flex: none;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+
+  & .mcp-empty {
+    color: var(--color-text-muted);
+    font-size: 14px;
+  }
+
+  & .mcp-tools {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+    overflow: clip;
+  }
+
+  & .mcp-tool {
+    display: grid;
+    gap: 4px;
+    padding: 10px 12px;
+
+    & + .mcp-tool {
+      border-top: 1px solid var(--color-divider);
+    }
+  }
+
+  & .mcp-tool-name {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--color-text-strong);
+    overflow-wrap: anywhere;
+  }
+
+  & .mcp-tool-description {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 3;
+    overflow: hidden;
+    margin: 0;
+    font-size: 13px;
+    line-height: 1.5;
+    color: var(--color-text-muted);
+  }
+}

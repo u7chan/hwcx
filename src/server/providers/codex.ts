@@ -151,13 +151,23 @@ export function codexMessages(turn: Turn) {
 
 type Call = <T>(method: string, params: object) => Promise<T>
 
-export async function withCodex<T>(read: (call: Call) => Promise<T>) {
+type CodexOptions = { cwd?: string; timeoutMs?: number }
+
+export async function withCodex<T>(read: (call: Call) => Promise<T>, options: CodexOptions = {}) {
+  const timeoutMs = options.timeoutMs ?? 15000
   const proc = Bun.spawn(['codex', 'app-server', '--stdio'], {
+    ...(options.cwd ? { cwd: options.cwd } : {}),
     stdin: 'pipe',
     stdout: 'pipe',
     stderr: 'ignore',
-    timeout: 15000,
+    timeout: timeoutMs,
+    killSignal: 'SIGKILL',
   })
+  const timer = setTimeout(() => {
+    try {
+      proc.kill('SIGKILL')
+    } catch {}
+  }, timeoutMs)
   const reader = proc.stdout.pipeThrough(new TextDecoderStream()).getReader()
   let buffer = ''
   let id = 0
@@ -185,8 +195,13 @@ export async function withCodex<T>(read: (call: Call) => Promise<T>) {
     proc.stdin.write('{"method":"initialized","params":{}}\n')
     return await read(call)
   } finally {
-    proc.stdin.end()
-    proc.kill()
+    clearTimeout(timer)
+    try {
+      proc.stdin.end()
+    } catch {}
+    try {
+      proc.kill('SIGKILL')
+    } catch {}
   }
 }
 

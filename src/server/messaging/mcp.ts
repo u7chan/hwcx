@@ -2,7 +2,7 @@ import { publicAgentId } from '../../shared/messaging'
 import { devServerPreviewInstructions, validCaller } from './config'
 import { type AgentMessages, destinations } from './messages'
 
-const tools = [
+export const tools = [
   {
     name: 'list_agents',
     description:

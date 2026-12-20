@@ -1,10 +1,12 @@
 import { AgentMessages } from './messaging/messages'
 import { validator } from 'hono/validator'
+import { isProvider } from '../shared/project'
 import { createAuth } from './auth/auth'
 import { HistoryEvents } from './conversation/events'
 import { listThreads, readConversation } from './conversation/history'
 import { PagePreviews } from './conversation/page-previews'
 import { conversationRoutes } from './conversation/routes'
+import { createMcp } from './mcp/mcp'
 import { agentSelector, projectRoutes } from './projects/routes'
 import { readStartupSettings, writeStartupSettings, type StartupSettings } from './projects/startup'
 import { sendQueuedNow, sendMessage, stopMessage } from './terminal/messages'
@@ -33,6 +35,7 @@ type Dependencies = {
   restart: typeof restartTerminal
   getAgentStatuses: typeof agentStatuses
   usage: ReturnType<typeof createUsage>
+  mcp: ReturnType<typeof createMcp>
   previews: PagePreviews
 }
 
@@ -50,6 +53,7 @@ export function createApi(dir: string, overrides: Partial<Dependencies> = {}) {
     restart = restartTerminal,
     getAgentStatuses = agentStatuses,
     usage = createUsage(),
+    mcp = createMcp(dir),
     previews = new PagePreviews(),
   } = overrides
   const messages = overrides.messages ?? new AgentMessages(dir, events)
@@ -108,6 +112,21 @@ export function createApi(dir: string, overrides: Partial<Dependencies> = {}) {
       '/usage/refresh',
       validator('json', (body: { manual: boolean }) => ({ manual: body?.manual === true })),
       async (c) => c.json(await usage.refresh(c.req.valid('json').manual)),
+    )
+    .get(
+      '/mcp/:provider',
+      validator('param', (param: { provider?: string }, c) =>
+        isProvider(param.provider)
+          ? { provider: param.provider }
+          : c.json({ error: 'プロバイダーを確認してください' }, 400),
+      ),
+      validator('query', (query: { refresh?: string }) => query),
+      async (c) => {
+        const { provider } = c.req.valid('param')
+        const rawRefresh = c.req.valid('query').refresh
+        const refresh = rawRefresh === '1' || rawRefresh === 'true'
+        return c.json(await mcp.get(provider, refresh), 200)
+      },
     )
     .get('/settings', (c) => c.json(readStartupSettings(dir)))
     .put(

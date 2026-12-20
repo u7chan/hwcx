@@ -10,6 +10,10 @@ export type Worktree = {
 
 export type Provider = 'codex' | 'claude' | 'agy'
 
+export function isProvider(value: unknown): value is Provider {
+  return value === 'codex' || value === 'claude' || value === 'agy'
+}
+
 export const providerLabels: Record<Provider, string> = {
   codex: 'Codex',
   claude: 'Claude Code',

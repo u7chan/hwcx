@@ -1,4 +1,5 @@
 import { useRef, useState } from 'hono/jsx'
+import type { McpServer } from '../../shared/mcp'
 import { DialogForm, DialogFrame, showDialog } from '../dialog'
 import { ModeSwitch } from '../mode-switch'
 import { ToggleSwitch } from '../toggle-switch'
@@ -16,6 +17,8 @@ import {
   usageDisplay,
   type UsageDisplay,
 } from './display-store'
+import { McpRow, McpSubpage, McpToolsSubpage } from './mcp'
+import { openMcp } from './mcp-store'
 import { SelfRestartForm, SelfRestartRow } from './self-restart'
 import { setSettingsOpen, startSelfRestartDraft } from './self-restart-store'
 import { autoStartAgents, savingAutoStart, setAutoStartAgents } from './startup-store'
@@ -58,9 +61,12 @@ function ThreeChoices<T extends string>({
   )
 }
 
+type SettingsPage = 'top' | 'restart' | 'mcp' | 'tools'
+
 export function Settings() {
   const dialog = useRef<HTMLDialogElement>(null)
-  const [configuringSelfRestart, setConfiguringSelfRestart] = useState(false)
+  const [page, setPage] = useState<SettingsPage>('top')
+  const [selectedServer, setSelectedServer] = useState<McpServer | null>(null)
 
   return (
     <span class="dialog-group">
@@ -68,7 +74,8 @@ export function Settings() {
         type="button"
         class="project-action"
         onClick={() => {
-          setConfiguringSelfRestart(false)
+          setPage('top')
+          setSelectedServer(null)
           setSettingsOpen(true)
           showDialog(dialog.current)
         }}
@@ -77,14 +84,10 @@ export function Settings() {
       </button>
       <DialogFrame
         dialogRef={dialog}
-        closesOnOutsideTap={!configuringSelfRestart}
+        closesOnOutsideTap={page !== 'restart'}
         onClose={() => setSettingsOpen(false)}
       >
-        <DialogForm
-          title="設定"
-          footerNote={<CoreStatus />}
-          coveredBySubpage={configuringSelfRestart}
-        >
+        <DialogForm title="設定" footerNote={<CoreStatus />} coveredBySubpage={page !== 'top'}>
           <div class="settings-group">
             <span>テーマ</span>
             <ThreeChoices value={theme.value} options={themes} onChange={setTheme} />
@@ -134,21 +137,42 @@ export function Settings() {
             disabled={autoStartAgents.value === null || savingAutoStart.value}
             onChange={(on) => void setAutoStartAgents(on)}
           />
+          <McpRow
+            onOpen={() => {
+              openMcp()
+              slideMenu(dialog.current!, 'submenu', () => setPage('mcp'))
+            }}
+          />
           <SelfRestartRow
             onOpen={() => {
               startSelfRestartDraft()
-              slideMenu(dialog.current!, 'submenu', () => setConfiguringSelfRestart(true))
+              slideMenu(dialog.current!, 'submenu', () => setPage('restart'))
             }}
           />
           <button type="button" class="logout" onClick={logout}>
             ログアウト
           </button>
         </DialogForm>
-        {configuringSelfRestart && (
+        {page === 'restart' && (
           <SelfRestartForm
-            onBack={() =>
-              slideMenu(dialog.current!, 'parent', () => setConfiguringSelfRestart(false))
-            }
+            onBack={() => slideMenu(dialog.current!, 'parent', () => setPage('top'))}
+          />
+        )}
+        {page === 'mcp' && (
+          <McpSubpage
+            key="mcp"
+            onBack={() => slideMenu(dialog.current!, 'parent', () => setPage('top'))}
+            onSelectServer={(server) => {
+              setSelectedServer(server)
+              slideMenu(dialog.current!, 'submenu', () => setPage('tools'))
+            }}
+          />
+        )}
+        {page === 'tools' && selectedServer && (
+          <McpToolsSubpage
+            key="tools"
+            server={selectedServer}
+            onBack={() => slideMenu(dialog.current!, 'parent', () => setPage('mcp'))}
           />
         )}
       </DialogFrame>
