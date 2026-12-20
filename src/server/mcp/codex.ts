@@ -1,4 +1,4 @@
-import type { McpServer, McpSource, McpStatus, McpTool } from '../../shared/mcp'
+import type { McpServer, McpSource, McpStatus, McpToggleRequest, McpTool } from '../../shared/mcp'
 import { withCodex } from '../providers/codex'
 
 type RawCodexTool = {
@@ -25,10 +25,18 @@ export type RawCodexServerStatus = {
 }
 
 export type RawCodexConfiguredServers = Record<string, { enabled?: unknown } | null | undefined>
+export type RawCodexAppsConfig = Record<string, { enabled?: unknown } | null | undefined>
+
+export type CodexMcpReadResult = {
+  servers: McpServer[]
+  connectorsEnabled: boolean
+}
 
 type CodexConfigReadResult = {
   config?: {
     mcp_servers?: RawCodexConfiguredServers | null
+    apps?: RawCodexAppsConfig | null
+    features?: { apps?: unknown } | null
   } | null
 }
 
@@ -44,9 +52,30 @@ type CodexRunner = <T>(
 ) => Promise<T>
 
 const codexMcpTimeoutMs = 15000
+const bareTomlKey = /^[A-Za-z0-9_-]+$/
 
 function nonEmptyString(value: unknown) {
   return typeof value === 'string' && value.trim() ? value.trim() : ''
+}
+
+function formatTomlKey(key: string) {
+  return bareTomlKey.test(key) ? key : JSON.stringify(key)
+}
+
+export function codexToggleKeyPath(request: McpToggleRequest) {
+  if (request.target === 'connectors') return 'features.apps'
+  const section = request.source === 'connector' ? 'apps' : 'mcp_servers'
+  return `${section}.${formatTomlKey(request.id)}.enabled`
+}
+
+function isConnectorEnabled(
+  appsConfig: RawCodexAppsConfig | null | undefined,
+  connectorId: string,
+) {
+  const entry =
+    appsConfig && Object.hasOwn(appsConfig, connectorId) ? appsConfig[connectorId] : null
+  if (typeof entry?.enabled === 'boolean') return entry.enabled
+  return appsConfig?._default?.enabled !== false
 }
 
 function toAllowedTool(raw: RawCodexTool | null | undefined, fallbackName = ''): McpTool | null {
@@ -81,7 +110,10 @@ function connectorStatus(entry: RawCodexServerStatus, toolCount: number): McpSta
   return 'connected'
 }
 
-function splitCodexApps(entry: RawCodexServerStatus): McpServer[] {
+function splitCodexApps(
+  entry: RawCodexServerStatus,
+  appsConfig?: RawCodexAppsConfig | null,
+): McpServer[] {
   const metaList = Array.isArray(entry.toolListMeta?.['openai/apps'])
     ? (entry.toolListMeta['openai/apps'] as RawCodexAppMeta[])
     : []
@@ -106,6 +138,29 @@ function splitCodexApps(entry: RawCodexServerStatus): McpServer[] {
   const servers: McpServer[] = []
   const seen = new Set<string>()
 
+  function pushConnector(connectorId: string, name: string, tools: McpTool[]) {
+    const enabled = isConnectorEnabled(appsConfig, connectorId)
+    if (!enabled) {
+      servers.push({
+        name,
+        source: 'connector',
+        status: 'disabled',
+        toggleId: connectorId,
+        enabled: false,
+      })
+      return
+    }
+    const status = connectorStatus(entry, tools.length)
+    servers.push({
+      name,
+      source: 'connector',
+      status,
+      toggleId: connectorId,
+      enabled: true,
+      ...(status === 'connected' ? { tools } : {}),
+    })
+  }
+
   for (const app of metaList) {
     const connectorId = nonEmptyString(app?.connectorId) || nonEmptyString(app?.connector_id)
     if (!connectorId || seen.has(connectorId)) continue
@@ -117,25 +172,13 @@ function splitCodexApps(entry: RawCodexServerStatus): McpServer[] {
       ''
     const tools = toolsByConnector.get(connectorId) ?? []
     if (!name && tools.length === 0) continue
-    const status = connectorStatus(entry, tools.length)
-    servers.push({
-      name: name || connectorId,
-      source: 'connector',
-      status,
-      ...(status === 'connected' ? { tools } : {}),
-    })
+    pushConnector(connectorId, name || connectorId, tools)
   }
 
   for (const [connectorId, tools] of toolsByConnector) {
     if (seen.has(connectorId)) continue
     const name = namesFromTools.get(connectorId) || connectorId
-    const status = connectorStatus(entry, tools.length)
-    servers.push({
-      name,
-      source: 'connector',
-      status,
-      ...(status === 'connected' ? { tools } : {}),
-    })
+    pushConnector(connectorId, name, tools)
   }
 
   return servers
@@ -144,6 +187,7 @@ function splitCodexApps(entry: RawCodexServerStatus): McpServer[] {
 export function parseCodexMcp(
   configuredServers: RawCodexConfiguredServers | null | undefined,
   statusEntries: RawCodexServerStatus[],
+  appsConfig?: RawCodexAppsConfig | null,
 ): McpServer[] {
   const servers: McpServer[] = []
   const seen = new Set<string>()
@@ -152,44 +196,53 @@ export function parseCodexMcp(
     const name = nonEmptyString(entry?.name)
     if (!name) continue
     if (name === 'codex_apps') {
-      servers.push(...splitCodexApps(entry))
+      servers.push(...splitCodexApps(entry, appsConfig))
       continue
     }
     seen.add(name)
-    const configured = configuredServers?.[name]
+    const hasConfigured = !!configuredServers && Object.hasOwn(configuredServers, name)
+    const configured = hasConfigured ? configuredServers[name] : undefined
     const source: McpSource = nonEmptyString(entry.pluginId) ? 'plugin' : 'user'
+    const toggleFields =
+      source === 'user' && hasConfigured
+        ? { toggleId: name, enabled: configured?.enabled !== false }
+        : {}
     if (configured?.enabled === false) {
-      servers.push({ name, source, status: 'disabled' })
+      servers.push({ name, source, status: 'disabled', ...toggleFields })
       continue
     }
     const tools = extractTools(entry.tools)
     if (entry.authStatus === 'notLoggedIn' && !entry.serverInfo && tools.length === 0) {
-      servers.push({ name, source, status: 'needs-auth' })
+      servers.push({ name, source, status: 'needs-auth', ...toggleFields })
       continue
     }
     if (nonEmptyString(entry.toolsError)) {
-      servers.push({ name, source, status: 'failed' })
+      servers.push({ name, source, status: 'failed', ...toggleFields })
       continue
     }
     if (entry.serverInfo != null || tools.length > 0) {
-      servers.push({ name, source, status: 'connected', tools })
+      servers.push({ name, source, status: 'connected', ...toggleFields, tools })
       continue
     }
-    servers.push({ name, source, status: 'enabled' })
+    servers.push({ name, source, status: 'enabled', ...toggleFields })
   }
 
   if (configuredServers && typeof configuredServers === 'object') {
     for (const [name, config] of Object.entries(configuredServers)) {
       if (!name || name === 'codex_apps' || seen.has(name)) continue
-      const status: McpStatus = config?.enabled === false ? 'disabled' : 'enabled'
-      servers.push({ name, source: 'user', status })
+      const enabled = config?.enabled !== false
+      const status: McpStatus = enabled ? 'enabled' : 'disabled'
+      servers.push({ name, source: 'user', status, toggleId: name, enabled })
     }
   }
 
   return servers
 }
 
-export function readCodexMcp(cwd: string, runCodex: CodexRunner = withCodex) {
+export function readCodexMcp(
+  cwd: string,
+  runCodex: CodexRunner = withCodex,
+): Promise<CodexMcpReadResult> {
   return runCodex(
     async (call) => {
       const configResult = await call<CodexConfigReadResult>('config/read', {})
@@ -207,7 +260,28 @@ export function readCodexMcp(cwd: string, runCodex: CodexRunner = withCodex) {
         if (next) visitedCursors.add(next)
         cursor = next
       } while (cursor)
-      return parseCodexMcp(configResult?.config?.mcp_servers, statuses)
+      const config = configResult?.config
+      return {
+        servers: parseCodexMcp(config?.mcp_servers, statuses, config?.apps),
+        connectorsEnabled: config?.features?.apps !== false,
+      }
+    },
+    { cwd, timeoutMs: codexMcpTimeoutMs },
+  )
+}
+
+export function writeCodexMcpToggle(
+  cwd: string,
+  request: McpToggleRequest,
+  runCodex: CodexRunner = withCodex,
+): Promise<void> {
+  return runCodex(
+    async (call) => {
+      await call('config/value/write', {
+        keyPath: codexToggleKeyPath(request),
+        value: request.enabled,
+        mergeStrategy: 'upsert',
+      })
     },
     { cwd, timeoutMs: codexMcpTimeoutMs },
   )

@@ -13,6 +13,8 @@ export type McpServer = {
   name: string
   source: McpSource
   status: McpStatus
+  toggleId?: string
+  enabled?: boolean
   tools?: McpTool[]
 }
 
@@ -21,5 +23,10 @@ export type McpErrorCode = 'not-installed' | 'failed'
 export type ProviderMcpResult = {
   provider: Provider
   servers: McpServer[]
+  connectorsEnabled?: boolean
   error?: McpErrorCode
 }
+
+export type McpToggleRequest =
+  | { target: 'connectors'; enabled: boolean }
+  | { target: 'server'; source: 'user' | 'connector'; id: string; enabled: boolean }

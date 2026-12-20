@@ -123,25 +123,168 @@ test('createMcp caches per provider, joins in-flight promises, respects manual r
   }
 })
 
-test('MCP route requires login, validates provider, and forwards refresh flag', async () => {
+test('createMcp serializes toggles, invalidates cache, and prevents stale reads from caching', async () => {
+  const dir = mkdtempSync(tmpdir() + '/hwcx-mcp-toggle-test-')
+  try {
+    const events: string[] = []
+    let readCount = 0
+    const firstRead = Promise.withResolvers<{ servers: McpServer[]; connectorsEnabled: boolean }>()
+    const firstWrite = Promise.withResolvers<void>()
+    let writeCount = 0
+    const mcp = createMcp(dir, {
+      readers: {
+        codex: async () => {
+          readCount++
+          if (readCount === 1) return firstRead.promise
+          return {
+            servers: [
+              {
+                name: 'Alpha',
+                source: 'connector',
+                status: 'disabled',
+                toggleId: 'c1',
+                enabled: false,
+              },
+            ],
+            connectorsEnabled: false,
+          }
+        },
+      },
+      writers: {
+        codex: async (_cwd, request) => {
+          const seq = ++writeCount
+          events.push(`start:${seq}:${request.target}`)
+          if (seq === 1) await firstWrite.promise
+          if (seq === 3) throw Object.assign(new Error('missing'), { code: 'ENOENT' })
+          if (seq === 4) throw new Error('boom MASKED_WRITE_SECRET')
+          events.push(`end:${seq}`)
+        },
+      },
+    })
+
+    const staleRead = mcp.get('codex')
+    const write1 = mcp.toggle('codex', {
+      target: 'server',
+      source: 'connector',
+      id: 'c1',
+      enabled: false,
+    })
+    const write2 = mcp.toggle('codex', { target: 'connectors', enabled: false })
+    firstRead.resolve({
+      servers: [
+        { name: 'Alpha', source: 'connector', status: 'connected', toggleId: 'c1', enabled: true },
+      ],
+      connectorsEnabled: true,
+    })
+    await staleRead
+    firstWrite.resolve()
+    expect(await write1).toEqual({ ok: true })
+    expect(await write2).toEqual({ ok: true })
+    expect(events).toEqual(['start:1:server', 'end:1', 'start:2:connectors', 'end:2'])
+
+    const fresh = await mcp.get('codex')
+    expect(readCount).toBe(2)
+    expect(fresh.connectorsEnabled).toBe(false)
+    expect(fresh.servers[1]?.status).toBe('disabled')
+
+    expect(await mcp.toggle('codex', { target: 'connectors', enabled: true })).toEqual({
+      ok: false,
+      error: 'not-installed',
+    })
+    const failed = await mcp.toggle('codex', { target: 'connectors', enabled: true })
+    expect(failed).toEqual({ ok: false, error: 'failed' })
+    expect(JSON.stringify(failed)).not.toContain('MASKED_')
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('MCP routes require login, validate payloads, and forward get and toggle requests', async () => {
   const dir = mkdtempSync(tmpdir() + '/hwcx-mcp-route-test-')
   try {
     const calls: [string, boolean][] = []
+    const toggles: [string, unknown][] = []
+    let toggleOutcome: { ok: true } | { ok: false; error: 'not-installed' | 'failed' } = {
+      ok: true,
+    }
     const app = createApi(dir, {
       mcp: {
         get: async (provider, refresh = false) => {
           calls.push([provider, refresh])
           return { provider, servers: [builtinMcpServer()] }
         },
+        toggle: async (provider, request) => {
+          toggles.push([provider, request])
+          return toggleOutcome
+        },
       },
     })
     expect((await app.request('/mcp/codex')).status).toBe(401)
+    expect(
+      (
+        await app.request('/mcp/codex', {
+          method: 'PUT',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ target: 'connectors', enabled: false }),
+        })
+      ).status,
+    ).toBe(401)
+
     const cookie = (await submit(app, 'register')).headers.get('set-cookie')!.split(';')[0]!
     expect((await app.request('/mcp/unknown', { headers: { cookie } })).status).toBe(400)
     const ok = await app.request('/mcp/claude?refresh=1', { headers: { cookie } })
     expect(ok.status).toBe(200)
     expect(await ok.json()).toEqual({ provider: 'claude', servers: [builtinMcpServer()] })
     expect(calls).toEqual([['claude', true]])
+
+    const put = (provider: string, body: unknown) =>
+      app.request(`/mcp/${provider}`, {
+        method: 'PUT',
+        headers: { cookie, 'content-type': 'application/json' },
+        body: JSON.stringify(body),
+      })
+
+    expect((await put('claude', { target: 'connectors', enabled: false })).status).toBe(400)
+    expect(
+      (
+        await put('codex', {
+          target: 'server',
+          source: 'connector',
+          id: '_default',
+          enabled: false,
+        })
+      ).status,
+    ).toBe(400)
+    expect(
+      (await put('codex', { target: 'server', source: 'user', id: 'bad\nid', enabled: false }))
+        .status,
+    ).toBe(400)
+    expect((await put('codex', { target: 'unknown', enabled: false })).status).toBe(400)
+
+    const toggleAll = await put('codex', { target: 'connectors', enabled: false })
+    expect(toggleAll.status).toBe(200)
+    expect(await toggleAll.json()).toEqual({ ok: true })
+
+    const toggleOne = await put('codex', {
+      target: 'server',
+      source: 'connector',
+      id: 'conn_alpha',
+      enabled: false,
+    })
+    expect(toggleOne.status).toBe(200)
+
+    toggleOutcome = { ok: false, error: 'not-installed' }
+    expect((await put('codex', { target: 'connectors', enabled: true })).status).toBe(503)
+
+    toggleOutcome = { ok: false, error: 'failed' }
+    expect((await put('codex', { target: 'connectors', enabled: true })).status).toBe(500)
+
+    expect(toggles).toEqual([
+      ['codex', { target: 'connectors', enabled: false }],
+      ['codex', { target: 'server', source: 'connector', id: 'conn_alpha', enabled: false }],
+      ['codex', { target: 'connectors', enabled: true }],
+      ['codex', { target: 'connectors', enabled: true }],
+    ])
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }

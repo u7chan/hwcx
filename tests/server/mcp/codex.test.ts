@@ -1,7 +1,10 @@
 import { expect, test } from 'bun:test'
 import {
+  codexToggleKeyPath,
   parseCodexMcp,
   readCodexMcp,
+  writeCodexMcpToggle,
+  type RawCodexAppsConfig,
   type RawCodexConfiguredServers,
   type RawCodexServerStatus,
 } from '../../../src/server/mcp/codex'
@@ -142,32 +145,90 @@ test('Codex splits codex_apps connectors, drops unnamed empty entries, and merge
       name: 'working_local',
       source: 'user',
       status: 'connected',
+      toggleId: 'working_local',
+      enabled: true,
       tools: [{ name: 'ping', description: 'Ping pong' }],
     },
-    { name: 'disabled_local', source: 'user', status: 'disabled' },
-    { name: 'failed_http', source: 'user', status: 'failed' },
+    {
+      name: 'disabled_local',
+      source: 'user',
+      status: 'disabled',
+      toggleId: 'disabled_local',
+      enabled: false,
+    },
+    {
+      name: 'failed_http',
+      source: 'user',
+      status: 'failed',
+      toggleId: 'failed_http',
+      enabled: true,
+    },
     { name: 'oauth_pending', source: 'user', status: 'needs-auth' },
     { name: 'plugin_mcp', source: 'plugin', status: 'connected', tools: [] },
     {
       name: 'hwcx',
       source: 'user',
       status: 'connected',
+      toggleId: 'hwcx',
+      enabled: true,
       tools: [{ name: 'custom_tool', description: 'User defined' }],
     },
     {
       name: 'Alpha App',
       source: 'connector',
       status: 'connected',
+      toggleId: 'conn_alpha',
+      enabled: true,
       tools: [{ name: 'alpha_list', description: 'List alpha items' }],
     },
     {
       name: 'Beta App',
       source: 'connector',
       status: 'connected',
+      toggleId: 'conn_beta',
+      enabled: true,
       tools: [{ name: 'beta_get', description: 'Get beta item' }],
     },
-    { name: 'config_only_enabled', source: 'user', status: 'enabled' },
-    { name: 'config_only_disabled', source: 'user', status: 'disabled' },
+    {
+      name: 'config_only_enabled',
+      source: 'user',
+      status: 'enabled',
+      toggleId: 'config_only_enabled',
+      enabled: true,
+    },
+    {
+      name: 'config_only_disabled',
+      source: 'user',
+      status: 'disabled',
+      toggleId: 'config_only_disabled',
+      enabled: false,
+    },
+  ])
+})
+
+test('Codex applies apps._default and per-connector enabled flags to codex_apps entries', () => {
+  const appsConfig: RawCodexAppsConfig = {
+    _default: { enabled: false },
+    conn_beta: { enabled: true },
+  }
+  const codexAppsOnly = maskedStatusEntries.filter((entry) => entry.name === 'codex_apps')
+  const servers = parseCodexMcp({}, codexAppsOnly, appsConfig)
+  expect(servers).toEqual([
+    {
+      name: 'Alpha App',
+      source: 'connector',
+      status: 'disabled',
+      toggleId: 'conn_alpha',
+      enabled: false,
+    },
+    {
+      name: 'Beta App',
+      source: 'connector',
+      status: 'connected',
+      toggleId: 'conn_beta',
+      enabled: true,
+      tools: [{ name: 'beta_get', description: 'Get beta item' }],
+    },
   ])
 })
 
@@ -206,6 +267,8 @@ test('Codex strips sensitive fields via allowlist and succeeds without codex_app
       name: 'remote_http',
       source: 'user',
       status: 'connected',
+      toggleId: 'remote_http',
+      enabled: true,
       tools: [{ name: 'run', description: 'Run action' }],
     },
   ])
@@ -214,15 +277,21 @@ test('Codex strips sensitive fields via allowlist and succeeds without codex_app
   expect(serialized).not.toContain('inputSchema')
 })
 
-test('Codex follows nextCursor across pages and passes the empty cwd to app-server', async () => {
+test('Codex follows nextCursor across pages, reports features.apps, and passes the empty cwd', async () => {
   const calls: { method: string; params: object }[] = []
   let receivedCwd: string | undefined
-  const servers = await readCodexMcp('/tmp/empty-codex-cwd', async (read, options) => {
+  const result = await readCodexMcp('/tmp/empty-codex-cwd', async (read, options) => {
     receivedCwd = options?.cwd
     return read(async <T>(method: string, params: object) => {
       calls.push({ method, params })
       if (method === 'config/read') {
-        return { config: { mcp_servers: { first: { enabled: true } } } } as T
+        return {
+          config: {
+            mcp_servers: { first: { enabled: true } },
+            apps: { c1: { enabled: false } },
+            features: { apps: false },
+          },
+        } as T
       }
       if (method === 'mcpServerStatus/list') {
         const cursor = (params as { cursor?: string }).cursor
@@ -259,13 +328,77 @@ test('Codex follows nextCursor across pages and passes the empty cwd to app-serv
     { method: 'mcpServerStatus/list', params: { detail: 'toolsAndAuthOnly' } },
     { method: 'mcpServerStatus/list', params: { detail: 'toolsAndAuthOnly', cursor: 'page-2' } },
   ])
-  expect(servers).toEqual([
-    { name: 'first', source: 'user', status: 'connected', tools: [] },
-    {
-      name: 'Connector One',
+  expect(result).toEqual({
+    connectorsEnabled: false,
+    servers: [
+      {
+        name: 'first',
+        source: 'user',
+        status: 'connected',
+        toggleId: 'first',
+        enabled: true,
+        tools: [],
+      },
+      {
+        name: 'Connector One',
+        source: 'connector',
+        status: 'disabled',
+        toggleId: 'c1',
+        enabled: false,
+      },
+    ],
+  })
+})
+
+test('Codex builds escaped TOML key paths and writes toggles via config/value/write', async () => {
+  expect(codexToggleKeyPath({ target: 'connectors', enabled: false })).toBe('features.apps')
+  expect(
+    codexToggleKeyPath({
+      target: 'server',
       source: 'connector',
-      status: 'connected',
-      tools: [{ name: 't1', description: 'Tool 1' }],
+      id: 'connector_openai_chatgpt_pets',
+      enabled: false,
+    }),
+  ).toBe('apps.connector_openai_chatgpt_pets.enabled')
+  expect(
+    codexToggleKeyPath({
+      target: 'server',
+      source: 'user',
+      id: 'my-local_server',
+      enabled: true,
+    }),
+  ).toBe('mcp_servers.my-local_server.enabled')
+  expect(
+    codexToggleKeyPath({
+      target: 'server',
+      source: 'user',
+      id: 'my.dotted "name"',
+      enabled: false,
+    }),
+  ).toBe('mcp_servers."my.dotted \\"name\\"".enabled')
+
+  const writes: { method: string; params: object }[] = []
+  let receivedCwd: string | undefined
+  await writeCodexMcpToggle(
+    '/tmp/empty-write-cwd',
+    { target: 'server', source: 'connector', id: 'conn_alpha', enabled: false },
+    async (read, options) => {
+      receivedCwd = options?.cwd
+      return read(async <T>(method: string, params: object) => {
+        writes.push({ method, params })
+        return { status: 'ok' } as T
+      })
+    },
+  )
+  expect(receivedCwd).toBe('/tmp/empty-write-cwd')
+  expect(writes).toEqual([
+    {
+      method: 'config/value/write',
+      params: {
+        keyPath: 'apps.conn_alpha.enabled',
+        value: false,
+        mergeStrategy: 'upsert',
+      },
     },
   ])
 })

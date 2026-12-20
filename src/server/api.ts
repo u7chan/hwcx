@@ -1,5 +1,6 @@
 import { AgentMessages } from './messaging/messages'
 import { validator } from 'hono/validator'
+import type { McpToggleRequest } from '../shared/mcp'
 import { isProvider } from '../shared/project'
 import { createAuth } from './auth/auth'
 import { HistoryEvents } from './conversation/events'
@@ -37,6 +38,32 @@ type Dependencies = {
   usage: ReturnType<typeof createUsage>
   mcp: ReturnType<typeof createMcp>
   previews: PagePreviews
+}
+
+function parseMcpToggleRequest(body: unknown): McpToggleRequest | null {
+  if (!body || typeof body !== 'object') return null
+  const record = body as Record<string, unknown>
+  if (typeof record.enabled !== 'boolean') return null
+  if (record.target === 'connectors') {
+    return { target: 'connectors', enabled: record.enabled }
+  }
+  if (
+    record.target === 'server' &&
+    (record.source === 'user' || record.source === 'connector') &&
+    typeof record.id === 'string' &&
+    record.id.length > 0 &&
+    record.id.length <= 200 &&
+    !/\p{Cc}/u.test(record.id) &&
+    !(record.source === 'connector' && record.id === '_default')
+  ) {
+    return {
+      target: 'server',
+      source: record.source,
+      id: record.id,
+      enabled: record.enabled,
+    }
+  }
+  return null
 }
 
 export function createApi(dir: string, overrides: Partial<Dependencies> = {}) {
@@ -126,6 +153,30 @@ export function createApi(dir: string, overrides: Partial<Dependencies> = {}) {
         const rawRefresh = c.req.valid('query').refresh
         const refresh = rawRefresh === '1' || rawRefresh === 'true'
         return c.json(await mcp.get(provider, refresh), 200)
+      },
+    )
+    .put(
+      '/mcp/:provider',
+      validator('param', (param: { provider?: string }, c) =>
+        param.provider === 'codex'
+          ? { provider: 'codex' as const }
+          : c.json({ error: 'このプロバイダーの切り替えには未対応です' }, 400),
+      ),
+      validator('json', (body: McpToggleRequest, c) => {
+        const parsed = parseMcpToggleRequest(body)
+        return parsed ?? c.json({ error: '設定を確認してください' }, 400)
+      }),
+      async (c) => {
+        const { provider } = c.req.valid('param')
+        const result = await mcp.toggle(provider, c.req.valid('json'))
+        if (!result.ok) {
+          const message =
+            result.error === 'not-installed'
+              ? 'Codex が未導入です'
+              : 'MCP の設定を変更できませんでした'
+          return c.json({ error: message }, result.error === 'not-installed' ? 503 : 500)
+        }
+        return c.json({ ok: true }, 200)
       },
     )
     .get('/settings', (c) => c.json(readStartupSettings(dir)))

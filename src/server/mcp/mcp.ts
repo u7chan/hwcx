@@ -1,10 +1,16 @@
 import { mkdir, mkdtemp, rm } from 'node:fs/promises'
-import type { McpServer, McpSource, ProviderMcpResult } from '../../shared/mcp'
+import type {
+  McpErrorCode,
+  McpServer,
+  McpSource,
+  McpToggleRequest,
+  ProviderMcpResult,
+} from '../../shared/mcp'
 import type { Provider } from '../../shared/project'
 import { tools as builtinTools } from '../messaging/mcp'
 import { readAgyMcp } from './agy'
 import { readClaudeMcp } from './claude'
-import { readCodexMcp } from './codex'
+import { readCodexMcp, writeCodexMcpToggle } from './codex'
 
 const cacheTtlMs = 300_000
 
@@ -15,12 +21,20 @@ const sourceOrder: Record<McpSource, number> = {
   connector: 3,
 }
 
-type ProviderReaders = Record<Provider, (cwd: string) => Promise<McpServer[]>>
+type ProviderReadResult = McpServer[] | { servers: McpServer[]; connectorsEnabled?: boolean }
+type ProviderReaders = Record<Provider, (cwd: string) => Promise<ProviderReadResult>>
+type ProviderWriters = Partial<
+  Record<Provider, (cwd: string, request: McpToggleRequest) => Promise<void>>
+>
 
 const defaultReaders: ProviderReaders = {
   codex: (cwd) => readCodexMcp(cwd),
   claude: (cwd) => readClaudeMcp(cwd),
   agy: (cwd) => readAgyMcp(cwd),
+}
+
+const defaultWriters: ProviderWriters = {
+  codex: (cwd, request) => writeCodexMcpToggle(cwd, request),
 }
 
 export function builtinMcpServer(): McpServer {
@@ -53,21 +67,42 @@ async function withEmptyDir<T>(dir: string, run: (cwd: string) => Promise<T>) {
 
 export function createMcp(
   dir: string,
-  options: { readers?: Partial<ProviderReaders>; now?: () => number; ttlMs?: number } = {},
+  options: {
+    readers?: Partial<ProviderReaders>
+    writers?: ProviderWriters
+    now?: () => number
+    ttlMs?: number
+  } = {},
 ) {
   const readers: ProviderReaders = { ...defaultReaders, ...options.readers }
+  const writers: ProviderWriters = { ...defaultWriters, ...options.writers }
   const now = options.now ?? Date.now
   const ttlMs = options.ttlMs ?? cacheTtlMs
   const cache = new Map<Provider, { result: ProviderMcpResult; expiresAt: number }>()
   const inFlight = new Map<Provider, Promise<ProviderMcpResult>>()
+  const generations = new Map<Provider, number>()
+  const writeChains = new Map<Provider, Promise<unknown>>()
+
+  function generationOf(provider: Provider) {
+    return generations.get(provider) ?? 0
+  }
+
+  function invalidate(provider: Provider) {
+    generations.set(provider, generationOf(provider) + 1)
+    cache.delete(provider)
+    inFlight.delete(provider)
+  }
 
   async function load(provider: Provider): Promise<ProviderMcpResult> {
     const builtin = builtinMcpServer()
     try {
       const external = await withEmptyDir(dir, (cwd) => readers[provider](cwd))
+      const servers = Array.isArray(external) ? external : external.servers
+      const connectorsEnabled = Array.isArray(external) ? undefined : external.connectorsEnabled
       return {
         provider,
-        servers: [builtin, ...sortExternalServers(external)],
+        servers: [builtin, ...sortExternalServers(servers)],
+        ...(connectorsEnabled !== undefined ? { connectorsEnabled } : {}),
       }
     } catch (error) {
       return {
@@ -87,9 +122,11 @@ export function createMcp(
       const cached = cache.get(provider)
       if (cached && now() < cached.expiresAt) return Promise.resolve(cached.result)
     }
+    const startGeneration = generationOf(provider)
     const task = load(provider)
       .then((result) => {
-        if (!result.error) cache.set(provider, { result, expiresAt: now() + ttlMs })
+        if (!result.error && generationOf(provider) === startGeneration)
+          cache.set(provider, { result, expiresAt: now() + ttlMs })
         return result
       })
       .finally(() => {
@@ -99,5 +136,32 @@ export function createMcp(
     return task
   }
 
-  return { get }
+  function toggle(
+    provider: Provider,
+    request: McpToggleRequest,
+  ): Promise<{ ok: true } | { ok: false; error: McpErrorCode }> {
+    const writer = writers[provider]
+    if (!writer) return Promise.resolve({ ok: false, error: 'failed' })
+    const previous = writeChains.get(provider) ?? Promise.resolve()
+    const run = previous.then(
+      async (): Promise<{ ok: true } | { ok: false; error: McpErrorCode }> => {
+        invalidate(provider)
+        try {
+          await withEmptyDir(dir, (cwd) => writer(cwd, request))
+          invalidate(provider)
+          return { ok: true }
+        } catch (error) {
+          return { ok: false, error: isNotInstalled(error) ? 'not-installed' : 'failed' }
+        }
+      },
+    )
+    const settled = run.then(
+      () => undefined,
+      () => undefined,
+    )
+    writeChains.set(provider, settled)
+    return run
+  }
+
+  return { get, toggle }
 }
