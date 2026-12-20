@@ -302,6 +302,22 @@ function ConversationAlert() {
   )
 }
 
+function loadingLabel(restarting: boolean, startingAgent: boolean) {
+  if (restarting) return '再起動中…'
+  if (startingAgent) return '起動中…'
+  if (sending.value === 'new') return '新しい会話を作成中…'
+  if (sending.value === 'resume') return '会話を切り替え中…'
+  if (historyStatus.value === 'loading') return starting.value ? '起動中…' : '会話を読み込み中…'
+  return null
+}
+
+function liveStatusLabel() {
+  if (stopping.value) return '停止中…'
+  if (compacting.value) return '圧縮中…'
+  if (working.value) return '処理中…'
+  return '送信中…'
+}
+
 export function Conversation({ agent }: { agent: Agent & { projectId: string } }) {
   const [showThreads, setShowThreads] = useState(false)
   const dialog = useRef<HTMLDialogElement>(null)
@@ -320,19 +336,7 @@ export function Conversation({ agent }: { agent: Agent & { projectId: string } }
   const status = historyStatus.value
   const restarting = restartingAgentIds.value.has(agent.id)
   const startingAgent = startingAgentIds.value.has(agent.id)
-  const loading = restarting
-    ? '再起動中…'
-    : startingAgent
-      ? '起動中…'
-      : sending.value === 'new'
-        ? '新しい会話を作成中…'
-        : sending.value === 'resume'
-          ? '会話を切り替え中…'
-          : status === 'loading'
-            ? starting.value
-              ? '起動中…'
-              : '会話を読み込み中…'
-            : null
+  const loading = loadingLabel(restarting, startingAgent)
   if (loading) lastLoading.current = loading
   const needsTui = status === 'tui'
   const composerHidden =
@@ -425,15 +429,7 @@ export function Conversation({ agent }: { agent: Agent & { projectId: string } }
               <span />
               <span />
             </span>
-            <span class="live-label">
-              {stopping.value
-                ? '停止中…'
-                : compacting.value
-                  ? '圧縮中…'
-                  : canStop
-                    ? '処理中…'
-                    : '送信中…'}
-            </span>
+            <span class="live-label">{liveStatusLabel()}</span>
             {workingSinceMs.value != null && <Elapsed sinceMs={workingSinceMs.value} />}
           </div>
         )}
