@@ -130,6 +130,10 @@
   gap: 8px;
   border: 1px solid var(--color-border);
 
+  & .spinner {
+    margin: 0;
+  }
+
   &:enabled:active {
     background: var(--color-active);
   }
@@ -201,6 +205,10 @@
     padding: 0;
     background: transparent;
     color: var(--color-text-muted);
+
+    & .spinner {
+      margin: 0;
+    }
 
     &:enabled:active {
       background: var(--color-active);

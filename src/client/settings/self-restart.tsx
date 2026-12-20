@@ -58,7 +58,7 @@ function RestartNow() {
         }
         onClick={restartNow}
       >
-        {restarting ? <Spinner /> : <StrokeIcon path={refreshIconPath} size={18} />}
+        {restarting ? <Spinner size={18} /> : <StrokeIcon path={refreshIconPath} size={18} />}
         {restarting ? '再起動中' : '今すぐ再起動'}
       </button>
       {failure && (
