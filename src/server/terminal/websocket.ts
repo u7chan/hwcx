@@ -18,6 +18,7 @@ export class TerminalSession {
   constructor(
     readonly session: Session,
     readonly agent: Target,
+    readonly dir?: string,
   ) {}
   private timer?: ReturnType<typeof setTimeout>
 
@@ -79,7 +80,7 @@ export class TerminalSession {
   }
 
   async attach(ws: ServerWebSocket<SocketData>) {
-    const terminal = await openTerminal(this.agent)
+    const terminal = await openTerminal(this.agent, undefined, this.dir)
     if (ws.readyState !== 1) return
     const proc = connect({ framed: true })
     this.proc = proc

@@ -6,6 +6,11 @@
   width: 100%;
   min-height: 44px;
   text-align: left;
+
+  &:disabled {
+    opacity: 0.5;
+    cursor: default;
+  }
 }
 
 .toggle-track {

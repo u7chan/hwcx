@@ -16,6 +16,7 @@ import { StrokeIcon } from './projects/stroke-icon'
 import { readStorage, writeStorage } from './storage'
 import { Resizer } from './resizer'
 import { loadSelfRestartSettings } from './settings/self-restart-store'
+import { loadStartupSettings } from './settings/startup-store'
 import { Settings } from './settings/settings'
 import { followSystemTheme } from './settings/theme-store'
 import { loadCoreStatus } from './core/core-store'
@@ -94,6 +95,7 @@ void checkSession().then((ok) => {
   if (!ok) return
   void loadCoreStatus()
   void loadSelfRestartSettings()
+  void loadStartupSettings()
   watchUsage()
   effect(watchDraftFiles)
   effect(watchHistory)

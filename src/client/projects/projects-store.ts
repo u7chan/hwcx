@@ -123,6 +123,19 @@ export async function closeAgent(
 }
 
 export const restartingAgentIds = signal<ReadonlySet<string>>(new Set())
+export const startingAgentIds = signal<ReadonlySet<string>>(new Set())
+
+export async function startAgent(id: string) {
+  if (startingAgentIds.value.has(id)) return
+  startingAgentIds.value = new Set([...startingAgentIds.value, id])
+  try {
+    const response = await api.agents[':id'].start.$post({ param: { id } })
+    if (!response.ok) showMessage((await response.json()).error)
+  } catch {
+    showMessage('起動の結果を確認できません。TUIで状態を確認してください')
+  }
+  startingAgentIds.value = new Set([...startingAgentIds.value].filter((item) => item !== id))
+}
 
 export async function restartAgent(id: string) {
   restartingAgentIds.value = new Set([...restartingAgentIds.value, id])

@@ -18,7 +18,12 @@ import type { Agent } from '../../shared/project'
 import { AgentPlace } from './agent-place'
 import { ProviderIcon } from './provider-icons'
 import { conversationMode, setConversationMode } from './navigation-store'
-import { getSelectedAgent, restartingAgentIds } from './projects-store'
+import {
+  getSelectedAgent,
+  restartingAgentIds,
+  startAgent,
+  startingAgentIds,
+} from './projects-store'
 import {
   type HistoryMessage,
   currentThread,
@@ -37,6 +42,7 @@ import {
   dismissAlert,
   working,
   blocked,
+  stopped,
   canSwitchConversation,
   workingSinceMs,
   stopping,
@@ -313,20 +319,24 @@ export function Conversation({ agent }: { agent: Agent & { projectId: string } }
   const mode = conversationMode.value
   const status = historyStatus.value
   const restarting = restartingAgentIds.value.has(agent.id)
+  const startingAgent = startingAgentIds.value.has(agent.id)
   const loading = restarting
     ? '再起動中…'
-    : sending.value === 'new'
-      ? '新しい会話を作成中…'
-      : sending.value === 'resume'
-        ? '会話を切り替え中…'
-        : status === 'loading'
-          ? starting.value
-            ? '起動中…'
-            : '会話を読み込み中…'
-          : null
+    : startingAgent
+      ? '起動中…'
+      : sending.value === 'new'
+        ? '新しい会話を作成中…'
+        : sending.value === 'resume'
+          ? '会話を切り替え中…'
+          : status === 'loading'
+            ? starting.value
+              ? '起動中…'
+              : '会話を読み込み中…'
+            : null
   if (loading) lastLoading.current = loading
   const needsTui = status === 'tui'
-  const composerHidden = restarting || status === 'loading' || needsTui
+  const composerHidden =
+    restarting || startingAgent || status === 'loading' || needsTui || stopped.value
   const busy = !!loading || !!sending.value || (compacting.value && !working.value)
   const canStop = working.value || stopping.value
   const sendDisabled =
@@ -401,7 +411,9 @@ export function Conversation({ agent }: { agent: Agent & { projectId: string } }
           </div>
           {!loading && (
             <>
-              {operatedByMouse && <SelectionToolbar canQuote={!busy && !blocked.value} />}
+              {operatedByMouse && (
+                <SelectionToolbar canQuote={!busy && !blocked.value && !stopped.value} />
+              )}
               <History agentId={agent.id} />
             </>
           )}
@@ -446,6 +458,18 @@ export function Conversation({ agent }: { agent: Agent & { projectId: string } }
             </button>
           </div>
         )}
+        {!loading && stopped.value && (
+          <div class="live-status stopped-status" role="status">
+            <span class="agent-status" data-status="stopped">
+              未起動
+            </span>
+            <span class="stopped-caption">前回の会話</span>
+            <button type="button" class="resume-agent" onClick={() => void startAgent(agent.id)}>
+              <StrokeIcon path="M6 4l14 8-14 8V4Z" size={16} />
+              起動して再開
+            </button>
+          </div>
+        )}
         <ConversationAlert />
         <Composer
           agent={agent}
@@ -458,9 +482,9 @@ export function Conversation({ agent }: { agent: Agent & { projectId: string } }
         />
       </div>
       {mode === 'TUI' &&
-        (restarting ? (
+        (restarting || startingAgent ? (
           <div class="working history-notice" role="status">
-            <span class="live-label">再起動中…</span>
+            <span class="live-label">{restarting ? '再起動中…' : '起動中…'}</span>
           </div>
         ) : (
           <TerminalView key={agent.id} agentId={agent.id} />

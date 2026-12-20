@@ -97,9 +97,9 @@ export function parseModelInfo(cli: Provider, screen: string, selection?: Select
   return null
 }
 
-export async function readModelSources(agent: Target, address: string, thread: string) {
+export async function readModelSources(agent: Target, address: string | undefined, thread: string) {
   const [result, saved] = await Promise.all([
-    Bun.$`hc read ${address}`.quiet().nothrow(),
+    address ? Bun.$`hc read ${address}`.quiet().nothrow() : null,
     agent.cli === 'claude' && uuidPattern.test(thread)
       ? Bun.file(contextDir + '/' + thread + '.model.json')
           .json()
@@ -107,7 +107,7 @@ export async function readModelSources(agent: Target, address: string, thread: s
       : null,
   ])
   return {
-    screen: result.exitCode === 0 ? result.text() : '',
+    screen: result?.exitCode === 0 ? result.text() : '',
     selection: agent.cli === 'claude' ? claudeSelection(agent, saved) : agent,
   }
 }

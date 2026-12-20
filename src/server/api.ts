@@ -6,6 +6,7 @@ import { listThreads, readConversation } from './conversation/history'
 import { PagePreviews } from './conversation/page-previews'
 import { conversationRoutes } from './conversation/routes'
 import { agentSelector, projectRoutes } from './projects/routes'
+import { readStartupSettings, writeStartupSettings, type StartupSettings } from './projects/startup'
 import { sendQueuedNow, sendMessage, stopMessage } from './terminal/messages'
 import { NotInstalledError, requireHc } from './terminal/installation'
 import { agentStatuses, closeTerminal, openTerminal, restartTerminal } from './terminal/terminal'
@@ -107,6 +108,16 @@ export function createApi(dir: string, overrides: Partial<Dependencies> = {}) {
       '/usage/refresh',
       validator('json', (body: { manual: boolean }) => ({ manual: body?.manual === true })),
       async (c) => c.json(await usage.refresh(c.req.valid('json').manual)),
+    )
+    .get('/settings', (c) => c.json(readStartupSettings(dir)))
+    .put(
+      '/settings',
+      validator('json', (body: StartupSettings, c) => {
+        if (typeof body?.autoStartAgents !== 'boolean')
+          return c.json({ error: '設定を確認してください' }, 400)
+        return { autoStartAgents: body.autoStartAgents }
+      }),
+      (c) => c.json(writeStartupSettings(dir, c.req.valid('json')), 200),
     )
     .get('/core', async (c) => {
       try {

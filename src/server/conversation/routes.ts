@@ -78,7 +78,7 @@ export function conversationRoutes(
     if (interrupting.has(agent.id)) return false
     interrupting.add(agent.id)
     try {
-      const history = await getHistory(agent)
+      const history = await getHistory(agent, dir)
       if (
         !history ||
         typeof history !== 'object' ||
@@ -102,7 +102,7 @@ export function conversationRoutes(
 
   async function readHistory(agent: Parameters<typeof getHistory>[0]) {
     try {
-      return await getHistory(agent)
+      return await getHistory(agent, dir)
     } catch (error) {
       if (error instanceof NotInstalledError) return error
       throw error
@@ -136,8 +136,11 @@ export function conversationRoutes(
         switchable: providers[agent.cli].startsConversationFromGui,
       }
     await providers[agent.cli].stopLog?.apply(dir, history.threadPrefix, history.messages)
-    const queued = queues.waiting(agent.id, history)
-    const display = compactions.apply(agent.id, history)
+    const stopped = !!history.stopped
+    const queued = stopped ? [] : queues.waiting(agent.id, history)
+    const display = stopped
+      ? { messages: history.messages, compactingSinceMs: undefined }
+      : compactions.apply(agent.id, history)
     const temporaryPaths = new Set<string>()
     const messages = await Promise.all(
       display.messages.map((message) =>
@@ -317,7 +320,7 @@ export function conversationRoutes(
             text = ' ' + text
           }
           const compact = text.trim() === '/compact'
-          const snapshot = compact ? await getHistory(agent) : null
+          const snapshot = compact ? await getHistory(agent, dir) : null
           const before = typeof snapshot === 'object' ? snapshot : null
           if (compact && (!before || before.threadPrefix !== input.threadPrefix))
             return c.json({ error: '送信前に状態が変わりました。もう一度送信してください' }, 409)

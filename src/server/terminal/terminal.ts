@@ -1,6 +1,7 @@
 import { messagingOptions } from '../messaging/config'
 import type { Agent, AgentStatus, AgentStatuses, Provider } from '../../shared/project'
 import type { Target } from '../projects/agents'
+import { resumableSavedSession, syncAgentSession } from '../projects/sessions'
 import { providers } from '../providers/providers'
 import { matchesCommand, prepareCommand } from '../providers/commands'
 import { isHcInstalled, requireCli, requireHc } from './installation'
@@ -8,16 +9,21 @@ import { isHcInstalled, requireCli, requireHc } from './installation'
 export const startupMs = 5000
 
 const restarting = new Set<string>()
+const pending: Partial<Record<string, Promise<string>>> = {}
 
 export function isRestarting(id: string) {
   return restarting.has(id)
+}
+
+export function isStartingTerminal(id: string) {
+  return restarting.has(id) || id in pending
 }
 
 function isStarting(info: { created_ms: number; status?: { state: string } | null }) {
   return info.status?.state !== 'blocked' && Date.now() - info.created_ms < startupMs
 }
 
-async function listTerminals() {
+export async function listTerminals() {
   requireHc()
   const { terminals } = await Bun.$`hc ls --json --label app=hwcx`.quiet().json()
   return terminals as { name: string; address: string; status?: string | null }[]
@@ -25,7 +31,9 @@ async function listTerminals() {
 
 async function terminalStatus(
   terminal: Awaited<ReturnType<typeof listTerminals>>[number] | undefined,
+  id: string,
   provider: Provider,
+  dir?: string,
 ): Promise<AgentStatus> {
   if (!terminal) return { state: 'stopped' }
   const state = terminal.status ?? null
@@ -36,8 +44,9 @@ async function terminalStatus(
       (state === 'working' || state === 'done') && info.status?.state === state && info.status_ms
         ? { sinceMs: info.status_ms }
         : {}
-    if (state === 'working') return { state, ...since }
     const session = await providers[provider].session(info, info.cwd)
+    if (dir && session) await syncAgentSession(dir, id, provider, info.cwd, session)
+    if (state === 'working') return { state, ...since }
     if (!session && state !== 'done') return { state: isStarting(info) ? 'starting' : 'confirm' }
     const cacheExpiresAt = session
       ? await providers[provider].cacheExpiry?.(session, info.cwd)
@@ -47,17 +56,19 @@ async function terminalStatus(
   return { state }
 }
 
-export async function agentStatuses(agents: Agent[]): Promise<AgentStatuses> {
+export async function agentStatuses(agents: Agent[], dir?: string): Promise<AgentStatuses> {
   const terminals = await listTerminals()
   return Object.fromEntries(
     await Promise.all(
       agents.map(async ({ id, provider }) => [
         id,
-        isRestarting(id)
+        isStartingTerminal(id)
           ? { state: 'starting' }
           : await terminalStatus(
               terminals.find((t) => t.name === 'hwcx-' + id),
+              id,
               provider,
+              dir,
             ),
       ]),
     ),
@@ -85,12 +96,18 @@ export async function findTerminal(agent: Target) {
   }
 }
 
-async function findOrStart(agent: Target, resumedThread?: string) {
+async function findOrStart(agent: Target, resumedThread?: string | null, dir?: string) {
   const { name, cwd } = agent
   const current = await findTerminal(agent)
   if (current) return current.address
   await requireCli(agent.cli)
-  const command = await prepareCommand(agent, resumedThread, messagingOptions(agent, true))
+  const thread =
+    resumedThread === undefined
+      ? dir
+        ? await resumableSavedSession(dir, agent)
+        : undefined
+      : (resumedThread ?? undefined)
+  const command = await prepareCommand(agent, thread, messagingOptions(agent, true))
   const result =
     await Bun.$`hc run --json --bg --no-parent --name ${name} --label app=hwcx --cwd ${cwd} -- ${command}`
       .quiet()
@@ -111,15 +128,17 @@ export async function closeTerminal(agent: Target, confirmed: string) {
   return {}
 }
 
-const pending: Partial<Record<string, Promise<string>>> = {}
-
-export function openTerminal(agent: Target, resumedThread?: string) {
-  return (pending[agent.id] ??= findOrStart(agent, resumedThread).finally(() => {
+export function openTerminal(agent: Target, resumedThread?: string | null, dir?: string) {
+  return (pending[agent.id] ??= findOrStart(agent, resumedThread, dir).finally(() => {
     delete pending[agent.id]
   }))
 }
 
-export async function restartTerminal(agent: Target, resume?: { address: string; thread: string }) {
+export async function restartTerminal(
+  agent: Target,
+  resume?: { address: string; thread: string },
+  dir?: string,
+) {
   if (isRestarting(agent.id)) return 'busy'
   restarting.add(agent.id)
   try {
@@ -129,11 +148,14 @@ export async function restartTerminal(agent: Target, resume?: { address: string;
     if (resume && terminal?.address !== resume.address) return 'busy'
     const thread = resume
       ? resume.thread
-      : terminal?.threadPrefix &&
-        (await providers[agent.cli].resumableThread(terminal.threadPrefix, agent.cwd))
+      : terminal
+        ? ((terminal.threadPrefix &&
+            (await providers[agent.cli].resumableThread(terminal.threadPrefix, agent.cwd))) ??
+          null)
+        : undefined
     const { warning } = await closeTerminal(agent, '')
     if (warning) return 'busy'
-    await openTerminal(agent, thread)
+    await openTerminal(agent, thread, dir)
     return 'restarted'
   } finally {
     restarting.delete(agent.id)

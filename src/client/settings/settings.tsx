@@ -18,6 +18,7 @@ import {
 } from './display-store'
 import { SelfRestartForm, SelfRestartRow } from './self-restart'
 import { setSettingsOpen, startSelfRestartDraft } from './self-restart-store'
+import { autoStartAgents, savingAutoStart, setAutoStartAgents } from './startup-store'
 import { setTheme, theme, themes } from './theme-store'
 import './settings.css'
 
@@ -126,6 +127,12 @@ export function Settings() {
             label="実行したコマンドを表示"
             on={showToolCalls.value}
             onChange={setShowToolCalls}
+          />
+          <ToggleSwitch
+            label="起動時にエージェントを自動起動"
+            on={autoStartAgents.value === true}
+            disabled={autoStartAgents.value === null || savingAutoStart.value}
+            onChange={(on) => void setAutoStartAgents(on)}
           />
           <SelfRestartRow
             onOpen={() => {

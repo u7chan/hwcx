@@ -3,6 +3,7 @@ import { rmSync } from 'node:fs'
 import { shortAgentId } from '../../shared/messaging'
 import type { Agent, Provider } from '../../shared/project'
 import { registeredProject, registeredProjects } from './registry'
+import { removeAgentSession } from './sessions'
 import { readSettings, writeSettings } from '../settings'
 
 export type Target = Pick<Agent, 'model' | 'effort' | 'permissionMode' | 'skillsDisabled'> & {
@@ -49,6 +50,7 @@ export function removeAgent(dir: string, id: string) {
     delete names[key]
     writeSettings(dir + '/agent-names.json', names)
   }
+  removeAgentSession(dir, id)
 }
 
 export function reorderAgents(dir: string, projectId: string, ids: string[]) {

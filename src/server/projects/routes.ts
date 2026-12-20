@@ -37,6 +37,7 @@ import {
   savedAgents,
   findTarget,
 } from './agents'
+import { readAgentSession } from './sessions'
 
 const nameError = '名前は1〜64文字で入力してください'
 
@@ -315,13 +316,34 @@ export function projectRoutes(
         }
       },
     )
+    .post('/agents/:id/start', async (c) => {
+      const id = c.req.param('id')
+      const agent = findTarget(dir, id)
+      if (!agent) return c.json({ error: 'エージェントが見つかりません' }, 404)
+      if (closing.has(id) || isRestarting(id)) return c.json({ error: '処理中です' }, 409)
+      try {
+        const start = open(agent, undefined, dir)
+        events.changed()
+        const address = await start
+        if (agent.cli === 'agy' && !readAgentSession(dir, id))
+          void startAgyConversation(agent, address, events).then(() => events.changed())
+        return c.json({ ok: true }, 200)
+      } catch (error) {
+        console.error(c.req.path, error)
+        const reason =
+          error instanceof NotInstalledError ? error.message : 'エージェントを起動できませんでした'
+        return c.json({ error: reason }, 503)
+      } finally {
+        events.changed()
+      }
+    })
     .post('/agents/:id/restart', async (c) => {
       const id = c.req.param('id')
       const agent = findTarget(dir, id)
       if (!agent) return c.json({ error: 'エージェントが見つかりません' }, 404)
       if (closing.has(id)) return c.json({ error: '処理中です' }, 409)
       try {
-        const result = restart(agent)
+        const result = restart(agent, undefined, dir)
         events.changed()
         if ((await result) === 'busy')
           return c.json({ error: '作業中・入力待ち・起動中のエージェントは再起動できません' }, 409)
@@ -342,7 +364,7 @@ export function projectRoutes(
       return events.subscribe(c.env.session!, c.req.raw.signal, async () => {
         let next: AgentStatuses = {}
         try {
-          next = await getAgentStatuses(savedAgents(dir))
+          next = await getAgentStatuses(savedAgents(dir), dir)
         } catch (error) {
           console.error(c.req.path, error)
         }

@@ -20,7 +20,7 @@ const updatePaths = [
   '/dev/reload',
 ]
 
-export function createServer(dir: string) {
+export function createServer(dir: string, events = new HistoryEvents()) {
   const app = new Hono<{ Bindings: AuthBindings }>()
 
   const dev = process.env.HWCX_DEV === '1'
@@ -44,7 +44,6 @@ export function createServer(dir: string) {
 
   app.get('/health', (c) => c.json({ status: 'ok' }))
   const previews = new PagePreviews()
-  const events = new HistoryEvents()
   const messages = new AgentMessages(dir, events)
   app.route('/api', createApi(dir, { previews, events, messages }))
   app.route('/preview', previewRoutes(previews))
@@ -165,7 +164,7 @@ export function createServer(dir: string) {
       if (env.session && response.status === 204 && path === '/api/terminal') {
         if (
           server.upgrade(req, {
-            data: new TerminalSession(env.session, env.target!),
+            data: new TerminalSession(env.session, env.target!, dir),
           })
         )
           return

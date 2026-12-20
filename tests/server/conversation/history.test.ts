@@ -232,3 +232,36 @@ test('conversation history includes only outgoing cards for the resolved thread 
   })
   expect(history.queued[0].text).toBe('answer')
 })
+
+test('stopped conversation history preserves saved messages and omits queued drafts', async () => {
+  const session = crypto.randomUUID()
+  const messages = new AgentMessages(dir, new HistoryEvents())
+  messages.queues.add('claude', 'stale queued message', 2000)
+  const app = createApi(dir, {
+    messages,
+    getHistory: async () => ({
+      messages: [
+        { role: 'user', text: 'before reboot', timestampMs: 1000 },
+        { role: 'assistant', text: 'saved reply', timestampMs: 1500 },
+      ],
+      modelInfo: { model: 'Haiku 5.5', id: 'claude-haiku-5-5', effort: 'medium' },
+      threadPrefix: session,
+      working: false,
+      blocked: false,
+      stopped: true as const,
+    }),
+  })
+  const response = await authorized(app, '/conversation/history?agentId=claude')
+  const history = await response.json()
+  expect(history).toEqual({
+    messages: [
+      { role: 'user', text: 'before reboot', timestampMs: 1000 },
+      { role: 'assistant', text: 'saved reply', timestampMs: 1500 },
+    ],
+    modelInfo: { model: 'Haiku 5.5', id: 'claude-haiku-5-5', effort: 'medium' },
+    threadPrefix: session,
+    working: false,
+    blocked: false,
+    stopped: true,
+  })
+})

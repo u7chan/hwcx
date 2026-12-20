@@ -11,7 +11,12 @@ import { imageTypes } from '../../shared/attachments'
 import { isShellCommand } from '../../shared/shell-command'
 import { isSlashCommand, plainTextHint } from '../../shared/slash-command'
 import { conversationMode } from './navigation-store'
-import { getSelectedAgent, restartingAgentIds, selectedAgentId } from './projects-store'
+import {
+  getSelectedAgent,
+  restartingAgentIds,
+  selectedAgentId,
+  startingAgentIds,
+} from './projects-store'
 import { restoreDraft } from './drafts-store'
 
 export const contextUsage = signal<ContextUsage | null>(null)
@@ -26,6 +31,7 @@ export const working = signal(false)
 const terminalWorkingSinceMs = signal<number | undefined>(undefined)
 const compactingSinceMs = signal<number | undefined>(undefined)
 export const blocked = signal(false)
+export const stopped = signal(false)
 export const starting = signal(false)
 export const historyState = signal<
   | HistoryMessage[]
@@ -66,9 +72,10 @@ export async function loadThreads() {
   }
 }
 
-const restartingSelectedAgent = computed(
-  () => !!selectedAgentId.value && restartingAgentIds.value.has(selectedAgentId.value),
-)
+const connectingSelectedAgent = computed(() => {
+  const id = selectedAgentId.value
+  return !!id && (restartingAgentIds.value.has(id) || startingAgentIds.value.has(id))
+})
 
 export function updateClockAtCacheExpiry() {
   const expiresAt = cacheExpiresAt.value
@@ -79,7 +86,7 @@ export function updateClockAtCacheExpiry() {
 }
 
 export function watchHistory() {
-  if (!selectedAgentId.value || conversationMode.value !== 'GUI' || restartingSelectedAgent.value)
+  if (!selectedAgentId.value || conversationMode.value !== 'GUI' || connectingSelectedAgent.value)
     return
   contextUsage.value = null
   cacheExpiresAt.value = null
@@ -88,6 +95,7 @@ export function watchHistory() {
   working.value = false
   compactingSinceMs.value = undefined
   blocked.value = false
+  stopped.value = false
   starting.value = false
   historyState.value = null
   queuedMessages.value = []
@@ -177,12 +185,14 @@ function applyHistory(data: HistoryUpdate) {
   compactingSinceMs.value = 'messages' in data ? data.compactingSinceMs : undefined
   starting.value = 'starting' in data
   if ('starting' in data) {
+    stopped.value = false
     historyState.value = null
     return
   }
   if ('error' in data) {
     working.value = false
     blocked.value = false
+    stopped.value = false
     historyState.value = data.error
     return
   }
@@ -190,6 +200,7 @@ function applyHistory(data: HistoryUpdate) {
     currentThread.value = undefined
     working.value = false
     blocked.value = false
+    stopped.value = false
     contextUsage.value = null
     cacheExpiresAt.value = null
     modelInfo.value = null
@@ -209,6 +220,7 @@ function applyHistory(data: HistoryUpdate) {
   currentThread.value = threadPrefix
   working.value = data.working
   blocked.value = data.blocked
+  stopped.value = !!data.stopped
   const queued = data.queued ?? []
   if (queued.length || queuedMessages.value.length)
     queuedMessages.value = queued.map((message) => toMessage(message, false, true))
@@ -256,7 +268,14 @@ export const workingSinceMs = computed(() => {
 })
 
 export const canSwitchConversation = computed(() => {
-  if (sending.value || compacting.value || working.value || stopping.value || blocked.value)
+  if (
+    sending.value ||
+    compacting.value ||
+    working.value ||
+    stopping.value ||
+    blocked.value ||
+    stopped.value
+  )
     return false
   const history = historyState.value
   return !history || typeof history !== 'object' || Array.isArray(history) || history.switchable
@@ -269,6 +288,7 @@ export const canCompact = computed(
     !compacting.value &&
     !working.value &&
     !blocked.value &&
+    !stopped.value &&
     !stopping.value,
 )
 

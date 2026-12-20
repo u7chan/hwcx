@@ -1,10 +1,12 @@
 import type { Exchange } from '../../shared/messaging'
 import type { Target } from '../projects/agents'
+import { readAgentSession, saveAgentSession } from '../projects/sessions'
 import type { LinkedFile } from './linked-files'
 import { requireCli } from '../terminal/installation'
-import { findTerminal, isRestarting } from '../terminal/terminal'
+import { findTerminal, isStartingTerminal } from '../terminal/terminal'
 import { parseModelInfo, readModelSources } from '../providers/model-info'
 import { providers } from '../providers/providers'
+import { uuidPattern } from '../uuid'
 
 export type Message = {
   exchange?: Exchange
@@ -35,27 +37,17 @@ export function listThreads({ cli, cwd }: Target) {
   return providers[cli].listThreads(cwd)
 }
 
-export async function readConversation(agent: Target) {
-  if (isRestarting(agent.id)) return 'starting' as const
-  const { cli, cwd } = agent
-  const terminal = await findTerminal(agent)
-  if (!terminal) {
-    await requireCli(cli)
-    return 'stopped' as const
-  }
-  if (!terminal.threadPrefix) return terminal.starting ? ('starting' as const) : null
-  const { threadPrefix } = terminal
-  const active = terminal.status === 'working' || terminal.status === 'blocked'
-  const [history, sources] = await Promise.all([
-    providers[cli].readHistory(threadPrefix, cwd, active, terminal.context),
-    readModelSources(agent, terminal.address, threadPrefix),
-  ])
-  if (!history) return null
-  const modelInfo = parseModelInfo(
-    cli,
-    sources.screen,
-    terminal.selection ?? history.selection ?? sources.selection,
-  )
+function formatConversation(
+  history: NonNullable<Awaited<ReturnType<(typeof providers)[Target['cli']]['readHistory']>>>,
+  modelInfo: ReturnType<typeof parseModelInfo>,
+  threadPrefix: string,
+  state: {
+    statusSinceMs?: number
+    working: boolean
+    blocked: boolean
+    stopped?: true
+  },
+) {
   const { context } = history
   if (modelInfo && history.modelId?.startsWith(modelInfo.id)) modelInfo.id = history.modelId
   return {
@@ -65,8 +57,54 @@ export async function readConversation(agent: Target) {
     ...(history.cacheExpiresAt ? { cacheExpiresAt: history.cacheExpiresAt } : {}),
     modelInfo,
     threadPrefix,
-    ...(terminal.statusSinceMs ? { statusSinceMs: terminal.statusSinceMs } : {}),
+    ...(state.statusSinceMs ? { statusSinceMs: state.statusSinceMs } : {}),
+    working: state.working,
+    blocked: state.blocked,
+    ...(state.stopped ? { stopped: true as const } : {}),
+  }
+}
+
+export async function readConversation(agent: Target, dir?: string) {
+  if (isStartingTerminal(agent.id)) return 'starting' as const
+  const { cli, cwd } = agent
+  const terminal = await findTerminal(agent)
+  if (!terminal) {
+    await requireCli(cli)
+    const saved = dir ? readAgentSession(dir, agent.id) : undefined
+    if (!saved) return 'stopped' as const
+    const [history, sources] = await Promise.all([
+      providers[cli].readHistory(saved, cwd, false, null),
+      readModelSources(agent, undefined, saved),
+    ])
+    if (!history?.messages.length) return 'stopped' as const
+    const modelInfo = parseModelInfo(cli, '', history.selection ?? sources.selection)
+    return formatConversation(history, modelInfo, saved, {
+      working: false,
+      blocked: false,
+      stopped: true,
+    })
+  }
+  if (!terminal.threadPrefix) return terminal.starting ? ('starting' as const) : null
+  const { threadPrefix } = terminal
+  const active = terminal.status === 'working' || terminal.status === 'blocked'
+  const [history, sources] = await Promise.all([
+    providers[cli].readHistory(threadPrefix, cwd, active, terminal.context),
+    readModelSources(agent, terminal.address, threadPrefix),
+  ])
+  if (!history) return null
+  if (dir) {
+    const sessionId =
+      history.sessionId ?? (uuidPattern.test(threadPrefix) ? threadPrefix : undefined)
+    saveAgentSession(dir, agent.id, history.messages.length ? sessionId : undefined)
+  }
+  const modelInfo = parseModelInfo(
+    cli,
+    sources.screen,
+    terminal.selection ?? history.selection ?? sources.selection,
+  )
+  return formatConversation(history, modelInfo, threadPrefix, {
+    statusSinceMs: terminal.statusSinceMs,
     working: terminal.status === 'working',
     blocked: terminal.status === 'blocked',
-  }
+  })
 }

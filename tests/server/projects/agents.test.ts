@@ -247,3 +247,26 @@ test('restarting keeps the agent and refuses while it is busy', async () => {
     'agy',
   ])
 })
+
+test('starting a stopped agent opens its terminal and reports missing agents or failures', async () => {
+  const opened: { id: string; dir?: string }[] = []
+  const app = createApi(dir, {
+    open: async ({ id }, _resumed, stateDir) => {
+      opened.push({ id, dir: stateDir })
+      if (id === 'agy') throw new Error('failed')
+      return 't1'
+    },
+  })
+  const headers = { cookie: '' }
+  const start = async (id: string) =>
+    (await app.request('/agents/' + id + '/start', { method: 'POST', headers })).status
+  expect(await start('claude')).toBe(401)
+  headers.cookie = (await submit(app, 'register')).headers.get('set-cookie')!.split(';')[0]!
+  expect(await start('unknown')).toBe(404)
+  expect(await start('agy')).toBe(503)
+  expect(await start('claude')).toBe(200)
+  expect(opened).toEqual([
+    { id: 'agy', dir },
+    { id: 'claude', dir },
+  ])
+})

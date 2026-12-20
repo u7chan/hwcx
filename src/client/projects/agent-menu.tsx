@@ -12,6 +12,7 @@ import {
   renameAgent,
   restartAgent,
   restartingAgentIds,
+  startingAgentIds,
 } from './projects-store'
 import type { MoveDestination } from './projects-store'
 
@@ -126,7 +127,11 @@ export function AgentMenu({
             )}
             <button
               type="button"
-              disabled={!restartable || restartingAgentIds.value.has(agentId)}
+              disabled={
+                !restartable ||
+                restartingAgentIds.value.has(agentId) ||
+                startingAgentIds.value.has(agentId)
+              }
               onClick={() => {
                 menu.current?.hidePopover()
                 void restartAgent(agentId)
