@@ -19,12 +19,14 @@ import type { MoveDestination } from './projects-store'
 async function dissolveAgent(id: string) {
   const row = document.querySelector<HTMLElement>(`.agents > li[data-drag-id="${CSS.escape(id)}"]`)
   if (!row || !matchMedia('(prefers-reduced-motion: no-preference)').matches) return
-  row.inert = true
-  row.style.setProperty('--row-height', `${row.offsetHeight}px`)
-  row.classList.add('dissolving')
-  const animation = row
+  const onlyRow = row.parentElement?.children.length === 1
+  const target = (onlyRow && row.closest<HTMLElement>('.agent-group, .active-band')) || row
+  target.inert = true
+  target.style.setProperty('--dissolve-height', `${target.offsetHeight}px`)
+  target.classList.add('dissolving')
+  const animation = target
     .getAnimations()
-    .find((item) => item instanceof CSSAnimation && item.animationName === 'agent-dissolve')
+    .find((item) => item instanceof CSSAnimation && item.animationName === 'agent-collapse')
   await animation?.finished.catch(() => {})
 }
 
