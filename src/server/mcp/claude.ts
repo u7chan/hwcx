@@ -1,4 +1,7 @@
-import type { McpServer, McpSource, McpStatus, McpTool } from '../../shared/mcp'
+import { mkdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises'
+import { homedir } from 'node:os'
+import { dirname, join } from 'node:path'
+import type { McpServer, McpSource, McpStatus, McpToggleRequest, McpTool } from '../../shared/mcp'
 
 const claudeMcpCommand = [
   'claude',
@@ -45,12 +48,126 @@ export type RawClaudeMcpStatus = {
   mcpServers?: RawClaudeServer[] | null
 }
 
+export type ClaudeMcpReadResult = {
+  servers: McpServer[]
+  connectorsEnabled: boolean
+}
+
+export type ClaudeMcpSettings = {
+  connectorsEnabled: boolean
+  deniedServerNames: string[]
+}
+
+const connectorNamePrefix = 'claude.ai '
+const pluginNamePrefix = 'plugin:'
+
+function defaultClaudeSettingsPath() {
+  return join(process.env.CLAUDE_CONFIG_DIR || join(homedir(), '.claude'), 'settings.json')
+}
+
 function nonEmptyString(value: unknown) {
   return typeof value === 'string' && value.trim() ? value.trim() : ''
 }
 
+function isPlainObject(value: unknown): value is Record<string, unknown> {
+  return !!value && typeof value === 'object' && !Array.isArray(value)
+}
+
+function simpleDeniedServerName(entry: unknown) {
+  if (!isPlainObject(entry)) return ''
+  const keys = Object.keys(entry)
+  if (keys.length !== 1 || keys[0] !== 'serverName') return ''
+  return nonEmptyString(entry.serverName)
+}
+
+function isSimpleServerNameDeny(entry: unknown, serverName: string) {
+  if (!isPlainObject(entry)) return false
+  const keys = Object.keys(entry)
+  return keys.length === 1 && keys[0] === 'serverName' && entry.serverName === serverName
+}
+
+function isNotFound(error: unknown) {
+  return (error as NodeJS.ErrnoException | null)?.code === 'ENOENT'
+}
+
+async function readClaudeSettingsFile(settingsPath: string): Promise<{
+  settings: Record<string, unknown>
+  mode: number
+}> {
+  let raw: string
+  let mode = 0o600
+  try {
+    raw = await readFile(settingsPath, 'utf8')
+    mode = (await stat(settingsPath)).mode & 0o777
+  } catch (error) {
+    if (isNotFound(error)) return { settings: {}, mode }
+    throw error
+  }
+  if (!raw.trim()) return { settings: {}, mode }
+  const parsed: unknown = JSON.parse(raw)
+  if (!isPlainObject(parsed)) throw new Error('Invalid Claude settings format')
+  return { settings: parsed, mode }
+}
+
+export async function readClaudeMcpSettings(
+  settingsPath = defaultClaudeSettingsPath(),
+): Promise<ClaudeMcpSettings> {
+  const { settings } = await readClaudeSettingsFile(settingsPath)
+  const connectorsEnabled = settings.disableClaudeAiConnectors !== true
+  const deniedServerNames: string[] = []
+  const seen = new Set<string>()
+  if (Array.isArray(settings.deniedMcpServers)) {
+    for (const entry of settings.deniedMcpServers) {
+      const name = simpleDeniedServerName(entry)
+      if (!name || seen.has(name)) continue
+      seen.add(name)
+      deniedServerNames.push(name)
+    }
+  }
+  return { connectorsEnabled, deniedServerNames }
+}
+
+export async function writeClaudeMcpToggle(
+  request: McpToggleRequest,
+  settingsPath = defaultClaudeSettingsPath(),
+): Promise<void> {
+  if (request.target === 'server') {
+    if (!nonEmptyString(request.id) || request.id.startsWith(pluginNamePrefix))
+      throw new Error('Unsupported Claude MCP toggle target')
+  }
+  const { settings, mode } = await readClaudeSettingsFile(settingsPath)
+  if (request.target === 'connectors') {
+    if (request.enabled) delete settings.disableClaudeAiConnectors
+    else settings.disableClaudeAiConnectors = true
+  } else {
+    if (settings.deniedMcpServers !== undefined && !Array.isArray(settings.deniedMcpServers))
+      throw new Error('Invalid deniedMcpServers format')
+    const current = Array.isArray(settings.deniedMcpServers) ? settings.deniedMcpServers : []
+    if (request.enabled) {
+      const next = current.filter((entry) => !isSimpleServerNameDeny(entry, request.id))
+      if (next.length > 0) settings.deniedMcpServers = next
+      else delete settings.deniedMcpServers
+    } else if (!current.some((entry) => isSimpleServerNameDeny(entry, request.id))) {
+      settings.deniedMcpServers = [...current, { serverName: request.id }]
+    }
+  }
+  const dir = dirname(settingsPath)
+  await mkdir(dir, { recursive: true, mode: 0o700 })
+  const tempPath = join(
+    dir,
+    `.settings.${process.pid}.${Date.now()}.${Math.random().toString(16).slice(2)}.tmp`,
+  )
+  try {
+    await writeFile(tempPath, JSON.stringify(settings, null, 2) + '\n', { mode })
+    await rename(tempPath, settingsPath)
+  } catch (error) {
+    await rm(tempPath, { force: true })
+    throw error
+  }
+}
+
 function claudeSource(server: RawClaudeServer, name: string): McpSource {
-  if (server.source === 'plugin' || server.scope === 'plugin' || name.startsWith('plugin:'))
+  if (server.source === 'plugin' || server.scope === 'plugin' || name.startsWith(pluginNamePrefix))
     return 'plugin'
   if (
     server.source === 'claudeai' ||
@@ -86,20 +203,51 @@ export function isClaudeMcpPending(response: RawClaudeMcpStatus | null | undefin
   )
 }
 
-export function parseClaudeMcp(response: RawClaudeMcpStatus | null | undefined): McpServer[] {
-  if (!response || !Array.isArray(response.mcpServers)) return []
+export function parseClaudeMcp(
+  response: RawClaudeMcpStatus | null | undefined,
+  settings?: ClaudeMcpSettings,
+): McpServer[] {
+  const deniedSet = new Set(settings?.deniedServerNames ?? [])
+  const connectorsEnabled = settings?.connectorsEnabled !== false
   const servers: McpServer[] = []
-  for (const raw of response.mcpServers) {
-    const name = nonEmptyString(raw?.name)
-    if (!name) continue
-    const source = claudeSource(raw, name)
-    const status = claudeStatus(raw?.status)
-    const tools = claudeTools(raw?.tools)
+  const seen = new Set<string>()
+  if (response && Array.isArray(response.mcpServers)) {
+    for (const raw of response.mcpServers) {
+      const name = nonEmptyString(raw?.name)
+      if (!name) continue
+      const source = claudeSource(raw, name)
+      const rawStatus = claudeStatus(raw?.status)
+      const toggleable = source === 'user' || source === 'connector'
+      const denied = toggleable && deniedSet.has(name)
+      if (denied) {
+        seen.add(name)
+        if (source === 'connector' && !connectorsEnabled) continue
+        servers.push({ name, source, status: 'disabled', toggleId: name, enabled: false })
+        continue
+      }
+      const tools = claudeTools(raw?.tools)
+      seen.add(name)
+      const toggleFields =
+        toggleable && rawStatus !== 'disabled' ? { toggleId: name, enabled: true } : {}
+      servers.push({
+        name,
+        source,
+        status: rawStatus,
+        ...toggleFields,
+        ...(tools !== undefined ? { tools } : {}),
+      })
+    }
+  }
+  for (const name of settings?.deniedServerNames ?? []) {
+    if (seen.has(name) || name.startsWith(pluginNamePrefix)) continue
+    const source: McpSource = name.startsWith(connectorNamePrefix) ? 'connector' : 'user'
+    if (source === 'connector' && !connectorsEnabled) continue
     servers.push({
       name,
       source,
-      status,
-      ...(tools !== undefined ? { tools } : {}),
+      status: 'disabled',
+      toggleId: name,
+      enabled: false,
     })
   }
   return servers
@@ -134,8 +282,8 @@ export async function pollClaudeMcp(
 
 export async function readClaudeMcp(
   cwd: string,
-  options: { timeoutMs?: number; pollIntervalMs?: number } = {},
-) {
+  options: { timeoutMs?: number; pollIntervalMs?: number; settingsPath?: string } = {},
+): Promise<ClaudeMcpReadResult> {
   const timeoutMs = options.timeoutMs ?? defaultTimeoutMs
   const pollIntervalMs = options.pollIntervalMs ?? defaultPollIntervalMs
   const proc = Bun.spawn(claudeMcpCommand, {
@@ -195,8 +343,10 @@ export async function readClaudeMcp(
   }
 
   let latest: RawClaudeMcpStatus | undefined
+  let settings: ClaudeMcpSettings = { connectorsEnabled: true, deniedServerNames: [] }
   const startedAt = Date.now()
   try {
+    settings = await readClaudeMcpSettings(options.settingsPath)
     await call('initialize')
     latest = await pollClaudeMcp(
       async () => {
@@ -206,9 +356,17 @@ export async function readClaudeMcp(
       },
       { timeoutMs: Math.max(0, timeoutMs - (Date.now() - startedAt)), pollIntervalMs },
     )
-    return parseClaudeMcp(latest)
+    return {
+      servers: parseClaudeMcp(latest, settings),
+      connectorsEnabled: settings.connectorsEnabled,
+    }
   } catch (error) {
-    if (timedOut && latest !== undefined) return parseClaudeMcp(latest)
+    if (timedOut && latest !== undefined) {
+      return {
+        servers: parseClaudeMcp(latest, settings),
+        connectorsEnabled: settings.connectorsEnabled,
+      }
+    }
     throw error
   } finally {
     clearTimeout(timer)

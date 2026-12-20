@@ -9,7 +9,7 @@ import type {
 import type { Provider } from '../../shared/project'
 import { tools as builtinTools } from '../messaging/mcp'
 import { readAgyMcp } from './agy'
-import { readClaudeMcp } from './claude'
+import { readClaudeMcp, writeClaudeMcpToggle } from './claude'
 import { readCodexMcp, writeCodexMcpToggle } from './codex'
 
 const cacheTtlMs = 300_000
@@ -35,6 +35,7 @@ const defaultReaders: ProviderReaders = {
 
 const defaultWriters: ProviderWriters = {
   codex: (cwd, request) => writeCodexMcpToggle(cwd, request),
+  claude: (_cwd, request) => writeClaudeMcpToggle(request),
 }
 
 export function builtinMcpServer(): McpServer {

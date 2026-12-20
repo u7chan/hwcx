@@ -244,7 +244,8 @@ test('MCP routes require login, validate payloads, and forward get and toggle re
         body: JSON.stringify(body),
       })
 
-    expect((await put('claude', { target: 'connectors', enabled: false })).status).toBe(400)
+    expect((await put('agy', { target: 'connectors', enabled: false })).status).toBe(400)
+    expect((await put('claude', { target: 'connectors', enabled: false })).status).toBe(200)
     expect(
       (
         await put('codex', {
@@ -280,6 +281,7 @@ test('MCP routes require login, validate payloads, and forward get and toggle re
     expect((await put('codex', { target: 'connectors', enabled: true })).status).toBe(500)
 
     expect(toggles).toEqual([
+      ['claude', { target: 'connectors', enabled: false }],
       ['codex', { target: 'connectors', enabled: false }],
       ['codex', { target: 'server', source: 'connector', id: 'conn_alpha', enabled: false }],
       ['codex', { target: 'connectors', enabled: true }],

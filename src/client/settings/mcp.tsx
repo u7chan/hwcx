@@ -24,6 +24,11 @@ const sourceLabels: Record<McpSource, string> = {
   connector: 'コネクタ',
 }
 
+const connectorSectionLabels: Partial<Record<Provider, string>> = {
+  codex: 'ChatGPT コネクタ',
+  claude: 'claude.ai コネクタ',
+}
+
 const statusLabels: Record<McpStatus, string> = {
   connected: '接続済み',
   enabled: '有効',
@@ -239,7 +244,7 @@ export function McpSubpage({
                   label={
                     <span class="settings-label">
                       <StrokeIcon path={connectorIconPath} size={18} />
-                      <span>ChatGPT コネクタ</span>
+                      <span>{connectorSectionLabels[provider] ?? 'コネクタ'}</span>
                     </span>
                   }
                   on={state.connectorsEnabled === true}

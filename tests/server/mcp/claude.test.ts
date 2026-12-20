@@ -1,7 +1,12 @@
 import { expect, test } from 'bun:test'
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import {
   parseClaudeMcp,
   pollClaudeMcp,
+  readClaudeMcpSettings,
+  writeClaudeMcpToggle,
   type RawClaudeMcpStatus,
 } from '../../../src/server/mcp/claude'
 
@@ -82,12 +87,16 @@ test('Claude maps connectors, plugins, local servers, and tool names while strip
       name: 'claude.ai Calendar',
       source: 'connector',
       status: 'connected',
+      toggleId: 'claude.ai Calendar',
+      enabled: true,
       tools: [{ name: 'list_events' }, { name: 'create_event' }],
     },
     {
       name: 'claude.ai Drive',
       source: 'connector',
       status: 'needs-auth',
+      toggleId: 'claude.ai Drive',
+      enabled: true,
     },
     {
       name: 'plugin:sample-plug:plug_echo',
@@ -99,6 +108,8 @@ test('Claude maps connectors, plugins, local servers, and tool names while strip
       name: 'my_http',
       source: 'user',
       status: 'failed',
+      toggleId: 'my_http',
+      enabled: true,
     },
     {
       name: 'my_disabled',
@@ -150,12 +161,16 @@ test('Claude polling waits until connectorsPending and pending items settle', as
       name: 'claude.ai Calendar',
       source: 'connector',
       status: 'connected',
+      toggleId: 'claude.ai Calendar',
+      enabled: true,
       tools: [{ name: 'list_events' }],
     },
     {
       name: 'claude.ai Drive',
       source: 'connector',
       status: 'needs-auth',
+      toggleId: 'claude.ai Drive',
+      enabled: true,
     },
   ])
 })
@@ -182,6 +197,165 @@ test('Claude polling stops at the timeout limit and keeps unfinished items as pe
   expect(polls).toBe(4)
   expect(time).toBe(900)
   expect(parseClaudeMcp(result)).toEqual([
-    { name: 'slow_server', source: 'user', status: 'pending' },
+    {
+      name: 'slow_server',
+      source: 'user',
+      status: 'pending',
+      toggleId: 'slow_server',
+      enabled: true,
+    },
   ])
+})
+
+test('Claude merges deniedMcpServers without exposing non-serverName rules or plugin entries', () => {
+  const servers = parseClaudeMcp(
+    {
+      mcpServers: [
+        {
+          name: 'claude.ai Docs',
+          source: 'claudeai',
+          status: 'connected',
+          tools: [{ name: 'get' }],
+        },
+        {
+          name: 'claude.ai Slack',
+          source: 'claudeai',
+          status: 'connected',
+          tools: [{ name: 'post' }],
+        },
+        { name: 'plugin:plug:tool', source: 'plugin', status: 'connected' },
+      ],
+    },
+    {
+      connectorsEnabled: true,
+      deniedServerNames: ['claude.ai Slack', 'claude.ai Drive', 'my_local', 'plugin:plug:ignored'],
+    },
+  )
+  expect(servers).toEqual([
+    {
+      name: 'claude.ai Docs',
+      source: 'connector',
+      status: 'connected',
+      toggleId: 'claude.ai Docs',
+      enabled: true,
+      tools: [{ name: 'get' }],
+    },
+    {
+      name: 'claude.ai Slack',
+      source: 'connector',
+      status: 'disabled',
+      toggleId: 'claude.ai Slack',
+      enabled: false,
+    },
+    {
+      name: 'plugin:plug:tool',
+      source: 'plugin',
+      status: 'connected',
+    },
+    {
+      name: 'claude.ai Drive',
+      source: 'connector',
+      status: 'disabled',
+      toggleId: 'claude.ai Drive',
+      enabled: false,
+    },
+    {
+      name: 'my_local',
+      source: 'user',
+      status: 'disabled',
+      toggleId: 'my_local',
+      enabled: false,
+    },
+  ])
+
+  const hiddenConnectors = parseClaudeMcp(
+    { mcpServers: [{ name: 'my_user', source: 'user', status: 'connected' }] },
+    { connectorsEnabled: false, deniedServerNames: ['claude.ai Slack', 'my_denied'] },
+  )
+  expect(hiddenConnectors).toEqual([
+    { name: 'my_user', source: 'user', status: 'connected', toggleId: 'my_user', enabled: true },
+    {
+      name: 'my_denied',
+      source: 'user',
+      status: 'disabled',
+      toggleId: 'my_denied',
+      enabled: false,
+    },
+  ])
+})
+
+test('Claude reads and writes settings.json toggles while preserving unrelated settings and rules', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'hwcx-claude-mcp-settings-'))
+  const settingsPath = join(dir, 'settings.json')
+  try {
+    expect(await readClaudeMcpSettings(settingsPath)).toEqual({
+      connectorsEnabled: true,
+      deniedServerNames: [],
+    })
+
+    await writeFile(
+      settingsPath,
+      JSON.stringify(
+        {
+          syncClaudeAiPlugins: true,
+          deniedMcpServers: [
+            { serverUrl: 'https://secret.example/mcp?token=MASKED_TOKEN' },
+            { serverName: 'keep_with_extra', serverUrl: 'https://other.example/mcp' },
+          ],
+        },
+        null,
+        2,
+      ),
+    )
+
+    await writeClaudeMcpToggle(
+      { target: 'server', source: 'connector', id: 'claude.ai Slack', enabled: false },
+      settingsPath,
+    )
+    await writeClaudeMcpToggle(
+      { target: 'server', source: 'connector', id: 'claude.ai Slack', enabled: false },
+      settingsPath,
+    )
+    await writeClaudeMcpToggle({ target: 'connectors', enabled: false }, settingsPath)
+
+    expect(await readClaudeMcpSettings(settingsPath)).toEqual({
+      connectorsEnabled: false,
+      deniedServerNames: ['claude.ai Slack'],
+    })
+
+    await writeClaudeMcpToggle({ target: 'connectors', enabled: true }, settingsPath)
+    await writeClaudeMcpToggle(
+      { target: 'server', source: 'connector', id: 'claude.ai Slack', enabled: true },
+      settingsPath,
+    )
+
+    const saved = JSON.parse(await readFile(settingsPath, 'utf8'))
+    expect(saved).toEqual({
+      syncClaudeAiPlugins: true,
+      deniedMcpServers: [
+        { serverUrl: 'https://secret.example/mcp?token=MASKED_TOKEN' },
+        { serverName: 'keep_with_extra', serverUrl: 'https://other.example/mcp' },
+      ],
+    })
+
+    await writeFile(settingsPath, JSON.stringify({}))
+    await writeClaudeMcpToggle(
+      { target: 'server', source: 'user', id: 'my_local', enabled: false },
+      settingsPath,
+    )
+    await writeClaudeMcpToggle(
+      { target: 'server', source: 'user', id: 'my_local', enabled: true },
+      settingsPath,
+    )
+    expect(JSON.parse(await readFile(settingsPath, 'utf8'))).toEqual({})
+
+    await expect(
+      writeClaudeMcpToggle(
+        { target: 'server', source: 'user', id: 'plugin:plug:srv', enabled: false },
+        settingsPath,
+      ),
+    ).rejects.toThrow()
+  } finally {
+    await rm(dir, { recursive: true, force: true })
+  }
 })

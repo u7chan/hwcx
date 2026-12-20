@@ -93,7 +93,12 @@ export async function loadMcp(provider: Provider, refresh = false) {
 }
 
 export async function toggleMcpServer(provider: Provider, server: McpServer) {
-  if (!server.toggleId || (server.source !== 'user' && server.source !== 'connector')) return
+  if (
+    provider === 'agy' ||
+    !server.toggleId ||
+    (server.source !== 'user' && server.source !== 'connector')
+  )
+    return
   const current = mcpByProvider.value[provider]
   const key = `${server.source}:${server.toggleId}`
   if (current.pendingToggles.has(key) || current.pendingToggles.has('connectors')) return
@@ -146,6 +151,7 @@ export async function toggleMcpServer(provider: Provider, server: McpServer) {
 }
 
 export async function toggleMcpConnectors(provider: Provider, enabled: boolean) {
+  if (provider === 'agy') return
   const current = mcpByProvider.value[provider]
   if (current.pendingToggles.size > 0 || current.loading) return
   setPendingToggle(provider, 'connectors', true)

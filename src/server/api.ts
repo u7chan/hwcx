@@ -1,7 +1,7 @@
 import { AgentMessages } from './messaging/messages'
 import { validator } from 'hono/validator'
 import type { McpToggleRequest } from '../shared/mcp'
-import { isProvider } from '../shared/project'
+import { isProvider, providerLabels } from '../shared/project'
 import { createAuth } from './auth/auth'
 import { HistoryEvents } from './conversation/events'
 import { listThreads, readConversation } from './conversation/history'
@@ -158,8 +158,8 @@ export function createApi(dir: string, overrides: Partial<Dependencies> = {}) {
     .put(
       '/mcp/:provider',
       validator('param', (param: { provider?: string }, c) =>
-        param.provider === 'codex'
-          ? { provider: 'codex' as const }
+        param.provider === 'codex' || param.provider === 'claude'
+          ? { provider: param.provider as 'codex' | 'claude' }
           : c.json({ error: 'このプロバイダーの切り替えには未対応です' }, 400),
       ),
       validator('json', (body: McpToggleRequest, c) => {
@@ -172,7 +172,7 @@ export function createApi(dir: string, overrides: Partial<Dependencies> = {}) {
         if (!result.ok) {
           const message =
             result.error === 'not-installed'
-              ? 'Codex が未導入です'
+              ? `${providerLabels[provider]} が未導入です`
               : 'MCP の設定を変更できませんでした'
           return c.json({ error: message }, result.error === 'not-installed' ? 503 : 500)
         }
