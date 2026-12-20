@@ -144,8 +144,6 @@
     min-width: 0;
     font-size: 15px;
     font-weight: 600;
-    -webkit-user-select: none;
-    user-select: none;
   }
 
   & .commit-title {
@@ -164,6 +162,8 @@
       max-width: 100%;
       justify-content: flex-start;
       white-space: nowrap;
+      -webkit-user-select: none;
+      user-select: none;
 
       & > code {
         flex: none;
@@ -187,8 +187,6 @@
       padding: 0 8px 12px 14px;
       font-weight: 400;
       transform-origin: 30% top;
-      -webkit-user-select: text;
-      user-select: text;
     }
 
     & .commit-details {
