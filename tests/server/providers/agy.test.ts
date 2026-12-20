@@ -1,3 +1,5 @@
+import { mkdir, mkdtemp, rm } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
 import { parseModelInfo } from '../../../src/server/providers/model-info'
 import { expect, test } from 'bun:test'
 import {
@@ -9,6 +11,7 @@ import {
   parseAgyHistory,
   parseAgyThreads,
   parseAgyUserShellCommands,
+  readAgyHistory,
 } from '../../../src/server/providers/agy'
 
 function parseAgyMessages(content: string, id = '') {
@@ -294,5 +297,41 @@ test('Antigravity keeps fixed-effort models and ignores incomplete titles', () =
   expect(fixed?.effort).toBeUndefined()
   for (const suffix of ['', ' [null,null]', ' ["Gemini', ' [invalid]']) {
     expect(agyModel(prefix + suffix, id)).toBeUndefined()
+  }
+})
+
+test('Antigravity history prefers transcript_full.jsonl over truncated transcript.jsonl', async () => {
+  const dir = await mkdtemp(tmpdir() + '/hwcx-agy-')
+  try {
+    const id = crypto.randomUUID()
+    const logsDir = dir + '/brain/' + id + '/.system_generated/logs'
+    await mkdir(logsDir, { recursive: true })
+    const format = (prompt: string, reply: string) =>
+      [
+        {
+          type: 'USER_INPUT',
+          source: 'USER_EXPLICIT',
+          content: `<USER_REQUEST>\n${prompt}\n</USER_REQUEST>`,
+        },
+        { type: 'PLANNER_RESPONSE', source: 'MODEL', content: reply },
+      ]
+        .map((row) => JSON.stringify(row))
+        .join('\n')
+    await Bun.write(
+      logsDir + '/transcript.jsonl',
+      format('質問\n<truncated 10 bytes>\n末尾', '回答\n<truncated 20 bytes>\n末尾'),
+    )
+    await Bun.write(logsDir + '/transcript_full.jsonl', format('質問の全文', '回答の全文'))
+    expect((await readAgyHistory(id, null, dir)).messages.map((message) => message.text)).toEqual([
+      '質問の全文',
+      '回答の全文',
+    ])
+    await rm(logsDir + '/transcript_full.jsonl')
+    expect((await readAgyHistory(id, null, dir)).messages.map((message) => message.text)).toEqual([
+      '質問\n<truncated 10 bytes>\n末尾',
+      '回答\n<truncated 20 bytes>\n末尾',
+    ])
+  } finally {
+    await rm(dir, { recursive: true, force: true })
   }
 })

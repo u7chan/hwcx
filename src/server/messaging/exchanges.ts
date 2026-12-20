@@ -14,17 +14,6 @@ type Delivery = {
   timestampMs: number
 }
 
-function truncatedAgyBody(input: string, body: string) {
-  const marker = /\n<truncated ([1-9]\d*) bytes>\n/.exec(input)
-  if (!marker || !marker.index) return
-  const prefix = input.slice(0, marker.index)
-  if (!body.startsWith(prefix)) return
-  const bytes = Buffer.from(body)
-  const end = Buffer.byteLength(prefix) + Number(marker[1])
-  if (end >= bytes.length || (bytes[end] & 0xc0) === 0x80) return
-  return prefix + marker[0] + bytes.toString('utf8', end)
-}
-
 export class Exchanges {
   private database?: Database
   constructor(private dir: string) {}
@@ -80,7 +69,7 @@ export class Exchanges {
       ])
   }
 
-  history(agent: string, session: string, messages: Message[], queued: Message[], agy = false) {
+  history(agent: string, session: string, messages: Message[], queued: Message[]) {
     const available = existsSync(this.dir + '/exchanges.sqlite')
     const received = new Map<string, { exchange: Exchange; index: number }>()
     const incoming = (message: Message, index: number): Message[] => {
@@ -111,12 +100,7 @@ export class Exchanges {
         )
           continue
         const start = match.index + match[0].length
-        let body = record.text.replaceAll('\r\n', '\n').trimEnd()
-        if (agy && !text.startsWith(body, start)) {
-          const truncated = truncatedAgyBody(text.slice(start), body)
-          if (!truncated) continue
-          body = truncated
-        }
+        const body = record.text.replaceAll('\r\n', '\n').trimEnd()
         const end = start + body.length
         if (!text.startsWith(body, start) || !/^\s*(?:\n|$)/.test(text.slice(end))) continue
         addText(match.index)

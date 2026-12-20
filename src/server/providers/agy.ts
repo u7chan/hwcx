@@ -274,18 +274,26 @@ export function insertByTime(messages: Message[], additions: Message[]) {
   return result
 }
 
-function transcript(id: string) {
+function transcript(
+  id: string,
+  name: 'transcript.jsonl' | 'transcript_full.jsonl' = 'transcript.jsonl',
+  base = root,
+) {
   if (!uuid.test(id)) throw new Error('Invalid session')
-  return Bun.file(root + '/brain/' + id + '/.system_generated/logs/transcript.jsonl')
+  return Bun.file(base + '/brain/' + id + '/.system_generated/logs/' + name)
 }
 
-export async function readAgyHistory(id: string, context: ContextUsage | null = null) {
-  const file = transcript(id)
-  const history = Bun.file(root + '/history.jsonl')
-  const { messages, contextPending } = parseAgyHistory(
-    (await file.exists()) ? await file.text() : '',
-    id,
-  )
+async function readTranscript(id: string, base: string) {
+  for (const name of ['transcript_full.jsonl', 'transcript.jsonl'] as const) {
+    const file = transcript(id, name, base)
+    if (await file.exists()) return file.text()
+  }
+  return ''
+}
+
+export async function readAgyHistory(id: string, context: ContextUsage | null = null, base = root) {
+  const history = Bun.file(base + '/history.jsonl')
+  const { messages, contextPending } = parseAgyHistory(await readTranscript(id, base), id)
   const commands = (await history.exists())
     ? parseAgyUserShellCommands(await history.text(), id)
     : []

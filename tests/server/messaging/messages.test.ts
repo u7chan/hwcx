@@ -304,22 +304,6 @@ test('request and response are paired on both sides, restricted to their threads
     )
     expect(items.every((m) => m.exchange?.id === id && m.exchange.paired)).toBe(true)
   }
-  const abbreviated = received.get(sender)!.replace('回答です', '回\n<truncated 6 bytes>\nす')
-  const replay = (text: string) =>
-    service.exchanges.history(
-      sender,
-      original,
-      [{ role: 'user', text, timestampMs: Date.now() }],
-      [],
-      true,
-    ).messages
-  expect(replay(abbreviated).map((item) => [item.text, item.exchange?.paired])).toEqual([
-    ['question', true],
-    ['回答です', true],
-  ])
-  expect(
-    replay(abbreviated.replace('6 bytes', '3 bytes')).some((item) => item.exchange?.paired),
-  ).toBe(false)
   const notify = crypto.randomUUID()
   expect(await service.deliver(sender, peer, 'FYI', signal, { kind: 'notify', id: notify })).toBe(
     'sent',

@@ -157,7 +157,6 @@ export function conversationRoutes(
         history.sessionId ?? history.threadPrefix,
         messages,
         queued.map((message) => messageAttachments(dir, message)),
-        agent.cli === 'agy',
       ),
     }
   }
