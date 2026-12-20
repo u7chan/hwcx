@@ -114,6 +114,53 @@
     transition: opacity 200ms;
   }
 
+  .agents > li.dissolving {
+    --glow: light-dark(#007e99, #51f6ff);
+    box-sizing: border-box;
+    overflow: hidden;
+    height: var(--row-height);
+    animation: agent-dissolve 420ms ease-in forwards;
+
+    &::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background: repeating-linear-gradient(transparent 0 3px, var(--glow) 3px 4px);
+      opacity: 0.45;
+    }
+  }
+
+  @keyframes agent-dissolve {
+    15% {
+      transform: translateX(-4px);
+      text-shadow:
+        3px 0 var(--glow),
+        -2px 0 light-dark(#c02678, #ff60ba);
+    }
+    25% {
+      transform: translateX(6px);
+    }
+    36% {
+      transform: translateX(-2px);
+    }
+    60% {
+      transform: scaleY(0.06);
+      background: var(--glow);
+      box-shadow: 0 0 16px var(--glow);
+    }
+    76% {
+      transform: scale(0.12, 0.06);
+      background: var(--glow);
+      height: var(--row-height);
+      opacity: 1;
+    }
+    to {
+      height: 0;
+      transform: scale(0);
+      opacity: 0;
+    }
+  }
+
   .reordering > :not(.dragging) {
     transition:
       opacity 200ms,

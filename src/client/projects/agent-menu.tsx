@@ -16,6 +16,18 @@ import {
 } from './projects-store'
 import type { MoveDestination } from './projects-store'
 
+async function dissolveAgent(id: string) {
+  const row = document.querySelector<HTMLElement>(`.agents > li[data-drag-id="${CSS.escape(id)}"]`)
+  if (!row || !matchMedia('(prefers-reduced-motion: no-preference)').matches) return
+  row.inert = true
+  row.style.setProperty('--row-height', `${row.offsetHeight}px`)
+  row.classList.add('dissolving')
+  const animation = row
+    .getAnimations()
+    .find((item) => item instanceof CSSAnimation && item.animationName === 'agent-dissolve')
+  await animation?.finished.catch(() => {})
+}
+
 const moves: { destination: MoveDestination; label: string; icon: string }[] = [
   { destination: 'top', label: '一番上', icon: 'M5 4h14M12 20V9m-5 5 5-5 5 5' },
   { destination: 'up', label: '1つ上', icon: 'M12 19V5m-6 6 6-6 6 6' },
@@ -209,6 +221,10 @@ export function AgentMenu({
             const result = await closeAgent(
               projectId,
               agentId,
+              () => {
+                close.current?.close()
+                return dissolveAgent(agentId)
+              },
               warning || (busy ? 'working' : ''),
               deleting ? worktreeId : undefined,
             )

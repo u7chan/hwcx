@@ -99,6 +99,7 @@ export async function renameAgent(projectId: string, agentId: string, name: stri
 export async function closeAgent(
   projectId: string,
   id: string,
+  onClosed: () => Promise<void>,
   confirmed?: string,
   deleteWorktree?: string,
 ) {
@@ -115,7 +116,13 @@ export async function closeAgent(
     const hash = agentHash(projectId, id)
     void draftFiles(hash, []).catch(() => {})
     if (currentHash.value === hash) navigate('', 'GUI')
-    projectsState.value = { status: 'ready', projects: data.projects }
+    const previous = projectsState.value
+    await onClosed()
+    if (projectsState.value === previous) {
+      projectsState.value = { status: 'ready', projects: data.projects }
+    } else {
+      await loadProjects()
+    }
     return { error: '' }
   } catch {
     return { error: '通信に失敗しました。もう一度お試しください' }
