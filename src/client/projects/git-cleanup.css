@@ -70,6 +70,12 @@
       font-size: 13px;
       font-weight: 600;
 
+      @media (hover: hover) and (pointer: fine) {
+        &:enabled:hover {
+          background: var(--color-hover);
+        }
+      }
+
       &:enabled:active {
         background: var(--color-active);
       }
@@ -370,14 +376,7 @@
   background: var(--color-fill);
 
   & .toggle-switch {
-    padding: 0;
     background: transparent;
-
-    @media (hover: hover) and (pointer: fine) {
-      &:hover {
-        background: transparent;
-      }
-    }
   }
 }
 

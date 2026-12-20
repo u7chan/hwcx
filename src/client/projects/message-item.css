@@ -320,6 +320,12 @@
     background: var(--color-fill-focus);
     overflow: hidden;
 
+    @media (hover: hover) and (pointer: fine) {
+      &:enabled:hover {
+        border-color: var(--color-primary);
+      }
+    }
+
     & img {
       display: block;
       width: 100%;

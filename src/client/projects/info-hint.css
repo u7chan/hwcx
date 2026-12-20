@@ -70,7 +70,24 @@
   }
   & button {
     color: var(--color-link);
-    transition: color 180ms;
+    transition:
+      background-color 160ms,
+      color 180ms;
+
+    &:disabled {
+      cursor: default;
+    }
+
+    &:enabled:active {
+      background: var(--color-active);
+    }
+
+    @media (hover: hover) and (pointer: fine) {
+      &:enabled:hover {
+        background: var(--color-hover);
+      }
+    }
+
     &[data-copied='true'] {
       color: var(--color-success);
     }

@@ -74,5 +74,15 @@
     height: 44px;
     display: grid;
     place-items: center;
+
+    &:active {
+      background: #ffffff66;
+    }
+
+    @media (hover: hover) and (pointer: fine) {
+      &:hover {
+        background: #ffffff4d;
+      }
+    }
   }
 }

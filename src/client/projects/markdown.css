@@ -29,6 +29,12 @@
     text-underline-offset: 3px;
     cursor: pointer;
 
+    @media (hover: hover) and (pointer: fine) {
+      &:hover {
+        opacity: 0.75;
+      }
+    }
+
     &:active {
       opacity: 0.6;
     }

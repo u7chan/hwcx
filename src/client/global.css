@@ -59,7 +59,7 @@ textarea {
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  :where(button, a, li, .resizer) {
+  :where(button, a, li, summary, select, .resizer) {
     transition:
       background-color 160ms,
       color 160ms,

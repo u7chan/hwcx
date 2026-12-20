@@ -22,7 +22,7 @@
     font-size: 16px;
 
     @media (hover: hover) and (pointer: fine) {
-      &:hover {
+      &:enabled:hover {
         background: var(--color-hover);
       }
     }
@@ -74,6 +74,10 @@
     padding-inline: 4px 12px;
     background: transparent;
     font-weight: inherit;
+
+    &:enabled:active {
+      background: var(--color-active);
+    }
   }
 
   & form > strong,
@@ -224,11 +228,6 @@
   & button {
     min-height: 44px;
     cursor: pointer;
-  }
-
-  & footer button:first-child {
-    background: var(--color-surface);
-    color: inherit;
   }
 
   & select {

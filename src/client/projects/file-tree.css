@@ -48,9 +48,21 @@
     height: 44px;
     padding: 0;
     border: 0;
+    border-radius: 12px;
     background: transparent;
     color: inherit;
     cursor: pointer;
+
+    &:active {
+      background: var(--color-active);
+    }
+
+    @media (hover: hover) and (pointer: fine) {
+      &:hover {
+        background: var(--color-hover);
+        color: var(--color-text);
+      }
+    }
   }
 }
 
@@ -123,6 +135,12 @@
 
   &:is(:active, [data-open]) {
     background: var(--color-active);
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    &:hover {
+      background: var(--color-active);
+    }
   }
 
   &:focus-visible {
