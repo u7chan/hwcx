@@ -136,8 +136,15 @@ export function projectRoutes(
       '/projects/:projectId/git',
       validator(
         'json',
-        (body: { action: 'auto' | 'fetch' | 'pull'; worktreeId?: string; branch?: string }, c) => {
-          if (!['auto', 'fetch', 'pull'].includes(body?.action))
+        (
+          body: {
+            action: 'auto' | 'fetch' | 'pull' | 'switch'
+            worktreeId?: string
+            branch?: string
+          },
+          c,
+        ) => {
+          if (!['auto', 'fetch', 'pull', 'switch'].includes(body?.action))
             return c.json({ error: '不明な Git 操作です' }, 400)
           return body
         },

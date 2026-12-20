@@ -5,12 +5,13 @@ import type { BranchSync, Worktree } from '../../shared/project'
 import { watchSelfRestart } from '../settings/self-restart-store'
 import { projectsState } from './projects-store'
 
-type GitAction = 'auto' | 'fetch' | 'pull'
+type GitAction = 'auto' | 'fetch' | 'pull' | 'switch'
 
 type GitState = {
   defaultBranch?: string
   defaultSync?: BranchSync | null
   hasRemote?: boolean
+  mainDirty?: boolean
   busy?: GitAction
   error?: string
   branches?: { id: string; branch: string; sync: BranchSync | null }[]

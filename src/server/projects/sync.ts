@@ -1,7 +1,8 @@
 import { defaultBranchName } from '../../shared/project'
-import { gitSync } from './repositories'
+import { savedAgents } from './agents'
+import { gitSync, isClean } from './repositories'
 import { registeredProject } from './registry'
-import type { BranchSync, Worktree } from '../../shared/project'
+import type { BranchSync, Project, Worktree } from '../../shared/project'
 
 const autoFetchIntervalMs = 5 * 60_000
 const maxConcurrentFetches = 4
@@ -80,6 +81,24 @@ function branchStatus(path: string, trees: Worktree[], defaultBranch: string) {
   }
 }
 
+function hasUncommittedMainChanges(project: Project, defaultBranch: string) {
+  const main = project.worktrees[0]!
+  return main.branch !== defaultBranch && main.available && !isClean(main.path)
+}
+
+function switchRefusal(dir: string, project: Project, defaultBranch: string, branch?: string) {
+  const main = project.worktrees[0]!
+  if (!main.available || main.branch !== branch || branch === defaultBranch)
+    return '作業先が変わりました。再読み込みしてください'
+  const agentsOnMain = savedAgents(dir).some(
+    (agent) => agent.projectId === project.id && agent.worktreeId === 'main',
+  )
+  if (agentsOnMain) return 'メインの作業先にエージェントがいるため切り替えられません'
+  if (project.worktrees.some((tree) => tree.id !== 'main' && tree.branch === defaultBranch))
+    return defaultBranch + ' は別の作業先で開いているため切り替えられません'
+  if (!isClean(main.path)) return '未コミットの変更があるため切り替えられません'
+}
+
 export async function syncProject(
   dir: string,
   id: string,
@@ -87,7 +106,7 @@ export async function syncProject(
   worktreeId?: string,
   branch?: string,
 ) {
-  const project = registeredProject(dir, id)
+  let project = registeredProject(dir, id)
   const root = project?.worktrees[0]?.path
   if (!project || !root) return { error: 'リポジトリが見つかりません' }
   const defaultBranch = defaultBranchName(project)!
@@ -95,12 +114,22 @@ export async function syncProject(
   if (runningElsewhere && action !== 'auto') return { error: 'Git 操作中です' }
   running.add(root)
   try {
+    if (action === 'switch') {
+      const refusal = switchRefusal(dir, project, defaultBranch, branch)
+      if (refusal) return { error: refusal }
+      const switched = await runGit(root, 'switch', defaultBranch)
+      project = registeredProject(dir, id)
+      if (!project?.worktrees[0]) return { error: 'リポジトリが見つかりません' }
+      if (!switched) return { error: 'ブランチを切り替えられませんでした' }
+    }
+    const mainDirty = hasUncommittedMainChanges(project, defaultBranch)
     const remotes = gitSync(root, 'remote')
     if (!remotes.success) throw new Error()
     if (!remotes.stdout.length)
       return {
         hasRemote: false,
         defaultBranch,
+        mainDirty,
         defaultSync: null,
         branches: project.worktrees.map(({ id, branch }) => ({ id, branch, sync: null })),
       }
@@ -112,7 +141,7 @@ export async function syncProject(
         return {
           error: 'Pull できませんでした。ブランチの分岐、作業中の変更、接続を確認してください',
         }
-    } else if (!runningElsewhere) {
+    } else if (action !== 'switch' && !runningElsewhere) {
       const last = lastFetches.get(root)
       const fresh = !!last && Date.now() - last.at < autoFetchIntervalMs
       if (action === 'fetch' || !fresh) {
@@ -122,6 +151,7 @@ export async function syncProject(
     return {
       hasRemote: true,
       defaultBranch,
+      mainDirty,
       ...branchStatus(root, project.worktrees, defaultBranch),
     }
   } catch {

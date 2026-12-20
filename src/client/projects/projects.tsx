@@ -265,6 +265,7 @@ function AgentRow({
 function ProjectView({ project, movable }: { project: Project; movable: boolean }) {
   const { repository, agents, worktrees } = project
   const agentGroups = Map.groupBy(agents, (agent) => agent.worktreeId)
+  const mainTree = worktrees.find((tree) => tree.id === 'main')
   const orderedAgents = [...agentGroups.values()].flat()
   const reorderGroups = (worktreeIds: string[]) =>
     reorderAgents(
@@ -292,6 +293,11 @@ function ProjectView({ project, movable }: { project: Project; movable: boolean 
                 value={repository.kind === 'remote' ? repository.url : repository.displayPath}
               />
             </p>
+            {mainTree && !agentGroups.has('main') && (
+              <p class="repository">
+                <AgentBranch projectId={project.id} treeId="main" branch={mainTree.branch} />
+              </p>
+            )}
           </div>
         </div>
         <ProjectMenu project={project} />

@@ -107,3 +107,55 @@ test('an automatic refresh repeats a recent fetch failure instead of fetching ag
     rmSync(dir, { recursive: true, force: true })
   }
 })
+
+test('switching the main worktree to the default branch refuses agents, dirty files and branches open elsewhere', async () => {
+  const dir = mkdtempSync(tmpdir() + '/hwcx-sync-')
+  try {
+    const remote = dir + '/remote'
+    const repo = dir + '/repo'
+    const linked = dir + '/linked'
+    await Bun.$`git init -q -b main ${remote}`
+    await Bun.$`git -C ${remote} -c user.name=test -c user.email=test@example.org commit -qm init --allow-empty`
+    await Bun.$`git clone -q ${remote} ${repo}`
+    await Bun.$`git -C ${repo} switch -q -c topic`
+    await Bun.$`git -C ${repo} worktree add -q ${linked} main`
+    await Bun.write(dir + '/projects.json', JSON.stringify([{ id: 'tmp', path: repo }]))
+    const agents = [{ id: 'claude', projectId: 'tmp', worktreeId: 'main', cli: 'claude' }]
+    await Bun.write(dir + '/agents.json', JSON.stringify(agents))
+    const app = createApi(dir)
+    const headers = {
+      'Content-Type': 'application/json',
+      cookie: (await submit(app, 'register')).headers.get('set-cookie')!.split(';')[0]!,
+    }
+    const sync = async (action: string, branch = 'topic') => {
+      const response = await app.request('/projects/tmp/git', {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({ action, worktreeId: 'main', branch }),
+      })
+      return response.json()
+    }
+    expect(await sync('switch')).toEqual({
+      error: 'メインの作業先にエージェントがいるため切り替えられません',
+    })
+    await Bun.write(dir + '/agents.json', JSON.stringify([{ ...agents[0], worktreeId: linked }]))
+    expect(await sync('switch')).toEqual({
+      error: 'main は別の作業先で開いているため切り替えられません',
+    })
+    await Bun.$`git -C ${linked} switch -q --detach`
+    await Bun.write(repo + '/draft.txt', 'draft')
+    expect(await sync('auto')).toMatchObject({ mainDirty: true })
+    expect(await sync('switch')).toEqual({
+      error: '未コミットの変更があるため切り替えられません',
+    })
+    rmSync(repo + '/draft.txt')
+    expect(await sync('switch', 'other')).toHaveProperty('error')
+    expect(await sync('switch')).toMatchObject({
+      mainDirty: false,
+      branches: [{ id: 'main', branch: 'main' }, { branch: 'detached HEAD' }],
+    })
+    expect(await sync('switch', 'main')).toHaveProperty('error')
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})

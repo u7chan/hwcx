@@ -6,6 +6,8 @@ export const unlockIconPath =
 
 export const warningIconPath = 'M12 3.5 2.5 20h19Z M12 10v4.5 M12 17.2v.1'
 
+export const switchIconPath = 'M7 4 3 8l4 4M3 8h14M17 20l4-4-4-4M21 16H7'
+
 export const downloadIconPath = 'M12 4v11m-5-5 5 5 5-5 M5 20h14'
 
 export const lockIconPath =
