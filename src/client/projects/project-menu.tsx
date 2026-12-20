@@ -4,6 +4,7 @@ import type { Project } from '../../shared/project'
 import { githubRepositoryUrl } from '../../shared/remote'
 import { showMessage } from '../dialog-store'
 import { copyText } from './copy-button'
+import { openGitCleanup } from './git-cleanup-store'
 import { gitStates, updateGit } from './git-store'
 import { GitHubIcon } from './github-icon'
 import { OptionsMenu } from './options-menu'
@@ -14,6 +15,9 @@ import { StrokeIcon, externalLinkIconPath, fetchIconPath, pullIconPath } from '.
 
 const copyIconPath =
   'M15 5V4a1 1 0 0 0-1-1H4a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h1M10 8h9a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-9a2 2 0 0 1-2-2v-9a2 2 0 0 1 2-2Z'
+
+const branchCleanupIconPath =
+  'M6 3v12M18 9a3 3 0 1 0 0-6 3 3 0 0 0 0 6ZM6 21a3 3 0 1 0 0-6 3 3 0 0 0 0 6ZM18 9a9 9 0 0 1-9 9'
 
 const githubPages = [
   {
@@ -99,7 +103,7 @@ export function ProjectMenu({ project }: { project: Project }) {
   const location = repository.kind === 'remote' ? repository.url : repository.path
   const github = repository.kind === 'remote' ? githubRepositoryUrl(repository.url) : undefined
   const hasRemote = gitStates.value[project.id]?.hasRemote !== false
-  const rows = 2 + (github ? 1 : 0) + (hasRemote ? 2 : 0)
+  const rows = 3 + (github ? 1 : 0) + (hasRemote ? 2 : 0)
   return (
     <OptionsMenu
       triggerClass="project-action agent-options"
@@ -150,6 +154,17 @@ export function ProjectMenu({ project }: { project: Project }) {
             </button>
           )}
           {hasRemote && <GitMenuItems project={project} />}
+          <button
+            type="button"
+            disabled={!project.worktrees.length}
+            onClick={() => {
+              menu.current?.hidePopover()
+              openGitCleanup(project)
+            }}
+          >
+            <StrokeIcon path={branchCleanupIconPath} />
+            ワークツリーとブランチ
+          </button>
           <button
             type="button"
             onClick={async (event) => {

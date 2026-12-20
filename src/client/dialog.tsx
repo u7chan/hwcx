@@ -14,20 +14,27 @@ function isOutside(element: HTMLElement, { clientX, clientY }: MouseEvent) {
 
 export function DialogFrame({
   dialogRef,
+  className,
   children,
   closesOnOutsideTap = false,
+  preventCancel = false,
   onClose,
 }: {
   dialogRef: { current: HTMLDialogElement | null }
+  className?: string
   children: Child
   closesOnOutsideTap?: boolean
+  preventCancel?: boolean
   onClose?: () => void
 }) {
   return (
     <dialog
-      class="agent-dialog"
+      class={className ? `agent-dialog ${className}` : 'agent-dialog'}
       ref={dialogRef}
       onClose={onClose}
+      onCancel={(event: Event) => {
+        if (preventCancel) event.preventDefault()
+      }}
       onClick={(event) => {
         const dialog = dialogRef.current
         if (closesOnOutsideTap && dialog && event.target === dialog && isOutside(dialog, event))

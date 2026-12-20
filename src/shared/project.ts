@@ -79,3 +79,57 @@ export function defaultBranchName(project: Project) {
   const base = project.worktreeBase
   return base && base !== 'HEAD' ? base.replace(/^origin\//, '') : project.worktrees[0]?.branch
 }
+
+export type CleanupWorktree = {
+  id: string
+  path: string
+  branch: string
+  updatedAt?: number
+  available: boolean
+  dirty: boolean
+  inUse: boolean
+  locked: boolean
+  isMain: boolean
+}
+
+export type CleanupBranch = {
+  name: string
+  updatedAt?: number
+  merged: boolean
+  isDefault: boolean
+  checkedOut: boolean
+}
+
+export type ProjectCleanupInfo = {
+  defaultBranch?: string
+  worktrees: CleanupWorktree[]
+  branches: CleanupBranch[]
+}
+
+export type CleanupFailure = {
+  kind: 'worktree' | 'branch'
+  target: string
+  label: string
+  reason: string
+}
+
+export type CleanupResult = {
+  deletedWorktrees: string[]
+  deletedBranches: string[]
+  failures: CleanupFailure[]
+  cleanup: ProjectCleanupInfo
+  projects: Project[]
+}
+
+export type AgentWorktreeBranch = {
+  branch: string | null
+  merged: boolean
+}
+
+export function isRemovableCleanupWorktree(tree: CleanupWorktree) {
+  return !tree.isMain && !tree.inUse && !tree.locked && (!tree.available || !tree.dirty)
+}
+
+export function isRemovableCleanupBranch(branch: CleanupBranch) {
+  return !branch.isDefault && !branch.checkedOut
+}

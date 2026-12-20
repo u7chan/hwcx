@@ -19,3 +19,16 @@ const dateTime = new Intl.DateTimeFormat('ja-JP', { dateStyle: 'medium', timeSty
 export function formatDateTime(timeMs: number) {
   return dateTime.format(timeMs)
 }
+
+const shortDate = new Intl.DateTimeFormat('ja-JP', {
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit',
+})
+
+export function formatUpdatedDate(timeMs?: number, nowMs = Date.now()) {
+  if (!timeMs) return 'コミットなし'
+  const date = new Date(timeMs)
+  if (date.toDateString() === new Date(nowMs).toDateString()) return `今日 ${formatClock(timeMs)}`
+  return shortDate.format(timeMs)
+}

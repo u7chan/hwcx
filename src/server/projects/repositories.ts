@@ -3,6 +3,12 @@ import { isAbsolute } from 'node:path'
 import { remoteName } from '../../shared/remote'
 import type { Worktree } from '../../shared/project'
 
+export type DetailedWorktree = Worktree & {
+  available: boolean
+  head?: string
+  locked: boolean
+}
+
 export function gitSync(path: string, ...args: string[]) {
   return Bun.spawnSync(['git', '-C', path, ...args], { stderr: 'ignore' })
 }
@@ -13,27 +19,39 @@ export function originUrl(path: string) {
   if (git.success && remoteName(url)) return url
 }
 
-export function worktrees(path: string): Worktree[] {
+export function detailedWorktrees(path: string): DetailedWorktree[] {
   const git = gitSync(path, 'worktree', 'list', '--porcelain', '-z')
   if (!git.success) return []
   const records = git.stdout.toString().split('\0\0')
   return records.flatMap((record, index) => {
     const [location, ...fields] = record.split('\0')
     if (!location?.startsWith('worktree ') || fields.includes('bare')) return []
-    const path = location.slice('worktree '.length)
+    const worktreePath = location.slice('worktree '.length)
     const branch = fields.find((field) => field.startsWith('branch refs/heads/'))
+    const head = fields.find((field) => field.startsWith('HEAD '))?.slice('HEAD '.length)
     return [
       {
-        id: index === 0 ? 'main' : path,
-        path,
+        id: index === 0 ? 'main' : worktreePath,
+        path: worktreePath,
         branch: branch?.slice('branch refs/heads/'.length) ?? 'detached HEAD',
+        head,
+        locked: fields.includes('locked') || fields.some((field) => field.startsWith('locked ')),
         available:
           !fields.includes('prunable') &&
           !fields.some((field) => field.startsWith('prunable ')) &&
-          !!statSync(path, { throwIfNoEntry: false })?.isDirectory(),
+          !!statSync(worktreePath, { throwIfNoEntry: false })?.isDirectory(),
       },
     ]
   })
+}
+
+export function worktrees(path: string): Worktree[] {
+  return detailedWorktrees(path).map(({ id, path: worktreePath, branch, available }) => ({
+    id,
+    path: worktreePath,
+    branch,
+    available,
+  }))
 }
 
 export function repositoryRoot(input: string) {
@@ -68,12 +86,18 @@ export function worktreeBase(path: string) {
 }
 
 export function isClean(path: string) {
-  const status = gitSync(
-    path,
-    'status',
-    '--porcelain',
-    '--untracked-files=normal',
-    '--ignore-submodules=none',
+  const status = Bun.spawnSync(
+    [
+      'git',
+      '--no-optional-locks',
+      '-C',
+      path,
+      'status',
+      '--porcelain',
+      '--untracked-files=normal',
+      '--ignore-submodules=none',
+    ],
+    { stderr: 'ignore' },
   )
   return status.success && !status.stdout.length
 }

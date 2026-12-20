@@ -1,13 +1,16 @@
 import { copyAgentId } from './messaging-store'
 import { showDialog } from '../dialog'
+import { ToggleSwitch } from '../toggle-switch'
 import { Spinner } from './status-icon'
 import { useRef, useState } from 'hono/jsx'
+import type { AgentWorktreeBranch } from '../../shared/project'
 import { OptionsMenu } from './options-menu'
 import { slideAgent } from './slide-items'
 import { slideMenu } from './slide-menu'
 import { StrokeIcon } from './stroke-icon'
 import {
   closeAgent,
+  loadAgentWorktreeBranch,
   moveAgent,
   renameAgent,
   restartAgent,
@@ -58,11 +61,15 @@ export function AgentMenu({
 }) {
   const [error, setError] = useState('')
   const [deleting, setDeleting] = useState(false)
+  const [branchInfo, setBranchInfo] = useState<AgentWorktreeBranch | null>(null)
+  const [loadingBranch, setLoadingBranch] = useState(false)
+  const [deleteBranch, setDeleteBranch] = useState(false)
   const [choosingMove, setChoosingMove] = useState(false)
   const linked = worktreeId !== 'main'
   const movable = !first || !last
   const [warning, setWarning] = useState('')
   const [saving, setSaving] = useState(false)
+  const branchRequest = useRef(0)
   const input = useRef<HTMLInputElement>(null)
   const menu = useRef<HTMLDivElement>(null)
   const rename = useRef<HTMLDialogElement>(null)
@@ -158,7 +165,11 @@ export function AgentMenu({
               type="button"
               class="danger"
               onClick={() => {
+                branchRequest.current++
                 setDeleting(false)
+                setBranchInfo(null)
+                setDeleteBranch(false)
+                setLoadingBranch(false)
                 open(close.current)
               }}
             >
@@ -170,8 +181,18 @@ export function AgentMenu({
                 type="button"
                 class="danger"
                 onClick={() => {
+                  const sequence = ++branchRequest.current
                   setDeleting(true)
+                  setBranchInfo(null)
+                  setDeleteBranch(false)
+                  setLoadingBranch(true)
                   open(close.current)
+                  void loadAgentWorktreeBranch(agentId).then((info) => {
+                    if (branchRequest.current !== sequence) return
+                    setBranchInfo(info)
+                    setDeleteBranch(!!info?.branch && info.merged)
+                    setLoadingBranch(false)
+                  })
                 }}
               >
                 <StrokeIcon path="M3 6h18M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6M10 11v6M14 11v6" />
@@ -211,6 +232,9 @@ export function AgentMenu({
       <dialog
         class="agent-dialog"
         ref={close}
+        onClose={() => {
+          branchRequest.current++
+        }}
         onCancel={(event: Event) => {
           if (saving) event.preventDefault()
         }}
@@ -218,8 +242,10 @@ export function AgentMenu({
         <form
           onSubmit={async (event) => {
             event.preventDefault()
-            if (saving) return
+            if (saving || (deleting && loadingBranch)) return
             setSaving(true)
+            const removingBranch =
+              deleting && deleteBranch && branchInfo?.branch ? branchInfo.branch : undefined
             const result = await closeAgent(
               projectId,
               agentId,
@@ -229,6 +255,8 @@ export function AgentMenu({
               },
               warning || (busy ? 'working' : ''),
               deleting ? worktreeId : undefined,
+              removingBranch,
+              removingBranch ? !branchInfo?.merged : undefined,
             )
             setSaving(false)
             setWarning(result.warning ?? '')
@@ -241,9 +269,38 @@ export function AgentMenu({
               <>
                 <span>「{name}」を終了して、次のワークツリーを削除しますか？</span>
                 <code>{worktreeId}</code>
+                {loadingBranch ? (
+                  <small>
+                    <Spinner />
+                  </small>
+                ) : (
+                  branchInfo?.branch && (
+                    <div class="close-branch">
+                      <ToggleSwitch
+                        label="ブランチも削除"
+                        on={deleteBranch}
+                        disabled={saving}
+                        onChange={setDeleteBranch}
+                      />
+                      <small class="close-branch-meta">
+                        <code>{branchInfo.branch}</code>
+                        <span
+                          class="cleanup-badge"
+                          data-tone={branchInfo.merged ? 'merged' : 'unmerged'}
+                        >
+                          {branchInfo.merged ? 'マージ済み' : '未マージ'}
+                        </span>
+                      </small>
+                      {deleteBranch && !branchInfo.merged && (
+                        <span role="alert">未マージのコミットも削除されます</span>
+                      )}
+                    </div>
+                  )
+                )}
                 <small>
-                  ブランチと会話履歴は残ります。Git
-                  の管理対象から除外したファイルもフォルダーごと削除されます
+                  {deleteBranch && branchInfo?.branch
+                    ? '会話履歴は残ります。Git の管理対象から除外したファイルもフォルダーごと削除されます'
+                    : 'ブランチと会話履歴は残ります。Git の管理対象から除外したファイルもフォルダーごと削除されます'}
                 </small>
               </>
             ) : (
@@ -265,7 +322,7 @@ export function AgentMenu({
             <button type="button" disabled={saving} onClick={() => close.current?.close()}>
               キャンセル
             </button>
-            <button class="danger" disabled={saving}>
+            <button class="danger" disabled={saving || (deleting && loadingBranch)}>
               {saving && <Spinner />}
               {deleting ? '削除' : '終了'}
             </button>

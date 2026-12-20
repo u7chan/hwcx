@@ -134,6 +134,8 @@
 - ワークツリー間でリモート追跡ブランチを共有するため、Fetch はリポジトリ単位で実行する。Pull は作業ファイルも更新するため、選択したワークツリーでのみ実行する。
 - 登録プロジェクトが多くても負荷が集中しないよう、自動の状態取得はクライアントから同時に2件まで、サーバーの `git fetch` は全体で同時に4件までに絞る。ブラウザの同時接続数（HTTP/1.1 では同じホストに6本）を Git の取得で埋めると、ほかの API が待たされるため、クライアント側でも絞る（`src/client/projects/git-store.ts`、`src/server/projects/sync.ts`）。
 - `git for-each-ref` の `%(upstream:track)` はロケールによって表記が変わる。`LC_ALL=C` を指定して `ahead`、`behind`、`[gone]` を読み取る。
+- マージ済みブランチの判定は、ローカルのデフォルトブランチに加えて `origin/<デフォルトブランチ>` も対象にする。ローカルが Pull 前のときやメインの作業先が別ブランチを開いているときは `git branch -d` が失敗するため、あらかじめ祖先判定でマージ済みを確認したブランチに限って `git branch -D` で削除する（`src/server/projects/cleanup.ts`）。
+- ワークツリー整理の一覧取得で複数の作業先を調べるときも、エージェントの Git 操作と競合しないよう `git status` に `--no-optional-locks` を付ける（`src/server/projects/cleanup.ts`、`src/server/projects/repositories.ts`）。
 
 ## 自己再起動
 

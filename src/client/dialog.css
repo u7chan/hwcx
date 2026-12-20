@@ -66,6 +66,16 @@
     inset: 0;
   }
 
+  & .dialog-back {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin: -10px -8px;
+    padding-inline: 4px 12px;
+    background: transparent;
+    font-weight: inherit;
+  }
+
   & form > strong,
   & form > [role='alert'] {
     flex: none;

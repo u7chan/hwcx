@@ -1,4 +1,5 @@
 import { Messaging } from './projects/messaging'
+import { GitCleanupDialog } from './projects/git-cleanup'
 import { watchApprovals } from './projects/messaging-store'
 import { Logo } from './logo'
 import { watchGit } from './projects/git-store'
@@ -41,6 +42,7 @@ function App() {
       <MessageDialog />
       <Messaging />
       <UsageDialog />
+      <GitCleanupDialog />
       <aside class="sidebar">
         <header class="app-header">
           <Logo />

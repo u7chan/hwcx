@@ -1,4 +1,11 @@
 import { startAgyConversation } from '../terminal/messages'
+import {
+  agentWorktreeBranch,
+  cleanupProject,
+  deleteLocalBranch,
+  prepareAgentBranchDeletion,
+  projectCleanupInfo,
+} from './cleanup'
 import { syncProject } from './sync'
 import { createWorktree, isClean, removeWorktree } from './repositories'
 import { cloneProject } from './clone'
@@ -92,6 +99,39 @@ export function projectRoutes(
       },
     )
     .get('/projects', (c) => c.json(projectList(dir)))
+    .get('/projects/:projectId/cleanup', async (c) => {
+      const info = await projectCleanupInfo(dir, c.req.param('projectId'))
+      if (!info) return c.json({ error: 'プロジェクトが見つかりません' }, 404)
+      return c.json(info, 200)
+    })
+    .post(
+      '/projects/:projectId/cleanup',
+      validator(
+        'json',
+        (body: { worktrees?: unknown; branches?: unknown; forceBranches?: unknown }, c) => {
+          const toStrings = (value: unknown) =>
+            value === undefined
+              ? []
+              : Array.isArray(value) &&
+                  value.every((item): item is string => typeof item === 'string')
+                ? value
+                : undefined
+          const worktrees = toStrings(body?.worktrees)
+          const branches = toStrings(body?.branches)
+          const forceBranches = toStrings(body?.forceBranches)
+          if (!worktrees || !branches || !forceBranches)
+            return c.json({ error: '削除対象を指定してください' }, 400)
+          if (!worktrees.length && !branches.length)
+            return c.json({ error: '削除対象を選択してください' }, 400)
+          return { worktrees, branches, forceBranches }
+        },
+      ),
+      async (c) => {
+        const result = await cleanupProject(dir, c.req.param('projectId'), c.req.valid('json'))
+        if (!result) return c.json({ error: 'プロジェクトが見つかりません' }, 404)
+        return c.json(result, 200)
+      },
+    )
     .post(
       '/projects/:projectId/git',
       validator(
@@ -262,19 +302,45 @@ export function projectRoutes(
         return c.json({ name }, 200)
       },
     )
+    .get('/agents/:id/worktree-branch', (c) => {
+      const info = agentWorktreeBranch(dir, c.req.param('id'))
+      if (!info) return c.json({ error: 'エージェントが見つかりません' }, 404)
+      return c.json(info, 200)
+    })
     .post(
       '/agents/:id/close',
-      validator('json', (body: { confirmed?: string; deleteWorktree?: string }, c) => {
-        if (!body || typeof body !== 'object')
-          return c.json({ error: '操作を確認してください' }, 400)
-        return body
-      }),
+      validator(
+        'json',
+        (
+          body: {
+            confirmed?: string
+            deleteWorktree?: string
+            deleteBranch?: string
+            forceDeleteBranch?: boolean
+          },
+          c,
+        ) => {
+          if (!body || typeof body !== 'object')
+            return c.json({ error: '操作を確認してください' }, 400)
+          if (
+            body.deleteBranch !== undefined &&
+            (typeof body.deleteBranch !== 'string' ||
+              !body.deleteBranch ||
+              body.deleteWorktree === undefined)
+          )
+            return c.json({ error: '削除するブランチを確認してください' }, 400)
+          if (body.forceDeleteBranch !== undefined && typeof body.forceDeleteBranch !== 'boolean')
+            return c.json({ error: '操作を確認してください' }, 400)
+          return body
+        },
+      ),
       async (c) => {
         const id = c.req.param('id')
         const agent = findTarget(dir, id)
         if (!agent) return c.json({ error: 'エージェントが見つかりません' }, 404)
-        const { confirmed, deleteWorktree } = c.req.valid('json')
+        const { confirmed, deleteWorktree, deleteBranch, forceDeleteBranch } = c.req.valid('json')
         const root = () => removableWorktreeRoot(dir, id, agent.cwd)
+        let branchPlan: { root: string; targets: string[] } | undefined
         if (deleteWorktree !== undefined) {
           if (deleteWorktree !== agent.cwd || !root())
             return c.json(
@@ -289,6 +355,17 @@ export function projectRoutes(
               },
               409,
             )
+          if (deleteBranch !== undefined) {
+            const prepared = prepareAgentBranchDeletion(
+              dir,
+              id,
+              agent.cwd,
+              deleteBranch,
+              !!forceDeleteBranch,
+            )
+            if ('error' in prepared) return c.json({ error: prepared.error }, 409)
+            branchPlan = prepared
+          }
         }
         if (closing.has(id) || isRestarting(id)) return c.json({ error: '処理中です' }, 409)
         closing.add(id)
@@ -307,7 +384,21 @@ export function projectRoutes(
               )
           }
           removeAgent(dir, id)
-          return c.json({ projects: projectList(dir) }, 200)
+          let branchError: string | undefined
+          if (deleteBranch !== undefined && branchPlan) {
+            const removed = deleteLocalBranch(branchPlan.root, deleteBranch, {
+              force: !!forceDeleteBranch,
+              targets: branchPlan.targets,
+            })
+            if (!removed)
+              branchError = 'ワークツリーは削除しましたが、ブランチを削除できませんでした'
+          }
+          return c.json(
+            branchError
+              ? { projects: projectList(dir), branchError }
+              : { projects: projectList(dir) },
+            200,
+          )
         } catch (error) {
           console.error(c.req.path, error)
           return c.json({ error: 'エージェントを閉じられませんでした' }, 503)

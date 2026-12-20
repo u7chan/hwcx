@@ -2,7 +2,7 @@ import { agentHash, currentHash, navigate } from './navigation-store'
 import { draftFiles, writeDraft, writeDraftReferences } from './drafts'
 import { showMessage } from '../dialog-store'
 import { computed, signal } from 'hono/jsx/signal'
-import type { Project, Provider, Agent } from '../../shared/project'
+import type { Agent, AgentWorktreeBranch, Project, Provider } from '../../shared/project'
 import { api } from '../api'
 import { readStorage, writeStorage } from '../storage'
 
@@ -96,17 +96,29 @@ export async function renameAgent(projectId: string, agentId: string, name: stri
   }
 }
 
+export async function loadAgentWorktreeBranch(id: string): Promise<AgentWorktreeBranch | null> {
+  try {
+    const response = await api.agents[':id']['worktree-branch'].$get({ param: { id } })
+    if (!response.ok) return null
+    return await response.json()
+  } catch {
+    return null
+  }
+}
+
 export async function closeAgent(
   projectId: string,
   id: string,
   onClosed: () => Promise<void>,
   confirmed?: string,
   deleteWorktree?: string,
+  deleteBranch?: string,
+  forceDeleteBranch?: boolean,
 ) {
   try {
     const response = await api.agents[':id'].close.$post({
       param: { id },
-      json: { confirmed, deleteWorktree },
+      json: { confirmed, deleteWorktree, deleteBranch, forceDeleteBranch },
     })
     const data = await response.json()
     if ('warning' in data) return { warning: data.warning, error: '' }
@@ -123,6 +135,7 @@ export async function closeAgent(
     } else {
       await loadProjects()
     }
+    if ('branchError' in data && data.branchError) showMessage(data.branchError)
     return { error: '' }
   } catch {
     return { error: '通信に失敗しました。もう一度お試しください' }
