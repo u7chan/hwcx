@@ -42,8 +42,8 @@ const logoutIconPath = 'M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21
 
 const usageDisplays: [UsageDisplay, string][] = [
   ['hidden', '非表示'],
-  ['used', '使った量'],
   ['remaining', '残り'],
+  ['used', '使った量'],
 ]
 
 function ThreeChoices<T extends string>({
