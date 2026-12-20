@@ -180,6 +180,68 @@
         scale: 0.84;
       }
     }
+
+    &[data-scheduled='true']:enabled {
+      background: var(--color-scheduled);
+
+      &:active {
+        background: var(--color-scheduled-pressed);
+      }
+
+      @media (hover: hover) and (pointer: fine) {
+        &:hover {
+          background: var(--color-scheduled-pressed);
+        }
+      }
+    }
+  }
+
+  & .attach-menu {
+    min-width: 248px;
+  }
+
+  & .schedule-label {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  & .schedule-time {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 0 4px 4px 14px;
+
+    & input {
+      box-sizing: border-box;
+      min-height: 44px;
+      padding-inline: 10px;
+      border: 1px solid var(--color-border);
+      border-radius: var(--radius-md);
+      background: var(--color-surface);
+      color: var(--color-text);
+      font: inherit;
+      font-size: 16px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    & .schedule-day {
+      color: var(--color-text-subtle);
+      font-size: 14px;
+    }
+
+    & .schedule-after-reset {
+      width: auto;
+      margin-left: auto;
+      padding-inline: 10px;
+      color: var(--color-link);
+      font-size: 14px;
+      white-space: nowrap;
+
+      &:active {
+        background: var(--color-active);
+      }
+    }
   }
 
   &:has(.attachments:not([hidden])) {
@@ -577,5 +639,43 @@
     color: var(--color-text-muted);
     font-size: 12px;
     line-height: 18px;
+  }
+}
+
+.model-info .cache-timer:has(+ .schedule-indicator) {
+  margin-right: 0;
+}
+
+.model-info .schedule-indicator {
+  flex: none;
+  margin-right: auto;
+
+  & .model-trigger {
+    gap: 4px;
+    color: var(--color-scheduled-text);
+  }
+
+  &[data-failed='true'] .model-trigger {
+    color: var(--color-danger);
+  }
+
+  & .schedule-clock {
+    display: none;
+
+    @media (min-width: 768px) {
+      display: inline;
+    }
+  }
+
+  & .model-panel {
+    left: 50%;
+    width: 220px;
+    margin-left: -110px;
+    transform-origin: center bottom;
+    padding: 12px;
+    color: var(--color-text);
+    font-size: 13px;
+    line-height: 20px;
+    white-space: normal;
   }
 }

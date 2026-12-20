@@ -8,6 +8,7 @@ import { TerminalSession, websocket, type SocketData } from './terminal/websocke
 import { UpdateStream } from './update-stream'
 import { Hono } from 'hono'
 import { createApi } from './api'
+import { ScheduledMessages } from './conversation/scheduled'
 import { PagePreviews, previewRoutes } from './conversation/page-previews'
 import { maxAttachmentBytes, maxAttachments } from '../shared/attachments'
 import type { AuthBindings } from './auth/auth'
@@ -45,7 +46,9 @@ export function createServer(dir: string, events = new HistoryEvents()) {
   app.get('/health', (c) => c.json({ status: 'ok' }))
   const previews = new PagePreviews()
   const messages = new AgentMessages(dir, events)
-  app.route('/api', createApi(dir, { previews, events, messages }))
+  const scheduled = new ScheduledMessages(dir, events, messages.queues)
+  scheduled.start()
+  app.route('/api', createApi(dir, { previews, events, messages, scheduled }))
   app.route('/preview', previewRoutes(previews))
   app.get(
     '/manifest.webmanifest',

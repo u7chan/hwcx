@@ -18,6 +18,7 @@ import {
   startingAgentIds,
 } from './projects-store'
 import { restoreDraft } from './drafts-store'
+import type { ScheduledMessage } from '../../shared/scheduled'
 
 export const contextUsage = signal<ContextUsage | null>(null)
 export const cacheExpiresAt = signal<number | null>(null)
@@ -48,6 +49,7 @@ export const historyStatus = computed(() => {
 })
 
 export const queuedMessages = signal<HistoryMessage[]>([])
+export const scheduledMessage = signal<ScheduledMessage | null>(null)
 
 export const currentThread = signal<string | undefined>(undefined)
 export const threads = signal<Awaited<ReturnType<typeof listThreads>> | string | null>(null)
@@ -99,6 +101,7 @@ export function watchHistory() {
   starting.value = false
   historyState.value = null
   queuedMessages.value = []
+  scheduledMessage.value = null
   retryAtMs.value = null
   sendError.value = ''
   const path = '/api' + api.conversation.events.$path({ query: query() })
@@ -205,6 +208,7 @@ function applyHistory(data: HistoryUpdate) {
     cacheExpiresAt.value = null
     modelInfo.value = null
     queuedMessages.value = []
+    scheduledMessage.value = null
     historyState.value = data
     return
   }
@@ -221,6 +225,8 @@ function applyHistory(data: HistoryUpdate) {
   working.value = data.working
   blocked.value = data.blocked
   stopped.value = !!data.stopped
+  if (JSON.stringify(data.scheduled ?? null) !== JSON.stringify(scheduledMessage.value))
+    scheduledMessage.value = data.scheduled ?? null
   const queued = data.queued ?? []
   if (queued.length || queuedMessages.value.length)
     queuedMessages.value = queued.map((message) => toMessage(message, false, true))

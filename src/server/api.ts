@@ -7,6 +7,7 @@ import { HistoryEvents } from './conversation/events'
 import { listThreads, readConversation } from './conversation/history'
 import { PagePreviews } from './conversation/page-previews'
 import { conversationRoutes } from './conversation/routes'
+import { ScheduledMessages } from './conversation/scheduled'
 import { createMcp } from './mcp/mcp'
 import { agentSelector, projectRoutes } from './projects/routes'
 import { readStartupSettings, writeStartupSettings, type StartupSettings } from './projects/startup'
@@ -38,6 +39,7 @@ type Dependencies = {
   usage: ReturnType<typeof createUsage>
   mcp: ReturnType<typeof createMcp>
   previews: PagePreviews
+  scheduled: ScheduledMessages
 }
 
 function parseMcpToggleRequest(body: unknown): McpToggleRequest | null {
@@ -84,6 +86,7 @@ export function createApi(dir: string, overrides: Partial<Dependencies> = {}) {
     previews = new PagePreviews(),
   } = overrides
   const messages = overrides.messages ?? new AgentMessages(dir, events)
+  const scheduled = overrides.scheduled ?? new ScheduledMessages(dir, events, messages.queues, send)
   const closing = new Set<string>()
   const selectAgent = agentSelector(dir, closing)
   const selfRestart = createSelfRestart(dir)
@@ -125,6 +128,7 @@ export function createApi(dir: string, overrides: Partial<Dependencies> = {}) {
       conversationRoutes(dir, selectAgent, {
         events,
         queues: messages.queues,
+        scheduled,
         exchanges: messages.exchanges,
         getHistory,
         send,

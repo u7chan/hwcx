@@ -8,6 +8,7 @@ import { addDraftReference, draggedReference, setDraggedReference } from './refe
 import { Composer } from './composer'
 import { ThreadList } from './thread-list'
 import { MessageItem, TurnNotice } from './message-item'
+import { ScheduledMessage } from './scheduled-message'
 import { ToolGroup, isGroupableToolCall, type KeyedMessage, type ToolRun } from './tool-group'
 import { useEffect, useRef, useState } from 'hono/jsx'
 import { TerminalView } from './terminal'
@@ -31,6 +32,7 @@ import {
   historyState,
   historyStatus,
   queuedMessages,
+  scheduledMessage,
   canSendNow,
   compacting,
   sendingNow,
@@ -131,6 +133,7 @@ function HistoryEnd({
   const firstScroll = useRef(true)
   const text = last.content.value
   const queued = queuedMessages.value
+  const scheduledAtMs = scheduledMessage.value?.dueAtMs
   useEffect(() => {
     const scroller = end.current?.parentElement
     if (!scroller) return
@@ -147,8 +150,8 @@ function HistoryEnd({
     target?.scrollIntoView({ block: 'nearest' })
   }, [last, text])
   useEffect(() => {
-    if (queued.length) end.current?.scrollIntoView({ block: 'nearest' })
-  }, [queued.length])
+    if (queued.length || scheduledAtMs) end.current?.scrollIntoView({ block: 'nearest' })
+  }, [queued.length, scheduledAtMs])
   return (
     <>
       <div ref={lastMessageEnd} />
@@ -170,6 +173,7 @@ function HistoryEnd({
           {sendingNow.value ? '中断して送信中…' : '中断して送信'}
         </button>
       )}
+      <ScheduledMessage />
       <div ref={end} />
       <div class="jump-to-bottom">
         <button
@@ -229,7 +233,13 @@ const History = memo(function History({ agentId }: { agentId: string }) {
         )}
       </div>
     )
-  if (!history.length) return <NewConversation />
+  if (!history.length)
+    return (
+      <>
+        <NewConversation />
+        <ScheduledMessage />
+      </>
+    )
   const currentTurnStart = history.findLastIndex((message) => message.role === 'user')
   const turnInProgress = working.value
   const rows: (KeyedMessage | ToolRun)[] = []

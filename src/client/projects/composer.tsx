@@ -17,13 +17,26 @@ import {
   compacting,
   sendMessage,
   canCompact,
+  currentThread,
+  scheduledMessage,
 } from './history-store'
 import { now } from '../usage/usage-store'
 import { CachePie, cacheRemaining } from './cache-pie'
 import { appendQuote, requestQuote, requestedQuote } from './quote-store'
 import { ProviderIcon } from './provider-icons'
-import { StrokeIcon, skillsOffIconPath, unlockIconPath } from './stroke-icon'
+import { StrokeIcon, clockIconPath, skillsOffIconPath, unlockIconPath } from './stroke-icon'
 import { ComposerUsage } from '../usage/usage'
+import { ToggleSwitch } from '../toggle-switch'
+import { formatClock, formatScheduledDay } from './clock'
+import {
+  fiveHourResetAtMs,
+  scheduleAfterReset,
+  scheduleDueAtMs,
+  scheduleMessage,
+  schedulingOn,
+  setScheduleTime,
+  setSchedulingOn,
+} from './scheduled-store'
 import './composer.css'
 
 function ContextMeter() {
@@ -195,6 +208,55 @@ function CacheTimer() {
   )
 }
 
+function ScheduleIndicator() {
+  const scheduled = scheduledMessage.value
+  const dueAtMs = scheduled?.dueAtMs ?? (schedulingOn.value ? scheduleDueAtMs.value : null)
+  if (dueAtMs === null) return null
+  const when = `${formatScheduledDay(dueAtMs, now.value)} ${formatClock(dueAtMs)}`
+  return (
+    <span class="schedule-indicator" data-failed={String(!!scheduled?.failure)}>
+      <InfoHint
+        details={() => (
+          <span>
+            {scheduled?.failure
+              ? scheduled.failure
+              : scheduled
+                ? `${when} に送信します`
+                : `送信すると ${when} に予約します`}
+          </span>
+        )}
+      >
+        {() => (
+          <>
+            <StrokeIcon size={16} path={clockIconPath} />
+            <span class="schedule-clock">{formatClock(dueAtMs)}</span>
+          </>
+        )}
+      </InfoHint>
+    </span>
+  )
+}
+
+function ScheduleTime() {
+  const dueAtMs = scheduleDueAtMs.value
+  const resetAtMs = fiveHourResetAtMs.value
+  return (
+    <div class="schedule-time">
+      <input
+        type="time"
+        value={formatClock(dueAtMs)}
+        onInput={(event) => setScheduleTime((event.currentTarget as HTMLInputElement).value)}
+      />
+      <span class="schedule-day">{formatScheduledDay(dueAtMs, now.value)}</span>
+      {resetAtMs && (
+        <button type="button" class="schedule-after-reset" onClick={scheduleAfterReset}>
+          リセット + 5分
+        </button>
+      )}
+    </div>
+  )
+}
+
 function ModelInfo({ agent }: { agent: Agent }) {
   const info = modelInfo.value
   const forcedBypass = agent.provider === 'agy' && agent.permissionMode === 'bypass'
@@ -222,6 +284,7 @@ function ModelInfo({ agent }: { agent: Agent }) {
         </span>
       )}
       <CacheTimer />
+      <ScheduleIndicator />
       {agent.skillsDisabled && (
         <span class="skills-off">
           <InfoHint
@@ -350,6 +413,8 @@ function MessageForm({
   const draft = useAttachments(agent, hash, files, error, focusInput)
   const { attachments, references, hasFiles, limitWarning, removing, addFiles } = draft
   const canAttach = !busy && !removing && !shellMode && draft.canAdd
+  const canSchedule = !shellMode && !hasFiles && !scheduledMessage.value && !!currentThread.value
+  const scheduling = schedulingOn.value && canSchedule
   const [draggingFiles, setDraggingFiles] = useState(false)
   function applyInput(field: HTMLTextAreaElement, composing: boolean) {
     const entersShellMode = !shellMode && !composing && isShellCommand(agent.provider, field.value)
@@ -409,11 +474,13 @@ function MessageForm({
         const text = (shellMode ? '!' : '') + typed
         field.value = ''
         setShellMode(false)
-        const sent = await submit(
-          text,
-          attachments.map((attachment) => attachment.file),
-          references,
-        )
+        const sent = scheduling
+          ? await scheduleMessage(text)
+          : await submit(
+              text,
+              attachments.map((attachment) => attachment.file),
+              references,
+            )
         if (!sent) {
           field.value = typed
           setShellMode(shellMode)
@@ -496,7 +563,7 @@ function MessageForm({
         type="button"
         class="attach"
         popovertarget={attachMenuId}
-        disabled={!canAttach}
+        disabled={busy}
         onClick={(event) => {
           const rect = (event.currentTarget as HTMLButtonElement).getBoundingClientRect()
           if (!attachMenu.current) return
@@ -516,6 +583,7 @@ function MessageForm({
       <div id={attachMenuId} class="attach-menu" popover="auto" ref={attachMenu}>
         <button
           type="button"
+          disabled={!canAttach || scheduling}
           onClick={() => {
             attachMenu.current?.hidePopover()
             focusInput()
@@ -525,6 +593,18 @@ function MessageForm({
           <StrokeIcon path={paperclipPath} size={20} />
           ファイルをアップロード
         </button>
+        <ToggleSwitch
+          label={
+            <span class="schedule-label">
+              <StrokeIcon path={clockIconPath} size={20} />
+              予約送信
+            </span>
+          }
+          on={scheduling}
+          disabled={!canSchedule}
+          onChange={setSchedulingOn}
+        />
+        {scheduling && <ScheduleTime />}
       </div>
       <input
         ref={fileInput}
@@ -563,9 +643,14 @@ function MessageForm({
           key="send"
           type="submit"
           class="send"
+          data-scheduled={String(scheduling)}
           disabled={disabled || !!limitWarning || removing || (empty && !hasFiles)}
         >
-          <StrokeIcon size={24} strokeWidth={2.4} path="M12 21V3m-7 7 7-7 7 7" />
+          <StrokeIcon
+            size={24}
+            strokeWidth={scheduling ? 2.2 : 2.4}
+            path={scheduling ? clockIconPath : 'M12 21V3m-7 7 7-7 7 7'}
+          />
         </button>
       )}
     </form>

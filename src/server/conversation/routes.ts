@@ -24,6 +24,8 @@ import type { agentSelector } from '../projects/routes'
 import type { HistoryEvents } from './events'
 import { Compactions } from './compaction'
 import type { MessageQueues } from './queue'
+import type { ScheduledMessages } from './scheduled'
+import { maxScheduleAheadMs } from '../../shared/scheduled'
 import { isShellCommand } from '../../shared/shell-command'
 import { isSlashCommand, plainTextHint } from '../../shared/slash-command'
 import type { listThreads, readConversation } from './history'
@@ -47,6 +49,7 @@ export function conversationRoutes(
     events,
     exchanges,
     queues,
+    scheduled,
     getHistory,
     send,
     getThreads,
@@ -56,6 +59,7 @@ export function conversationRoutes(
   }: {
     exchanges: Exchanges
     queues: MessageQueues
+    scheduled: ScheduledMessages
     events: HistoryEvents
     getHistory: typeof readConversation
     send: typeof sendMessage
@@ -152,6 +156,7 @@ export function conversationRoutes(
     return {
       ...history,
       compactingSinceMs: display.compactingSinceMs,
+      scheduled: scheduled.view(agent.id),
       ...exchanges.history(
         agent.id,
         history.sessionId ?? history.threadPrefix,
@@ -269,6 +274,42 @@ export function conversationRoutes(
         return c.json({ error: '停止を確認できません。TUIで状態を確認してください' }, 503)
       },
     )
+    .post(
+      '/conversation/scheduled',
+      selectAgent,
+      validator('json', (body: { text: string; threadPrefix: string; dueAtMs: number }, c) => {
+        const now = Date.now()
+        if (
+          typeof body?.text !== 'string' ||
+          !body.text.trim() ||
+          /[^\P{Cc}\t\n\r]/u.test(body.text) ||
+          typeof body.threadPrefix !== 'string' ||
+          !body.threadPrefix ||
+          !Number.isInteger(body.dueAtMs) ||
+          body.dueAtMs <= now ||
+          body.dueAtMs > now + maxScheduleAheadMs
+        )
+          return c.json({ error: '予約の内容を確認してください' }, 400)
+        return { ...body, text: body.text.replaceAll('\r\n', '\n') }
+      }),
+      (c) => {
+        const agent = c.env.target!
+        const { text, threadPrefix, dueAtMs } = c.req.valid('json')
+        if (isShellCommand(agent.cli, text) || isSlashCommand(text))
+          return c.json({ error: 'コマンドは予約できません' }, 400)
+        if (!scheduled.add(agent.id, text, threadPrefix, dueAtMs))
+          return c.json({ error: 'このエージェントにはすでに予約があります' }, 409)
+        events.changed()
+        return c.json({ ok: true }, 200)
+      },
+    )
+    .delete('/conversation/scheduled', selectAgent, (c) => {
+      const result = scheduled.cancel(c.env.target!.id)
+      if (result === 'missing') return c.json({ error: '予約が見つかりません' }, 404)
+      if (result === 'firing') return c.json({ error: '送信中のため取り消せません' }, 409)
+      events.changed()
+      return c.json({ text: result }, 200)
+    })
     .post(
       '/conversation/send',
       selectAgent,

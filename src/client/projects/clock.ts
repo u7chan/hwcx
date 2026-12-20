@@ -32,3 +32,7 @@ export function formatUpdatedDate(timeMs?: number, nowMs = Date.now()) {
   if (date.toDateString() === new Date(nowMs).toDateString()) return `今日 ${formatClock(timeMs)}`
   return shortDate.format(timeMs)
 }
+
+export function formatScheduledDay(dueAtMs: number, nowMs = Date.now()) {
+  return new Date(dueAtMs).toDateString() === new Date(nowMs).toDateString() ? '今日' : '明日'
+}

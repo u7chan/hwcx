@@ -1,0 +1,62 @@
+.scheduled-message {
+  & p {
+    border: 1.5px dashed var(--color-scheduled);
+    background: transparent;
+    color: var(--color-text);
+  }
+
+  & .message-meta {
+    gap: 4px;
+  }
+
+  & .schedule-status {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    min-width: 0;
+    color: var(--color-scheduled-text);
+
+    & svg {
+      flex: none;
+    }
+  }
+
+  &[data-failed='true'] {
+    & p {
+      border-color: var(--color-danger);
+    }
+
+    & .schedule-status {
+      color: var(--color-danger);
+    }
+  }
+
+  & .cancel-schedule {
+    flex: none;
+    white-space: nowrap;
+    min-width: 44px;
+    min-height: 44px;
+    padding-inline: 10px;
+    border: none;
+    border-radius: var(--radius-md);
+    background: transparent;
+    color: var(--color-link);
+    font-size: 13px;
+    cursor: pointer;
+
+    &:enabled:active {
+      background: var(--color-active);
+    }
+
+    &:disabled {
+      opacity: 0.5;
+      cursor: default;
+    }
+
+    @media (hover: hover) and (pointer: fine) {
+      &:enabled:hover {
+        background: var(--color-hover);
+      }
+    }
+  }
+}
