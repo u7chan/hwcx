@@ -1,5 +1,5 @@
 import { publicAgentId } from '../../shared/messaging'
-import { validCaller } from './config'
+import { devServerPreviewInstructions, validCaller } from './config'
 import { type AgentMessages, destinations } from './messages'
 
 const tools = [
@@ -31,7 +31,12 @@ const tools = [
   }),
 ]
 
-export async function handleMcp(req: Request, dir: string, messages: AgentMessages) {
+export async function handleMcp(
+  req: Request,
+  dir: string,
+  messages: AgentMessages,
+  env: Record<string, string | undefined> = process.env,
+) {
   const [, , sender, token] = new URL(req.url).pathname.split('/')
   if (req.headers.has('origin') || !sender || !token || !validCaller(dir, sender, token))
     return new Response(null, { status: 403 })
@@ -44,14 +49,17 @@ export async function handleMcp(req: Request, dir: string, messages: AgentMessag
   const reply = (result: unknown) => Response.json({ jsonrpc: '2.0', id, result })
   const error = (code: number, message: string) =>
     Response.json({ jsonrpc: '2.0', id, error: { code, message } })
-  if (method === 'initialize')
+  if (method === 'initialize') {
+    const instructions = devServerPreviewInstructions(env)
     return reply({
       protocolVersion: ['2025-11-25', '2025-06-18', '2025-03-26'].includes(params?.protocolVersion)
         ? params.protocolVersion
         : '2025-06-18',
       capabilities: { tools: {} },
       serverInfo: { name: 'hwcx', version: '1.0.0' },
+      ...(instructions ? { instructions } : {}),
     })
+  }
   if (method === 'ping') return reply({})
   if (method === 'tools/list') return reply({ tools })
   if (method !== 'tools/call') return error(-32601, 'Unknown method')

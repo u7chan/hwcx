@@ -459,3 +459,77 @@ test('new Codex threads can receive requests before their short title resolves',
   ).toBe('sent')
   expect(service.exchanges.request(requestId)?.targetSession).toBeNull()
 })
+
+test('MCP initialize includes dev server preview instructions only when HWCX_PREVIEW_PORTS is set', async () => {
+  const { dir, messages, sender } = await setup()
+  const config = messagingOptions(findTarget(dir, sender)!, true, dir)
+  const url = JSON.parse(config[1]!.split('=')[1]!)
+  const init = async (env: Record<string, string | undefined>) => {
+    const res = await handleMcp(
+      new Request(url, {
+        method: 'POST',
+        body: JSON.stringify({
+          jsonrpc: '2.0',
+          id: 1,
+          method: 'initialize',
+          params: { protocolVersion: '2025-06-18' },
+        }),
+      }),
+      dir,
+      messages,
+      env,
+    )
+    return (await res.json()).result
+  }
+
+  expect(await init({})).not.toHaveProperty('instructions')
+  expect(
+    await init({ HWCX_PREVIEW_PORTS: '   ', HWCX_PREVIEW_URLS: 'http://192.0.2.1:{port}' }),
+  ).not.toHaveProperty('instructions')
+
+  const portsOnly = await init({ HWCX_PREVIEW_PORTS: ' 3100-3109 ' })
+  expect(portsOnly.instructions).toContain('0.0.0.0')
+  expect(portsOnly.instructions).toContain('3100-3109')
+  expect(portsOnly.instructions).not.toContain('Share')
+
+  const singleUrl = await init({
+    HWCX_PREVIEW_PORTS: '3100-3109',
+    HWCX_PREVIEW_URLS: 'https://preview-{port}.hwcx.home.arpa',
+  })
+  expect(singleUrl.instructions).toContain(
+    'Share the preview URL using https://preview-{port}.hwcx.home.arpa',
+  )
+
+  const multiUrl = await init({
+    HWCX_PREVIEW_PORTS: '3100-3109',
+    HWCX_PREVIEW_URLS: ' http://192.0.2.10:{port} , , http://198.51.100.10:{port} ',
+  })
+  expect(multiUrl.instructions).toContain(
+    'Share all preview URLs using http://192.0.2.10:{port}, http://198.51.100.10:{port}',
+  )
+})
+
+test('Antigravity plugin writes and clears dev server preview rules according to env', async () => {
+  const { dir } = await setup()
+  const id = 'd'.repeat(24)
+  writeSettings(
+    dir + '/agents.json',
+    savedAgents(dir).map((a) => (a.id === 'agy' ? { ...a, id } : a)),
+  )
+  const agent = findTarget(dir, id)!
+  const [, workspace] = messagingOptions(agent, true, dir, {})
+  const rulesFile = workspace + '/.agents/plugins/hwcx/rules/AGENTS.md'
+  expect(await Bun.file(rulesFile).exists()).toBe(false)
+
+  messagingOptions(agent, true, dir, {
+    HWCX_PREVIEW_PORTS: '3100-3109',
+    HWCX_PREVIEW_URLS: 'http://192.0.2.10:{port},http://198.51.100.10:{port}',
+  })
+  const text = await Bun.file(rulesFile).text()
+  expect(text).toContain('0.0.0.0')
+  expect(text).toContain('3100-3109')
+  expect(text).toContain('http://192.0.2.10:{port}, http://198.51.100.10:{port}')
+
+  messagingOptions(agent, true, dir, {})
+  expect(await Bun.file(rulesFile).exists()).toBe(false)
+})

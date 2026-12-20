@@ -1,7 +1,22 @@
-import { mkdirSync } from 'node:fs'
+import { mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import { authDir } from '../auth/credentials'
 import { savedAgents, type Target } from '../projects/agents'
 import { readSettings, writeSettings } from '../settings'
+
+export function devServerPreviewInstructions(
+  env: Record<string, string | undefined> = process.env,
+) {
+  const ports = env.HWCX_PREVIEW_PORTS?.trim()
+  if (!ports) return undefined
+  const urls = (env.HWCX_PREVIEW_URLS ?? '')
+    .split(',')
+    .map((url) => url.trim())
+    .filter(Boolean)
+  const bind = `When starting a dev server for external preview, bind to 0.0.0.0 on an available port in ${ports} (if in use, try the next port in that range; never use ports outside it).`
+  if (!urls.length) return bind
+  const target = urls.length === 1 ? 'the preview URL' : 'all preview URLs'
+  return `${bind} Share ${target} using ${urls.join(', ')} (replace {port} with the chosen port).`
+}
 
 export function messagingDir(dir: string, id: string, cli: Target['cli']) {
   return dir + '/messaging/' + (cli === 'agy' ? 'agy-' : '') + id
@@ -11,7 +26,12 @@ export function legacyPluginDir(id: string) {
   return authDir + '/messaging/' + id
 }
 
-export function messagingOptions({ id, cli }: Target, create = false, dir = authDir) {
+export function messagingOptions(
+  { id, cli }: Target,
+  create = false,
+  dir = authDir,
+  env: Record<string, string | undefined> = process.env,
+) {
   if (!/^[a-f0-9]{24}$/.test(id)) return []
   const state = messagingDir(dir, id, cli)
   const workspace = state + '/plugin'
@@ -40,6 +60,15 @@ export function messagingOptions({ id, cli }: Target, create = false, dir = auth
         hwcx: { serverUrl: url, tools: { list_agents: {}, request: {}, respond: {}, notify: {} } },
       },
     })
+    const rulesDir = plugin + '/rules'
+    const rulesFile = rulesDir + '/AGENTS.md'
+    const instructions = devServerPreviewInstructions(env)
+    if (instructions) {
+      mkdirSync(rulesDir, { recursive: true, mode: 0o700 })
+      writeFileSync(rulesFile, instructions + '\n', { mode: 0o600 })
+    } else {
+      rmSync(rulesFile, { force: true })
+    }
   }
   return ['--add-dir', workspace]
 }

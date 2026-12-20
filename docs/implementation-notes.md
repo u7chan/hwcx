@@ -188,3 +188,4 @@
 - MCP の HTTP タイムアウトは確認待ちの 50 秒と、下書きが残った端末への送信を含む通常の送信タイムアウト 75 秒を合わせて 130 秒に設定する。相手の回答は別の送信で届くため、送信後に相手の状態をポーリングする必要はない。
 - 送信元の識別には履歴を通して完全な ID を残す。GUI はユーザーメッセージ冒頭の `[hwcx agent <24桁のID> <種類> <UUID>]` と直後の改行を表示用に解釈する。旧形式の `[hwcx agent <24桁のID>]` と旧ツール `send_message` は返信不要の通知として扱う。カードは表示上の区別に使い、送信の認証や許可判定には使わない。
 - 送信側の CLI 履歴には送った本文が残らない場合があるため、状態ディレクトリの `exchanges.sqlite` に送受信者、会話 ID、種類、本文と時刻を記録する。Request と Response は UUID を共有する。返信先は記録から求め、相手や会話が変わった場合は送らない。
+- 開発サーバーのプレビュー用ポート・URL 規約は、Claude Code と Codex では MCP `initialize` 応答の `instructions` 経由で直接モデルへ渡る。Antigravity（1.6.1）は MCP の `instructions` をシステムプロンプトへは展開せず `<appDataDir>/mcp/<server>/instructions.md` への遅延読み込みとするため、`--add-dir` で渡しているプラグイン配下に `rules/AGENTS.md` を書き出して常時ルールとして読み込ませる（未設定時は削除する）。いずれもスキルをオフにしたエージェントに届き、CLI の起動引数を変えないため既存端末との照合にも影響しない（`src/server/messaging/config.ts`、`src/server/messaging/mcp.ts`）。
