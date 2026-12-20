@@ -11,6 +11,7 @@ const code = /`[^`\n]+`/
 const bold = /\*\*[^*\n]+\*\*/
 const emphasis = /(?<![\w*\\])\*(?!\s)[^*\n]+(?<!\s)\*(?![\w*])/
 const sub = /<sub>(?:(?!<\/sub>)[^\n])+<\/sub>/
+const lineBreak = /<br\s*\/?>/
 const link = /\[[^\]\n]+\]\(https?:\/\/[^\s)]+\)/
 const fileLink = /\[[^\]\n]+\]\(file:\/\/[^\s)]+\)/
 const bareUrl = /https?:\/\/[\w.~:/?#@!$&'()+,;=%-]*[\w~/#@$&+=%-]/
@@ -19,7 +20,7 @@ function syntax(...patterns: RegExp[]) {
   return new RegExp(`(${patterns.map((pattern) => pattern.source).join('|')})`, 'gi')
 }
 
-const inlineSyntax = syntax(
+const inlinePatterns = [
   code,
   bold,
   emphasis,
@@ -29,8 +30,12 @@ const inlineSyntax = syntax(
   fileLink,
   bareUrl,
   agentIdPattern,
-)
-const previewSyntax = syntax(code, bold, emphasis, sub, /(?<!!)\[[^\]\n]+\]\([^\s)]+\)/, bareUrl)
+]
+const previewPatterns = [code, bold, emphasis, sub, /(?<!!)\[[^\]\n]+\]\([^\s)]+\)/, bareUrl]
+const inlineSyntax = syntax(...inlinePatterns)
+const previewSyntax = syntax(...previewPatterns)
+const tableInlineSyntax = syntax(...inlinePatterns, lineBreak)
+const tablePreviewSyntax = syntax(...previewPatterns, lineBreak)
 
 type LocalLink = (href: string, label: Child) => Child
 type InlineLinks = {
@@ -39,6 +44,7 @@ type InlineLinks = {
   commits: readonly string[]
   openCommit?: (hash: string) => void
   agentPage?: (id: string) => string | undefined
+  lineBreaks?: boolean
 }
 
 function AgentId({ href, children }: { href?: string; children: Child }) {
@@ -71,12 +77,20 @@ function CodeOrCommit({ text, commits, openCommit, agentPage }: InlineLinks & { 
 }
 
 function inline(text: string, links: InlineLinks): Child[] {
-  return text.split(links.localLink ? previewSyntax : inlineSyntax).map((part, i) => {
+  const pattern = links.localLink
+    ? links.lineBreaks
+      ? tablePreviewSyntax
+      : previewSyntax
+    : links.lineBreaks
+      ? tableInlineSyntax
+      : inlineSyntax
+  return text.split(pattern).map((part, i) => {
     if (i % 2 === 0) return part
     if (part.startsWith('`')) return <CodeOrCommit text={part.slice(1, -1)} {...links} />
     if (part.startsWith('**')) return <strong>{inline(part.slice(2, -2), links)}</strong>
     if (part.startsWith('*')) return <strong>{inline(part.slice(1, -1), links)}</strong>
     if (/^<sub>/i.test(part)) return <sub>{inline(part.slice(5, -6), links)}</sub>
+    if (/^<br\s*\/?>$/i.test(part)) return <br />
     if (/^hwcx_/i.test(part)) return <AgentId href={links.agentPage?.(part)}>{part}</AgentId>
     const end = part.indexOf('](')
     if (part.startsWith('![')) {
@@ -122,7 +136,7 @@ function revealDelay(offset: number, length: number) {
 }
 
 function tableCell(text: string, links: InlineLinks) {
-  return text.split(/<br\s*\/?>/i).map((part, i) => [i ? <br /> : '', ...inline(part, links)])
+  return inline(text, { ...links, lineBreaks: true })
 }
 
 function cells(line: string) {
@@ -168,7 +182,7 @@ export function Markdown({
   const lineStarts = [0]
   for (const line of lines) lineStarts.push(lineStarts.at(-1)! + line.length + 1)
   const blocks: Child[] = []
-  const list = /^([-*+]|\d+\.)\s+(.+)$/
+  const list = /^\s*([-*+]|\d+\.)\s+(.+)$/
   let i = 0
   while (i < lines.length) {
     const line = lines[i++]

@@ -48,10 +48,21 @@ test('literal asterisks in code, multiplication and globs remain unchanged', () 
 
 test('br tags in table cells become line breaks', () => {
   const html = String(
-    Markdown({ text: '| A<br>B |\n| --- |\n| **できる**<BR/>オプションなし<br />（27 件） |' }),
+    Markdown({
+      text: '| A<br>B |\n| --- |\n| **できる**<BR/>オプションなし<br />（27 件） |\n| **前半 `gh`<br>後半 `gh`** `<br>` |',
+    }),
   )
   expect(html).toContain('<th>A<br/>B</th>')
   expect(html).toContain('<td><strong>できる</strong><br/>オプションなし<br/>（27 件）</td>')
+  expect(html).toContain(
+    '<td><strong>前半 <code>gh</code><br/>後半 <code>gh</code></strong> <code>&lt;br&gt;</code></td>',
+  )
+})
+
+test('indented list items render as lists', () => {
+  const html = String(Markdown({ text: '3. 見出し\n\n   * 項目 A\n\n   * 項目 B' }))
+  expect(html).toContain('<ul><li>項目 A</li></ul>')
+  expect(html).toContain('<ul><li>項目 B</li></ul>')
 })
 
 test('sub tags render as subscript outside code', () => {
