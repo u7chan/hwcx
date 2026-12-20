@@ -6,8 +6,9 @@ import { ToggleSwitch } from '../toggle-switch'
 import { CoreStatus } from '../core/core-status'
 import { logout } from '../auth/auth-store'
 import { InfoHint } from '../projects/info-hint'
+import { agentIconPath } from '../projects/projects-store'
 import { slideMenu } from '../projects/slide-menu'
-import { StrokeIcon } from '../projects/stroke-icon'
+import { StrokeIcon, terminalIconPath } from '../projects/stroke-icon'
 import {
   autoInterrupt,
   setAutoInterrupt,
@@ -29,6 +30,15 @@ const gearIconPath =
   'M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z M15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0'
 
 const infoIconPath = 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18ZM12 11v5M12 8h.01'
+
+const themeIconPath =
+  'M12 8a2.83 2.83 0 0 0 4 4 4 4 0 1 1-4-4M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41'
+
+const usageIconPath = 'M12 14l4-4M3.34 19a10 10 0 1 1 17.32 0'
+
+const sendIconPath = 'M22 2 11 13M22 2 15 22 11 13 2 9Z'
+
+const logoutIconPath = 'M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9'
 
 const usageDisplays: [UsageDisplay, string][] = [
   ['hidden', '非表示'],
@@ -89,11 +99,17 @@ export function Settings() {
       >
         <DialogForm title="設定" footerNote={<CoreStatus />} coveredBySubpage={page !== 'top'}>
           <div class="settings-group">
-            <span>テーマ</span>
+            <div class="settings-label">
+              <StrokeIcon path={themeIconPath} size={18} />
+              <span>テーマ</span>
+            </div>
             <ThreeChoices value={theme.value} options={themes} onChange={setTheme} />
           </div>
           <div class="settings-group">
-            <span>利用枠</span>
+            <div class="settings-label">
+              <StrokeIcon path={usageIconPath} size={18} />
+              <span>利用枠</span>
+            </div>
             <ThreeChoices
               value={usageDisplay.value}
               options={usageDisplays}
@@ -102,6 +118,7 @@ export function Settings() {
           </div>
           <div class="settings-group">
             <div class="settings-label">
+              <StrokeIcon path={sendIconPath} size={18} />
               <span>作業中に送ったとき</span>
               <InfoHint
                 details={() => (
@@ -127,12 +144,22 @@ export function Settings() {
             />
           </div>
           <ToggleSwitch
-            label="実行したコマンドを表示"
+            label={
+              <span class="settings-label">
+                <StrokeIcon path={terminalIconPath} size={18} />
+                <span>実行したコマンドを表示</span>
+              </span>
+            }
             on={showToolCalls.value}
             onChange={setShowToolCalls}
           />
           <ToggleSwitch
-            label="起動時にエージェントを自動起動"
+            label={
+              <span class="settings-label">
+                <StrokeIcon path={agentIconPath} size={18} />
+                <span>起動時にエージェントを自動起動</span>
+              </span>
+            }
             on={autoStartAgents.value === true}
             disabled={autoStartAgents.value === null || savingAutoStart.value}
             onChange={(on) => void setAutoStartAgents(on)}
@@ -150,6 +177,7 @@ export function Settings() {
             }}
           />
           <button type="button" class="logout" onClick={logout}>
+            <StrokeIcon path={logoutIconPath} size={18} />
             ログアウト
           </button>
         </DialogForm>

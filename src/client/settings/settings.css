@@ -7,11 +7,20 @@
   position: relative;
   display: flex;
   align-items: center;
+  gap: 8px;
+  min-width: 0;
+  font-size: 15px;
+
+  & > svg {
+    flex: none;
+    color: var(--color-text-muted);
+  }
 
   & .model-hint {
     position: static;
     display: flex;
     margin-block: -12px;
+    margin-left: -8px;
   }
 
   & .model-trigger {
@@ -36,7 +45,9 @@
 }
 
 .agent-dialog .toggle-switch {
+  gap: 8px;
   padding: 0;
+  text-wrap: auto;
 
   @media (hover: hover) and (pointer: fine) {
     &:hover {
@@ -61,8 +72,16 @@
 }
 
 .agent-dialog .logout {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
   border: 1px solid var(--color-border);
   color: var(--color-danger);
+
+  &:active {
+    background: var(--color-active);
+  }
 }
 
 .agent-dialog .settings-link {
@@ -73,8 +92,12 @@
   padding: 0;
   text-align: left;
 
-  & span {
-    margin-left: auto;
+  & .settings-label {
+    flex: 1;
+  }
+
+  & .settings-link-note {
+    flex: none;
     font-size: 14px;
     color: var(--color-text-muted);
   }
@@ -83,7 +106,7 @@
     color: var(--color-danger);
   }
 
-  & svg {
+  & > svg {
     flex: none;
     color: var(--color-text-subtle);
   }
@@ -104,8 +127,12 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 6px;
+  gap: 8px;
   border: 1px solid var(--color-border);
+
+  &:enabled:active {
+    background: var(--color-active);
+  }
 
   &:disabled {
     opacity: 0.5;
@@ -203,6 +230,9 @@
   }
 
   & .mcp-error {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
     padding: 10px 12px;
     border-radius: var(--radius-md);
     background: light-dark(#fef2f2, #3b1318);
@@ -210,6 +240,11 @@
     font-size: 13px;
     line-height: 1.5;
     text-wrap: auto;
+
+    & svg {
+      flex: none;
+      margin-top: 1px;
+    }
   }
 
   & .mcp-loading {
@@ -228,7 +263,7 @@
   & .mcp-server {
     display: flex;
     align-items: center;
-    gap: 8px;
+    gap: 10px;
     width: 100%;
     box-sizing: border-box;
     min-height: 54px;
@@ -240,11 +275,6 @@
 
     & + .mcp-server {
       border-top: 1px solid var(--color-divider);
-    }
-
-    & > svg {
-      flex: none;
-      color: var(--color-text-subtle);
     }
   }
 
@@ -259,14 +289,6 @@
     min-width: 0;
     display: grid;
     gap: 4px;
-  }
-
-  & .mcp-server-main {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 8px;
-    min-width: 0;
   }
 
   & .mcp-server-name {
@@ -309,14 +331,27 @@
   & .mcp-server-meta {
     display: flex;
     align-items: center;
-    justify-content: space-between;
-    gap: 8px;
+    flex-wrap: wrap;
+    gap: 4px 8px;
     font-size: 12px;
     color: var(--color-text-muted);
   }
 
-  & .mcp-tool-count {
+  & .mcp-server-tools {
     flex: none;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    font-size: 12px;
+    color: var(--color-text-muted);
+
+    & svg {
+      flex: none;
+      color: var(--color-text-subtle);
+    }
+  }
+
+  & .mcp-tool-count {
     font-variant-numeric: tabular-nums;
     white-space: nowrap;
   }

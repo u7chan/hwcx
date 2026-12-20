@@ -1,7 +1,13 @@
 import type { SelfRestartSettings } from '../../shared/self-restart'
 import { projectsState } from '../projects/projects-store'
 import { Spinner } from '../projects/status-icon'
-import { StrokeIcon } from '../projects/stroke-icon'
+import {
+  StrokeIcon,
+  folderIconPath,
+  pullIconPath,
+  refreshIconPath,
+  terminalIconPath,
+} from '../projects/stroke-icon'
 import { SelectBox } from '../select-box'
 import { ToggleSwitch } from '../toggle-switch'
 import {
@@ -27,8 +33,11 @@ export function SelfRestartRow({ onOpen }: { onOpen: () => void }) {
   const failed = !!selfRestartFailure.value
   return (
     <button type="button" class="settings-link" disabled={!settings} onClick={onOpen}>
-      hwcx の再起動
-      <span data-failed={String(failed)}>
+      <span class="settings-label">
+        <StrokeIcon path={refreshIconPath} size={18} />
+        <span>HWCX の再起動</span>
+      </span>
+      <span class="settings-link-note" data-failed={String(failed)}>
         {failed ? '再起動に失敗' : settings && triggerLabel(settings)}
       </span>
       <StrokeIcon path="m9 18 6-6-6-6" size={16} />
@@ -49,7 +58,7 @@ function RestartNow() {
         }
         onClick={restartNow}
       >
-        {restarting && <Spinner />}
+        {restarting ? <Spinner /> : <StrokeIcon path={refreshIconPath} size={18} />}
         {restarting ? '再起動中' : '今すぐ再起動'}
       </button>
       {failure && (
@@ -79,12 +88,15 @@ export function SelfRestartForm({ onBack }: { onBack: () => void }) {
       <strong>
         <button type="button" class="dialog-back" disabled={saving} onClick={onBack}>
           <StrokeIcon path="m15 18-6-6 6-6" />
-          hwcx の再起動
+          HWCX の再起動
         </button>
       </strong>
       <div class="dialog-body">
         <label class="settings-group">
-          コマンドの絶対パス
+          <span class="settings-label">
+            <StrokeIcon path={terminalIconPath} size={18} />
+            <span>コマンドの絶対パス</span>
+          </span>
           <input
             value={command}
             disabled={saving}
@@ -97,7 +109,10 @@ export function SelfRestartForm({ onBack }: { onBack: () => void }) {
           />
         </label>
         <label class="settings-group">
-          対象プロジェクト
+          <span class="settings-label">
+            <StrokeIcon path={folderIconPath} size={18} />
+            <span>対象プロジェクト</span>
+          </span>
           <SelectBox>
             <select
               value={projectId}
@@ -116,7 +131,12 @@ export function SelfRestartForm({ onBack }: { onBack: () => void }) {
           </SelectBox>
         </label>
         <ToggleSwitch
-          label="プル成功後に実行"
+          label={
+            <span class="settings-label">
+              <StrokeIcon path={pullIconPath} size={18} />
+              <span>プル成功後に実行</span>
+            </span>
+          }
           on={afterPull}
           onChange={(on) => editSelfRestartDraft({ afterPull: on })}
         />

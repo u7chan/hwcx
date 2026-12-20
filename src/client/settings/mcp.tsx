@@ -2,10 +2,10 @@ import type { McpErrorCode, McpServer, McpSource, McpStatus } from '../../shared
 import { providerLabels, type Provider } from '../../shared/project'
 import { ProviderIcon } from '../projects/provider-icons'
 import { Spinner } from '../projects/status-icon'
-import { StrokeIcon } from '../projects/stroke-icon'
+import { StrokeIcon, refreshIconPath, warningIconPath } from '../projects/stroke-icon'
 import { mcpByProvider, mcpProvider, refreshMcp, selectMcpProvider } from './mcp-store'
 
-const refreshIconPath = 'M21 12a9 9 0 1 1-9-9c2.5 0 4.9 1 6.7 2.7L21 8M21 3v5h-5'
+const mcpIconPath = 'M12 22v-5M9 8V2M15 8V2M18 8v5a4 4 0 0 1-4 4h-4a4 4 0 0 1-4-4V8Z'
 const providers = Object.keys(providerLabels) as Provider[]
 
 const sourceLabels: Record<McpSource, string> = {
@@ -41,8 +41,10 @@ function errorMessage(provider: Provider, error: McpErrorCode) {
 export function McpRow({ onOpen }: { onOpen: () => void }) {
   return (
     <button type="button" class="settings-link" onClick={onOpen}>
-      MCP
-      <span />
+      <span class="settings-label">
+        <StrokeIcon path={mcpIconPath} size={18} />
+        <span>MCP</span>
+      </span>
       <StrokeIcon path="m9 18 6-6-6-6" size={16} />
     </button>
   )
@@ -51,17 +53,12 @@ export function McpRow({ onOpen }: { onOpen: () => void }) {
 function ServerContent({ server }: { server: McpServer }) {
   return (
     <span class="mcp-server-body">
-      <span class="mcp-server-main">
-        <span class="mcp-server-name">{server.name}</span>
+      <span class="mcp-server-name">{server.name}</span>
+      <span class="mcp-server-meta">
         <span class="mcp-status" data-tone={statusTones[server.status]}>
           {statusLabels[server.status]}
         </span>
-      </span>
-      <span class="mcp-server-meta">
         <span>{sourceLabels[server.source]}</span>
-        {server.tools !== undefined && (
-          <span class="mcp-tool-count">{server.tools.length} ツール</span>
-        )}
       </span>
     </span>
   )
@@ -107,7 +104,8 @@ export function McpSubpage({
       <div class="dialog-body">
         {state.error && (
           <div class="mcp-error" role="alert">
-            {errorMessage(provider, state.error)}
+            <StrokeIcon path={warningIconPath} size={18} />
+            <span>{errorMessage(provider, state.error)}</span>
           </div>
         )}
         {servers === null ? (
@@ -127,7 +125,10 @@ export function McpSubpage({
                   onClick={() => onSelectServer(server)}
                 >
                   <ServerContent server={server} />
-                  <StrokeIcon path="m9 18 6-6-6-6" size={16} />
+                  <span class="mcp-server-tools">
+                    <span class="mcp-tool-count">{server.tools.length} ツール</span>
+                    <StrokeIcon path="m9 18 6-6-6-6" size={16} />
+                  </span>
                 </button>
               ) : (
                 <div key={`${server.source}:${server.name}:${index}`} class="mcp-server">

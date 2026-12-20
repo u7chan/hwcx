@@ -1,3 +1,4 @@
+import type { Child } from 'hono/jsx'
 import './toggle-switch.css'
 
 export function ToggleSwitch({
@@ -6,7 +7,7 @@ export function ToggleSwitch({
   disabled,
   onChange,
 }: {
-  label: string
+  label: Child
   on: boolean
   disabled?: boolean
   onChange: (on: boolean) => void

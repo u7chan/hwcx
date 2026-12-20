@@ -27,7 +27,7 @@ async function run(command: string, cwd: string): Promise<RestartFailure> {
     return {
       message:
         exitCode === 0
-          ? '再起動コマンドは終了しましたが、hwcx は再起動していません'
+          ? '再起動コマンドは終了しましたが、HWCX は再起動していません'
           : `再起動コマンドが失敗しました（終了コード ${exitCode}）`,
       errorTail: errorOutput.split('\n').slice(-shownErrorLines).join('\n'),
     }

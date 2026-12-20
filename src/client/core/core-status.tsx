@@ -5,7 +5,7 @@ export function CoreStatus() {
   return (
     <small class="core-status">
       <span>herdr-core {coreStatus.value}</span>
-      <span>hwcx {pageRevision}</span>
+      <span>HWCX {pageRevision}</span>
     </small>
   )
 }
