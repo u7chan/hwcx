@@ -304,7 +304,7 @@ export function AgentMenu({
             ) : (
               <>
                 <span>「{name}」を終了しますか？</span>
-                <small>端末を終了し、一覧から削除します。会話履歴は残ります</small>
+                <small>端末を終了し、一覧から削除します</small>
               </>
             )}
             {warning === 'blocked' ? (
