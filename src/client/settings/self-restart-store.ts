@@ -2,6 +2,7 @@ import { computed, signal } from 'hono/jsx/signal'
 import type { RestartFailure, SelfRestartSettings } from '../../shared/self-restart'
 import { api } from '../api'
 import { showCommandFailure } from '../dialog-store'
+import { loadModels } from '../projects/models-store'
 
 const reconnectDelayMs = 1000
 
@@ -81,7 +82,9 @@ export async function watchSelfRestart() {
         if (failure) reportFailure(failure)
       }
       selfRestarting.value = false
-      return !selfRestartFailure.value
+      if (selfRestartFailure.value) return false
+      void loadModels()
+      return true
     } catch {
       await new Promise((resume) => setTimeout(resume, reconnectDelayMs))
     }

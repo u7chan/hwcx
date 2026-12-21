@@ -4,13 +4,13 @@ import type { Agent, Catalog } from '../../shared/project'
 
 export const catalog = signal<Catalog | null | undefined>(undefined)
 export async function loadModels() {
-  catalog.value = undefined
+  catalog.value ??= undefined
   try {
     const response = await api.models.$get()
     if (!response.ok) throw new Error()
     catalog.value = await response.json()
   } catch {
-    catalog.value = null
+    catalog.value ??= null
   }
 }
 
