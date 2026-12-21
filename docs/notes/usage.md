@@ -1,0 +1,7 @@
+# 利用枠
+
+- 値は各 CLI の読み取り専用の機能から得る。資格情報ファイルは読まず、内部 API も直接呼ばない。CLI の出力にはアカウント情報が含まれるため、保存・ログ出力・応答への転記はしない（`src/server/usage/`）。
+- CLI を機械的に呼び続けないよう、サーバーに周期タイマーを置かない。ブラウザからの要求時だけ、自動は15分、手動は1分の間隔を空けて取得する。間隔は全端末で共有する（`src/server/usage/usage.ts`）。
+- Claude Code は未ログインでも `/usage` が成功するため、先に `claude auth status --json` で判定する。`--safe-mode` を付けることで、取得のたびにユーザーの hook やプラグインが動くのを防いでいる。`/usage` の出力はテキスト形式のため、`TZ=UTC` で起動して「Current session」と「Current week (all models)」の行だけを読む（`src/server/usage/claude.ts`）。
+- agy は未ログインで `/usage` を実行するとログイン待ちで止まるおそれがあるため、先に `agy models` で判定する。`3p-` で始まる枠はリセット時刻を持たないため、`gemini-` の枠だけを読む（`src/server/usage/agy.ts`）。
+- Codex の `primary` は5時間枠とは限らない。枠の種類は `windowDurationMins` で見分ける（`src/server/usage/codex.ts`）。

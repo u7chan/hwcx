@@ -1,0 +1,23 @@
+# ブラウザと画面
+
+## ブラウザ
+
+- ブラウザは、HTTP/1.1 では同じサーバーに対して同時に6本までしか接続しない。この本数はタブをまたいで数えるため、会話と状態の更新を EventSource で受け取ると、2タブ開いただけで上限に達し、送信が待たされたままになる。そのため、常時接続で受け取る更新は、上限の対象外である WebSocket を使う（`src/client/update-stream.ts`、`src/server/update-stream.ts`）。
+- WebSocket の接続を HTTP のエラーで拒否しても、ブラウザからはステータスコードが見えず、通信断と区別できない。そのため、ログイン切れなどでは接続を受け入れてから 1008 で閉じ、再接続させない（`src/server/update-stream.ts`）。
+- iPhone では、スリープから復帰したとき、`filter: blur()` でアニメーションしていた文字がぼけたまま残ることがある。そのため、返答を順に表示する演出では `filter` を使わない（`src/client/projects/markdown.css`）。
+- モーダルで開いた `<dialog>` の中では、フォーカスできない要素をクリックすると、`<dialog>` 自体にフォーカスが移る。`InfoHint` はフォーカスが外へ移ると閉じるため、パネルに `tabindex="-1"` を付け、クリックしたときにパネル自身がフォーカスを受けるようにする（`src/client/projects/info-hint.tsx`）。
+- iPhone（Safari・Chrome とも WebKit）では、`provider: claude` のように「英字 + `:`」で始まる文字列をコピーすると URL としても扱われ、貼り付け先によっては空白や改行が `%20`・`%0A` にエスケープされる。そのため、モデル情報のポップアップでコピーする文字列は `provider = claude` のように `=` でつなぐ（`src/client/projects/composer.tsx`）。
+- xterm.js は文字を canvas に描くため、スマホの長押しでは端末の文字を選択できない。そのため、表示中の画面の文字を `<pre>` に書き出して重ね、ブラウザ標準の選択でコピーできるようにする。端末側で折り返された行は改行せずにつなぐ（`src/client/projects/terminal.tsx`）。
+
+## xterm.js
+
+- xterm.js は既定で Ctrl+V を `^V` として端末に送り、ブラウザの貼り付けを止める。PC から貼り付けられるよう、Ctrl+V だけは xterm.js に処理させずブラウザに任せる（`src/client/projects/terminal.tsx`）。
+- スマホから HTTP で IP アドレスを開くと安全なコンテキストにならず、`navigator.clipboard` が使えない。そのため TUI の貼り付けボタンは、OS の貼り付けメニューが使える入力欄を表示する（`src/client/projects/terminal.tsx`）。
+- xterm.js 6.0.0 は指でのスクロールに対応していないため、指の動きを行数に換算してスクロールさせる。Claude Code と Codex は代替画面で動き、マウスのホイールを自分で処理するため、1行につき1回のホイール操作として送る。Antigravity は通常画面で動くため、xterm.js に残る履歴をスクロールする（`src/client/projects/terminal.tsx`）。
+
+## 全画面のファイルプレビュー
+
+- 「戻る」の操作で会話に戻れるよう、開くときに同じ URL の履歴を1つ積む。×ボタンなどで閉じたときは、その履歴をアプリ側から戻す（`src/client/projects/file-preview.tsx`）。
+- ファイル一覧からファイルを開いたときや、一覧経由のプレビューを閉じた状態から開き直したときは、一覧に戻れるよう履歴を2段積む。何段目かは `history.state.filePreview` に持ち、×ボタンではその段数だけまとめて戻す（`src/client/projects/file-preview.tsx`）。
+- `popstate` は、「戻る」だけでなく `#` のリンクを押したときにも発生する。会話の横に並べているときにそのたびに閉じると、エージェントを切り替えるたびに閉じてしまうため、全画面のときだけ閉じる（`src/client/projects/file-preview.tsx`）。
+- 画面端からのスワイプで戻ると、ブラウザ側で遷移アニメーションが付くことがある。二重に動かないよう、`hasUAVisualTransition` が `false` と分かる場合以外は、戻る操作で閉じるアニメーションを付けない（`src/client/projects/file-preview.tsx`）。

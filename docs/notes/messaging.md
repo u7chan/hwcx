@@ -1,0 +1,7 @@
+# エージェント間通信
+
+- Antigravity の `--add-dir` は、指定したフォルダーを編集できる作業先に加える。そのため、ここにはプラグインだけを置き、サーバーが照合するトークンと許可記録は外に置く。以前の置き場所（`legacyPluginDir`）で起動した端末も、再起動や終了のために照合できるようにしている（`src/server/messaging/config.ts`、`src/server/providers/commands.ts`）。
+- MCP の HTTP タイムアウトは確認待ちの 50 秒と、下書きが残った端末への送信を含む通常の送信タイムアウト 75 秒を合わせて 130 秒に設定する。相手の回答は別の送信で届くため、送信後に相手の状態をポーリングする必要はない。
+- 送信元は、ユーザー発言の冒頭に付く `[hwcx agent <24桁のID> <種類> <UUID>]` で見分ける。この印は表示の区別にだけ使い、送信の認証や許可の判断には使わない。旧形式の `[hwcx agent <24桁のID>]` も、返信不要の通知として読む。
+- 送信側の CLI の履歴には、送った本文が残らないことがある。そのため、送受信の記録は状態ディレクトリの `exchanges.sqlite` に残し、返信先もここから求める。
+- 開発サーバーのプレビューの決まり（ポートと URL）は、Claude Code と Codex には MCP の `initialize` 応答の `instructions` で渡る。Antigravity（1.6.1）は `instructions` をシステムプロンプトに入れないため、`--add-dir` で渡しているプラグインの下に `rules/AGENTS.md` を書き出して読ませる。どちらも CLI の起動引数を変えないため、既存の端末との照合に影響しない（`src/server/messaging/config.ts`、`src/server/messaging/mcp.ts`）。

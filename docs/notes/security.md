@@ -1,0 +1,13 @@
+# 認証と HTML プレビュー
+
+## 認証
+
+- セッション Cookie の値は「有効期限:ランダムな ID」の形式。古い Cookie には有効期限しか入っていないため、先頭の要素だけを有効期限として読む（`src/server/auth/auth.ts`）。
+- Bun は `req.url` を接続のスキームと `Host` ヘッダーから組み立てるため、Caddy などのリバースプロキシが HTTPS を終端して平文で中継すると、ブラウザが送る `Origin`（`https://…`）とスキームだけが食い違う。そのため Origin の確認では、`X-Forwarded-Proto` が `https` のときだけスキームを `https:` に置き換えて比べる。ブラウザは別オリジンのページからこのヘッダーを付けられず（fetch はプリフライトで止まり、WebSocket は任意のヘッダーを付けられない）、直接叩けば `Origin` 自体を自由に付けられるため、送信元の IP では絞らない（`src/server/auth/auth.ts`）。
+
+## HTML プレビュー
+
+- エージェントが作ったページのスクリプトに hwcx の API を操作させないため、`allow-same-origin` を付けない sandbox を iframe と CSP ヘッダーの両方で指定する。この状態ではログインの Cookie（`SameSite=Strict`・`/api` 限定）が届かないため、CSS や画像は URL に含めたトークンで許可する（`src/server/conversation/page-previews.ts`）。
+- sandbox 内のページはオリジンを持たず、フォントと ES モジュールの読み込みに CORS の許可が必要になる。トークンを知らなければ読めないため、`Access-Control-Allow-Origin: *` を返す（`src/server/conversation/page-previews.ts`）。
+- CLI はページ内の画像を `file://` で指定することがある。ブラウザでは読み込めないため、`<img>` に限り、配信時にプレビューの URL へ置き換える（`src/server/conversation/page-previews.ts`）。
+- ページの元のテキストやダウンロードは `/api` から返す。ここで HTML がページとして開かれると sandbox の外でスクリプトが動くため、必ず `attachment` を付ける（`src/server/conversation/linked-files.ts`）。

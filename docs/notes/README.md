@@ -1,0 +1,18 @@
+# 実装メモ
+
+コードの名前だけでは伝わらない、外部 CLI・hc・ブラウザなどの挙動に依存する事情をまとめます。変えると壊れる理由だけを書き、手順やコードを読めば分かることは書きません。作業する領域のファイルだけを読みます。
+
+- [ブラウザと画面](browser.md) — ブラウザ、端末の表示、全画面のファイルプレビュー
+- [Hono と Prism](frontend-libraries.md) — hono/jsx/dom の描画と Prism の色分け
+- [hc（herdr-core）](hc.md) — 端末への送信、状態、プロセスの特定
+- [CLI の起動](cli-startup.md) — 再開する会話、信頼確認、スキルの無効化
+- [Codex](codex.md) — Codex の記録の形と app-server
+- [Claude Code](claude-code.md) — Claude Code の記録の形、モデル、キャッシュ
+- [Antigravity（agy）](antigravity.md) — Antigravity の transcript、ロック、中断
+- [コンテキスト圧縮](compaction.md) — 圧縮中の判定と使用量
+- [エージェント間通信](messaging.md) — MCP での送受信とプレビューの決まり
+- [MCP サーバー一覧の取得](mcp.md) — 3つの CLI の MCP 一覧と有効・無効の切り替え
+- [利用枠](usage.md) — 利用枠の取得
+- [認証と HTML プレビュー](security.md) — ログインの Cookie、Origin の確認、sandbox
+- [Git](git.md) — Git の操作と状態の取得
+- [自己再起動](self-restart.md) — 画面からの再起動
