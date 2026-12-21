@@ -63,6 +63,13 @@
       opacity 120ms;
   }
 
+  &:has(> code ~ code) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    column-gap: 4px;
+    white-space: normal;
+  }
+
   & code {
     user-select: all;
     overflow-wrap: anywhere;

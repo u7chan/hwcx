@@ -1,14 +1,14 @@
-import { useEffect, useRef, useState } from 'hono/jsx'
+import { Fragment, useEffect, useRef, useState } from 'hono/jsx'
 import type { Child } from 'hono/jsx'
 import { CopyButton } from './copy-button'
 import './info-hint.css'
 
 export function InfoHint({
-  copyValue,
+  copyValues,
   children,
   details,
 }: {
-  copyValue?: string
+  copyValues?: string[]
   children: () => Child
   details?: (close: () => void) => Child
 }) {
@@ -36,7 +36,7 @@ export function InfoHint({
     }
   }, [open])
   return (
-    <span class={copyValue ? 'model-hint' : 'model-hint context-hint'} ref={root}>
+    <span class={copyValues ? 'model-hint' : 'model-hint context-hint'} ref={root}>
       <button
         type="button"
         class="model-trigger"
@@ -59,12 +59,12 @@ export function InfoHint({
         aria-hidden={String(!open)}
         data-open={String(open)}
       >
-        {copyValue ? (
-          <>
-            <code>{copyValue}</code>
-            <CopyButton text={copyValue} tabIndex={open ? 0 : -1} />
-          </>
-        ) : null}
+        {copyValues?.map((value) => (
+          <Fragment key={value}>
+            <code>{value}</code>
+            <CopyButton text={value} tabIndex={open ? 0 : -1} />
+          </Fragment>
+        ))}
         {details?.(() => setOpen(false))}
       </span>
     </span>

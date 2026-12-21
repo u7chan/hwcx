@@ -235,7 +235,7 @@ function CommitTitle({ commit }: { commit: CommitPreviewState }) {
   return (
     <strong class="preview-title commit-title">
       <InfoHint
-        copyValue={commit.fullHash}
+        copyValues={commit.fullHash ? [commit.fullHash] : undefined}
         details={() => (
           <span class="commit-details">
             <span>{commit.subject}</span>

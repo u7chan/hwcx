@@ -259,6 +259,12 @@ function ScheduleTime() {
   )
 }
 
+function modelMetaLine(provider: string, info: { id: string; effort?: string }) {
+  const fields = [`provider: ${provider}`, `model: ${info.id}`]
+  if (info.effort) fields.push(`effort: ${info.effort}`)
+  return fields.join(', ')
+}
+
 function ModelInfo({ agent }: { agent: Agent }) {
   const info = modelInfo.value
   const forcedBypass = agent.provider === 'agy' && agent.permissionMode === 'bypass'
@@ -266,7 +272,7 @@ function ModelInfo({ agent }: { agent: Agent }) {
   return (
     <div class="model-info">
       {info ? (
-        <InfoHint key={info.id} copyValue={info.id}>
+        <InfoHint key={info.id} copyValues={[modelMetaLine(agent.provider, info), info.id]}>
           {() => (
             <>
               <ProviderIcon id={agent.provider} />
