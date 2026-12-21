@@ -97,12 +97,15 @@ pre code {
 
 .sidebar {
   box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
   min-height: 100%;
   background: var(--color-canvas);
   color: var(--color-text);
 }
 
 .project-scroll {
+  flex-grow: 1;
   padding: 0 16px 24px;
 }
 
@@ -169,11 +172,6 @@ pre code {
       clamp(240px, var(--sidebar-width), 50vw) var(--sidebar-handle-width)
       minmax(0, 1fr);
     grid-template-rows: minmax(0, 1fr);
-  }
-
-  .sidebar {
-    display: flex;
-    flex-direction: column;
   }
 
   .project-scroll {

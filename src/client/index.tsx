@@ -53,7 +53,6 @@ function App() {
       <aside class="sidebar">
         <header class="app-header">
           <Logo />
-          <Usage />
           <Ports />
           <Settings />
         </header>
