@@ -27,16 +27,12 @@ export function slideItems(
 }
 
 export function slideAgent(row: HTMLElement, move: () => void) {
-  const group = row.closest<HTMLElement>('.agent-group')
-  const slides = (group ? [row, group] : [row]).map((item) => {
-    const list = item.parentElement!
-    return { item, list, id: item.dataset.dragId, tops: itemTops(list) }
-  })
+  const list = row.parentElement!
+  const id = row.dataset.dragId
+  const tops = itemTops(list)
   move()
   requestAnimationFrame(() => {
-    for (const { item, list, id, tops } of slides) {
-      if (itemTops(list).get(id) !== tops.get(id)) item.classList.add('dragging')
-      slideItems(list, tops, id)
-    }
+    if (itemTops(list).get(id) !== tops.get(id)) row.classList.add('dragging')
+    slideItems(list, tops, id)
   })
 }

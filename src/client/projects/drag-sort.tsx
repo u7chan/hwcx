@@ -1,23 +1,19 @@
-import { reorderProjects } from './projects-store'
 import { itemTops, slideItems } from './slide-items'
-import { StrokeIcon } from './stroke-icon'
 
-function pressGrip(event: PointerEvent, reorder: (ids: string[]) => Promise<void>) {
-  if (event.button !== 0) return
-  event.preventDefault()
-  dragItem(event.currentTarget as HTMLElement, event.pointerId, event.clientY, reorder)
-}
+type Reorder = (ids: string[]) => Promise<void>
 
-export function pressProject(event: PointerEvent) {
-  if (event.pointerType !== 'touch' || (event.target as Element).closest('.drag-grip')) {
-    pressGrip(event, reorderProjects)
+export function pressHeading(event: PointerEvent, reorder: Reorder) {
+  if (event.button !== 0 || (event.target as Element).closest('button')) return
+  const handle = event.currentTarget as HTMLElement
+  if (event.pointerType !== 'touch') {
+    event.preventDefault()
+    dragItem(handle, event.pointerId, event.clientY, reorder)
     return
   }
-  const handle = event.currentTarget as HTMLElement
   let pointerY = event.clientY
   const longPress = setTimeout(() => {
     navigator.vibrate?.(10)
-    dragItem(handle, event.pointerId, pointerY, reorderProjects)
+    dragItem(handle, event.pointerId, pointerY, reorder)
   }, 300)
   handle.onpointermove = (move) => {
     pointerY = move.clientY
@@ -25,12 +21,38 @@ export function pressProject(event: PointerEvent) {
   handle.onpointerup = handle.onpointercancel = () => clearTimeout(longPress)
 }
 
-function dragItem(
-  handle: HTMLElement,
-  pointerId: number,
-  startY: number,
-  reorder: (ids: string[]) => Promise<void>,
-) {
+const rowDragThreshold = 4
+
+export function pressRow(event: PointerEvent, reorder: Reorder) {
+  if (event.pointerType !== 'mouse' || event.button !== 0) return
+  if ((event.target as Element).closest('button')) return
+  event.preventDefault()
+  const handle = event.currentTarget as HTMLElement
+  const startY = event.clientY
+  handle.onpointermove = (move) => {
+    if (Math.abs(move.clientY - startY) < rowDragThreshold) return
+    swallowClickAfterDrag(handle)
+    dragItem(handle, event.pointerId, startY, reorder)
+  }
+  handle.onpointerup = () => {
+    handle.onpointermove = null
+  }
+}
+
+function swallowClickAfterDrag(handle: HTMLElement) {
+  const swallow = (click: Event) => {
+    click.preventDefault()
+    click.stopPropagation()
+  }
+  addEventListener('click', swallow, { capture: true })
+  handle.addEventListener(
+    'lostpointercapture',
+    () => setTimeout(() => removeEventListener('click', swallow, { capture: true })),
+    { once: true },
+  )
+}
+
+function dragItem(handle: HTMLElement, pointerId: number, startY: number, reorder: Reorder) {
   const dragged = handle.closest<HTMLElement>('[data-drag-id]')!
   const list = dragged.parentElement!
   const scroller = list.closest('.project-scroll')!
@@ -103,15 +125,4 @@ function dragItem(
     if (target !== start) void reorder(ids)
     requestAnimationFrame(() => slideItems(list, tops, dragged.dataset.dragId))
   }
-}
-
-export function DragGrip({ reorder }: { reorder?: (ids: string[]) => Promise<void> }) {
-  return (
-    <span
-      class="drag-grip"
-      onPointerDown={reorder && ((event: PointerEvent) => pressGrip(event, reorder))}
-    >
-      <StrokeIcon path="M9 5h.01M9 12h.01M9 19h.01M15 5h.01M15 12h.01M15 19h.01" strokeWidth={3} />
-    </span>
-  )
 }

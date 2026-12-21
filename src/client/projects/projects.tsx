@@ -1,15 +1,12 @@
 import { toggleDetails } from './toggle-details'
-import { gitStates, updateGit } from './git-store'
+import { gitStates } from './git-store'
 import { GitHubIcon } from './github-icon'
 import { ProjectMenu } from './project-menu'
-import { DragGrip, pressProject } from './drag-sort'
-import { StrokeIcon, fetchIconPath, pullIconPath } from './stroke-icon'
-import { useRef } from 'hono/jsx'
+import { pressHeading, pressRow } from './drag-sort'
+import { StrokeIcon } from './stroke-icon'
 import { computed } from 'hono/jsx/signal'
 import { AddProject } from './add-project'
 import { AgentMenu } from './agent-menu'
-import { InfoHint } from './info-hint'
-import { MiddleEllipsis } from './middle-ellipsis'
 import { BranchIcon, BranchName, currentBranch } from './branch'
 import { Elapsed } from './elapsed'
 import { CachePie, cacheRemaining } from './cache-pie'
@@ -19,28 +16,10 @@ import { ProviderIcon } from './provider-icons'
 import { AttentionIcon, Spinner } from './status-icon'
 import { AddAgent } from './add-agent'
 import './projects.css'
-import type { BranchSync, GitRepository, Project, Worktree, Agent } from '../../shared/project'
+import type { GitRepository, Project, Agent } from '../../shared/project'
 import { agentDisplayName, agentStatuses } from './agent-status-store'
 import { agentHash, currentHash } from './navigation-store'
-import {
-  agentIconPath,
-  listScope,
-  listScopes,
-  projectsState,
-  reorderAgents,
-  setListScope,
-} from './projects-store'
-
-function card(event: Event) {
-  return (event.currentTarget as Element).closest('.project-card')!
-}
-
-function GitPath({ value }: { value: string }) {
-  const lastSegmentStart = Math.max(value.lastIndexOf('/'), 0)
-  return (
-    <MiddleEllipsis head={value.slice(0, lastSegmentStart)} tail={value.slice(lastSegmentStart)} />
-  )
-}
+import { projectsState, reorderAgents, reorderProjects } from './projects-store'
 
 const visibleStatuses = new Set(['working', 'blocked', 'confirm', 'stopped', 'done'])
 const unrestartableStatuses = new Set(['working', 'blocked', 'starting'])
@@ -70,98 +49,6 @@ function GitCount({ projectId, treeId }: { projectId: string; treeId?: string })
     <>
       {sync.ahead > 0 && <span class="git-ahead">↑{sync.ahead}</span>}
       {sync.behind > 0 && <span class="git-behind">↓{sync.behind}</span>}
-    </>
-  )
-}
-
-function upstreamLabel(sync?: BranchSync | null) {
-  if (!sync) return 'No upstream branch'
-  if (sync.gone) return sync.upstream + '（参照なし）'
-  const parts = [sync.upstream]
-  if (sync.ahead > 0) parts.push('↑' + sync.ahead)
-  if (sync.behind > 0) parts.push('↓' + sync.behind)
-  return parts.join(' ')
-}
-
-function BranchHint({
-  projectId,
-  tree,
-  branch,
-}: {
-  projectId: string
-  tree: Worktree
-  branch: string
-}) {
-  const state = gitStates.value[projectId]
-  const sync = state?.branches?.find((item) => item.id === tree.id)?.sync
-  return (
-    <InfoHint
-      copyValue={branch}
-      details={() =>
-        !state?.hasRemote && !state?.error ? (
-          <span class="git-actions">
-            <span>{state?.hasRemote === false ? 'Local repository' : <Spinner />}</span>
-          </span>
-        ) : (
-          <span class="git-actions">
-            <span>{state?.busy ? <Spinner /> : (state?.error ?? upstreamLabel(sync))}</span>
-            <button
-              type="button"
-              disabled={!!state?.busy}
-              onClick={() => void updateGit(projectId, 'fetch')}
-            >
-              <StrokeIcon size={16} path={fetchIconPath} />
-              Fetch
-            </button>
-            <button
-              type="button"
-              disabled={!tree.available || !!state?.busy || !sync || sync.gone || !sync.behind}
-              onClick={() => void updateGit(projectId, 'pull', { ...tree, branch })}
-            >
-              <StrokeIcon size={16} path={pullIconPath} />
-              Pull
-            </button>
-          </span>
-        )
-      }
-    >
-      {() => (
-        <>
-          <BranchIcon worktreeId={tree.id} />
-          <BranchName branch={branch} />
-          <GitCount projectId={projectId} treeId={tree.id} />
-        </>
-      )}
-    </InfoHint>
-  )
-}
-
-function Location({ tree, projectId }: { tree?: Worktree; projectId: string }) {
-  if (!tree) return '作業先が見つかりません'
-  const state = gitStates.value[projectId]
-  const status = state?.branches?.find((item) => item.id === tree.id)
-  const branch = status?.branch ?? tree.branch
-  const folder = tree.path.split('/').filter(Boolean).at(-1) ?? '/'
-  return (
-    <>
-      <BranchHint projectId={projectId} tree={tree} branch={branch} />
-      <InfoHint copyValue={tree.path}>
-        {() => (
-          <>
-            <svg
-              aria-hidden="true"
-              viewBox="0 0 16 16"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="1.4"
-              stroke-linejoin="round"
-            >
-              <path d="M2 3h4l2 2h6v8H2Z" />
-            </svg>
-            <code class="folder-name">{folder}</code>
-          </>
-        )}
-      </InfoHint>
     </>
   )
 }
@@ -199,16 +86,12 @@ function AgentRow({
   agent,
   projectId,
   branch,
-  movable,
-  showTime,
   first,
   last,
 }: {
   agent: Agent
   projectId: string
   branch?: string
-  movable?: boolean
-  showTime?: boolean
   first: boolean
   last: boolean
 }) {
@@ -220,11 +103,16 @@ function AgentRow({
     cacheExpiresAt,
   } = computed(() => agentStatuses.value[agent.id]).value ?? {}
   return (
-    <li data-drag-id={agent.id}>
-      {movable && <DragGrip reorder={(ids) => reorderAgents(projectId, ids)} />}
+    <li
+      data-drag-id={agent.id}
+      onPointerDown={(event: PointerEvent) =>
+        pressRow(event, (ids) => reorderAgents(projectId, ids))
+      }
+    >
       <a
         class="agent"
         href={href}
+        draggable={false}
         aria-current={computed(() => currentHash.value === href).value ? 'page' : undefined}
       >
         <ProviderIcon id={agent.provider} />
@@ -235,7 +123,7 @@ function AgentRow({
           )}
         </span>
         {cacheExpiresAt && <AgentCache expiresAt={cacheExpiresAt} />}
-        {showTime && sinceMs && (
+        {sinceMs && (
           <span class="agent-time" data-status={status}>
             {status === 'working' ? <Elapsed sinceMs={sinceMs} /> : formatFinishedTime(sinceMs)}
           </span>
@@ -259,82 +147,6 @@ function AgentRow({
         last={last}
       />
     </li>
-  )
-}
-
-function ProjectView({ project, movable }: { project: Project; movable: boolean }) {
-  const { repository, agents, worktrees } = project
-  const agentGroups = Map.groupBy(agents, (agent) => agent.worktreeId)
-  const mainTree = worktrees.find((tree) => tree.id === 'main')
-  const orderedAgents = [...agentGroups.values()].flat()
-  const reorderGroups = (worktreeIds: string[]) =>
-    reorderAgents(
-      project.id,
-      worktreeIds.flatMap((id) => agentGroups.get(id)!.map((agent) => agent.id)),
-    )
-  return (
-    <article class="project-card" data-drag-id={project.id}>
-      <div class="project-heading">
-        <div
-          class="project-title"
-          data-movable={String(movable)}
-          onPointerDown={movable ? pressProject : undefined}
-          onTouchMove={(event: TouchEvent) => {
-            if (movable && card(event).classList.contains('dragging')) event.preventDefault()
-          }}
-          onContextMenu={(event: Event) => movable && event.preventDefault()}
-        >
-          {movable && <DragGrip />}
-          <div class="project-name">
-            <h3>{project.name}</h3>
-            <p class="repository">
-              <RepositoryIcon repository={repository} />
-              <GitPath
-                value={repository.kind === 'remote' ? repository.url : repository.displayPath}
-              />
-            </p>
-            {mainTree && !agentGroups.has('main') && (
-              <p class="repository">
-                <AgentBranch projectId={project.id} treeId="main" branch={mainTree.branch} />
-              </p>
-            )}
-          </div>
-        </div>
-        <ProjectMenu project={project} />
-      </div>
-      <section class="agent-panel">
-        <h4>
-          <span class="agent-panel-title">
-            <StrokeIcon path={agentIconPath} size={18} />
-            エージェント
-          </span>
-          <AddAgent project={project} />
-        </h4>
-        {agents.length === 0 && <p>エージェントはいません</p>}
-        <div>
-          {Array.from(agentGroups, ([id, group]) => (
-            <div key={id} class="agent-group" data-drag-id={id}>
-              <div class="agent-location">
-                {agentGroups.size > 1 && <DragGrip reorder={reorderGroups} />}
-                <Location tree={worktrees.find((item) => item.id === id)} projectId={project.id} />
-              </div>
-              <ul class="agents">
-                {group.map((agent) => (
-                  <AgentRow
-                    key={agent.id}
-                    agent={agent}
-                    projectId={project.id}
-                    movable={group.length > 1}
-                    first={agent === orderedAgents[0]}
-                    last={agent === orderedAgents.at(-1)}
-                  />
-                ))}
-              </ul>
-            </div>
-          ))}
-        </div>
-      </section>
-    </article>
   )
 }
 
@@ -366,56 +178,67 @@ function ActiveList({ projects }: { projects: Project[] }) {
   const active = projects.filter((project) => project.agents.length)
   const idle = projects.filter((project) => !project.agents.length)
 
+  const reorderActive = (ids: string[]) =>
+    reorderProjects([...ids, ...idle.map((project) => project.id)])
+
   return (
     <>
       {!active.length && <p>エージェントはいません</p>}
-      {active.map((project) => {
-        const { id, name, repository, agents, worktrees } = project
-        const branchOf = (treeId: string) => worktrees.find((tree) => tree.id === treeId)?.branch
-        const treeIds = new Set(agents.map((agent) => agent.worktreeId))
-        const [treeId = ''] = treeIds
-        const sharedBranch = treeIds.size === 1 ? branchOf(treeId) : undefined
-        const git = gitStates.value[id]
-        const showsProjectCount =
-          !!git?.error ||
-          !sharedBranch ||
-          currentBranch(id, treeId, sharedBranch) !== git?.defaultBranch
-        return (
-          <section key={id} class="active-band">
-            <div class="active-heading">
-              <h3>
-                <RepositoryIcon repository={repository} />
-                <span class="active-project-name">{name}</span>
-                {sharedBranch && (
-                  <AgentBranch projectId={id} treeId={treeId} branch={sharedBranch} />
-                )}
-                {showsProjectCount && (
-                  <span class="active-git-count">
-                    <GitCount projectId={id} />
-                  </span>
-                )}
-              </h3>
-              <AddAgent project={project} />
-              <ProjectMenu project={project} />
-            </div>
-            <ul class="agents">
-              {[...Map.groupBy(agents, (agent) => agent.worktreeId).values()]
-                .flat()
-                .map((agent, index) => (
-                  <AgentRow
-                    key={agent.id}
-                    agent={agent}
-                    projectId={id}
-                    branch={sharedBranch ? undefined : branchOf(agent.worktreeId)}
-                    showTime
-                    first={index === 0}
-                    last={index === agents.length - 1}
-                  />
-                ))}
-            </ul>
-          </section>
-        )
-      })}
+      <div class="active-list">
+        {active.map((project) => {
+          const { id, name, repository, agents, worktrees } = project
+          const branchOf = (treeId: string) => worktrees.find((tree) => tree.id === treeId)?.branch
+          const treeIds = new Set(agents.map((agent) => agent.worktreeId))
+          const [treeId = ''] = treeIds
+          const sharedBranch = treeIds.size === 1 ? branchOf(treeId) : undefined
+          const git = gitStates.value[id]
+          const showsProjectCount =
+            !!git?.error ||
+            !sharedBranch ||
+            currentBranch(id, treeId, sharedBranch) !== git?.defaultBranch
+          return (
+            <section key={id} class="active-band" data-drag-id={id}>
+              <div class="active-heading">
+                <h3
+                  onPointerDown={(event: PointerEvent) => pressHeading(event, reorderActive)}
+                  onTouchMove={(event: TouchEvent) => {
+                    if ((event.currentTarget as Element).closest('.dragging'))
+                      event.preventDefault()
+                  }}
+                  onContextMenu={(event: Event) => event.preventDefault()}
+                >
+                  <RepositoryIcon repository={repository} />
+                  <span class="active-project-name">{name}</span>
+                  {sharedBranch && (
+                    <AgentBranch projectId={id} treeId={treeId} branch={sharedBranch} />
+                  )}
+                  {showsProjectCount && (
+                    <span class="active-git-count">
+                      <GitCount projectId={id} />
+                    </span>
+                  )}
+                </h3>
+                <AddAgent project={project} />
+                <ProjectMenu project={project} />
+              </div>
+              <ul class="agents">
+                {[...Map.groupBy(agents, (agent) => agent.worktreeId).values()]
+                  .flat()
+                  .map((agent, index) => (
+                    <AgentRow
+                      key={agent.id}
+                      agent={agent}
+                      projectId={id}
+                      branch={sharedBranch ? undefined : branchOf(agent.worktreeId)}
+                      first={index === 0}
+                      last={index === agents.length - 1}
+                    />
+                  ))}
+              </ul>
+            </section>
+          )
+        })}
+      </div>
       {idle.length > 0 && <IdleProjects projects={idle} open={!active.length} />}
     </>
   )
@@ -431,57 +254,16 @@ function ProjectList() {
     )
   if (state.status === 'error') return <p>プロジェクトを取得できません</p>
   if (!state.projects.length) return <p>プロジェクトはありません</p>
-  if (listScope.value === 'active') return <ActiveList projects={state.projects} />
-
-  return (
-    <div class="project-list">
-      {state.projects.map((project) => (
-        <ProjectView key={project.id} project={project} movable={state.projects.length > 1} />
-      ))}
-    </div>
-  )
-}
-
-function ListScopeSwitch({ onSwitch }: { onSwitch: () => void }) {
-  return (
-    <span class="list-scope view-switch mode-switch" role="group">
-      {listScopes.map(([value, label, icon]) => (
-        <button
-          key={value}
-          type="button"
-          aria-pressed={listScope.value === value ? 'true' : 'false'}
-          onClick={() => {
-            setListScope(value)
-            onSwitch()
-          }}
-        >
-          <StrokeIcon path={icon} />
-          <span>{label}</span>
-        </button>
-      ))}
-    </span>
-  )
+  return <ActiveList projects={state.projects} />
 }
 
 export function Projects() {
-  const heading = useRef<HTMLDivElement>(null)
-  const scroller = useRef<HTMLDivElement>(null)
-
-  function scrollToFirstProject() {
-    scroller.current!.scrollTop = 0
-    const hiddenHeight =
-      heading.current!.getBoundingClientRect().bottom -
-      scroller.current!.getBoundingClientRect().top
-    scrollBy(0, -hiddenHeight)
-  }
-
   return (
     <>
-      <div class="projects-heading" ref={heading}>
-        <ListScopeSwitch onSwitch={scrollToFirstProject} />
+      <div class="projects-heading">
         <AddProject />
       </div>
-      <div class="project-scroll" ref={scroller}>
+      <div class="project-scroll">
         <ProjectList />
       </div>
     </>

@@ -1,15 +1,10 @@
-.projects-heading,
-.project-heading,
-.agent-panel > h4 {
+.projects-heading {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
   overflow-wrap: anywhere;
   margin: 0;
-}
-
-.projects-heading {
   container-type: inline-size;
   flex: none;
   flex-wrap: wrap;
@@ -35,65 +30,7 @@
   }
 }
 
-.list-scope {
-  flex: 1 0 auto;
-
-  & svg {
-    display: none;
-    margin: auto;
-  }
-
-  @container (width < 240px) {
-    & svg {
-      display: block;
-    }
-
-    & span {
-      display: none;
-    }
-  }
-}
-
-.project-card {
-  container-type: inline-size;
-  margin-bottom: 12px;
-  padding: 12px 14px 5px;
-  background: var(--color-surface);
-  border: 1px solid var(--color-divider);
-  border-radius: 14px;
-
-  & h3 {
-    font-size: 17px;
-    margin: 0;
-  }
-
-  & .project-title {
-    display: flex;
-    align-items: center;
-    flex: 1;
-    min-width: 0;
-    user-select: none;
-    -webkit-user-select: none;
-    -webkit-touch-callout: none;
-  }
-
-  & .project-title[data-movable='true'] {
-    cursor: grab;
-  }
-
-  & .project-name {
-    min-width: 0;
-  }
-
-  & .project-heading > .project-action,
-  & .agent-panel > h4 .project-action {
-    flex: none;
-    margin-right: -8px;
-  }
-}
-
-.project-list > .project-card,
-.agent-group,
+.active-list > .active-band,
 .agents > li {
   position: relative;
 
@@ -108,8 +45,7 @@
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .project-list > .project-card,
-  .agent-group,
+  .active-list > .active-band,
   .agents > li {
     transition: opacity 200ms;
   }
@@ -148,138 +84,12 @@
   }
 }
 
-.agent-group {
-  display: flow-root;
-  margin-inline: -9px;
-  border-radius: var(--radius-md);
-
-  &.dragging {
-    background: var(--color-surface);
-  }
-}
-
 .agents > li.dragging {
   background: var(--color-hover);
 }
 
-.drag-grip {
-  display: grid;
-  place-items: center;
-  flex: none;
-  align-self: stretch;
-  width: 28px;
-  margin-left: -8px;
-  color: var(--color-text-subtle);
-  cursor: grab;
-  touch-action: none;
-  user-select: none;
-  -webkit-user-select: none;
-  -webkit-touch-callout: none;
-
-  .dragging > &,
-  .dragging > .agent-location > &,
-  .dragging > .project-heading & {
-    color: var(--color-primary);
-  }
-}
-
-.dragging > .drag-grip,
-.dragging > .agent-location > .drag-grip,
-.dragging > .project-heading .project-title,
-.dragging > .project-heading .drag-grip {
-  cursor: grabbing;
-}
-
-.agent-panel,
 .active-band {
   --line: 1px solid light-dark(#dfe7f3, #1e293b);
-}
-
-.agent-panel {
-  margin-top: 12px;
-  border-top: var(--line);
-  padding-top: 4px;
-  color: var(--color-text-strong);
-  overflow-wrap: anywhere;
-
-  & > h4 {
-    font-size: 14px;
-  }
-
-  & > p {
-    margin: 0;
-    padding: 8px 0 12px;
-    color: var(--color-text-subtle);
-    font-size: 13px;
-    text-align: center;
-  }
-}
-
-.agent-panel-title {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-
-  & svg {
-    flex: none;
-    color: var(--color-text-muted);
-  }
-}
-
-.agent-location {
-  position: relative;
-  display: flex;
-  gap: 12px;
-  margin: 6px 13px 0;
-  font-size: 14px;
-  color: var(--color-text-muted);
-
-  & .model-hint {
-    position: static;
-    display: flex;
-    min-width: 0;
-  }
-
-  & .drag-grip {
-    margin: 0 -8px 0 -12px;
-  }
-
-  & .model-hint:has(.branch-name) {
-    flex: none;
-    max-width: calc(100% - 56px);
-  }
-
-  & .drag-grip ~ .model-hint:has(.branch-name) {
-    max-width: calc(100% - 76px);
-  }
-
-  & .model-trigger {
-    gap: 3px;
-    max-width: 100%;
-    justify-content: flex-start;
-    white-space: nowrap;
-  }
-
-  & .model-trigger svg {
-    flex: none;
-    width: 16px;
-    height: 16px;
-  }
-
-  & .branch-name {
-    color: var(--color-text-strong);
-    font-weight: 600;
-  }
-
-  & .folder-name {
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-
-  & .model-panel {
-    left: 0;
-    max-width: 100%;
-  }
 }
 
 .agents {
@@ -292,9 +102,6 @@
 
   & li {
     display: flex;
-  }
-  & .drag-grip {
-    margin-left: 0;
   }
   & .agent-options {
     align-self: center;
@@ -341,20 +148,6 @@
   color: inherit;
   font-size: 14px;
   outline-offset: -2px;
-}
-
-.drag-grip + .agent {
-  padding-left: 4px;
-}
-
-@container (width < 220px) {
-  .agents .drag-grip {
-    display: none;
-  }
-
-  .drag-grip + .agent {
-    padding-left: 12px;
-  }
 }
 
 .agent > svg {
@@ -449,6 +242,28 @@
   & .agents .agent-options {
     margin-right: 6px;
   }
+}
+
+.active-heading h3 {
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+
+  @media (hover: hover) and (pointer: fine) {
+    cursor: grab;
+  }
+}
+
+.active-band.dragging {
+  background: var(--color-canvas);
+
+  & .active-heading h3 {
+    cursor: grabbing;
+  }
+}
+
+.agents > li.dragging {
+  cursor: grabbing;
 }
 
 .active-git-count {
@@ -688,28 +503,6 @@
   }
 }
 
-.repository {
-  margin: 0;
-  font-size: 13px;
-  line-height: 1.5;
-  color: var(--color-text-muted);
-  display: flex;
-  align-items: center;
-  gap: var(--space-md);
-
-  & svg {
-    width: 16px;
-    height: 16px;
-    flex-shrink: 0;
-  }
-
-  & code {
-    @container (width < 220px) {
-      display: none;
-    }
-  }
-}
-
 .middle-ellipsis {
   display: grid;
   justify-items: start;
@@ -763,33 +556,4 @@ button > .spinner {
 
 .git-behind {
   color: light-dark(#a34a00, #ffb366);
-}
-
-.model-panel:has(.git-actions) {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  width: min(260px, 100%);
-  padding: 0 8px 8px;
-}
-
-.git-actions {
-  grid-column: 1 / -1;
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 8px;
-
-  & span {
-    grid-column: 1 / -1;
-    overflow-wrap: anywhere;
-  }
-
-  & button {
-    min-height: 44px;
-    border: 1px solid var(--color-border);
-    border-radius: 8px;
-  }
-
-  & button:disabled {
-    opacity: 0.5;
-  }
 }

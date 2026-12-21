@@ -4,7 +4,6 @@ import { showMessage } from '../dialog-store'
 import { computed, signal } from 'hono/jsx/signal'
 import type { Agent, AgentWorktreeBranch, Project, Provider } from '../../shared/project'
 import { api } from '../api'
-import { readStorage, writeStorage } from '../storage'
 
 type ProjectsState =
   { status: 'loading' } | { status: 'ready'; projects: Project[] } | { status: 'error' }
@@ -13,26 +12,6 @@ export const projectsState = signal<ProjectsState>({ status: 'loading' })
 
 export const agentIconPath =
   'M12 8V4H8M6 8h12a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2ZM2 14h2M20 14h2M15 13v2M9 13v2'
-
-export const listScopes = [
-  ['active', 'エージェント', agentIconPath],
-  [
-    'all',
-    'プロジェクト',
-    'M2 6a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2z',
-  ],
-] as const
-
-type ListScope = (typeof listScopes)[number][0]
-
-export const listScope = signal<ListScope>(
-  listScopes.find(([value]) => value === readStorage('list-scope'))?.[0] ?? 'all',
-)
-
-export function setListScope(value: ListScope) {
-  listScope.value = value
-  writeStorage('list-scope', value === 'all' ? '' : value)
-}
 
 export async function loadProjects() {
   projectsState.value = { status: 'loading' }
