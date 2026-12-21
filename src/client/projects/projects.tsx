@@ -103,12 +103,13 @@ function AgentRow({
     sinceMs,
     cacheExpiresAt,
   } = computed(() => agentStatuses.value[agent.id]).value ?? {}
-  const ports = computed(
-    () =>
+  const ports = computed(() => [
+    ...new Set(
       previewPorts.value?.ports
         .filter((port) => port.agentId === agent.id)
-        .map((port) => port.port) ?? [],
-  ).value
+        .map((port) => port.port),
+    ),
+  ]).value
   return (
     <li
       data-drag-id={agent.id}
@@ -132,7 +133,7 @@ function AgentRow({
         {ports.length > 0 && (
           <span class="agent-ports">
             <StrokeIcon path={portsIconPath} size={12} />
-            <span>{ports.join(' ')}</span>
+            <span>{ports.length > 1 ? `${ports[0]} +${ports.length - 1}` : ports[0]}</span>
           </span>
         )}
         {cacheExpiresAt && <AgentCache expiresAt={cacheExpiresAt} />}
