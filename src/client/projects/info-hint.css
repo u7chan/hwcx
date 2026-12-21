@@ -67,7 +67,11 @@
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
     column-gap: 4px;
-    white-space: normal;
+    white-space: pre-line;
+
+    & > code {
+      padding-block: 14px;
+    }
   }
 
   & code {

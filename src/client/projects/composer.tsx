@@ -259,10 +259,10 @@ function ScheduleTime() {
   )
 }
 
-function modelMetaLine(provider: string, info: { id: string; effort?: string }) {
-  const fields = [`provider: ${provider}`, `model: ${info.id}`]
+function modelMetaLines(provider: Agent['provider'], info: { id: string; effort?: string }) {
+  const fields = [`provider: ${provider === 'agy' ? 'antigravity' : provider}`, `model: ${info.id}`]
   if (info.effort) fields.push(`effort: ${info.effort}`)
-  return fields.join(', ')
+  return fields.join('\n')
 }
 
 function ModelInfo({ agent }: { agent: Agent }) {
@@ -272,7 +272,7 @@ function ModelInfo({ agent }: { agent: Agent }) {
   return (
     <div class="model-info">
       {info ? (
-        <InfoHint key={info.id} copyValues={[modelMetaLine(agent.provider, info), info.id]}>
+        <InfoHint key={info.id} copyValues={[modelMetaLines(agent.provider, info), info.id]}>
           {() => (
             <>
               <ProviderIcon id={agent.provider} />
