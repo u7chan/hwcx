@@ -110,6 +110,17 @@ test('Antigravity lets the GUI start a conversation when none is open', async ()
   })
 })
 
+test('a folder trust prompt is shown with the folder to trust', async () => {
+  const app = createApi(dir, { getHistory: async () => 'trust' as const })
+  const response = await authorized(app, '/conversation/history?agentId=claude')
+  expect(await response.json()).toEqual({
+    tuiNotice: 'このフォルダーを信頼するかClaude Codeが確認しています',
+    stopped: false,
+    switchable: false,
+    trustFolder: dir + '/sandbox',
+  })
+})
+
 test('conversation history hides Codex errors', async () => {
   const app = createApi(dir, {
     getHistory: async () => {

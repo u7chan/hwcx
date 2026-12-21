@@ -18,6 +18,7 @@ import {
   startingAgentIds,
 } from './projects-store'
 import { restoreDraft } from './drafts-store'
+import { showMessage } from '../dialog-store'
 import type { ScheduledMessage } from '../../shared/scheduled'
 
 export const contextUsage = signal<ContextUsage | null>(null)
@@ -37,7 +38,13 @@ export const starting = signal(false)
 export const historyState = signal<
   | HistoryMessage[]
   | string
-  | { tuiNotice: string; stopped: boolean; switchable: boolean; notInstalled?: boolean }
+  | {
+      tuiNotice: string
+      stopped: boolean
+      switchable: boolean
+      notInstalled?: boolean
+      trustFolder?: string
+    }
   | null
 >(null)
 
@@ -386,6 +393,21 @@ export async function stopMessage() {
     if (view === refreshHistory) sendError.value = '停止を確認できません。TUIを確認してください'
   } finally {
     if (view === refreshHistory) stopping.value = false
+  }
+}
+
+export const trustingFolder = signal(false)
+
+export async function trustFolder() {
+  if (trustingFolder.value) return
+  trustingFolder.value = true
+  try {
+    const data = await readJson(await api.conversation.trust.$post({ query: query() }))
+    if ('error' in data) showMessage(data.error)
+  } catch {
+    showMessage('信頼できたか確認できません。TUIで確認してください')
+  } finally {
+    trustingFolder.value = false
   }
 }
 

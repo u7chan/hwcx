@@ -39,6 +39,7 @@ type History = {
 type Definition = {
   statusApp: string
   tuiNotice: string
+  trustPrompt: { question: RegExp; accept: RegExp }
   newConversationCommand: string
   allowsSlashCommandsFromGui: boolean
   startsConversationFromGui: boolean
@@ -69,6 +70,7 @@ export const providers: Record<Provider, Definition> = {
   codex: {
     statusApp: 'codex',
     tuiNotice: `TUIで${providerLabels.codex}を開き、確認を済ませてください`,
+    trustPrompt: { question: /^ *Folder access *$/m, accept: /^ *› 1\. Trust and continue *$/m },
     newConversationCommand: '/clear',
     allowsSlashCommandsFromGui: true,
     startsConversationFromGui: false,
@@ -82,6 +84,10 @@ export const providers: Record<Provider, Definition> = {
   claude: {
     statusApp: 'claude-code',
     tuiNotice: `TUIで${providerLabels.claude}を開き、確認を済ませてください`,
+    trustPrompt: {
+      question: /^ *Trust this folder\? *$/m,
+      accept: /^ *❯ Yes, I trust this folder *$/m,
+    },
     newConversationCommand: '/clear',
     allowsSlashCommandsFromGui: true,
     startsConversationFromGui: false,
@@ -100,6 +106,10 @@ export const providers: Record<Provider, Definition> = {
   agy: {
     statusApp: 'antigravity',
     tuiNotice: `TUIで${providerLabels.agy}を開き、確認を済ませてください`,
+    trustPrompt: {
+      question: /^ *Do you trust the contents of this project\? *$/m,
+      accept: /^ *> Yes, I trust this folder *$/m,
+    },
     newConversationCommand: '/new',
     allowsSlashCommandsFromGui: false,
     startsConversationFromGui: true,

@@ -339,3 +339,26 @@ test('stopping Claude restores stored attachments separately from the prompt', a
   expect(await response.text()).toBe('<p>hello</p>')
   expect((await app.request(url + '%2Fother', { headers: { cookie } })).status).toBe(404)
 })
+
+test('trusting a folder answers the prompt only for an authenticated same-origin request', async () => {
+  const trusted: string[] = []
+  let asking = true
+  const app = createApi(dir, {
+    trust: async (agent) => {
+      trusted.push(agent.cli)
+      return asking
+    },
+  })
+  const cookie = (await submit(app, 'register')).headers.get('set-cookie')!.split(';')[0]!
+  const post = (session = cookie, origin = 'http://localhost') =>
+    app.request('/conversation/trust?agentId=claude', {
+      method: 'POST',
+      headers: { cookie: session, origin },
+    })
+  expect((await post('')).status).toBe(401)
+  expect((await post(cookie, 'https://example.com')).status).toBe(403)
+  expect(await (await post()).json()).toEqual({ ok: true })
+  asking = false
+  expect((await post()).status).toBe(409)
+  expect(trusted).toEqual(['claude', 'claude'])
+})

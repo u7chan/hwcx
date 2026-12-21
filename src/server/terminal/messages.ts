@@ -9,6 +9,7 @@ import {
 import { providers } from '../providers/providers'
 import { isSlashCommand } from '../../shared/slash-command'
 import { connect, findTerminal, restartTerminal, startupMs } from './terminal'
+import { selectsTrust, showsTrustPrompt } from './trust'
 
 type SendResult =
   'sent' | 'queued' | 'working' | 'blocked' | 'unavailable' | 'changed' | 'unknownCommand'
@@ -17,6 +18,8 @@ const claudeRejectionRecordedMs = 500
 const claudePromptRestoreMs = 250
 const switchCheckIntervalMs = 200
 const maxSwitchChecks = 25
+const trustRedrawMs = 200
+const maxTrustMoves = 3
 const delivering = new Set<string>()
 
 function readScreen(address: string) {
@@ -148,6 +151,32 @@ export async function startAgyConversation(
   } finally {
     delivering.delete(agent.id)
   }
+}
+
+export async function trustFolder(
+  agent: Target,
+  events: HistoryEvents,
+  terminal: Terminal = hcTerminal,
+) {
+  const target = await terminal.find(agent)
+  if (!target || target.threadPrefix) return false
+  for (let moves = 0; ; moves++) {
+    const screen = await terminal.readScreen(target.address)
+    if (!showsTrustPrompt(agent.cli, screen) || moves > maxTrustMoves) return false
+    if (selectsTrust(agent.cli, screen)) break
+    await terminal.pressKeys(target.address, 'down')
+    await terminal.sleep(trustRedrawMs)
+  }
+  await terminal.pressKeys(target.address, 'enter')
+  if (agent.cli !== 'agy') return true
+  for (let checks = 0; checks < maxSwitchChecks; checks++) {
+    await terminal.sleep(switchCheckIntervalMs)
+    const ready = await terminal.find(agent)
+    if (ready?.status !== 'idle') continue
+    await startAgyConversation(agent, ready.address, events, terminal)
+    break
+  }
+  return true
 }
 
 export async function sendMessage(

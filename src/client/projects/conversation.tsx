@@ -12,7 +12,7 @@ import { ScheduledMessage } from './scheduled-message'
 import { ToolGroup, isGroupableToolCall, type KeyedMessage, type ToolRun } from './tool-group'
 import { useEffect, useRef, useState } from 'hono/jsx'
 import { TerminalView } from './terminal'
-import { StrokeIcon, warningIconPath } from './stroke-icon'
+import { StrokeIcon, trustIconPath, warningIconPath } from './stroke-icon'
 import { Elapsed } from './elapsed'
 import { AttentionIcon, Spinner } from './status-icon'
 import type { Agent } from '../../shared/project'
@@ -52,6 +52,8 @@ import {
   stopMessage,
   sendingMessage,
   waitingForTuiDraft,
+  trustFolder,
+  trustingFolder,
 } from './history-store'
 import { agentDisplayName } from './agent-status-store'
 import './conversation.css'
@@ -227,6 +229,22 @@ const History = memo(function History({ agentId }: { agentId: string }) {
           <path d="m6 9 3 3-3 3m6 0h5" />
         </svg>
         <span>{history.tuiNotice}</span>
+        {history.trustFolder && <code class="trust-folder">{history.trustFolder}</code>}
+        {history.trustFolder && (
+          <button
+            type="button"
+            class="open-tui"
+            disabled={trustingFolder.value}
+            onClick={() => void trustFolder()}
+          >
+            {trustingFolder.value ? (
+              <Spinner size={18} />
+            ) : (
+              <StrokeIcon path={trustIconPath} size={18} />
+            )}
+            信頼する
+          </button>
+        )}
         {!history.notInstalled && (
           <button type="button" class="open-tui" onClick={() => setConversationMode('TUI')}>
             <StrokeIcon path={modeIconPaths.TUI} size={18} />

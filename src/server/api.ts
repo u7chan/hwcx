@@ -11,7 +11,7 @@ import { ScheduledMessages } from './conversation/scheduled'
 import { createMcp } from './mcp/mcp'
 import { agentSelector, projectRoutes, workspaceSelector } from './projects/routes'
 import { readStartupSettings, writeStartupSettings, type StartupSettings } from './projects/startup'
-import { sendQueuedNow, sendMessage, stopMessage } from './terminal/messages'
+import { sendQueuedNow, sendMessage, stopMessage, trustFolder } from './terminal/messages'
 import { NotInstalledError, requireHc } from './terminal/installation'
 import {
   agentStatuses,
@@ -40,6 +40,7 @@ type Dependencies = {
   getThreads: typeof listThreads
   sendNow: typeof sendQueuedNow
   stop: typeof stopMessage
+  trust: typeof trustFolder
   open: typeof openTerminal
   close: typeof closeTerminal
   restart: typeof restartTerminal
@@ -87,6 +88,7 @@ export function createApi(dir: string, overrides: Partial<Dependencies> = {}) {
     getThreads = listThreads,
     sendNow = sendQueuedNow,
     stop = stopMessage,
+    trust = trustFolder,
     open = openTerminal,
     close = closeTerminal,
     restart = restartTerminal,
@@ -148,6 +150,7 @@ export function createApi(dir: string, overrides: Partial<Dependencies> = {}) {
         getThreads,
         sendNow,
         stop,
+        trust,
         previews,
       }),
     )

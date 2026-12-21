@@ -29,7 +29,7 @@ import { maxScheduleAheadMs } from '../../shared/scheduled'
 import { isShellCommand } from '../../shared/shell-command'
 import { isSlashCommand, plainTextHint } from '../../shared/slash-command'
 import type { listThreads, readConversation } from './history'
-import type { sendQueuedNow, sendMessage, stopMessage } from '../terminal/messages'
+import type { sendQueuedNow, sendMessage, stopMessage, trustFolder } from '../terminal/messages'
 import { NotInstalledError } from '../terminal/installation'
 import { uuidPattern } from '../uuid'
 import { providers } from '../providers/providers'
@@ -56,6 +56,7 @@ export function conversationRoutes(
     getThreads,
     sendNow,
     stop,
+    trust,
     previews,
   }: {
     exchanges: Exchanges
@@ -67,6 +68,7 @@ export function conversationRoutes(
     getThreads: typeof listThreads
     sendNow: typeof sendQueuedNow
     stop: typeof stopMessage
+    trust: typeof trustFolder
     previews: PagePreviews
   },
 ) {
@@ -129,6 +131,13 @@ export function conversationRoutes(
         tuiNotice: `TUIで${providerLabels[agent.cli]}を起動してください`,
         stopped: true,
         switchable: false,
+      }
+    if (history === 'trust')
+      return {
+        tuiNotice: `このフォルダーを信頼するか${providerLabels[agent.cli]}が確認しています`,
+        stopped: false,
+        switchable: false,
+        trustFolder: agent.cwd,
       }
     if (history === 'starting') {
       events.recheckAfterStartup()
@@ -224,6 +233,17 @@ export function conversationRoutes(
         }
       },
     )
+    .post('/conversation/trust', selectAgent, async (c) => {
+      try {
+        if (!(await trust(c.env.target!, events)))
+          return c.json({ error: '信頼の確認が見つかりません。TUIで確認してください' }, 409)
+        events.changed()
+        return c.json({ ok: true as const }, 200)
+      } catch (error) {
+        console.error(c.req.path, error)
+        return c.json({ error: '信頼できませんでした。TUIで確認してください' }, 503)
+      }
+    })
     .post(
       '/conversation/stop',
       selectAgent,

@@ -60,4 +60,7 @@ export const skillsOffIconPath =
 
 export const infoIconPath = 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18ZM12 11v5M12 8h.01'
 
+export const trustIconPath =
+  'M12 3 4.5 6v5.5c0 4.4 3.1 8.2 7.5 9.5 4.4-1.3 7.5-5.1 7.5-9.5V6Z M8.5 12l2.5 2.5 4.5-5'
+
 export const clockIconPath = 'M12 7v5l3 2M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z'

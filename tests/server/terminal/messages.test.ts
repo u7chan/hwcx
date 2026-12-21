@@ -6,6 +6,7 @@ import {
   sendMessage,
   sendQueuedNow,
   stopMessage,
+  trustFolder,
 } from '../../../src/server/terminal/messages'
 import type { Provider } from '../../../src/shared/project'
 
@@ -314,4 +315,73 @@ test('Claude clears only the restored bare command when stopping GUI compaction'
   expect(await stop('❯ /compact keep this')).toEqual([])
   expect(await stop('❯ /compact', false)).toEqual([])
   expect(await stop('❯ /compact\n❯ draft')).toEqual([])
+})
+
+function prepareTrust(cli: Provider, screens: string[], before: Partial<Found> = {}) {
+  const pressed: string[] = []
+  const submitted: string[] = []
+  const terminal: Terminal = {
+    find: async () => ({
+      address: 't1',
+      threadPrefix: submitted.length ? other : undefined,
+      starting: false,
+      selection: undefined,
+      context: null,
+      status: pressed.includes('enter') ? 'idle' : 'blocked',
+      ...before,
+    }),
+    restart: async () => 'restarted',
+    interrupt: async () => true,
+    sleep: async () => {},
+    readScreen: async () => {
+      const moves = pressed.filter((key) => key === 'down').length
+      return pressed.includes('enter') ? '❯ ' : screens[Math.min(moves, screens.length - 1)]!
+    },
+    readMessages: async () => [],
+    pressKeys: async (_, ...keys) => {
+      pressed.push(...keys)
+    },
+    submitText: (_, text) => {
+      submitted.push(text)
+      return { reply: new Promise<never>(() => {}), close: () => {} }
+    },
+  }
+  const agent = { id: crypto.randomUUID(), cli, cwd: '/test/repo', name: 'hwcx-test' }
+  return {
+    trust: () => trustFolder(agent, new HistoryEvents(), terminal),
+    pressed,
+    submitted,
+  }
+}
+
+const claudeTrust = (selected: string) =>
+  [' Trust this folder?', '', selected === 'no' ? ' ❯ No, exit' : '   No, exit'].join('\n') +
+  (selected === 'yes' ? '\n ❯ Yes, I trust this folder' : '\n   Yes, I trust this folder')
+
+test('trusting a folder moves to the trusting choice before confirming it', async () => {
+  const claude = prepareTrust('claude', [claudeTrust('no'), claudeTrust('yes')])
+  expect(await claude.trust()).toBe(true)
+  expect(claude.pressed).toEqual(['down', 'enter'])
+  expect(claude.submitted).toEqual([])
+
+  const stuck = prepareTrust('claude', [claudeTrust('no')])
+  expect(await stuck.trust()).toBe(false)
+  expect(stuck.pressed).not.toContain('enter')
+
+  for (const unasked of [
+    prepareTrust('claude', ['❯ ']),
+    prepareTrust('claude', [claudeTrust('yes')], { threadPrefix: current }),
+  ]) {
+    expect(await unasked.trust()).toBe(false)
+    expect(unasked.pressed).toEqual([])
+  }
+})
+
+test('Antigravity starts its first conversation once the folder is trusted', async () => {
+  const agy = prepareTrust('agy', [
+    'Do you trust the contents of this project?\n\n> Yes, I trust this folder\n  No, exit',
+  ])
+  expect(await agy.trust()).toBe(true)
+  expect(agy.pressed).toEqual(['enter'])
+  expect(agy.submitted).toEqual(['/new'])
 })
