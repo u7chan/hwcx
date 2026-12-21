@@ -45,7 +45,7 @@ export function SelfRestartRow({ onOpen }: { onOpen: () => void }) {
   )
 }
 
-function RestartNow() {
+function RestartNow({ onRestarted }: { onRestarted: () => void }) {
   const failure = selfRestartFailure.value
   const restarting = selfRestarting.value
   return (
@@ -56,7 +56,9 @@ function RestartNow() {
         disabled={
           restarting || hasUnsavedSelfRestartDraft.value || !selfRestartSettings.value?.command
         }
-        onClick={restartNow}
+        onClick={async () => {
+          if (await restartNow()) onRestarted()
+        }}
       >
         {restarting ? <Spinner size={18} /> : <StrokeIcon path={refreshIconPath} size={18} />}
         {restarting ? '再起動中' : '今すぐ再起動'}
@@ -71,7 +73,13 @@ function RestartNow() {
   )
 }
 
-export function SelfRestartForm({ onBack }: { onBack: () => void }) {
+export function SelfRestartForm({
+  onBack,
+  onRestarted,
+}: {
+  onBack: () => void
+  onRestarted: () => void
+}) {
   const { command, projectId, afterPull } = selfRestartDraft.value
   const error = selfRestartDraftError.value
   const saving = savingSelfRestart.value
@@ -140,7 +148,7 @@ export function SelfRestartForm({ onBack }: { onBack: () => void }) {
           on={afterPull}
           onChange={(on) => editSelfRestartDraft({ afterPull: on })}
         />
-        <RestartNow />
+        <RestartNow onRestarted={onRestarted} />
       </div>
       {error && <small role="alert">{error}</small>}
       <footer>

@@ -73,15 +73,18 @@ export async function saveSelfRestartDraft() {
 export async function watchSelfRestart() {
   selfRestarting.value = true
   selfRestartFailure.value = null
-  try {
-    const response = await api['self-restart'].failure.$get()
-    if (response.ok) {
-      const { failure } = await response.json()
-      if (failure) reportFailure(failure)
+  for (;;) {
+    try {
+      const response = await api['self-restart'].failure.$get()
+      if (response.ok) {
+        const { failure } = await response.json()
+        if (failure) reportFailure(failure)
+      }
+      selfRestarting.value = false
+      return !selfRestartFailure.value
+    } catch {
+      await new Promise((resume) => setTimeout(resume, reconnectDelayMs))
     }
-    selfRestarting.value = false
-  } catch {
-    setTimeout(watchSelfRestart, reconnectDelayMs)
   }
 }
 
@@ -91,10 +94,11 @@ export async function restartNow() {
   try {
     const response = await api['self-restart'].$post()
     const result = await response.json()
-    if (!('error' in result)) return watchSelfRestart()
+    if (!('error' in result)) return await watchSelfRestart()
     reportFailure({ message: result.error, errorTail: '' })
   } catch {
     reportFailure({ message: '再起動を開始できませんでした', errorTail: '' })
   }
   selfRestarting.value = false
+  return false
 }

@@ -189,6 +189,7 @@ export function Settings() {
         {page === 'restart' && (
           <SelfRestartForm
             onBack={() => slideMenu(dialog.current!, 'parent', () => setPage('top'))}
+            onRestarted={() => dialog.current?.close()}
           />
         )}
         {page === 'runtime' && (
