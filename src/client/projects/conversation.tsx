@@ -53,6 +53,7 @@ import {
   sendingMessage,
   waitingForTuiDraft,
 } from './history-store'
+import { agentDisplayName } from './agent-status-store'
 import './conversation.css'
 
 const actions = [
@@ -362,7 +363,7 @@ export function Conversation({ agent }: { agent: Agent & { projectId: string } }
         <a class="back-to-projects" href="#">
           <StrokeIcon path="M20 12H4m7-7-7 7 7 7" />
         </a>
-        <h2>{agent.name}</h2>
+        <h2>{agentDisplayName(agent)}</h2>
         <div hidden={mode !== 'GUI'} class="conversation-actions" role="group">
           {actions.map(({ command, path }) => (
             <button
@@ -392,7 +393,7 @@ export function Conversation({ agent }: { agent: Agent & { projectId: string } }
             worktreeId={agent.worktreeId}
             projectId={agent.projectId}
             agentId={agent.id}
-            name={agent.name}
+            name={agentDisplayName(agent)}
             busy={canStop}
             restartable={mode === 'TUI' || !(busy || canStop || blocked.value)}
           />

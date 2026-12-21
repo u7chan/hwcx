@@ -58,12 +58,14 @@ async function terminalStatus(
         : {}
     const session = await providers[provider].session(info, info.cwd)
     if (dir && session) await syncAgentSession(dir, id, provider, info.cwd, session)
-    if (state === 'working') return { state, ...since }
+    const title = session ? await providers[provider].title?.(session, info.cwd) : null
+    const titled = title ? { title } : {}
+    if (state === 'working') return { state, ...since, ...titled }
     if (!session && state !== 'done') return { state: isStarting(info) ? 'starting' : 'confirm' }
     const cacheExpiresAt = session
       ? await providers[provider].cacheExpiry?.(session, info.cwd)
       : null
-    return { state, ...since, ...(cacheExpiresAt ? { cacheExpiresAt } : {}) }
+    return { state, ...since, ...titled, ...(cacheExpiresAt ? { cacheExpiresAt } : {}) }
   } catch {}
   return { state }
 }

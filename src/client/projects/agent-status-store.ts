@@ -1,5 +1,5 @@
 import { computed, effect, signal, untracked } from 'hono/jsx/signal'
-import type { AgentStatuses } from '../../shared/project'
+import { providerLabels, type Agent, type AgentStatuses } from '../../shared/project'
 import { openUpdateStream } from '../update-stream'
 import { selectedAgentId } from './projects-store'
 import { api } from '../api'
@@ -16,6 +16,11 @@ export const agentStatuses = computed(() => {
     ]),
   )
 })
+
+export function agentDisplayName(agent: Agent) {
+  const title = agentStatuses.value[agent.id]?.title
+  return title && agent.name === providerLabels[agent.provider] ? title : agent.name
+}
 
 export const hasWorkingAgent = computed(() =>
   Object.values(agentStatuses.value).some(({ state }) => state === 'working'),

@@ -20,7 +20,7 @@ import { AttentionIcon, Spinner } from './status-icon'
 import { AddAgent } from './add-agent'
 import './projects.css'
 import type { BranchSync, GitRepository, Project, Worktree, Agent } from '../../shared/project'
-import { agentStatuses } from './agent-status-store'
+import { agentDisplayName, agentStatuses } from './agent-status-store'
 import { agentHash, currentHash } from './navigation-store'
 import {
   agentIconPath,
@@ -213,7 +213,7 @@ function AgentRow({
   last: boolean
 }) {
   const href = agentHash(projectId, agent.id)
-  const name = agent.name
+  const name = agentDisplayName(agent)
   const {
     state: status,
     sinceMs,

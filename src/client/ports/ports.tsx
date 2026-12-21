@@ -7,6 +7,7 @@ import { projectsState } from '../projects/projects-store'
 import { ProviderIcon } from '../projects/provider-icons'
 import { slideMenu } from '../projects/slide-menu'
 import { Spinner } from '../projects/status-icon'
+import { agentDisplayName } from '../projects/agent-status-store'
 import {
   StrokeIcon,
   clockIconPath,
@@ -95,7 +96,7 @@ function PortDetails({ port }: { port: PreviewPort }) {
       {agent && (
         <>
           <dt>エージェント</dt>
-          <dd class="port-agent">{agent.name}</dd>
+          <dd class="port-agent">{agentDisplayName(agent)}</dd>
         </>
       )}
     </dl>

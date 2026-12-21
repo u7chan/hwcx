@@ -396,6 +396,33 @@ export async function claudeCacheExpiry(id: string, cwd: string) {
   return promptCache.expiresAt
 }
 
+const titleTailBytes = 256 * 1024
+const knownTitles = new Map<string, string>()
+
+function lastAiTitle(content: string) {
+  let title: string | undefined
+  for (const row of completeRecords(content))
+    if (row.type === 'ai-title' && typeof row.aiTitle === 'string' && row.aiTitle.trim())
+      title = row.aiTitle.trim()
+  return title
+}
+
+export async function readClaudeTitle(path: string) {
+  const file = Bun.file(path)
+  if (!(await file.exists())) return null
+  const title =
+    lastAiTitle(await file.slice(-titleTailBytes).text()) ??
+    knownTitles.get(path) ??
+    lastAiTitle(await file.text())
+  if (!title) return null
+  knownTitles.set(path, title)
+  return title
+}
+
+export function claudeTitle(id: string, cwd: string) {
+  return readClaudeTitle(projectDir(cwd) + '/' + id + '.jsonl')
+}
+
 export function listClaudeThreads(cwd: string) {
   return listThreadsIn(projectDir(cwd), cwd)
 }

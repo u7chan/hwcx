@@ -37,6 +37,7 @@ import {
   setScheduleTime,
   setSchedulingOn,
 } from './scheduled-store'
+import { agentDisplayName } from './agent-status-store'
 import './composer.css'
 
 function ContextMeter() {
@@ -280,7 +281,7 @@ function ModelInfo({ agent }: { agent: Agent }) {
       ) : (
         <span>
           <ProviderIcon id={agent.provider} />
-          <span class="model-name">{agent.name}</span>
+          <span class="model-name">{agentDisplayName(agent)}</span>
         </span>
       )}
       <CacheTimer />

@@ -6,6 +6,7 @@ import {
   hasUnknownClaudeCommand,
   listThreadsIn,
   parseClaudeHistory,
+  readClaudeTitle,
 } from '../../../src/server/providers/claude'
 const sandbox = '/test/repo'
 
@@ -455,4 +456,27 @@ test('Claude records a rejected repeat compaction without a success divider', ()
       failureReason: expect.any(String),
     },
   ])
+})
+
+test('Claude title is the latest ai-title, even when it is far from the end', async () => {
+  const dir = await mkdtemp(tmpdir() + '/hwcx-claude-title-')
+  try {
+    const path = dir + '/session.jsonl'
+    const title = (aiTitle: string) => JSON.stringify({ type: 'ai-title', aiTitle }) + '\n'
+    expect(await readClaudeTitle(path)).toBeNull()
+    await appendFile(path, JSON.stringify({ type: 'user' }) + '\n')
+    expect(await readClaudeTitle(path)).toBeNull()
+    await appendFile(path, title('First') + title('Second'))
+    expect(await readClaudeTitle(path)).toBe('Second')
+    await appendFile(
+      path,
+      JSON.stringify({ type: 'assistant', text: 'x'.repeat(300 * 1024) }) + '\n',
+    )
+    expect(await readClaudeTitle(path)).toBe('Second')
+    expect(await readClaudeTitle(dir + '/../' + dir.split('/').at(-1) + '/session.jsonl')).toBe(
+      'Second',
+    )
+  } finally {
+    await rm(dir, { recursive: true, force: true })
+  }
 })
