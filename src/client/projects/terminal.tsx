@@ -8,7 +8,16 @@ import './terminal.css'
 
 const nerdFont = '"JetBrainsMono Nerd Font Mono"'
 
-const keySequences = { Esc: '\x1b', '↑': '\x1b[A', '↓': '\x1b[B', Enter: '\r' }
+const keySequences = {
+  Esc: '\x1b',
+  '←': '\x1b[D',
+  '↑': '\x1b[A',
+  '↓': '\x1b[B',
+  '→': '\x1b[C',
+  Enter: '\r',
+}
+
+const modelCommand = '/model'
 
 const clipboardIconPath =
   'M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2 M9 2h6a1 1 0 0 1 1 1v2a1 1 0 0 1-1 1H9a1 1 0 0 1-1-1V3a1 1 0 0 1 1-1Z'
@@ -286,25 +295,32 @@ export function TerminalView({ agentId }: { agentId: string }) {
         </form>
       )}
       <div class="terminal-keys">
-        {Object.entries(keySequences).map(([label, key]) => (
-          <button type="button" key={label} onClick={() => term.current?.input(key)}>
-            {label}
+        <div>
+          {Object.entries(keySequences).map(([label, key]) => (
+            <button type="button" key={label} onClick={() => term.current?.input(key)}>
+              {label}
+            </button>
+          ))}
+        </div>
+        <div>
+          <button type="button" onClick={() => term.current?.input(modelCommand)}>
+            {modelCommand}
           </button>
-        ))}
-        <button
-          type="button"
-          aria-pressed={pasting ? 'true' : 'false'}
-          onClick={() => setPasting(!pasting)}
-        >
-          <StrokeIcon path={clipboardIconPath} size={18} />
-        </button>
-        <button
-          type="button"
-          aria-pressed={screenText !== null ? 'true' : 'false'}
-          onClick={() => setScreenText(screenText !== null ? null : visibleText(term.current!))}
-        >
-          <StrokeIcon path={copyIconPath} size={18} />
-        </button>
+          <button
+            type="button"
+            aria-pressed={pasting ? 'true' : 'false'}
+            onClick={() => setPasting(!pasting)}
+          >
+            <StrokeIcon path={clipboardIconPath} size={18} />
+          </button>
+          <button
+            type="button"
+            aria-pressed={screenText !== null ? 'true' : 'false'}
+            onClick={() => setScreenText(screenText !== null ? null : visibleText(term.current!))}
+          >
+            <StrokeIcon path={copyIconPath} size={18} />
+          </button>
+        </div>
       </div>
     </>
   )

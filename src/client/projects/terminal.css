@@ -89,6 +89,13 @@
 }
 
 .terminal-keys {
+  flex-direction: column;
+
+  & > div {
+    display: flex;
+    gap: var(--space-sm);
+  }
+
   & button {
     flex: 1;
     min-height: 44px;
