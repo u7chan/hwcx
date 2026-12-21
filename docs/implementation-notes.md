@@ -1,6 +1,6 @@
 # 実装メモ
 
-コードの名前だけでは伝わらない、外部 CLI や hc の挙動に依存する事情をまとめます。
+コードの名前だけでは伝わらない、外部 CLI・hc・ブラウザなどの挙動に依存する事情をまとめます。変えると壊れる理由だけを書き、手順やコードを読めば分かることは書きません。
 
 ## ブラウザ
 
@@ -19,7 +19,7 @@
 - `hc connect` のフレームは、channel（u32 LE）、kind（u8）、payload の長さ（u32 LE）、payload の順に並ぶ（`src/server/terminal/websocket.ts`）。
 - `terminal.send` の送信条件に指定できるのは idle と working だけ。確認待ち（blocked）の端末への送信は、force を付けない限り hc が拒否する（`src/server/terminal/messages.ts`）。
 - 作業中の端末にも `terminal.send` で送れる。送った内容を待ち行列に入れるか、進行中のターンに渡すかは CLI が決める（`src/server/terminal/messages.ts`）。
-- スラッシュコマンドはモデルのターンを始めないため、hc の応答は5秒待たないと返らない。そこで `/clear` や `/resume` では、端末の会話が実際に切り替わったかどうかで送信完了を判断する。Codex は hc の応答より先に端末タイトルの変化を検知した時点で完了とし、Antigravity の初回の `/new` は hc の応答の待ち時間を200ミリ秒に制限し、それ以外は hc の応答後に切り替えを確かめる。返答が終わった直後（done）の端末では、hc の応答が切り替わりより先に約0.25秒で返るため、切り替わるまで最長約5秒間、繰り返し確かめる（`src/server/terminal/messages.ts`）。
+- スラッシュコマンドはモデルのターンを始めないため、hc の応答は5秒待たないと返らない。そこで `/clear` や `/resume` では、端末の会話が実際に切り替わったことで送信完了とみなす。返答が終わった直後（done）の端末では、hc の応答が切り替わりより先に返るため、切り替わるまで最長約5秒確かめる（`src/server/terminal/messages.ts`）。
 - `terminal.send` は、人が端末を操作すると、操作が約3秒止まるまで送信を待つ。xterm.js が出すフォーカス通知（`ESC[I`・`ESC[O`）も操作とみなされるため、TUI から GUI に戻った直後の送信が遅れる。そのため、この通知は端末に送らない（`src/client/projects/terminal.tsx`）。TUI の入力欄に書きかけの文があるときは最長60秒待ち、その文につなげて送る。
 - `/` で始まる文の扱いは CLI ごとに違う。Codex は、パス以外の `/…` を知らないコマンドとみなして送信せず、入力欄に残す。残った文は次の送信とつながる。先頭に空白があれば文章として受け取るため、コマンドの形でない文には空白を足して送る。ただし、Claude Code と Antigravity は空白を足した ` /new` もコマンドとして実行する。そのため、コマンドかどうかは先頭の空白を無視して判定する（`src/shared/slash-command.ts`、`src/server/conversation/routes.ts`）。
 - 知らないコマンドを受け取っても、hc の応答は成功になる。Codex は文を入力欄に残すため、画面のエラー文と入力欄の両方で判定し、Ctrl+C を1回送って消す。入力欄が空のときの Ctrl+C は終了の操作になるため、文が残っていることを確かめてから送る。Claude Code は文を捨て、会話の記録に `Unknown command: /…` という `system` 行を残す。この行は hc の応答より0.1〜0.2秒遅れて書かれるため、0.5秒待ってから読む（`src/server/terminal/messages.ts`）。
@@ -29,22 +29,22 @@
 - `hc` コマンドがないときは端末の有無を確かめられない。この状態で作ったエージェントも片付けられるよう、端末はないものとして終了とワークツリーの削除を通す。端末の起動後に `hc` だけが PATH から外れた場合は、動いている端末が残る（`src/server/terminal/terminal.ts`）。
 - `hc get` の `status_ms` は、状態（working・done など）が最後に変わった時刻を表し、作業内容の表示（`status.msg`）が変わっても更新されない。画面を閉じている間の変化も反映されるため、一覧の経過時間と終わった時刻にはこの値を使い、hwcx 側では記録しない。なお、`status_ms` は `hc ls` には含まれない（`src/server/terminal/terminal.ts`）。
 - 端末名は `hwcx-<エージェント ID>` で、`hc` のサーバーは hwcx のコピー（プレビュー用に別の場所から起動したものなど）とも共有される。コピーが同じエージェントを起動すると、`--plugin-dir` や MCP のトークンが違う端末が同じ名前で残る。接続や送信では起動引数が一致しない端末を拒否するが、終了は名前だけで判断して閉じる（`src/server/terminal/terminal.ts`）。
-- `hc ls` には端末のプロセス ID が含まれず、`hc get` の `pid` で取る。プレビュー用ポートを待ち受けるプロセスは、親をたどってこの PID に行き着いたエージェントが起動したものとみなす。Claude Code がバックグラウンドで起動したサーバーは、`claude` の子プロセスで、プロセスグループは自分専用になる。`nohup` や `setsid` で切り離したものや、Claude Code が `&` で起動して親のシェルが先に終わったものは、親が systemd に付け替えられて端末までたどれない。その場合は、hc が端末内のプロセスに渡し、子孫にも引き継がれる環境変数 `HC_TERMINAL_ID`（端末のアドレス）で端末を特定する。アドレスは hc の再起動後に使い回されうるため、その端末の作成より前に起動していたプロセスは対象にしない。プロセスの起動時刻は `ps` の秒単位の経過時間から求めるため、1秒の誤差を許す。どちらでも分からないもの（エージェントの終了後に残ったもの、hwcx の外で起動したもの）は、作業フォルダーでワークツリーを判断する（`src/server/ports/ports.ts`）。
+- `hc ls` には端末のプロセス ID が含まれず、`hc get` の `pid` で取る。プレビュー用ポートを待ち受けるプロセスは、親をたどってこの PID に行き着けば、そのエージェントが起動したものとみなす。`nohup`・`setsid` で切り離したものや、親のシェルが先に終わったものは、親が systemd に付け替えられてたどれない。その場合は、hc が子孫にも引き継ぐ環境変数 `HC_TERMINAL_ID` で端末を特定する。このアドレスは hc の再起動後に使い回されうるため、端末の作成より前に起動していたプロセスは対象にしない（`src/server/ports/ports.ts`）。
 - 待ち受けているプロセスは `ss -ltnpH` で取る。root 以外で実行すると、自分のユーザーのプロセスだけにプロセス名と PID が付く。止めるときは、プロセスグループに hwcx 自身とその祖先、エージェントの端末とその祖先のどれも含まれなければグループごと止め、含まれればそのプロセスと子孫だけを止める。Bun で起動した子プロセスは親と同じグループに入るため、グループごと止めると親まで止まる（`src/server/ports/ports.ts`）。
 
 ## CLI の起動
 
 - 再起動時は、終了する前に再開対象の会話 ID を確定させる。Codex の端末タイトルに出る ID は途中で切れることがあるため、app-server の一覧から完全な ID を引く。発言のない会話は CLI が保存しておらず再開できないため、ID を渡さずに起動する（`src/server/terminal/terminal.ts`）。
-- 未起動になっても直前の会話履歴を表示・再開できるよう、エージェントごとに最後に観測した完全な会話 ID を `agent-sessions.json` に保存する。Codex の短縮 ID は保存済みの ID と前方一致しないときだけ app-server で解決し、発言のない新しい会話へ移ったら記録を消す。Antigravity を保存済みの会話で起動するときは、ロック取得前に `/new` を送らないよう初期会話作成を行わない（`src/server/projects/sessions.ts`、`src/server/projects/startup.ts`）。
+- 未起動になっても直前の会話を表示・再開できるよう、エージェントごとに最後に観測した完全な会話 ID を `agent-sessions.json` に保存する。Antigravity を保存済みの会話で起動するときは、ロックを取る前に `/new` を送らないよう、初期の会話を作らない（`src/server/projects/sessions.ts`、`src/server/projects/startup.ts`）。
 - ホスト起動直後は `hc` の起動が hwcx より遅れることがあるため、起動時の端末一覧取得は失敗時に数回リトライする（`src/server/projects/startup.ts`）。
 - 起動してから会話を特定できるまで、Codex は2秒ほど、Claude Code は1秒弱かかる。この間を確認待ちと区別するため、端末の起動から5秒間は「起動中」として扱う（`src/server/terminal/terminal.ts`）。
 - フォルダーの信頼確認が出ている間、Claude Code と Antigravity の状態は blocked になるが、Codex の状態は空のままで、hc のイベントも出ない。そのため5秒後に状態を読み直し、会話が見つからなければ TUI での確認を案内する（`src/server/conversation/events.ts`）。
-- Codex と Claude Code は、信頼済みリポジトリから作ったワークツリーでは信頼確認を出さない。Antigravity はワークツリーごとに確認するため、HWCX でワークツリーを作った直後の起動に限り、`--settings` の `trustedWorkspaces` に作成先だけを渡す。設定ファイルには保存されない。新規作成時は、起動した端末が idle かつ会話 ID がないときだけ `/new` を1回送る。blocked なら送らず、GUI から TUI での確認を案内する（`src/server/terminal/messages.ts`）。
+- Codex と Claude Code は、信頼済みリポジトリから作ったワークツリーでは信頼確認を出さない。Antigravity はワークツリーごとに確認するため、HWCX でワークツリーを作った直後の起動に限り、`--settings` の `trustedWorkspaces` に作成先だけを渡す。設定ファイルには保存されない（`src/server/terminal/messages.ts`）。
 - 未信頼のフォルダーで起動すると、3つの CLI はどれも会話 ID がないまま信頼確認を表示する。Claude Code だけは初期選択が `No, exit` のため、GUI の「信頼する」では承認の項目が選ばれたことを画面で確かめてから Enter を送る。確認の文言は信頼後も画面の履歴に残るため、画面の末尾20行だけで判定する。Antigravity は信頼後も会話 ID がないままなので、idle になってから `/new` を送る（`src/server/terminal/trust.ts`、`src/server/terminal/messages.ts`）。
 
 - スキルを無効にする起動引数は、Claude Code が `--disallowedTools Skill`、Codex が `-c skills.include_instructions=false`。どちらも固定の引数のため、起動済みの端末との照合にそのまま使える。Claude Code の `--disable-slash-commands` もスキル一覧を消せるが、TUI の `/clear`・`/resume` まで動かなくなるため使わない。`--disallowedTools Skill` は `Skill` ツールと一覧をモデルから外すだけで、人が打つ `/スキル名` は動く。Codex の設定は `### Available skills` の一覧を渡さないだけで、`$スキル名` を明示すれば動く。グローバル・プロジェクト・`.system`・プラグイン由来のスキルがすべて対象になる。Antigravity（1.6.1）は起動オプションや `--settings` でスキルを外せず、`.agents/skills.json` の `exclude` はワークツリー内のファイルを書き換える必要があるため対象外とする（`src/server/providers/commands.ts`）。
 - グローバルのスキルだけを外す方法は、3つの CLI とも読み込み先を差し替えられず、スキルの走査と個別の指定が必要になるため採らない（#14）。
-- スキルをオフにしても、スキルのファイルはディスクに残る。人がスキルの一覧や利用を頼むと、モデルは `find` で探し、`SKILL.md` を `Read` で読んで手順に従う。ファイルまで読めなくする方法は採らない。Claude Code の `Read(...)` の拒否ルールは Bash の `cat` を止められない。mount namespace を分けて tmpfs で覆う方法は、一般ユーザーでは Ubuntu の AppArmor による user namespace の制限で `unshare` の `uid_map` 書き込みが拒否され、bwrap は Sysbox のコンテナ内で `/` の remount に失敗する。root で分ければ動くが、hwcx が sudo を使ってエージェントを起動することになるため採らない。どの方法でも、エージェントが sudo や docker グループの権限を持つ限り、`umount` や `docker run -v` で外せるため厳密には隠せない。
+- スキルをオフにしても、スキルのファイルはディスクに残り、頼まれればモデルは探して読む。ファイルまで隠す方法（Claude Code の `Read` の拒否、mount namespace や bwrap で覆う、root で分ける）は、Bash で回避できるか、この環境の制約で動かないか、hwcx に sudo が必要になるため採らない。どの方法でも、sudo や docker の権限を持つエージェントには外せる。
 
 ## Codex
 
@@ -67,7 +67,7 @@
 - Claude Code のモデルは `session.start` で取得し、メインの `turn.step` ごとにリクエストのモデルとエフォートで更新する。初回送信までは GUI の起動設定で補い、送信後にエフォートが省略された場合は表示しない。コンテキスト使用量とは更新のタイミングが異なるため、同じディレクトリの `<sessionId>.model.json` に保存する。
 - `/clear`・`/resume`・`/branch` で会話が新しいセッション ID に切り替わっても `session.start` は発火しない。そのため `session.load` の `next` が新しい ID を返した後に、モデルとコンテキスト使用量を保存し直す（`claude-mod/hooks/register.mjs`）。
 - ステータスラインの `used_percentage` は、v2.1.336 からモデルの上限ではなく自動圧縮ウィンドウ（100万トークンのモデルでは標準で40万）に対する割合になった。hwcx の割合はモデルの上限に対する値のため、両者は一致しない。実際に圧縮が始まる目安は、`$.session.usage` に `breakdown` を渡したときだけ `autoCompactThreshold` で得られる。自動圧縮がオフのときは値がない（`claude-mod/hooks/register.mjs`）。
-- プロンプトキャッシュの期限は、会話の記録から求める。`api-request` 行（`querySource` が `repl_main_thread`）の `timestamp` を要求の送信時刻とし、`id` と応答の `requestRef` で対応づける。応答はブロックごとに複数行へ分かれ、どの行にも同じ `usage` が入るため、要求ごとに1回だけ数える。書き込みがすべて `ephemeral_1h_input_tokens` の応答では送信時刻の1時間後を期限とし、5分の書き込みを含む応答では期限を出さない。読み込みだけの応答は、どのキャッシュに当たったか区別できないため、同じモデル・エフォートで追跡中の期限内に送った場合だけ延長する。圧縮（`compact_boundary`）と、`/model`・`/effort` の出力（`Set model to`・`Set effort level to`）でキャッシュは切れる（`src/server/providers/claude-cache.ts`）。
+- プロンプトキャッシュの期限は、会話の記録から求める。応答はブロックごとに複数行へ分かれ、どの行にも同じ `usage` が入るため、要求ごとに1回だけ数える。読み込みだけの応答は、1時間と5分のどちらのキャッシュに当たったか区別できないため、同じモデル・エフォートで追跡中の期限内に送った場合だけ延長する。5分の書き込みを含む応答では期限を出さない。圧縮と `/model`・`/effort` でキャッシュは切れる（`src/server/providers/claude-cache.ts`）。
 - 権限モードはモデル行のすぐ下に `⏸ manual mode on` や `⏵⏵ auto mode on (shift+tab to cycle)` の形で表示される。manual のときもこの行は出る（`src/server/providers/model-info.ts`）。
 - `!` で実行したコマンドは、`<bash-input>` と、続く `<bash-stdout>`・`<bash-stderr>` で囲まれたユーザー発言として記録される（`src/server/providers/claude.ts`）。
 - Bash ツールの記録には所要時間がない。呼び出し（`tool_use`）の行と結果（`tool_result`）の行の `timestamp` の差を所要時間とするため、権限の確認待ちも含まれる。1つの応答で複数のツールを呼ぶと、呼び出しの行は生成された順に書かれ、実行は応答の生成が終わってから始まる。そのため、すぐ終わるコマンドでも1秒以上と測られることがある（`src/server/providers/claude.ts`）。
@@ -167,43 +167,26 @@
 - YAML の標準文法は、`http://x/#y` の `#y` をコメントとして扱い、`|` による複数行文字列を空行で打ち切る。この2つは自前のパターンに差し替える（`src/client/projects/prism.ts`）。
 - 差分は、まとまりごとに変更前と変更後を別々に解析する。複数行のコメントや文字列の途中から始まるまとまりでは、色分けがずれることがある（`src/client/projects/diff.ts`）。
 
-## 手動圧縮の実測（#16）
+## コンテキスト圧縮
 
-2026-12-19 に hc 0.1.23 と tmp の3端末で、GUI の圧縮ボタンと TUI のキー入力を確認した。hc 内からの `hc send` は送信元タグ付きの通常発言になったため、TUI では `hc keys` を使った。3端末とも成功時に working → done、中断操作（`hc interrupt`）で working → idle を観測した。GUI でも更新ストリーム経由で圧縮中から完了に変わり、使用量が消えた。working は通常の発言でも同じなので、それだけでは圧縮を識別できない。
+調査の記録は #16、実装で採った判定は #15 にある。
 
-| CLI                 | 実行中                                                             | 成功時                                                                                            | 中断時                                                      |
-| ------------------- | ------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------- | ----------------------------------------------------------- |
-| Codex 0.179.0       | task_started のみ。turns/list 由来の表示には発言も区切りもまだない | compacted → token_count → ContextCompaction の item_completed → task_complete。単独の圧縮ターン   | turn_aborted が残るが、圧縮の発言も区切りも復元できなかった |
-| Claude Code 2.1.353 | コマンドはまだ記録されない                                         | compact_boundary の compactMetadata.trigger は manual。その後に開始時刻付きのコマンドが追記された | コマンドも区切りも残らなかった                              |
-| Antigravity 1.6.1   | USER_INPUT に /compact が残る                                      | SYSTEM の CHECKPOINT が DONE。created_at は入力と同じ秒で、完了を観測した時刻とは異なる           | USER_INPUT だけが残った                                     |
-
-会話画面と一覧では Codex は同じログの末尾と全体、Claude は使用量ファイルと応答の usage、Antigravity は端末タイトルと transcript をそれぞれ参照する。圧縮完了後に次の応答の使用量が記録されるまで、完了直前の値やタイトルに残った値は使えない。
-
-ブラウザーを再読み込みしてもサーバー内の送信情報は使える。hwcx 自体の再起動で失うと、履歴と hc を改めて読むだけでは Codex と Claude の実行中の操作種別や中断した操作を特定できない。Antigravity は直近の入力と working の開始時刻を照合できる。手動操作の成功は3端末とも履歴から復元できた。自動圧縮、Codex と Antigravity の処理失敗は未再現。単独ターンや CHECKPOINT だけで手動と断定できるかは未確認。
-
-追加の実測では、Claude で成功直後に再度圧縮すると区切りが増えず、コマンドに続く system の local_command に `Not enough messages to compact.` が残った。中断時には hc が stopped を返した直後の入力欄が空でも、約70ms後には `/compact` が入力欄に戻っていた。そのまま送信すると次の発言が圧縮の引数になる。
-
-## 圧縮表示の判定と制約（#15）
-
-- GUI からの送信が受け付けられたら、サーバーはエージェントと会話ごとに送信時刻と送信直前の履歴の長さを保持する。送信時刻を経過時間の起点にし、履歴にコマンドが現れるまで発言を補う。秒単位の記録と照合するため、時刻は送信秒の先頭から比較する。履歴が追記されることを前提とする。
-- 送信前から続く idle は無視する。開始を確認できない場合は10秒後に一度だけ更新を促す。working を確認した圧縮にはこの制限を適用しない。後続の記録、停止、失敗、入力待ち、実行終了で進行表示を解除する。成功の区切りは CLI の圧縮完了記録だけから作る。
-- TUI からの操作や hwcx 再起動後は、現在の working と対応する末尾の `/compact` がある場合だけ圧縮中と表示する。操作を識別できない場合は通常の処理表示にし、hc の状態変更時刻を使う。CLI に残らない中断操作はサーバーのメモリでのみ補うため、hwcx 再起動後は復元できない。
-- Codex は単独の圧縮ターンだけを手動と推定し、completed で区切りを出す。Claude は自動の区切りを手動コマンドと組み合わせず、古い形式では時刻で順序を補う。メッセージ不足の記録は失敗として扱う。GUI で Claude の圧縮を停止したときは250ms後に入力欄を確認し、引数のないコマンドが戻っていれば取り除く。Antigravity は明示的な入力だけを発言にする。
-- 各プロバイダーは会話画面と一覧に対し、最後の圧縮完了より後の使用量を確認できるまで値を返さない。会話画面ではプロバイダーが返した値をそのまま使い、古い端末タイトルで補わない。
+- 圧縮中も hc の状態は通常の発言と同じ working になるため、状態だけでは圧縮かどうかを見分けられない。GUI から送った `/compact` はサーバーのメモリで覚えておき、TUI から打たれたものは末尾の `/compact` の記録と working の組み合わせで判断する。CLI の記録に残らない中断は、hwcx を再起動すると戻せない（`src/server/conversation/compaction.ts`）。
+- 圧縮が終わってから次の応答の使用量が記録されるまで、直前の値や端末タイトルに残った値は古い。最後の圧縮完了より後の使用量を確認できるまで、値を返さない（`src/server/providers/`）。
+- Claude Code で圧縮を中断すると、約70ミリ秒後に `/compact` が入力欄へ戻る。残すと次の発言が圧縮の引数になるため、GUI から停止したときは入力欄を確かめて取り除く。成功直後にもう一度圧縮すると、区切りは増えず `Not enough messages to compact.` が記録されるため、失敗として扱う（`src/server/providers/claude.ts`、`src/server/terminal/messages.ts`）。
 
 ## エージェント間通信
 
 - Antigravity の `--add-dir` は指定したディレクトリを編集可能な作業先に加える。プラグインだけをこのディレクトリに置き、サーバーが照合するトークンと許可記録は外に置く。旧版で起動した端末は再起動や終了のために識別できるようにする。旧作業先の認証情報と許可記録は引き継がず、再起動後に新しい設定で送信する。
 - MCP の HTTP タイムアウトは確認待ちの 50 秒と、下書きが残った端末への送信を含む通常の送信タイムアウト 75 秒を合わせて 130 秒に設定する。相手の回答は別の送信で届くため、送信後に相手の状態をポーリングする必要はない。
-- 送信元の識別には履歴を通して完全な ID を残す。GUI はユーザーメッセージ冒頭の `[hwcx agent <24桁のID> <種類> <UUID>]` と直後の改行を表示用に解釈する。旧形式の `[hwcx agent <24桁のID>]` と旧ツール `send_message` は返信不要の通知として扱う。カードは表示上の区別に使い、送信の認証や許可判定には使わない。
-- 送信側の CLI 履歴には送った本文が残らない場合があるため、状態ディレクトリの `exchanges.sqlite` に送受信者、会話 ID、種類、本文と時刻を記録する。Request と Response は UUID を共有する。返信先は記録から求め、相手や会話が変わった場合は送らない。
-- 開発サーバーのプレビュー用ポート・URL 規約は、Claude Code と Codex では MCP `initialize` 応答の `instructions` 経由で直接モデルへ渡る。Antigravity（1.6.1）は MCP の `instructions` をシステムプロンプトへは展開せず `<appDataDir>/mcp/<server>/instructions.md` への遅延読み込みとするため、`--add-dir` で渡しているプラグイン配下に `rules/AGENTS.md` を書き出して常時ルールとして読み込ませる（未設定時は削除する）。いずれもスキルをオフにしたエージェントに届き、CLI の起動引数を変えないため既存端末との照合にも影響しない（`src/server/messaging/config.ts`、`src/server/messaging/mcp.ts`）。
+- 送信元は、ユーザー発言の冒頭に付く `[hwcx agent <24桁のID> <種類> <UUID>]` で見分ける。この印は表示の区別にだけ使い、送信の認証や許可の判断には使わない。旧形式の `[hwcx agent <24桁のID>]` も、返信不要の通知として読む。
+- 送信側の CLI の履歴には、送った本文が残らないことがある。そのため、送受信の記録は状態ディレクトリの `exchanges.sqlite` に残し、返信先もここから求める。
+- 開発サーバーのプレビューの決まり（ポートと URL）は、Claude Code と Codex には MCP の `initialize` 応答の `instructions` で渡る。Antigravity（1.6.1）は `instructions` をシステムプロンプトに入れないため、`--add-dir` で渡しているプラグインの下に `rules/AGENTS.md` を書き出して読ませる。どちらも CLI の起動引数を変えないため、既存の端末との照合に影響しない（`src/server/messaging/config.ts`、`src/server/messaging/mcp.ts`）。
 
 ## MCP サーバー一覧の取得
 
-- サーバーのカレントディレクトリのまま CLI を起動すると、Claude Code の `.mcp.json` や `~/.claude.json` の `projects[cwd]`、Codex の信頼済み `.codex/config.toml` などのプロジェクト固有 MCP が混入する。そのため、3 CLI とも `authDir` 配下に作成した空の一時ディレクトリを `cwd` にして起動し、完了後に削除する（`src/server/mcp/mcp.ts`）。
-- hwcx ビルトインのツール一覧は `src/server/messaging/mcp.ts` の `tools` を export して共有し、二重管理しない。
-- Codex は `codex app-server --stdio` を空の `cwd` で起動し、`config/read` で無効化済みを含むローカル設定を取得したうえで、`mcpServerStatus/list`（`detail: "toolsAndAuthOnly"`）を `nextCursor` でページ送りしながら全件取得する。応答完了時とタイムアウト超過時にはプロセスを確実に終了する。`codex_apps` は単一サーバーに束ねられて返るため、`toolListMeta["openai/apps"]` と各ツールの `_meta.connector_id`（または `connectorId`）でコネクタ単位に分割し、名前がなくツール 0 件の内部エントリは除外する。`mcpServerStatus/list` 自体は `config.apps` の個別無効化を除外せず全コネクタを返すため、`config/read` の `config.apps`（`_default.enabled` と各コネクタの `enabled`）および `config.features.apps` と突き合わせて有効・無効を判定する。API キー運用などで `codex_apps` が含まれない場合もエラーにせず 0 件として扱う。有効・無効の切り替えは `config/value/write`（`mergeStrategy: "upsert"`）で `features.apps`、`apps.<connectorId>.enabled`、`mcp_servers.<name>.enabled` に書き込み、書き込み処理はプロバイダー単位で直列化する（`src/server/mcp/codex.ts`、`src/server/mcp/mcp.ts`、`src/server/providers/codex.ts`）。
-- Claude Code は、`src/server/providers/models.ts` の初期化コマンドが `--strict-mcp-config` 付きで外部 MCP を読まないため流用しない。また `claude mcp list` はパイプ出力でも制御文字が混ざるため使わない。代わりに `--settings '{"disableAllHooks":true}'` を付けて `SessionStart` フックを抑止しつつ `stream-json` の `initialize` → `mcp_status` を呼び、stdin を開いたまま一定間隔でポーリングして `connectorsPending` と `pending` の解消を待つ。上限時間（9 秒）を超過した場合はプロセスを終了し、取得済みの未完了項目は `pending` として返す。Claude Code の `claude mcp` には有効・無効のサブコマンドがなく、トップレベルの `disabledMcpServers` も無視され、`control_request` の `mcp_toggle` は `~/.claude.json` のプロジェクト単位設定（`projects[...].disabledMcpServers`）にしか保存されない。そのためグローバルの切り替えには `~/.claude/settings.json`（`CLAUDE_CONFIG_DIR` 設定時はその配下）の `disableClaudeAiConnectors`（一括）と `deniedMcpServers` の `{ serverName }` 単一キー指定（個別）を使う。`deniedMcpServers` や `disableClaudeAiConnectors` で無効化した項目は `mcp_status` から消えるため、`settings.json` から `disableClaudeAiConnectors` と `{ serverName }` 単一キーのみを読んで無効状態として補完する（`serverUrl` などの別形式のルールはクライアントに返さず、書き込み時もそのまま保持する）。プラグイン由来（`plugin:`）は対象外とする（`src/server/mcp/claude.ts`）。
-- Antigravity は `agy mcp list` に `--json` がなく人間向けテキストの解析が不安定なため使わず、`~/.gemini/config/mcp_config.json` を直接読んでサーバー名と `disabled` のみを取得する（ファイルが存在しない場合や 0 バイトの空ファイルは 0 件として扱う）。グローバルプラグイン由来のサーバーは `agy plugin list --json` からプラグインの `enabled` と `mcpServers` を取得する。外部 MCP のツール一覧は未対応とし、`tools` を設定しない（`src/server/mcp/agy.ts`）。
-- MCP 設定やエラー出力には認証トークン付き URL・HTTP ヘッダー・コマンド引数・環境変数が含まれうるため、すべてのプロバイダーで除外リストではなく許可リスト方式で `name` / `source` / `status` / `tools` のみを組み立てて返す。CLI の `stderr` はクライアントへ返さず、未導入（`ENOENT`）と取得失敗 / タイムアウトの固定文言のみを表示する。また Bun の既定タイムアウト（10 秒）で切断されないよう `/api/mcp/*` のタイムアウトを 30 秒に設定する（`src/server/mcp/`、`src/server/app.tsx`）。
+- サーバーの作業フォルダーのまま CLI を起動すると、`.mcp.json` などのプロジェクト固有の MCP が混ざる。そのため、空の一時フォルダーを作業フォルダーにして起動する（`src/server/mcp/mcp.ts`）。
+- Codex の `mcpServerStatus/list` は、コネクタをまとめて `codex_apps` という1つのサーバーとして返す。そのため、ツールの `_meta.connector_id` でコネクタごとに分ける。また、`config.apps` で無効にしたコネクタも返すため、有効かどうかは `config/read` の設定と突き合わせて判断する（`src/server/mcp/codex.ts`）。
+- Claude Code の `claude mcp list` は、パイプに出しても制御文字が混ざるため使わず、`stream-json` の `mcp_status` で取る。`mcp_toggle` はプロジェクト単位の設定にしか保存されないため、全体の切り替えは `settings.json` の `disableClaudeAiConnectors` と `deniedMcpServers` に書く。こうして無効にした項目は `mcp_status` から消えるため、`settings.json` を読んで無効の項目として補う（`src/server/mcp/claude.ts`）。
+- Antigravity の `agy mcp list` には `--json` がなく、人向けの表示は解析が不安定なため使わない。`~/.gemini/config/mcp_config.json` と `agy plugin list --json` を読む（`src/server/mcp/agy.ts`）。
+- MCP の設定や CLI のエラー出力には、トークンを含む URL やヘッダーが入りうる。そのため、クライアントには `name`・`source`・`status`・`tools` だけを返し、CLI の `stderr` は返さない。取得には Bun の既定の10秒より長くかかることがあるため、`/api/mcp/*` だけは30秒まで待つ（`src/server/mcp/`、`src/server/app.tsx`）。
