@@ -24,6 +24,7 @@ import { now } from '../usage/usage-store'
 import { CachePie, cacheRemaining } from './cache-pie'
 import { appendQuote, requestQuote, requestedQuote } from './quote-store'
 import { ProviderIcon } from './provider-icons'
+import { claudeAliasName } from './models-store'
 import { StrokeIcon, clockIconPath, skillsOffIconPath, unlockIconPath } from './stroke-icon'
 import { ComposerUsage } from '../usage/usage'
 import { ToggleSwitch } from '../toggle-switch'
@@ -269,7 +270,7 @@ function ModelInfo({ agent }: { agent: Agent }) {
           {() => (
             <>
               <ProviderIcon id={agent.provider} />
-              <span class="model-name">{info.model}</span>
+              <span class="model-name">{claudeAliasName(agent, info.id) ?? info.model}</span>
               {info.effort && (
                 <span class="effort" data-effort={info.effort.toLowerCase()}>
                   {info.effort}

@@ -19,3 +19,8 @@ export function startupModelName(agent: Agent) {
     agent.model ? m.id === agent.model : m.isDefault,
   )?.name
 }
+
+export function claudeAliasName(agent: Agent, modelId: string) {
+  if (agent.provider !== 'claude') return undefined
+  return catalog.value?.claude.find((m) => m.id === modelId)?.name
+}
