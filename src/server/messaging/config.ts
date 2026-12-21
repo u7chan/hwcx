@@ -1,4 +1,5 @@
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs'
+import { isIP } from 'node:net'
 import { authDir } from '../auth/credentials'
 import { savedAgents, type Target } from '../projects/agents'
 import { readSettings, writeSettings } from '../settings'
@@ -10,6 +11,16 @@ export function previewUrlTemplates(env: Record<string, string | undefined> = pr
     .filter(Boolean)
 }
 
+function previewAllowedHosts(urls: string[]) {
+  const hosts = urls.flatMap((url) => {
+    const hostname = URL.parse(url.replaceAll(':{port}', ''))?.hostname
+    if (!hostname || isIP(hostname) || hostname.startsWith('[')) return []
+    if (!hostname.includes('{port}')) return [hostname]
+    return [hostname.slice(hostname.indexOf('.', hostname.indexOf('{port}')))]
+  })
+  return [...new Set(hosts)]
+}
+
 export function devServerPreviewInstructions(
   env: Record<string, string | undefined> = process.env,
 ) {
@@ -18,8 +29,12 @@ export function devServerPreviewInstructions(
   const urls = previewUrlTemplates(env)
   const bind = `When starting a dev server for external preview, bind to 0.0.0.0 on an available port in ${ports} (if in use, try the next port in that range; never use ports outside it).`
   if (!urls.length) return bind
+  const hosts = previewAllowedHosts(urls)
+  const allowHosts = hosts.length
+    ? ` Allow ${hosts.join(', ')} in the dev server's allowedHosts (for Vite: server.allowedHosts: [${hosts.map((host) => `'${host}'`).join(', ')}]).`
+    : ''
   const target = urls.length === 1 ? 'the preview URL' : 'all preview URLs'
-  return `${bind} Share ${target} using ${urls.join(', ')} (replace {port} with the chosen port).`
+  return `${bind}${allowHosts} Share ${target} using ${urls.join(', ')} (replace {port} with the chosen port).`
 }
 
 export function messagingDir(dir: string, id: string, cli: Target['cli']) {

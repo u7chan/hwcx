@@ -19,7 +19,7 @@ bun run start
 エージェントが起動する開発サーバーを外部から開けるポート範囲と URL を伝えるには、hwcx サーバーの環境変数に次を設定します。
 
 - `HWCX_PREVIEW_PORTS`: 公開しているポート範囲（例: `3100-3109`）。未設定または空のときは案内しません。
-- `HWCX_PREVIEW_URLS`: 外部から開く URL テンプレートのカンマ区切り（例: `http://192.0.2.10:{port},http://198.51.100.10:{port}`、`https://preview-{port}.hwcx.home.arpa`）。未設定のときはポート範囲と `0.0.0.0` bind のみを案内します。
+- `HWCX_PREVIEW_URLS`: 外部から開く URL テンプレートのカンマ区切り（例: `http://192.0.2.10:{port},http://198.51.100.10:{port}`、`https://preview-{port}.preview.home.arpa`）。未設定のときはポート範囲と `0.0.0.0` bind のみを案内します。IP 以外のホスト名を含む URL があるときは、そのドメイン（例: `.preview.home.arpa`）を dev server の `allowedHosts` で許可するよう案内します。
 
 設定は MCP 接続時の初期化応答（Antigravity はプラグインのルールファイル）で渡すため、変更後に新しく作成したエージェントか、再起動したエージェントから反映されます。
 

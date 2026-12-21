@@ -478,10 +478,13 @@ test('MCP initialize includes dev server preview instructions only when HWCX_PRE
 
   const singleUrl = await init({
     HWCX_PREVIEW_PORTS: '3100-3109',
-    HWCX_PREVIEW_URLS: 'https://preview-{port}.hwcx.home.arpa',
+    HWCX_PREVIEW_URLS: 'https://preview-{port}.preview.home.arpa',
   })
   expect(singleUrl.instructions).toContain(
-    'Share the preview URL using https://preview-{port}.hwcx.home.arpa',
+    "Allow .preview.home.arpa in the dev server's allowedHosts (for Vite: server.allowedHosts: ['.preview.home.arpa']).",
+  )
+  expect(singleUrl.instructions).toContain(
+    'Share the preview URL using https://preview-{port}.preview.home.arpa',
   )
 
   const multiUrl = await init({
@@ -491,6 +494,7 @@ test('MCP initialize includes dev server preview instructions only when HWCX_PRE
   expect(multiUrl.instructions).toContain(
     'Share all preview URLs using http://192.0.2.10:{port}, http://198.51.100.10:{port}',
   )
+  expect(multiUrl.instructions).not.toContain('allowedHosts')
 })
 
 test('Antigravity plugin writes and clears dev server preview rules according to env', async () => {
@@ -507,12 +511,16 @@ test('Antigravity plugin writes and clears dev server preview rules according to
 
   messagingOptions(agent, true, dir, {
     HWCX_PREVIEW_PORTS: '3100-3109',
-    HWCX_PREVIEW_URLS: 'http://192.0.2.10:{port},http://198.51.100.10:{port}',
+    HWCX_PREVIEW_URLS:
+      'https://preview-{port}.preview.home.arpa,http://192.0.2.10:{port},http://198.51.100.10:{port}',
   })
   const text = await Bun.file(rulesFile).text()
   expect(text).toContain('0.0.0.0')
   expect(text).toContain('3100-3109')
-  expect(text).toContain('http://192.0.2.10:{port}, http://198.51.100.10:{port}')
+  expect(text).toContain("server.allowedHosts: ['.preview.home.arpa']")
+  expect(text).toContain(
+    'https://preview-{port}.preview.home.arpa, http://192.0.2.10:{port}, http://198.51.100.10:{port}',
+  )
 
   messagingOptions(agent, true, dir, {})
   expect(await Bun.file(rulesFile).exists()).toBe(false)
