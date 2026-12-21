@@ -66,8 +66,13 @@
     }
   }
 
+  & form:not(.dialog-subpage) {
+    height: min(720px, calc(100dvh - 34px));
+  }
+
   & form:not(.dialog-subpage) > .ports-body {
-    min-height: 300px;
+    display: flex;
+    flex-direction: column;
     padding: 0;
     gap: 0;
   }
@@ -297,8 +302,8 @@
     flex-direction: column;
     align-items: center;
     justify-content: center;
+    flex: 1;
     gap: 10px;
-    min-height: 300px;
     margin: 0;
     padding: 24px var(--dialog-padding);
     text-align: center;
