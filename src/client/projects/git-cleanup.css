@@ -378,6 +378,10 @@
   & .toggle-switch {
     background: transparent;
   }
+
+  & .cleanup-badge[data-tone='neutral'] {
+    background: var(--color-fill-strong);
+  }
 }
 
 .close-branch-meta {

@@ -295,11 +295,7 @@ export function AgentMenu({
                     </div>
                   )
                 )}
-                <small>
-                  {deleteBranch && branchInfo?.branch
-                    ? '会話履歴は残ります。Git の管理対象から除外したファイルもフォルダーごと削除されます'
-                    : 'ブランチと会話履歴は残ります。Git の管理対象から除外したファイルもフォルダーごと削除されます'}
-                </small>
+                <small>Git 管理外のファイルも削除されます</small>
               </>
             ) : (
               <>

@@ -383,10 +383,7 @@ export function GitCleanupDialog() {
                 : `次の${selectedBranchItems.length}件のブランチを削除しますか？`}
             </span>
             {tab === 'worktrees' && (
-              <small class="cleanup-confirm-note">
-                ブランチと会話履歴は残ります。Git
-                の管理対象から除外したファイルもフォルダーごと削除されます
-              </small>
+              <small class="cleanup-confirm-note">Git 管理外のファイルも削除されます</small>
             )}
             {tab === 'branches' && selectedUnmergedCount > 0 && (
               <div class="cleanup-warning" role="alert">
