@@ -1,10 +1,5 @@
 .app-header .ports-button {
   position: relative;
-  margin-right: 0;
-}
-
-.app-header .dialog-group:has(> .ports-button) ~ .dialog-group > .project-action {
-  margin-left: 0;
 }
 
 .ports-badge {

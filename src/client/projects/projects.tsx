@@ -5,7 +5,6 @@ import { ProjectMenu } from './project-menu'
 import { pressHeading, pressRow } from './drag-sort'
 import { StrokeIcon } from './stroke-icon'
 import { computed } from 'hono/jsx/signal'
-import { AddProject } from './add-project'
 import { AgentMenu } from './agent-menu'
 import { BranchIcon, BranchName, currentBranch } from './branch'
 import { Elapsed } from './elapsed'
@@ -279,9 +278,6 @@ function ProjectList() {
 export function Projects() {
   return (
     <>
-      <div class="projects-heading">
-        <AddProject />
-      </div>
       <div class="project-scroll">
         <ProjectList />
       </div>

@@ -4,7 +4,6 @@ import { useRef, useState } from 'hono/jsx'
 import { remoteName } from '../../shared/remote'
 import { ModeSwitch } from '../mode-switch'
 import { GitHubIcon } from './github-icon'
-import { ActionIcon } from './action-icon'
 import { StrokeIcon } from './stroke-icon'
 import { loadDirectory, registerProject } from './projects-store'
 import { showMessage } from '../dialog-store'
@@ -18,6 +17,9 @@ const icons = {
   next: 'm9 6 6 6-6 6',
   selected: 'm4 12 5 5L20 6',
 }
+
+const addProjectIconPath =
+  'M2 6a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2z M12 10v6 M9 13h6'
 
 const lastFolderKey = 'project-folder'
 
@@ -78,7 +80,7 @@ export function AddProject() {
           void browse(readStorage(lastFolderKey), '')
         }}
       >
-        <ActionIcon />
+        <StrokeIcon path={addProjectIconPath} size={22} />
       </button>
       <dialog
         class="agent-dialog create-agent project-picker"

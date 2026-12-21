@@ -56,7 +56,6 @@ function dragItem(handle: HTMLElement, pointerId: number, startY: number, reorde
   const dragged = handle.closest<HTMLElement>('[data-drag-id]')!
   const list = dragged.parentElement!
   const scroller = list.closest('.project-scroll')!
-  const fixedHeading = document.querySelector('.projects-heading')!
   const items = [...list.children] as HTMLElement[]
   const others = items.filter((item) => item !== dragged)
   const start = items.indexOf(dragged)
@@ -73,7 +72,7 @@ function dragItem(handle: HTMLElement, pointerId: number, startY: number, reorde
   let frame = 0
 
   const follow = () => {
-    const visibleTop = fixedHeading.getBoundingClientRect().bottom
+    const visibleTop = Math.max(scroller.getBoundingClientRect().top, 0)
     const visibleBottom = innerHeight - 64
     const { top: listTop, bottom: listBottom } = list.getBoundingClientRect()
     const edgeScroll =

@@ -106,7 +106,7 @@ pre code {
 
 .project-scroll {
   flex-grow: 1;
-  padding: 0 16px 24px;
+  padding: 16px 16px 24px;
 }
 
 .app-header {
@@ -131,6 +131,13 @@ pre code {
   & .project-action {
     margin-left: auto;
     flex-shrink: 0;
+  }
+
+  & .dialog-group ~ .dialog-group > .project-action {
+    margin-left: 0;
+  }
+
+  & .dialog-group:last-child > .project-action {
     margin-right: 7px;
   }
 

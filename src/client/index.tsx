@@ -15,6 +15,7 @@ import {
 import { updateClockAtCacheExpiry, watchHistory } from './projects/history-store'
 import { render } from 'hono/jsx/dom'
 import { Projects } from './projects/projects'
+import { AddProject } from './projects/add-project'
 import { Conversation } from './projects/conversation'
 import { StrokeIcon } from './projects/stroke-icon'
 import { readStorage, writeStorage } from './storage'
@@ -53,6 +54,7 @@ function App() {
       <aside class="sidebar">
         <header class="app-header">
           <Logo />
+          <AddProject />
           <Ports />
           <Settings />
         </header>
