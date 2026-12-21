@@ -14,6 +14,8 @@ import { formatFinishedTime } from './clock'
 import { ProviderIcon } from './provider-icons'
 import { AttentionIcon, Spinner } from './status-icon'
 import { AddAgent } from './add-agent'
+import { previewPorts } from '../ports/ports-store'
+import { portsIconPath } from '../ports/ports'
 import './projects.css'
 import type { GitRepository, Project, Agent } from '../../shared/project'
 import { agentDisplayName, agentStatuses } from './agent-status-store'
@@ -101,6 +103,12 @@ function AgentRow({
     sinceMs,
     cacheExpiresAt,
   } = computed(() => agentStatuses.value[agent.id]).value ?? {}
+  const ports = computed(
+    () =>
+      previewPorts.value?.ports
+        .filter((port) => port.agentId === agent.id)
+        .map((port) => port.port) ?? [],
+  ).value
   return (
     <li
       data-drag-id={agent.id}
@@ -121,6 +129,12 @@ function AgentRow({
             <AgentBranch projectId={projectId} treeId={agent.worktreeId} branch={branch} />
           )}
         </span>
+        {ports.length > 0 && (
+          <span class="agent-ports">
+            <StrokeIcon path={portsIconPath} size={12} />
+            <span>{ports.join(' ')}</span>
+          </span>
+        )}
         {cacheExpiresAt && <AgentCache expiresAt={cacheExpiresAt} />}
         {sinceMs && (
           <span class="agent-time" data-status={status}>

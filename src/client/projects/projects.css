@@ -351,6 +351,28 @@
   }
 }
 
+.agent-ports {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  color: light-dark(#6d28d9, #c4b5fd);
+  background: light-dark(#ede9fe, #2e1f5e);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+
+  @container (width < 200px) {
+    padding-inline: 4px;
+
+    & > span {
+      display: none;
+    }
+  }
+}
+
 .agent-time {
   flex: none;
   color: var(--color-text-subtle);
