@@ -43,6 +43,7 @@ import {
   projectList,
   savedAgents,
   findTarget,
+  findWorktreeWorkspace,
 } from './agents'
 import { readAgentSession } from './sessions'
 
@@ -66,6 +67,25 @@ export function agentSelector(dir: string, closing: Set<string>) {
     c.env.target = agent
     return { agentId: id }
   })
+}
+
+export function workspaceSelector(dir: string, closing: Set<string>) {
+  return validator(
+    'query',
+    (query: { agentId?: string; projectId?: string; worktreeId?: string }, c) => {
+      const { agentId, projectId = '', worktreeId = '' } = query
+      if (agentId !== undefined) {
+        const agent = findTarget(dir, agentId)
+        if (!agent || closing.has(agentId)) return c.json({ error: '不明なエージェントです' }, 400)
+        c.env.workspace = { cwd: agent.cwd, agentId, cli: agent.cli }
+        return { agentId }
+      }
+      const workspace = findWorktreeWorkspace(dir, projectId, worktreeId)
+      if (!workspace) return c.json({ error: '不明なワークツリーです' }, 400)
+      c.env.workspace = workspace
+      return { projectId, worktreeId }
+    },
+  )
 }
 
 export function projectRoutes(

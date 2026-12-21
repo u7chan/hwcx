@@ -389,7 +389,7 @@ export function FileTree({
 }: {
   hidden: boolean
   open: OpenFile
-  addToInput: (path: string) => void
+  addToInput?: (path: string) => void
 }) {
   const rowMenu = useRowMenu()
   const search = useRef<HTMLInputElement>(null)

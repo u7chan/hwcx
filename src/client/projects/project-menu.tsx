@@ -3,11 +3,14 @@ import { defaultBranchName } from '../../shared/project'
 import type { Project } from '../../shared/project'
 import { githubRepositoryUrl } from '../../shared/remote'
 import { showMessage } from '../dialog-store'
+import { BranchIcon, BranchName, currentBranch } from './branch'
 import { copyText } from './copy-button'
+import { openWorktreeFiles } from './file-preview-store'
 import { openGitCleanup } from './git-cleanup-store'
 import { gitStates, updateGit } from './git-store'
 import { GitHubIcon } from './github-icon'
 import { OptionsMenu } from './options-menu'
+import { ProviderIcon } from './provider-icons'
 import { slideMenu } from './slide-menu'
 import { unregisterProject } from './projects-store'
 import { Spinner } from './status-icon'
@@ -15,6 +18,7 @@ import {
   StrokeIcon,
   externalLinkIconPath,
   fetchIconPath,
+  fileIconPath,
   pullIconPath,
   switchIconPath,
 } from './stroke-icon'
@@ -138,29 +142,60 @@ export function ProjectMenu({ project }: { project: Project }) {
   const { repository } = project
   const [removing, setRemoving] = useState(false)
   const [copied, setCopied] = useState(false)
-  const [choosingGithubPage, setChoosingGithubPage] = useState(false)
+  const [submenu, setSubmenu] = useState<'github' | 'worktrees' | null>(null)
   const menu = useRef<HTMLDivElement>(null)
   const location = repository.kind === 'remote' ? repository.url : repository.path
   const github = repository.kind === 'remote' ? githubRepositoryUrl(repository.url) : undefined
   const hasRemote = gitStates.value[project.id]?.hasRemote !== false
   const mainBranch = mainBranchToSwitch(project)
-  const rows = 3 + (github ? 1 : 0) + (hasRemote ? 2 : 0) + (mainBranch ? 1 : 0)
+  const viewableTrees = project.worktrees.filter((tree) => tree.available)
+  const rows = Math.max(
+    4 + (github ? 1 : 0) + (hasRemote ? 2 : 0) + (mainBranch ? 1 : 0),
+    viewableTrees.length + 1,
+  )
+  const backToParent = () => slideMenu(menu.current!, 'parent', () => setSubmenu(null))
+  const openFiles = (worktreeId: string) => {
+    menu.current?.hidePopover()
+    openWorktreeFiles({ projectId: project.id, worktreeId })
+  }
   return (
     <OptionsMenu
       triggerClass="project-action agent-options"
       menuHeight={rows * 44 + 24}
       menuRef={menu}
       onOpen={() => {
-        setChoosingGithubPage(false)
+        setSubmenu(null)
         if (!gitStates.value[project.id]) void updateGit(project.id, 'auto')
       }}
     >
-      {choosingGithubPage && github ? (
+      {submenu === 'worktrees' ? (
         <>
-          <button
-            type="button"
-            onClick={() => slideMenu(menu.current!, 'parent', () => setChoosingGithubPage(false))}
-          >
+          <button type="button" onClick={backToParent}>
+            <StrokeIcon path="m15 18-6-6 6-6" />
+            ファイル
+          </button>
+          {viewableTrees.map((tree) => (
+            <button
+              key={tree.id}
+              type="button"
+              class="worktree-choice"
+              onClick={() => openFiles(tree.id)}
+            >
+              <BranchIcon worktreeId={tree.id} />
+              <BranchName branch={currentBranch(project.id, tree.id, tree.branch)} />
+              <span class="menu-note">
+                {project.agents
+                  .filter((agent) => agent.worktreeId === tree.id)
+                  .map((agent) => (
+                    <ProviderIcon key={agent.id} id={agent.provider} />
+                  ))}
+              </span>
+            </button>
+          ))}
+        </>
+      ) : submenu === 'github' && github ? (
+        <>
+          <button type="button" onClick={backToParent}>
             <StrokeIcon path="m15 18-6-6 6-6" />
             GitHub
           </button>
@@ -182,10 +217,27 @@ export function ProjectMenu({ project }: { project: Project }) {
         </>
       ) : (
         <>
+          <button
+            type="button"
+            disabled={!viewableTrees.length}
+            onClick={() =>
+              viewableTrees.length === 1
+                ? openFiles(viewableTrees[0]!.id)
+                : slideMenu(menu.current!, 'submenu', () => setSubmenu('worktrees'))
+            }
+          >
+            <StrokeIcon path={fileIconPath} />
+            ファイル
+            {viewableTrees.length > 1 && (
+              <span class="submenu-mark">
+                <StrokeIcon path="m9 18 6-6-6-6" size={16} />
+              </span>
+            )}
+          </button>
           {github && (
             <button
               type="button"
-              onClick={() => slideMenu(menu.current!, 'submenu', () => setChoosingGithubPage(true))}
+              onClick={() => slideMenu(menu.current!, 'submenu', () => setSubmenu('github'))}
             >
               <GitHubIcon />
               GitHub

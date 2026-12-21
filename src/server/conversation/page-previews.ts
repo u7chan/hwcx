@@ -2,7 +2,7 @@ import { basename, isAbsolute } from 'node:path'
 import { randomBytes } from 'node:crypto'
 import { Hono } from 'hono'
 import type { Session } from '../auth/auth'
-import type { Target } from '../projects/agents'
+import type { Workspace } from '../projects/agents'
 import { generatedImageFile } from './generated-images'
 import { pageExtensions } from './linked-files'
 import { localPath, visibleWorkspaceFile } from './workspace-files'
@@ -19,7 +19,7 @@ const isolationHeaders = {
   'X-Content-Type-Options': 'nosniff',
 }
 
-type Preview = Pick<Target, 'cli' | 'cwd'> & {
+type Preview = Pick<Workspace, 'cli' | 'cwd'> & {
   session: Session
   expires: number
   temporaryPage?: string
@@ -35,7 +35,7 @@ function previewUrl(token: string, path: string) {
 
 async function localImageUrl({ cli, cwd }: Preview, token: string, path: string) {
   const [name = '', threadId = ''] = path.split('/').reverse()
-  const generated = generatedImageFile(cli, threadId, name)
+  const generated = cli && generatedImageFile(cli, threadId, name)
   if (generated?.name === path) return previewUrl(token, generatedPrefix + threadId + '/' + name)
   const image = await visibleWorkspaceFile(cwd, path, webExtensions)
   return image && previewUrl(token, image.path)
@@ -49,7 +49,7 @@ async function previewFile({ cli, cwd, temporaryPage }: Preview, path: string) {
   }
   if (path.startsWith(generatedPrefix)) {
     const [threadId = '', name = ''] = path.slice(generatedPrefix.length).split('/')
-    const file = generatedImageFile(cli, threadId, name)
+    const file = cli && generatedImageFile(cli, threadId, name)
     return file && (await file.exists()) ? file : null
   }
   const found = await visibleWorkspaceFile(cwd, path, webExtensions)
@@ -59,7 +59,7 @@ async function previewFile({ cli, cwd, temporaryPage }: Preview, path: string) {
 export class PagePreviews {
   private previews = new Map<string, Preview>()
 
-  open(session: Session, { cli, cwd }: Target, path: string) {
+  open(session: Session, { cli, cwd }: Workspace, path: string) {
     for (const token of this.previews.keys()) this.find(token)
     const token = randomBytes(32).toString('base64url')
     const temporaryPage = isAbsolute(path) ? path : undefined

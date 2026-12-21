@@ -11,6 +11,7 @@ const maxAge = 30 * 24 * 60 * 60
 export type Session = { id: string; expires: number; revoked: boolean }
 export type AuthBindings = {
   target?: import('../projects/agents').Target
+  workspace?: import('../projects/agents').Workspace
   session?: Session
   disconnect?: (id: string) => void
 }

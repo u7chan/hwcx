@@ -1,7 +1,7 @@
 import { computed, signal } from 'hono/jsx/signal'
 import type { WorkspaceFile } from '../../server/conversation/workspace-tree'
 import { api } from '../api'
-import { selectedAgentId } from './projects-store'
+import { viewedWorkspaceKey, viewedWorkspaceQuery } from './projects-store'
 
 export type Folder = {
   name: string
@@ -164,15 +164,17 @@ export function openFoldersAbove(path: string) {
 }
 
 export async function loadWorkspaceFiles() {
-  const agentId = selectedAgentId.peek()!
+  const key = viewedWorkspaceKey.peek()
   let error = ''
   let files: WorkspaceFile[] | undefined
   try {
-    const response = await api.conversation['workspace-tree'].$get({ query: { agentId } })
+    const response = await api.conversation['workspace-tree'].$get({
+      query: viewedWorkspaceQuery(),
+    })
     if (Number(response.status) === 401) error = '再ログインしてください'
     else {
       const data = await response.json()
-      if (selectedAgentId.peek() !== agentId) return
+      if (viewedWorkspaceKey.peek() !== key) return
       if ('files' in data) {
         workspaceFiles.value = data.files
         files = data.files
@@ -181,7 +183,7 @@ export async function loadWorkspaceFiles() {
   } catch {
     error = 'ファイルの一覧を取得できません'
   }
-  if (selectedAgentId.peek() === agentId) fileListError.value = error
+  if (viewedWorkspaceKey.peek() === key) fileListError.value = error
   return files
 }
 

@@ -9,7 +9,7 @@ import { PagePreviews } from './conversation/page-previews'
 import { conversationRoutes } from './conversation/routes'
 import { ScheduledMessages } from './conversation/scheduled'
 import { createMcp } from './mcp/mcp'
-import { agentSelector, projectRoutes } from './projects/routes'
+import { agentSelector, projectRoutes, workspaceSelector } from './projects/routes'
 import { readStartupSettings, writeStartupSettings, type StartupSettings } from './projects/startup'
 import { sendQueuedNow, sendMessage, stopMessage } from './terminal/messages'
 import { NotInstalledError, requireHc } from './terminal/installation'
@@ -89,6 +89,7 @@ export function createApi(dir: string, overrides: Partial<Dependencies> = {}) {
   const scheduled = overrides.scheduled ?? new ScheduledMessages(dir, events, messages.queues, send)
   const closing = new Set<string>()
   const selectAgent = agentSelector(dir, closing)
+  const selectWorkspace = workspaceSelector(dir, closing)
   const selfRestart = createSelfRestart(dir)
   return createAuth(dir, (id) => events.disconnect(id))
     .get('/approval', (c) => {
@@ -125,7 +126,7 @@ export function createApi(dir: string, overrides: Partial<Dependencies> = {}) {
     .route('/', selfRestartRoutes(selfRestart))
     .route(
       '/',
-      conversationRoutes(dir, selectAgent, {
+      conversationRoutes(dir, selectAgent, selectWorkspace, {
         events,
         queues: messages.queues,
         scheduled,

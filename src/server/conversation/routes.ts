@@ -20,7 +20,7 @@ import { commitDiff, commitHashPattern, commitSummary } from './commits'
 import { workspacePage, type PagePreviews } from './page-previews'
 import { workspaceFile } from './workspace-files'
 import { workspaceDiff, workspaceFiles } from './workspace-tree'
-import type { agentSelector } from '../projects/routes'
+import type { agentSelector, workspaceSelector } from '../projects/routes'
 import type { HistoryEvents } from './events'
 import { Compactions } from './compaction'
 import type { MessageQueues } from './queue'
@@ -45,6 +45,7 @@ async function imageResponse(file: Bun.BunFile | null) {
 export function conversationRoutes(
   dir: string,
   selectAgent: ReturnType<typeof agentSelector>,
+  selectWorkspace: ReturnType<typeof workspaceSelector>,
   {
     events,
     exchanges,
@@ -435,19 +436,19 @@ export function conversationRoutes(
       const { cli, threadId, name } = c.req.param()
       return (await imageResponse(generatedImageFile(cli, threadId, name))) ?? c.notFound()
     })
-    .get('/conversation/workspace-images', selectAgent, async (c) => {
+    .get('/conversation/workspace-images', selectWorkspace, async (c) => {
       const path = c.req.query('path') ?? ''
       const image = await workspaceFile(
-        c.env.target!.cwd,
+        c.env.workspace!.cwd,
         path,
         imageExtensionPattern,
-        temporaryFiles.get(c.env.target!.id),
+        temporaryFiles.get(c.env.workspace!.agentId ?? ''),
       )
       return (await imageResponse(image && Bun.file(image.file))) ?? c.notFound()
     })
-    .get('/conversation/workspace-tree', selectAgent, async (c) => {
+    .get('/conversation/workspace-tree', selectWorkspace, async (c) => {
       try {
-        return c.json({ files: await workspaceFiles(c.env.target!.cwd) }, 200)
+        return c.json({ files: await workspaceFiles(c.env.workspace!.cwd) }, 200)
       } catch (error) {
         console.error(c.req.path, error)
         return c.json({ error: 'ファイルの一覧を取得できません' }, 503)
@@ -455,7 +456,7 @@ export function conversationRoutes(
     })
     .get(
       '/conversation/workspace-diff',
-      selectAgent,
+      selectWorkspace,
       validator('query', ({ path }, c) =>
         typeof path === 'string' && path
           ? { path }
@@ -463,7 +464,7 @@ export function conversationRoutes(
       ),
       async (c) => {
         try {
-          const diff = await workspaceDiff(c.env.target!.cwd, c.req.valid('query').path)
+          const diff = await workspaceDiff(c.env.workspace!.cwd, c.req.valid('query').path)
           if (diff === 'tooLarge')
             return c.json({ error: '差分が1MBを超えるため表示できません' }, 413)
           return c.body(diff, 200, {
@@ -479,7 +480,7 @@ export function conversationRoutes(
     )
     .get(
       '/conversation/commits',
-      selectAgent,
+      selectWorkspace,
       validator('query', ({ hash }, c) =>
         typeof hash === 'string' && commitHashPattern.test(hash)
           ? { hash }
@@ -487,7 +488,7 @@ export function conversationRoutes(
       ),
       async (c) => {
         try {
-          const summary = await commitSummary(c.env.target!.cwd, c.req.valid('query').hash)
+          const summary = await commitSummary(c.env.workspace!.cwd, c.req.valid('query').hash)
           if (!summary) return c.json({ error: 'コミットが見つかりません' }, 404)
           return c.json(summary, 200)
         } catch (error) {
@@ -498,7 +499,7 @@ export function conversationRoutes(
     )
     .get(
       '/conversation/commit-diff',
-      selectAgent,
+      selectWorkspace,
       validator('query', ({ hash, path }, c) =>
         typeof hash === 'string' && commitHashPattern.test(hash) && typeof path === 'string' && path
           ? { hash, path }
@@ -507,7 +508,7 @@ export function conversationRoutes(
       async (c) => {
         try {
           const { hash, path } = c.req.valid('query')
-          const diff = await commitDiff(c.env.target!.cwd, hash, path)
+          const diff = await commitDiff(c.env.workspace!.cwd, hash, path)
           if (!diff) return c.json({ error: '差分が見つかりません' }, 404)
           if (diff === 'tooLarge')
             return c.json({ error: '差分が1MBを超えるため表示できません' }, 413)
@@ -524,18 +525,18 @@ export function conversationRoutes(
     )
     .get(
       '/conversation/workspace-files',
-      selectAgent,
+      selectWorkspace,
       validator('query', ({ path }: { path?: string }) => ({ path: path ?? '' })),
       async (c) =>
         (await linkedFileResponse(
-          c.env.target!.cwd,
+          c.env.workspace!.cwd,
           c.req.valid('query').path,
-          temporaryFiles.get(c.env.target!.id),
+          temporaryFiles.get(c.env.workspace!.agentId ?? ''),
         )) ?? c.notFound(),
     )
     .get(
       '/conversation/workspace-folders',
-      selectAgent,
+      selectWorkspace,
       validator('query', ({ path }, c) =>
         typeof path === 'string' && /[^/]\/$/.test(path)
           ? { path }
@@ -543,7 +544,7 @@ export function conversationRoutes(
       ),
       async (c) => {
         try {
-          const zip = await zippedFolder(c.env.target!.cwd, c.req.valid('query').path)
+          const zip = await zippedFolder(c.env.workspace!.cwd, c.req.valid('query').path)
           if (zip === 'tooLarge')
             return c.json({ error: 'フォルダーが1GBを超えるためダウンロードできません' }, 413)
           return zip ?? c.notFound()
@@ -555,21 +556,21 @@ export function conversationRoutes(
     )
     .post(
       '/conversation/previews',
-      selectAgent,
+      selectWorkspace,
       validator('json', (body: { path: string }, c) =>
         typeof body?.path === 'string'
           ? { path: body.path }
           : c.json({ error: 'ファイルを指定してください' }, 400),
       ),
       async (c) => {
-        const { session, target } = c.env
+        const { session, workspace } = c.env
         const page = await workspacePage(
-          target!.cwd,
+          workspace!.cwd,
           c.req.valid('json').path,
-          temporaryFiles.get(target!.id),
+          temporaryFiles.get(workspace!.agentId ?? ''),
         )
         if (!page) return c.json({ error: 'ファイルが見つかりません' }, 404)
-        return c.json({ url: previews.open(session!, target!, page.path) }, 200)
+        return c.json({ url: previews.open(session!, workspace!, page.path) }, 200)
       },
     )
     .get('/conversation/history', selectAgent, async (c) => {

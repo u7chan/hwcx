@@ -20,6 +20,7 @@ import { AgentPlace } from './agent-place'
 import { ProviderIcon } from './provider-icons'
 import { conversationMode, setConversationMode } from './navigation-store'
 import {
+  browsedWorktree,
   getSelectedAgent,
   restartingAgentIds,
   startAgent,
@@ -405,7 +406,7 @@ export function Conversation({ agent }: { agent: Agent & { projectId: string } }
       >
         {showThreads && <ThreadList close={() => dialog.current?.close()} />}
       </Dialog>
-      <FilePreview />
+      {!browsedWorktree.value && <FilePreview />}
       <div
         class="chat"
         hidden={mode !== 'GUI'}

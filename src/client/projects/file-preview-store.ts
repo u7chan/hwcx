@@ -15,7 +15,12 @@ import {
   setFileSearch,
 } from './file-tree-store'
 import { working } from './history-store'
-import { selectedAgentId } from './projects-store'
+import {
+  browsedWorktree,
+  viewedWorkspaceKey,
+  viewedWorkspaceQuery,
+  type WorktreeRef,
+} from './projects-store'
 
 export type PreviewFile = Pick<WorkspaceFile, 'path' | 'change' | 'withheld'> & {
   view: LinkedFile['view'] | 'image'
@@ -164,7 +169,7 @@ export function setIndentGuides(shown: boolean) {
 }
 
 function fileQuery(path: string) {
-  return { agentId: selectedAgentId.peek()!, path }
+  return { ...viewedWorkspaceQuery(), path }
 }
 
 export function fileUrl(path: string) {
@@ -176,8 +181,10 @@ export function folderZipUrl(path: string) {
 }
 
 async function loadPage(path: string) {
-  const { agentId } = fileQuery(path)
-  const response = await api.conversation.previews.$post({ query: { agentId }, json: { path } })
+  const response = await api.conversation.previews.$post({
+    query: viewedWorkspaceQuery(),
+    json: { path },
+  })
   return Number(response.status) === 401 ? null : await response.json()
 }
 
@@ -262,7 +269,7 @@ async function commitFileLines(hash: string, { path }: CommitFile): Promise<Diff
 async function loadCommit(hash: string): Promise<Omit<CommitPreviewState, 'hash'>> {
   try {
     const response = await api.conversation.commits.$get({
-      query: { agentId: selectedAgentId.peek()!, hash },
+      query: { ...viewedWorkspaceQuery(), hash },
     })
     if (Number(response.status) === 401) return { error: '再ログインしてください' }
     if (!response.ok) return (await response.json()) as { error: string }
@@ -358,6 +365,9 @@ export async function closeFilePreview(slideOut?: Promise<unknown>) {
   filePreview.value = null
   commitPreview.value = null
   fileListShown.value = false
+  if (!browsedWorktree.peek()) return
+  browsedWorktree.value = null
+  switchFilePreviewWithWorkspace()
 }
 
 function previewState() {
@@ -374,14 +384,14 @@ function previewState() {
 }
 
 const previewStates = new Map<string, ReturnType<typeof previewState>>()
-let viewedAgentId: string | undefined
+let shownWorkspaceKey: string | undefined
 
-export function switchFilePreviewWithAgent() {
-  const agentId = selectedAgentId.value
-  if (agentId === viewedAgentId) return
-  if (viewedAgentId) previewStates.set(viewedAgentId, previewState())
-  viewedAgentId = agentId
-  const state = agentId ? previewStates.get(agentId) : undefined
+export function switchFilePreviewWithWorkspace() {
+  const key = viewedWorkspaceKey.value
+  if (key === shownWorkspaceKey) return
+  if (shownWorkspaceKey) previewStates.set(shownWorkspaceKey, previewState())
+  shownWorkspaceKey = key
+  const state = key ? previewStates.get(key) : undefined
   const shown = !!state?.shown
   previewRestored.value = shown
   rememberedListPreview = state?.rememberedListPreview ?? null
@@ -395,4 +405,10 @@ export function switchFilePreviewWithAgent() {
   if (shown && state.listShown) void loadWorkspaceFiles()
   if (shown && state.file) void loadFilePreview(state.file)
   if (shown && state.commit) void loadCommitPreview(state.commit)
+}
+
+export function openWorktreeFiles(worktree: WorktreeRef) {
+  browsedWorktree.value = worktree
+  switchFilePreviewWithWorkspace()
+  openFiles()
 }

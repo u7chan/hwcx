@@ -13,6 +13,7 @@ export type Target = Pick<Agent, 'model' | 'effort' | 'permissionMode' | 'skills
   newWorktree?: boolean
   name: string
 }
+export type Workspace = { cwd: string; agentId?: string; cli?: Provider }
 type SavedAgent = Agent & { projectId: string }
 
 export function savedAgents(dir: string): SavedAgent[] {
@@ -89,6 +90,15 @@ export function removableWorktreeRoot(dir: string, agentId: string, path: string
   )
   const shared = project.agents.some((agent) => agent.id !== agentId && agent.worktreeId === path)
   if (linked && !shared) return project.worktrees[0]?.path
+}
+
+export function findWorktreeWorkspace(
+  dir: string,
+  projectId: string,
+  worktreeId: string,
+): Workspace | undefined {
+  const tree = registeredProject(dir, projectId)?.worktrees.find((item) => item.id === worktreeId)
+  if (tree?.available) return { cwd: tree.path }
 }
 
 export function findTarget(dir: string, id: string): Target | undefined {

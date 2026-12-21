@@ -8,7 +8,10 @@ import { MessageDialog } from './message-dialog'
 import { AuthGate } from './auth/auth-gate'
 import { checkSession } from './auth/auth-store'
 import { effect } from 'hono/jsx/signal'
-import { switchFilePreviewWithAgent, refreshFileListAfterWork } from './projects/file-preview-store'
+import {
+  switchFilePreviewWithWorkspace,
+  refreshFileListAfterWork,
+} from './projects/file-preview-store'
 import { updateClockAtCacheExpiry, watchHistory } from './projects/history-store'
 import { render } from 'hono/jsx/dom'
 import { Projects } from './projects/projects'
@@ -24,7 +27,8 @@ import { loadCoreStatus } from './core/core-store'
 import { Usage, UsageDialog } from './usage/usage'
 import { watchUsage } from './usage/usage-store'
 import { currentHash } from './projects/navigation-store'
-import { getSelectedAgent, loadProjects } from './projects/projects-store'
+import { browsedWorktree, getSelectedAgent, loadProjects } from './projects/projects-store'
+import { FilePreview } from './projects/file-preview'
 import { loadModels } from './projects/models-store'
 import { watchAgentStatuses } from './projects/agent-status-store'
 import { watchDraftFiles } from './projects/drafts-store'
@@ -43,6 +47,7 @@ function App() {
       <Messaging />
       <UsageDialog />
       <GitCleanupDialog />
+      {browsedWorktree.value && <FilePreview />}
       <aside class="sidebar">
         <header class="app-header">
           <Logo />
@@ -103,7 +108,7 @@ void checkSession().then((ok) => {
   effect(watchHistory)
   effect(updateClockAtCacheExpiry)
   effect(watchGit)
-  effect(switchFilePreviewWithAgent)
+  effect(switchFilePreviewWithWorkspace)
   effect(refreshFileListAfterWork)
   void loadProjects()
   void loadModels()

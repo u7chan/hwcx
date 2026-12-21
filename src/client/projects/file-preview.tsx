@@ -41,11 +41,12 @@ import {
   showFileList,
   treeBesidePreview,
 } from './file-preview-store'
-import { AgentPlace } from './agent-place'
+import { AgentPlace, WorktreePlace } from './agent-place'
 import { formatDateTime } from './clock'
 import { InfoHint } from './info-hint'
 import { FileTree } from './file-tree'
 import { rememberedListScroll, splitPath, withheldText } from './file-tree-store'
+import { browsedWorktree } from './projects-store'
 import { addDraftReference } from './references-store'
 import { MiddleEllipsis } from './middle-ellipsis'
 import { OptionsMenu } from './options-menu'
@@ -349,7 +350,7 @@ function PreviewMenu({
   addToInput,
 }: {
   preview: FilePreviewState
-  addToInput: (path: string) => void
+  addToInput?: (path: string) => void
 }) {
   const menu = useRef<HTMLDivElement>(null)
   const close = () => menu.current?.hidePopover()
@@ -463,7 +464,7 @@ function useSideBySideWhenWide(
     const conversation = preview?.parentElement
     if (!open || !preview || !conversation) return
     const place = () => {
-      const sideBySide = conversation.clientWidth >= minSideBySideWidth
+      const sideBySide = !browsedWorktree.peek() && conversation.clientWidth >= minSideBySideWidth
       setTreeBesidePreview(conversation.clientWidth >= minTreeBesidePreviewWidth)
       const alreadyPlaced = preview.open && sideBySide === !preview.matches(':modal')
       if (alreadyPlaced) return
@@ -578,10 +579,12 @@ export function FilePreview() {
     if (dialog.current?.matches(':modal')) history.pushState({ filePreview: fileFromListPage }, '')
     void openFilePreview(file, showsDiff)
   }
-  function addToInput(path: string) {
+  const worktree = browsedWorktree.value
+  function addDraftAndClose(path: string) {
     addDraftReference(path)
     if (dialog.current?.matches(':modal')) close()
   }
+  const addToInput = worktree ? undefined : addDraftAndClose
   const browserMovesPage = useRef(false)
   useSideBySideWhenWide(dialog, filePreviewShown.value, browserMovesPage)
   useSlideBetweenPages(dialog, panes, browserMovesPage)
@@ -632,7 +635,7 @@ export function FilePreview() {
       )}
       <div class="tree-pane" hidden={!showsTree}>
         <header>
-          <AgentPlace />
+          {worktree ? <WorktreePlace {...worktree} /> : <AgentPlace />}
           <button type="button" class="preview-close" onClick={close}>
             <StrokeIcon path="M6 6l12 12M18 6 6 18" />
           </button>

@@ -117,6 +117,18 @@ test('the file list marks conflicts once and leaves out nested repositories', as
   expect(await listFiles()).toEqual({ 'shared.ts': '! +5 -1' })
 })
 
+test('a worktree opens its files without an agent and refuses unknown worktrees', async () => {
+  await write('same.ts')
+  await Bun.write(dir + '/agents.json', '[]')
+  const tree = new URLSearchParams({ projectId: 'sandbox', worktreeId: 'main' })
+  const listed = await (await read('/conversation/workspace-tree?' + tree)).json()
+  expect(listed.files.map((file: WorkspaceFile) => file.path)).toEqual(['same.ts'])
+  const file = await read('/conversation/workspace-files?' + tree + '&path=same.ts')
+  expect(await file.text()).toBe('same.ts')
+  for (const query of ['projectId=sandbox&worktreeId=other', 'projectId=other&worktreeId=main', ''])
+    expect((await read('/conversation/workspace-tree?' + query)).status).toBe(400)
+})
+
 test('the file list and diffs need a signed-in user', async () => {
   for (const path of ['workspace-tree?agentId=codex', 'workspace-diff?agentId=codex&path=a'])
     expect((await createApi(dir).request('/conversation/' + path)).status).toBe(401)

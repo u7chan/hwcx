@@ -56,15 +56,28 @@ export function getSelectedAgent() {
   }
 }
 
-export function selectedWorkspacePath() {
-  const agent = getSelectedAgent()
+export type WorktreeRef = { projectId: string; worktreeId: string }
+
+export const browsedWorktree = signal<WorktreeRef | null>(null)
+
+export function viewedWorkspacePath() {
+  const place = browsedWorktree.value ?? getSelectedAgent()
   const state = projectsState.value
-  if (!agent || state.status !== 'ready') return ''
-  const project = state.projects.find((item) => item.id === agent.projectId)
-  return project?.worktrees.find((item) => item.id === agent.worktreeId)?.path ?? ''
+  if (!place || state.status !== 'ready') return ''
+  const project = state.projects.find((item) => item.id === place.projectId)
+  return project?.worktrees.find((item) => item.id === place.worktreeId)?.path ?? ''
 }
 
 export const selectedAgentId = computed(() => getSelectedAgent()?.id)
+
+export const viewedWorkspaceKey = computed(() => {
+  const tree = browsedWorktree.value
+  return tree ? `${tree.projectId}/${tree.worktreeId}` : selectedAgentId.value
+})
+
+export function viewedWorkspaceQuery() {
+  return browsedWorktree.peek() ?? { agentId: selectedAgentId.peek()! }
+}
 
 export async function renameAgent(projectId: string, agentId: string, name: string) {
   const failure = '名前を保存できませんでした'

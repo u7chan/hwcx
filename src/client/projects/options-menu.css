@@ -80,6 +80,24 @@
     flex: none;
   }
 
+  & .worktree-choice {
+    & > svg:first-child {
+      width: 18px;
+      height: 18px;
+      color: var(--color-text-subtle);
+    }
+
+    & > .branch-name {
+      min-width: 0;
+      font-family: var(--font-mono);
+      font-size: 14px;
+    }
+
+    & > .menu-note {
+      gap: 6px;
+    }
+  }
+
   & :is(.external-mark, .submenu-mark, .menu-note) {
     display: flex;
     flex: none;

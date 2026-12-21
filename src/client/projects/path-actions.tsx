@@ -1,7 +1,7 @@
 import { useState } from 'hono/jsx'
 import { copyText } from './copy-button'
 import { fileUrl, folderZipUrl } from './file-preview-store'
-import { selectedWorkspacePath } from './projects-store'
+import { viewedWorkspacePath } from './projects-store'
 import { StrokeIcon, downloadIconPath } from './stroke-icon'
 
 const copiedNoticeMs = 900
@@ -38,22 +38,24 @@ export function PathActions({
   close,
 }: {
   path: string
-  addToInput: (path: string) => void
+  addToInput?: (path: string) => void
   close: () => void
 }) {
-  const absolutePath = path.startsWith('/') ? path : `${selectedWorkspacePath()}/${path}`
+  const absolutePath = path.startsWith('/') ? path : `${viewedWorkspacePath()}/${path}`
   return (
     <>
-      <button
-        type="button"
-        onClick={() => {
-          close()
-          addToInput(path)
-        }}
-      >
-        <StrokeIcon path="M4 16v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v2 M3 12h11m-4-4 4 4-4 4" />
-        入力欄に追加
-      </button>
+      {addToInput && (
+        <button
+          type="button"
+          onClick={() => {
+            close()
+            addToInput(path)
+          }}
+        >
+          <StrokeIcon path="M4 16v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v2 M3 12h11m-4-4 4 4-4 4" />
+          入力欄に追加
+        </button>
+      )}
       {path !== absolutePath && <CopyPathItem label="相対パスをコピー" path={path} close={close} />}
       <CopyPathItem label="絶対パスをコピー" path={absolutePath} close={close} />
     </>
