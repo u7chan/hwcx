@@ -16,6 +16,12 @@ export type AuthBindings = {
   disconnect?: (id: string) => void
 }
 
+export function publicOrigin(c: Context) {
+  const url = new URL(c.req.url)
+  if (c.req.header('X-Forwarded-Proto') === 'https') url.protocol = 'https:'
+  return url.origin
+}
+
 export function createAuth(dir: string, onLogout: (id: string) => void) {
   let retryAt = 0
   const path = `${dir}/revoked.json`
@@ -69,7 +75,7 @@ export function createAuth(dir: string, onLogout: (id: string) => void) {
     .use('*', async (c, next) => {
       c.header('Cache-Control', 'no-store')
       const origin = c.req.header('Origin')
-      if (origin && origin !== new URL(c.req.url).origin) return c.json({ error: 'forbidden' }, 403)
+      if (origin && origin !== publicOrigin(c)) return c.json({ error: 'forbidden' }, 403)
       await next()
     })
     .get('/auth/session', async (c) => {

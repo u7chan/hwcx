@@ -2,7 +2,7 @@ import { AgentMessages } from './messaging/messages'
 import { validator } from 'hono/validator'
 import type { McpToggleRequest } from '../shared/mcp'
 import { isProvider, providerLabels } from '../shared/project'
-import { createAuth } from './auth/auth'
+import { createAuth, publicOrigin } from './auth/auth'
 import { HistoryEvents } from './conversation/events'
 import { listThreads, readConversation } from './conversation/history'
 import { PagePreviews } from './conversation/page-previews'
@@ -127,8 +127,7 @@ export function createApi(dir: string, overrides: Partial<Dependencies> = {}) {
       },
     )
     .get('/terminal', selectAgent, (c) => {
-      if (c.req.header('Origin') !== new URL(c.req.url).origin)
-        return c.json({ error: 'forbidden' }, 403)
+      if (c.req.header('Origin') !== publicOrigin(c)) return c.json({ error: 'forbidden' }, 403)
       return c.body(null, 204)
     })
     .route(

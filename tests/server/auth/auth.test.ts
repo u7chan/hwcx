@@ -83,6 +83,23 @@ test('terminal access requires both a signed session and a matching origin', asy
   ).toBe(400)
 })
 
+test('a reverse proxy can mark the origin as https with X-Forwarded-Proto', async () => {
+  const app = createApi(dir)
+  const cookie = cookieOf(await submit(app, 'register'))
+  const http = 'http://hwcx.home.arpa'
+  const https = 'https://hwcx.home.arpa'
+  for (const [path, allowed] of [
+    ['/projects', 200],
+    ['/terminal?agentId=codex', 204],
+  ] as const) {
+    const request = (headers: Record<string, string>) =>
+      app.request(http + path, { headers: { cookie, ...headers } })
+    expect((await request({ origin: https, 'X-Forwarded-Proto': 'https' })).status).toBe(allowed)
+    expect((await request({ origin: https })).status).toBe(403)
+    expect((await request({ origin: http, 'X-Forwarded-Proto': 'https' })).status).toBe(403)
+  }
+})
+
 test('registration and login require exactly six ASCII digits as a string', async () => {
   const app = createApi(dir)
   for (const action of ['register', 'login'] as const) {
