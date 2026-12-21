@@ -29,16 +29,22 @@ export async function listTerminals() {
   return terminals as { name: string; address: string; status?: string | null }[]
 }
 
-export async function agentTerminalPids() {
-  if (!isHcInstalled()) return new Map<number, string>()
+export type AgentTerminal = { agentId: string; address: string; pid: number; createdMs: number }
+
+export async function agentTerminals(): Promise<AgentTerminal[]> {
+  if (!isHcInstalled()) return []
   const terminals = await listTerminals()
-  const entries = await Promise.all(
+  return Promise.all(
     terminals.map(async ({ name, address }) => {
-      const { pid } = await Bun.$`hc get --json ${address}`.quiet().json()
-      return [pid as number, name.slice('hwcx-'.length)] as const
+      const info = await Bun.$`hc get --json ${address}`.quiet().json()
+      return {
+        agentId: name.slice('hwcx-'.length),
+        address,
+        pid: info.pid,
+        createdMs: info.created_ms,
+      }
     }),
   )
-  return new Map(entries)
 }
 
 async function terminalStatus(

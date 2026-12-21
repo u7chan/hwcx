@@ -2,6 +2,7 @@ import { rmSync } from 'node:fs'
 import { afterEach, beforeEach, expect, test } from 'bun:test'
 import { createApi } from '../../../src/server/api'
 import { parseListeners, parsePortRange } from '../../../src/server/ports/ports'
+import type { AgentTerminal } from '../../../src/server/terminal/terminal'
 import type { PreviewPort } from '../../../src/shared/ports'
 import { createSandbox, submit } from '../../helpers'
 
@@ -26,10 +27,10 @@ function freePort() {
 const serveForever = (port: number) =>
   `Bun.serve({ port: ${port}, hostname: '127.0.0.1', fetch: () => new Response('ok') })`
 
-async function signedIn(port: number, terminalPids = new Map<number, string>()) {
+async function signedIn(port: number, terminals: AgentTerminal[] = []) {
   const app = createApi(dir, {
     env: { HWCX_PREVIEW_PORTS: `${port}`, HWCX_PREVIEW_URLS: 'http://192.0.2.10:{port}' },
-    getTerminalPids: async () => terminalPids,
+    getAgentTerminals: async () => terminals,
   })
   const cookie = (await submit(app, 'register')).headers.get('set-cookie')!.split(';')[0]!
   return {
@@ -78,7 +79,7 @@ test('listeners in the range are read once per process across address families',
 })
 
 test('nothing is listed or stopped without a preview range', async () => {
-  const app = createApi(dir, { env: {}, getTerminalPids: async () => new Map() })
+  const app = createApi(dir, { env: {}, getAgentTerminals: async () => [] })
   const cookie = (await submit(app, 'register')).headers.get('set-cookie')!.split(';')[0]!
   const response = await app.request('/ports', { headers: { cookie } })
   expect(await response.json()).toEqual({ range: null, urls: [], ports: [] })
@@ -95,7 +96,9 @@ test('a server names the agent that launched it and stops alone inside a shared 
   const port = freePort()
   const child = Bun.spawn(['bun', '-e', serveForever(port)], { cwd: dir + '/sandbox/' })
   spawned.push(child)
-  const { list, stop } = await signedIn(port, new Map([[process.pid, 'codex']]))
+  const { list, stop } = await signedIn(port, [
+    { agentId: 'codex', address: 'hwcx-test', pid: process.pid, createdMs: 0 },
+  ])
   const [found] = await listed(list)
   expect(found).toMatchObject({
     port,
@@ -132,4 +135,23 @@ test('a detached server stops with the processes that launched it', async () => 
   expect((await stop({ port, pid: found!.pid })).status).toBe(200)
   await shell.exited
   expect((await list()).ports).toEqual([])
+})
+
+test('a detached server names its agent by the terminal it was launched in, unless that terminal is newer than the server', async () => {
+  const port = freePort()
+  const shell = Bun.spawn(['setsid', 'sh', '-c', `bun -e "${serveForever(port)}" & wait`], {
+    cwd: dir + '/sandbox/',
+    env: { ...process.env, HC_TERMINAL_ID: 'hwcx-test' },
+  })
+  spawned.push(shell)
+  const terminal = { agentId: 'codex', address: 'hwcx-test', pid: 0, createdMs: 0 }
+  const terminals = [terminal]
+  const { list, stop } = await signedIn(port, terminals)
+  const [found] = await listed(list)
+  expect(found).toMatchObject({ port, agentId: 'codex', projectId: 'sandbox', worktreeId: 'main' })
+  terminal.createdMs = Date.now() + 60000
+  const [reused] = await listed(list)
+  expect(reused!.agentId).toBeUndefined()
+  expect(reused).toMatchObject({ projectId: 'sandbox', worktreeId: 'main' })
+  expect((await stop({ port, pid: found!.pid })).status).toBe(200)
 })

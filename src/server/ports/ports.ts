@@ -1,6 +1,7 @@
 import { readFileSync, readlinkSync, statSync } from 'node:fs'
 import type { PreviewPort } from '../../shared/ports'
 import type { Project } from '../../shared/project'
+import type { AgentTerminal } from '../terminal/terminal'
 
 export type PortRange = { first: number; last: number }
 type Listener = { port: number; pid: number; name: string }
@@ -9,6 +10,7 @@ type Processes = Map<number, ProcessInfo>
 
 const stopTimeoutMs = 3000
 const stopPollMs = 100
+const elapsedSecondsRoundingMs = 1000
 
 export function parsePortRange(value: string | undefined): PortRange | undefined {
   const match = value?.trim().match(/^(\d+)(?:\s*-\s*(\d+))?$/)
@@ -79,6 +81,17 @@ function commandLine(pid: number) {
   }
 }
 
+function hcTerminalAddress(pid: number) {
+  try {
+    const entry = readFileSync(`/proc/${pid}/environ`, 'utf8')
+      .split('\0')
+      .find((line) => line.startsWith('HC_TERMINAL_ID='))
+    return entry?.slice('HC_TERMINAL_ID='.length)
+  } catch {
+    return undefined
+  }
+}
+
 function workingFolder(pid: number) {
   try {
     return readlinkSync(`/proc/${pid}/cwd`)
@@ -109,16 +122,25 @@ function worktreeContaining(projects: Project[], cwd: string) {
   return found && { projectId: found.projectId, worktreeId: found.worktreeId }
 }
 
-function launchedBy(pid: number, processes: Processes, terminalPids: Map<number, string>) {
+function launchedBy(
+  pid: number,
+  startedAtMs: number,
+  processes: Processes,
+  terminals: AgentTerminal[],
+) {
   for (const parent of ancestors(pid, processes)) {
-    const agentId = terminalPids.get(parent)
-    if (agentId) return agentId
+    const terminal = terminals.find((item) => item.pid === parent)
+    if (terminal) return terminal.agentId
   }
+  const address = hcTerminalAddress(pid)
+  return terminals.find(
+    (item) => item.address === address && item.createdMs <= startedAtMs + elapsedSecondsRoundingMs,
+  )?.agentId
 }
 
 export async function listPreviewPorts(
   range: PortRange,
-  terminalPids: Map<number, string>,
+  terminals: AgentTerminal[],
   projects: Project[],
 ): Promise<PreviewPort[]> {
   const { listeners, processes } = await snapshot(range)
@@ -126,7 +148,8 @@ export async function listPreviewPorts(
   return listeners
     .map(({ port, pid, name }) => {
       const cwd = workingFolder(pid)
-      const agentId = launchedBy(pid, processes, terminalPids)
+      const startedAtMs = now - (processes.get(pid)?.elapsedSeconds ?? 0) * 1000
+      const agentId = launchedBy(pid, startedAtMs, processes, terminals)
       const project = projects.find((item) => item.agents.some((agent) => agent.id === agentId))
       const agent = project?.agents.find((item) => item.id === agentId)
       const place =
@@ -139,7 +162,7 @@ export async function listPreviewPorts(
         name,
         command: commandLine(pid) || name,
         cwd,
-        startedAtMs: now - (processes.get(pid)?.elapsedSeconds ?? 0) * 1000,
+        startedAtMs,
         ...place,
       }
     })
@@ -157,14 +180,14 @@ function sendSignal(target: number, signal: NodeJS.Signals | 0) {
 
 export async function stopPreviewPort(
   range: PortRange,
-  terminalPids: Map<number, string>,
+  terminals: AgentTerminal[],
   port: number,
   pid: number,
 ) {
   const { listeners, processes } = await snapshot(range)
   if (!listeners.some((item) => item.port === port && item.pid === pid)) return false
   const untouchable = new Set([process.pid, ...ancestors(process.pid, processes)])
-  for (const root of terminalPids.keys())
+  for (const { pid: root } of terminals)
     for (const kept of [root, ...ancestors(root, processes)]) untouchable.add(kept)
   const pgid = processes.get(pid)?.pgid ?? 0
   const group = [...processes].filter(([, info]) => info.pgid === pgid).map(([member]) => member)

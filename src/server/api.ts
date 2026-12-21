@@ -15,7 +15,7 @@ import { sendQueuedNow, sendMessage, stopMessage, trustFolder } from './terminal
 import { NotInstalledError, requireHc } from './terminal/installation'
 import {
   agentStatuses,
-  agentTerminalPids,
+  agentTerminals,
   closeTerminal,
   openTerminal,
   restartTerminal,
@@ -50,7 +50,7 @@ type Dependencies = {
   previews: PagePreviews
   scheduled: ScheduledMessages
   env: Record<string, string | undefined>
-  getTerminalPids: typeof agentTerminalPids
+  getAgentTerminals: typeof agentTerminals
 }
 
 function parseMcpToggleRequest(body: unknown): McpToggleRequest | null {
@@ -97,7 +97,7 @@ export function createApi(dir: string, overrides: Partial<Dependencies> = {}) {
     mcp = createMcp(dir),
     previews = new PagePreviews(),
     env = process.env,
-    getTerminalPids = agentTerminalPids,
+    getAgentTerminals = agentTerminals,
   } = overrides
   const messages = overrides.messages ?? new AgentMessages(dir, events)
   const scheduled = overrides.scheduled ?? new ScheduledMessages(dir, events, messages.queues, send)
@@ -137,7 +137,7 @@ export function createApi(dir: string, overrides: Partial<Dependencies> = {}) {
       projectRoutes(dir, closing, { open, close, restart, events, getAgentStatuses, selfRestart }),
     )
     .route('/', selfRestartRoutes(selfRestart))
-    .route('/', portRoutes(dir, env, getTerminalPids))
+    .route('/', portRoutes(dir, env, getAgentTerminals))
     .route(
       '/',
       conversationRoutes(dir, selectAgent, selectWorkspace, {
