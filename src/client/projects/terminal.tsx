@@ -17,7 +17,7 @@ const keySequences = {
   Enter: '\r',
 }
 
-const modelCommand = '/model'
+const editingKeys = { '/model': '/model', '⌫': '\x7f' }
 
 const clipboardIconPath =
   'M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2 M9 2h6a1 1 0 0 1 1 1v2a1 1 0 0 1-1 1H9a1 1 0 0 1-1-1V3a1 1 0 0 1 1-1Z'
@@ -303,9 +303,11 @@ export function TerminalView({ agentId }: { agentId: string }) {
           ))}
         </div>
         <div>
-          <button type="button" onClick={() => term.current?.input(modelCommand)}>
-            {modelCommand}
-          </button>
+          {Object.entries(editingKeys).map(([label, key]) => (
+            <button type="button" key={label} onClick={() => term.current?.input(key)}>
+              {label}
+            </button>
+          ))}
           <button
             type="button"
             aria-pressed={pasting ? 'true' : 'false'}
