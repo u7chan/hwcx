@@ -260,8 +260,11 @@ function ScheduleTime() {
 }
 
 function modelMetaLines(provider: Agent['provider'], info: { id: string; effort?: string }) {
-  const fields = [`provider: ${provider === 'agy' ? 'antigravity' : provider}`, `model: ${info.id}`]
-  if (info.effort) fields.push(`effort: ${info.effort}`)
+  const fields = [
+    `provider = ${provider === 'agy' ? 'antigravity' : provider}`,
+    `model = ${info.id}`,
+  ]
+  if (info.effort) fields.push(`effort = ${info.effort}`)
   return fields.join('\n')
 }
 
