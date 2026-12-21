@@ -52,7 +52,7 @@ export function AddAgent({ project }: { project: Project }) {
     selectModel(id, read('model:' + id))
   }
   const waitingForModel = !!modelId && catalog.value === undefined
-  const [name, setName] = useState(providers.codex)
+  const [name, setName] = useState('')
   const [error, setError] = useState('')
   const [saving, setSaving] = useState(false)
   const [preferNewTree, setPreferNewTree] = useState(true)
@@ -70,7 +70,7 @@ export function AddAgent({ project }: { project: Project }) {
           const saved = read('provider')
           const id = saved === 'claude' || saved === 'agy' ? saved : 'codex'
           selectProvider(id)
-          setName(providers[id])
+          setName('')
           setError('')
           if (tree.current) tree.current.value = available?.id ?? ''
           showDialog(dialog.current)
@@ -115,7 +115,6 @@ export function AddAgent({ project }: { project: Project }) {
                   aria-pressed={provider === id ? 'true' : 'false'}
                   disabled={saving}
                   onClick={() => {
-                    if (name === providers[provider] || !name.trim()) setName(providers[id])
                     save('provider', id)
                     selectProvider(id)
                   }}
@@ -287,6 +286,7 @@ export function AddAgent({ project }: { project: Project }) {
               <input
                 required
                 maxLength={64}
+                placeholder="未入力"
                 value={name}
                 disabled={saving}
                 onInput={(event) => setName((event.target as HTMLInputElement).value)}
