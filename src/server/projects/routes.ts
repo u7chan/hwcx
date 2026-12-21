@@ -35,6 +35,7 @@ import {
   type AgentStatuses,
 } from '../../shared/project'
 import {
+  type Target,
   newAgentId,
   removableWorktreeRoot,
   removeAgent,
@@ -107,6 +108,13 @@ export function projectRoutes(
     selfRestart: SelfRestart
   },
 ) {
+  function startConversation(agent: Target, address: string) {
+    if (agent.cli !== 'agy' || readAgentSession(dir, agent.id)) return
+    void startAgyConversation(agent, address, events)
+      .catch((error) => console.error('startAgyConversation', agent.id, error))
+      .finally(() => events.changed())
+  }
+
   return new Hono<{ Bindings: AuthBindings }>()
     .get('/models', async (c) => c.json(await getCatalog()))
     .get(
@@ -294,7 +302,7 @@ export function projectRoutes(
         try {
           const target = findTarget(dir, agent.id)!
           const address = await open({ ...target, newWorktree })
-          await startAgyConversation(target, address, events)
+          startConversation(target, address)
         } catch (error) {
           console.error(c.req.path, error)
         }
@@ -443,8 +451,7 @@ export function projectRoutes(
         const start = open(agent, undefined, dir)
         events.changed()
         const address = await start
-        if (agent.cli === 'agy' && !readAgentSession(dir, id))
-          void startAgyConversation(agent, address, events).then(() => events.changed())
+        startConversation(agent, address)
         return c.json({ ok: true }, 200)
       } catch (error) {
         console.error(c.req.path, error)

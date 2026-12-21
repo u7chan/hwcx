@@ -8,7 +8,13 @@ import {
 } from '../providers/codex'
 import { providers } from '../providers/providers'
 import { isSlashCommand } from '../../shared/slash-command'
-import { connect, findTerminal, restartTerminal, startupMs } from './terminal'
+import {
+  connect,
+  findTerminal,
+  restartTerminal,
+  startingConversations,
+  startupMs,
+} from './terminal'
 import { selectsTrust, showsTrustPrompt } from './trust'
 
 type SendResult =
@@ -133,6 +139,7 @@ export async function startAgyConversation(
   terminal: Terminal = hcTerminal,
 ) {
   if (agent.cli !== 'agy' || delivering.has(agent.id)) return
+  startingConversations.add(agent.id)
   delivering.add(agent.id)
   try {
     for (let elapsed = 0; elapsed < startupMs; elapsed += switchCheckIntervalMs) {
@@ -149,6 +156,7 @@ export async function startAgyConversation(
       await terminal.sleep(switchCheckIntervalMs)
     }
   } finally {
+    startingConversations.delete(agent.id)
     delivering.delete(agent.id)
   }
 }

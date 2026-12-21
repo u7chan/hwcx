@@ -1,3 +1,4 @@
+import { isStartingTerminal } from '../../../src/server/terminal/terminal'
 import { expect, test } from 'bun:test'
 import { HistoryEvents } from '../../../src/server/conversation/events'
 import type { Message } from '../../../src/server/conversation/history'
@@ -94,6 +95,7 @@ function prepare(
   }
   const agent = { id: crypto.randomUUID(), cli, cwd: '/test/repo', name: 'hwcx-test' }
   return {
+    starting: () => isStartingTerminal(agent.id),
     start: () => startAgyConversation(agent, 't1', events, terminal),
     submitted,
     pressed,
@@ -113,7 +115,10 @@ function prepare(
 test('new agy starts one empty conversation on its own idle terminal', async () => {
   const before = { threadPrefix: undefined, starting: true }
   const ready = prepare('agy', { before, after: { threadPrefix: other }, reply: 'none' })
-  await ready.start()
+  const start = ready.start()
+  expect(ready.starting()).toBe(true)
+  await start
+  expect(ready.starting()).toBe(false)
   expect(ready.submitted).toEqual([{ text: '/new', onlyWhenIdle: true }])
   for (const state of [
     { threadPrefix: current },

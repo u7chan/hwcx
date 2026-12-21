@@ -8,6 +8,7 @@ import { isHcInstalled, requireCli, requireHc } from './installation'
 
 export const startupMs = 5000
 
+export const startingConversations = new Set<string>()
 const restarting = new Set<string>()
 const pending: Partial<Record<string, Promise<string>>> = {}
 
@@ -16,7 +17,7 @@ export function isRestarting(id: string) {
 }
 
 export function isStartingTerminal(id: string) {
-  return restarting.has(id) || id in pending
+  return restarting.has(id) || id in pending || startingConversations.has(id)
 }
 
 function isStarting(info: { created_ms: number; status?: { state: string } | null }) {
