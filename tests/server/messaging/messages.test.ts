@@ -74,7 +74,7 @@ test('approval covers one sending conversation and one destination project', asy
   const { send, sent, decide, change, messages } = await setup()
   expect(await send('claude')).toBe('sent')
   expect(sent[0]).toMatch(
-    new RegExp('^claude:\\[hwcx agent hwcx_aaaaaa notify [a-f0-9-]{36}\\]\nhello$'),
+    new RegExp('^claude:\\[hwcx agent hwcx_aaaaaa notify [a-f0-9-]{36}\\]\\nhello$'),
   )
   const first = send('target0')
   expect(await send('target1')).toBe('approval_pending')

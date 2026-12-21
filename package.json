@@ -9,7 +9,7 @@
     "dev:client": "bun build src/client/index.tsx --outdir static --target browser --watch",
     "dev:server": "HWCX_DEV=1 bun --watch src/server/index.tsx",
     "start": "bun src/server/index.tsx",
-    "lint": "oxlint src tests --deny-warnings",
+    "lint": "bun lint src tests --max-warnings=0",
     "check": "bun fmt --check && bun run lint && bun run typecheck && bun test",
     "typecheck": "tsc --noEmit"
   },
@@ -24,7 +24,6 @@
   "devDependencies": {
     "@types/bun": "^1.5.0",
     "@types/prismjs": "^1.26.6",
-    "oxlint": "^1.98.0",
     "typescript": "^7.1.2"
   }
 }
