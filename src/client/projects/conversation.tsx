@@ -245,7 +245,7 @@ const History = memo(function History({ agentId }: { agentId: string }) {
             信頼する
           </button>
         )}
-        {!history.notInstalled && (
+        {!history.notInstalled && !history.trustFolder && (
           <button type="button" class="open-tui" onClick={() => setConversationMode('TUI')}>
             <StrokeIcon path={modeIconPaths.TUI} size={18} />
             {history.stopped ? '起動' : '確認'}
