@@ -49,13 +49,11 @@ export function DialogFrame({
 export function DialogForm({
   title,
   children,
-  footerNote,
   confirmLabel,
   coveredBySubpage = false,
 }: {
   title: string
   children: Child
-  footerNote?: Child
   confirmLabel?: string
   coveredBySubpage?: boolean
 }) {
@@ -64,7 +62,6 @@ export function DialogForm({
       <strong>{title}</strong>
       <div class="dialog-body">{children}</div>
       <footer>
-        {footerNote}
         <button>{confirmLabel ? 'キャンセル' : '閉じる'}</button>
         {confirmLabel && (
           <button class="danger" value="confirm">

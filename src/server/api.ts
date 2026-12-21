@@ -24,6 +24,7 @@ import { portRoutes } from './ports/routes'
 import { createUsage } from './usage/usage'
 import { selfRestartRoutes } from './self-restart/routes'
 import { createSelfRestart } from './self-restart/self-restart'
+import { readRuntime } from './runtime/runtime'
 
 async function readCoreStatus(): Promise<{ core: { name: string }; version: string }> {
   requireHc()
@@ -206,6 +207,7 @@ export function createApi(dir: string, overrides: Partial<Dependencies> = {}) {
       }),
       (c) => c.json(writeStartupSettings(dir, c.req.valid('json')), 200),
     )
+    .get('/runtime', async (c) => c.json(await readRuntime()))
     .get('/core', async (c) => {
       try {
         const status = await getStatus()

@@ -3,7 +3,6 @@ import type { McpServer } from '../../shared/mcp'
 import { DialogForm, DialogFrame, showDialog } from '../dialog'
 import { ModeSwitch } from '../mode-switch'
 import { ToggleSwitch } from '../toggle-switch'
-import { CoreStatus } from '../core/core-status'
 import { logout } from '../auth/auth-store'
 import { InfoHint } from '../projects/info-hint'
 import { agentIconPath } from '../projects/projects-store'
@@ -20,6 +19,8 @@ import {
 } from './display-store'
 import { McpRow, McpSubpage, McpToolsSubpage } from './mcp'
 import { openMcp } from './mcp-store'
+import { loadRuntime } from './runtime-store'
+import { RuntimeRow, RuntimeSubpage } from './runtime'
 import { SelfRestartForm, SelfRestartRow } from './self-restart'
 import { setSettingsOpen, startSelfRestartDraft } from './self-restart-store'
 import { autoStartAgents, savingAutoStart, setAutoStartAgents } from './startup-store'
@@ -69,7 +70,7 @@ function ThreeChoices<T extends string>({
   )
 }
 
-type SettingsPage = 'top' | 'restart' | 'mcp' | 'tools'
+type SettingsPage = 'top' | 'restart' | 'mcp' | 'tools' | 'runtime'
 
 export function Settings() {
   const dialog = useRef<HTMLDialogElement>(null)
@@ -95,7 +96,7 @@ export function Settings() {
         closesOnOutsideTap={page !== 'restart'}
         onClose={() => setSettingsOpen(false)}
       >
-        <DialogForm title="設定" footerNote={<CoreStatus />} coveredBySubpage={page !== 'top'}>
+        <DialogForm title="設定" coveredBySubpage={page !== 'top'}>
           <div class="settings-group">
             <div class="settings-label">
               <StrokeIcon path={themeIconPath} size={18} />
@@ -174,6 +175,12 @@ export function Settings() {
               slideMenu(dialog.current!, 'submenu', () => setPage('restart'))
             }}
           />
+          <RuntimeRow
+            onOpen={() => {
+              void loadRuntime()
+              slideMenu(dialog.current!, 'submenu', () => setPage('runtime'))
+            }}
+          />
           <button type="button" class="logout" onClick={logout}>
             <StrokeIcon path={logoutIconPath} size={18} />
             ログアウト
@@ -181,6 +188,11 @@ export function Settings() {
         </DialogForm>
         {page === 'restart' && (
           <SelfRestartForm
+            onBack={() => slideMenu(dialog.current!, 'parent', () => setPage('top'))}
+          />
+        )}
+        {page === 'runtime' && (
+          <RuntimeSubpage
             onBack={() => slideMenu(dialog.current!, 'parent', () => setPage('top'))}
           />
         )}
