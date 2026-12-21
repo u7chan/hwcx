@@ -133,7 +133,7 @@ function AgentRow({
         {ports.length > 0 && (
           <span class="agent-ports">
             <StrokeIcon path={portsIconPath} size={12} />
-            <span>{ports.length > 1 ? `${ports[0]} +${ports.length - 1}` : ports[0]}</span>
+            <span>{ports.length > 1 ? ports.length : ports[0]}</span>
           </span>
         )}
         {cacheExpiresAt && <AgentCache expiresAt={cacheExpiresAt} />}
