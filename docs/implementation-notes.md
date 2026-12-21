@@ -7,16 +7,12 @@
 - ブラウザは、HTTP/1.1 では同じサーバーに対して同時に6本までしか接続しない。この本数はタブをまたいで数えるため、会話と状態の更新を EventSource で受け取ると、2タブ開いただけで上限に達し、送信が待たされたままになる。そのため、常時接続で受け取る更新は、上限の対象外である WebSocket を使う（`src/client/update-stream.ts`、`src/server/update-stream.ts`）。
 - WebSocket の接続を HTTP のエラーで拒否しても、ブラウザからはステータスコードが見えず、通信断と区別できない。そのため、ログイン切れなどでは接続を受け入れてから 1008 で閉じ、再接続させない（`src/server/update-stream.ts`）。
 - iPhone では、スリープから復帰したとき、`filter: blur()` でアニメーションしていた文字がぼけたまま残ることがある。そのため、返答を順に表示する演出では `filter` を使わない（`src/client/projects/markdown.css`）。
-- スマホでは、タップ時に `:hover` が一瞬当たったり残ったりしてちらついて見える。そのため、ホバーの見た目はマウスで操作する端末だけに付ける。
-- スマホでは、タップした後のボタンやリンクにフォーカスリングが残る。そのため、タッチ操作の端末ではリングをまとめて消す（`src/client/global.css` の `(hover: none)`）。
-- `overflow: hidden` を指定した要素の中では、外側に描いたフォーカスリングが切れる。そのため、`outline-offset` に負の値を指定して内側に描く。
 - モーダルで開いた `<dialog>` の中では、フォーカスできない要素をクリックすると、`<dialog>` 自体にフォーカスが移る。`InfoHint` はフォーカスが外へ移ると閉じるため、パネルに `tabindex="-1"` を付け、クリックしたときにパネル自身がフォーカスを受けるようにする（`src/client/projects/info-hint.tsx`）。
 - iPhone（Safari・Chrome とも WebKit）では、`provider: claude` のように「英字 + `:`」で始まる文字列をコピーすると URL としても扱われ、貼り付け先によっては空白や改行が `%20`・`%0A` にエスケープされる。そのため、モデル情報のポップアップでコピーする文字列は `provider = claude` のように `=` でつなぐ（`src/client/projects/composer.tsx`）。
 - xterm.js は文字を canvas に描くため、スマホの長押しでは端末の文字を選択できない。そのため、表示中の画面の文字を `<pre>` に書き出して重ね、ブラウザ標準の選択でコピーできるようにする。端末側で折り返された行は改行せずにつなぐ（`src/client/projects/terminal.tsx`）。
 
 ## hc（herdr-core）
 
-- `hc connect` のフレームは、channel（u32 LE）、kind（u8）、payload の長さ（u32 LE）、payload の順に並ぶ（`src/server/terminal/websocket.ts`）。
 - `terminal.send` の送信条件に指定できるのは idle と working だけ。確認待ち（blocked）の端末への送信は、force を付けない限り hc が拒否する（`src/server/terminal/messages.ts`）。
 - 作業中の端末にも `terminal.send` で送れる。送った内容を待ち行列に入れるか、進行中のターンに渡すかは CLI が決める（`src/server/terminal/messages.ts`）。
 - スラッシュコマンドはモデルのターンを始めないため、hc の応答は5秒待たないと返らない。そこで `/clear` や `/resume` では、端末の会話が実際に切り替わったことで送信完了とみなす。返答が終わった直後（done）の端末では、hc の応答が切り替わりより先に返るため、切り替わるまで最長約5秒確かめる（`src/server/terminal/messages.ts`）。
@@ -41,6 +37,8 @@
 - フォルダーの信頼確認が出ている間、Claude Code と Antigravity の状態は blocked になるが、Codex の状態は空のままで、hc のイベントも出ない。そのため5秒後に状態を読み直し、会話が見つからなければ TUI での確認を案内する（`src/server/conversation/events.ts`）。
 - Codex と Claude Code は、信頼済みリポジトリから作ったワークツリーでは信頼確認を出さない。Antigravity はワークツリーごとに確認するため、HWCX でワークツリーを作った直後の起動に限り、`--settings` の `trustedWorkspaces` に作成先だけを渡す。設定ファイルには保存されない（`src/server/terminal/messages.ts`）。
 - 未信頼のフォルダーで起動すると、3つの CLI はどれも会話 ID がないまま信頼確認を表示する。Claude Code だけは初期選択が `No, exit` のため、GUI の「信頼する」では承認の項目が選ばれたことを画面で確かめてから Enter を送る。確認の文言は信頼後も画面の履歴に残るため、画面の末尾20行だけで判定する。Antigravity は信頼後も会話 ID がないままなので、idle になってから `/new` を送る（`src/server/terminal/trust.ts`、`src/server/terminal/messages.ts`）。
+
+## スキルの無効化
 
 - スキルを無効にする起動引数は、Claude Code が `--disallowedTools Skill`、Codex が `-c skills.include_instructions=false`。どちらも固定の引数のため、起動済みの端末との照合にそのまま使える。Claude Code の `--disable-slash-commands` もスキル一覧を消せるが、TUI の `/clear`・`/resume` まで動かなくなるため使わない。`--disallowedTools Skill` は `Skill` ツールと一覧をモデルから外すだけで、人が打つ `/スキル名` は動く。Codex の設定は `### Available skills` の一覧を渡さないだけで、`$スキル名` を明示すれば動く。グローバル・プロジェクト・`.system`・プラグイン由来のスキルがすべて対象になる。Antigravity（1.6.1）は起動オプションや `--settings` でスキルを外せず、`.agents/skills.json` の `exclude` はワークツリー内のファイルを書き換える必要があるため対象外とする（`src/server/providers/commands.ts`）。
 - グローバルのスキルだけを外す方法は、3つの CLI とも読み込み先を差し替えられず、スキルの走査と個別の指定が必要になるため採らない（#14）。
@@ -111,7 +109,6 @@
 - ファイル一覧からファイルを開いたときや、一覧経由のプレビューを閉じた状態から開き直したときは、一覧に戻れるよう履歴を2段積む。何段目かは `history.state.filePreview` に持ち、×ボタンではその段数だけまとめて戻す（`src/client/projects/file-preview.tsx`）。
 - `popstate` は、「戻る」だけでなく `#` のリンクを押したときにも発生する。会話の横に並べているときにそのたびに閉じると、エージェントを切り替えるたびに閉じてしまうため、全画面のときだけ閉じる（`src/client/projects/file-preview.tsx`）。
 - 画面端からのスワイプで戻ると、ブラウザ側で遷移アニメーションが付くことがある。二重に動かないよう、`hasUAVisualTransition` が `false` と分かる場合以外は、戻る操作で閉じるアニメーションを付けない（`src/client/projects/file-preview.tsx`）。
-- ファイル一覧のアイコンは、同梱の Nerd Font（`src/client/fonts/jetbrains-mono-nerd.woff2`）の字形を文字コードで指定する。字形とコードは [Nerd Fonts の一覧](https://www.nerdfonts.com/cheat-sheet)で探せる（`src/client/projects/file-icon.tsx`）。
 
 ## 利用枠
 
@@ -134,7 +131,7 @@
 
 ## Git
 
-- `git status` はインデックスを更新するためにロックを取ることがあり、エージェントの Git 操作と競合する。そのため、ファイル一覧では `--no-optional-locks` を付ける（`src/server/conversation/workspace-tree.ts`）。
+- `git status` はインデックスを更新するためにロックを取ることがあり、エージェントの Git 操作と競合する。そのため、ファイル一覧やワークツリー整理の一覧では `--no-optional-locks` を付ける（`src/server/conversation/workspace-tree.ts`、`src/server/projects/cleanup.ts`、`src/server/projects/repositories.ts`）。
 - `git diff` は `@@` の行に直前の見出しや関数名を添えるが、80バイトで切り詰めるため日本語が途中で壊れ、文字コードを判定できなくなる。そのため、差分を返すときにこの部分を取り除く（`src/server/conversation/workspace-tree.ts`）。
 - `.env` などを誤って表示しないよう、隠しファイルは Git に登録済みのものだけを一覧に出し、中身もその対象に限って返す（`src/server/conversation/workspace-tree.ts`、`src/server/conversation/linked-files.ts`）。
 - ワークツリー間でリモート追跡ブランチを共有するため、Fetch はリポジトリ単位で実行する。Pull は作業ファイルも更新するため、選択したワークツリーでのみ実行する。
@@ -142,7 +139,6 @@
 - `git for-each-ref` の `%(upstream:track)` はロケールによって表記が変わる。`LC_ALL=C` を指定して `ahead`、`behind`、`[gone]` を読み取る。
 - マージ済みブランチの判定は、ローカルのデフォルトブランチに加えて `origin/<デフォルトブランチ>` も対象にする。ローカルが Pull 前のときやメインの作業先が別ブランチを開いているときは `git branch -d` が失敗するため、あらかじめ祖先判定でマージ済みを確認したブランチに限って `git branch -D` で削除する（`src/server/projects/cleanup.ts`）。
 - 作成元から一度もコミットしていないブランチも祖先判定ではマージ済みになるため、ブランチの reflog の最新の記録が `branch: Created from ...` のままなら「コミットなし」として区別する。作成後に `origin/main` が進んでも見分けられる。reflog が無効なときは区別せずマージ済みとして扱う（`src/server/projects/cleanup.ts`）。
-- ワークツリー整理の一覧取得で複数の作業先を調べるときも、エージェントの Git 操作と競合しないよう `git status` に `--no-optional-locks` を付ける（`src/server/projects/cleanup.ts`、`src/server/projects/repositories.ts`）。
 
 ## 自己再起動
 
@@ -177,7 +173,7 @@
 
 ## エージェント間通信
 
-- Antigravity の `--add-dir` は指定したディレクトリを編集可能な作業先に加える。プラグインだけをこのディレクトリに置き、サーバーが照合するトークンと許可記録は外に置く。旧版で起動した端末は再起動や終了のために識別できるようにする。旧作業先の認証情報と許可記録は引き継がず、再起動後に新しい設定で送信する。
+- Antigravity の `--add-dir` は、指定したフォルダーを編集できる作業先に加える。そのため、ここにはプラグインだけを置き、サーバーが照合するトークンと許可記録は外に置く。以前の置き場所（`legacyPluginDir`）で起動した端末も、再起動や終了のために照合できるようにしている（`src/server/messaging/config.ts`、`src/server/providers/commands.ts`）。
 - MCP の HTTP タイムアウトは確認待ちの 50 秒と、下書きが残った端末への送信を含む通常の送信タイムアウト 75 秒を合わせて 130 秒に設定する。相手の回答は別の送信で届くため、送信後に相手の状態をポーリングする必要はない。
 - 送信元は、ユーザー発言の冒頭に付く `[hwcx agent <24桁のID> <種類> <UUID>]` で見分ける。この印は表示の区別にだけ使い、送信の認証や許可の判断には使わない。旧形式の `[hwcx agent <24桁のID>]` も、返信不要の通知として読む。
 - 送信側の CLI の履歴には、送った本文が残らないことがある。そのため、送受信の記録は状態ディレクトリの `exchanges.sqlite` に残し、返信先もここから求める。
