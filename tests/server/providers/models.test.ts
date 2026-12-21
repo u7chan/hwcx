@@ -84,6 +84,50 @@ test('Codex offers the newest model of each family by display name in catalog or
   ])
 })
 
+test('AGY marks the model saved in its settings as the startup model', () => {
+  const output =
+    'gemini-4-neon-low\tGemini 4 Neon (Low)\ngemini-helium-xhigh\tGemini Helium (XHigh)'
+  expect(agyModels(output, 'Gemini Helium (XHigh)').map((m) => m.isDefault)).toEqual([false, true])
+  expect(agyModels(output).some((m) => m.isDefault)).toBe(false)
+})
+
+test('Codex starts with the configured model or else the first offered one', () => {
+  const model = (slug: string) => ({
+    slug,
+    display_name: slug,
+    visibility: 'list',
+    default_reasoning_level: 'low',
+    supported_reasoning_levels: [],
+  })
+  const output = JSON.stringify({ models: [model('gpt-6.3-astra'), model('gpt-6-luna')] })
+  const startup = (configured?: string) =>
+    codexModels(output, configured).find((m) => m.isDefault)?.id
+  expect(startup('gpt-6-luna')).toBe('gpt-6-luna')
+  expect(startup()).toBe('gpt-6.3-astra')
+})
+
+test('Claude starts with the configured model or else the default one', () => {
+  const output = JSON.stringify({
+    type: 'control_response',
+    response: {
+      request_id: 'models',
+      response: {
+        models: [
+          { value: 'default', resolvedModel: 'claude-opus-5-5' },
+          { value: 'opus', displayName: 'Opus 5.5', resolvedModel: 'claude-opus-5-5' },
+          { value: 'sonnet', displayName: 'Sonnet 5.5', resolvedModel: 'claude-sonnet-5-5' },
+        ],
+      },
+    },
+  })
+  const startup = (configured?: string) =>
+    claudeModels(output, configured).find((m) => m.isDefault)?.id
+  expect(startup()).toBe('opus')
+  expect(startup('sonnet')).toBe('sonnet')
+  expect(startup('claude-sonnet-5-5[1m]')).toBe('sonnet')
+  expect(startup('claude-unknown')).toBeUndefined()
+})
+
 test('built-in agents leave model and effort to each CLI', () => {
   expect(launchCommand({ ...target, cli: 'claude' })).toEqual(['claude'])
   expect(launchCommand({ ...target, cli: 'agy' })).toEqual(['agy'])

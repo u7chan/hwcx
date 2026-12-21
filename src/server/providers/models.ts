@@ -1,3 +1,4 @@
+import { homedir } from 'node:os'
 import { promisify } from 'node:util'
 import { execFile } from 'node:child_process'
 import type { Catalog, Model } from '../../shared/project'
@@ -5,7 +6,7 @@ import type { Catalog, Model } from '../../shared/project'
 const run = promisify(execFile)
 const levels = ['low', 'medium', 'high', 'xhigh', 'max']
 
-export function agyModels(output: string) {
+export function agyModels(output: string, configuredLabel?: string) {
   const models = new Map<string, Model>()
   for (const line of output.split('\n')) {
     const [slug, label] = line.trim().split('\t')
@@ -14,8 +15,9 @@ export function agyModels(output: string) {
     const id = effort ? slug.slice(0, -effort.length - 1) : slug
     if (id !== 'gemini-helium' && !/^gemini-\d[a-z0-9.-]*$/.test(id)) continue
     const name = effort ? label.replace(/ \(\w+\)$/, '') : label
-    const model = models.get(id) ?? { id, name, efforts: [] as string[] }
+    const model = models.get(id) ?? { id, name, efforts: [], isDefault: false }
     if (effort) model.efforts.push(effort)
+    if (label === configuredLabel) model.isDefault = true
     models.set(id, model)
   }
   return [...models.values()].map((m) => ({
@@ -29,7 +31,7 @@ function codexFamily(slug: string) {
   return slug.replace(/^gpt-[\d.]+-/, '')
 }
 
-export function codexModels(output: string): Model[] {
+export function codexModels(output: string, configuredModel?: string): Model[] {
   const { models } = JSON.parse(output) as {
     models: {
       slug: string
@@ -40,16 +42,17 @@ export function codexModels(output: string): Model[] {
     }[]
   }
   const listed = models.filter((m) => m.visibility === 'list')
-  return listed
-    .filter(
-      (m, index) => listed.findIndex((n) => codexFamily(n.slug) === codexFamily(m.slug)) === index,
-    )
-    .map((m) => ({
-      id: m.slug,
-      name: m.display_name.replaceAll(' ', '-'),
-      efforts: m.supported_reasoning_levels.map((e) => e.effort),
-      defaultEffort: m.default_reasoning_level,
-    }))
+  const offered = listed.filter(
+    (m, index) => listed.findIndex((n) => codexFamily(n.slug) === codexFamily(m.slug)) === index,
+  )
+  const startupModel = configuredModel ?? offered[0]?.slug
+  return offered.map((m) => ({
+    id: m.slug,
+    name: m.display_name.replaceAll(' ', '-'),
+    efforts: m.supported_reasoning_levels.map((e) => e.effort),
+    defaultEffort: m.default_reasoning_level,
+    isDefault: m.slug === startupModel,
+  }))
 }
 
 function isLatestAlias(value: string) {
@@ -63,12 +66,20 @@ function claudeGrade(alias: string) {
   return grade === -1 ? claudeGrades.length : grade
 }
 
-export function claudeModels(output: string): Model[] {
+export function claudeModels(output: string, configuredModel?: string): Model[] {
   for (const line of output.trim().split('\n')) {
     const message = JSON.parse(line)
     if (message.type !== 'control_response' || message.response?.request_id !== 'models') continue
-    const models: { value: string; displayName: string; supportedEffortLevels?: string[] }[] =
-      message.response.response.models
+    const models: {
+      value: string
+      displayName: string
+      resolvedModel?: string
+      supportedEffortLevels?: string[]
+    }[] = message.response.response.models
+    const wanted = configuredModel?.replace(/\[\w+\]$/, '') || 'default'
+    const startupModel = models.find(
+      (m) => m.value === wanted || m.resolvedModel === wanted,
+    )?.resolvedModel
     return models
       .filter((m) => isLatestAlias(m.value))
       .sort((a, b) => claudeGrade(a.value) - claudeGrade(b.value))
@@ -79,6 +90,7 @@ export function claudeModels(output: string): Model[] {
           name: m.displayName,
           efforts,
           defaultEffort: efforts.includes('high') ? 'high' : efforts[0],
+          isDefault: !!startupModel && m.resolvedModel === startupModel,
         }
       })
   }
@@ -119,11 +131,35 @@ const claudeInitializeRequest =
     request: { subtype: 'initialize' },
   }) + '\n'
 
+const configFiles = {
+  claude: (process.env.CLAUDE_CONFIG_DIR || homedir() + '/.claude') + '/settings.json',
+  codex: (process.env.CODEX_HOME || homedir() + '/.codex') + '/config.toml',
+  agy: homedir() + '/.gemini/antigravity-cli/settings.json',
+}
+
+async function configuredModel(path: string, parse: (text: string) => unknown) {
+  try {
+    const { model } = parse(await Bun.file(path).text()) as { model?: unknown }
+    return typeof model === 'string' ? model : undefined
+  } catch {
+    return undefined
+  }
+}
+
 async function loadCatalog(): Promise<Catalog> {
+  const [claudeModel, codexModel, agyModel] = await Promise.all([
+    configuredModel(configFiles.claude, JSON.parse),
+    configuredModel(configFiles.codex, Bun.TOML.parse),
+    configuredModel(configFiles.agy, JSON.parse),
+  ])
   const [codex, agy, claude] = await Promise.all([
-    discover(['codex', 'debug', 'models'], codexModels),
-    discover(['agy', 'models'], agyModels),
-    discover(claudeInitializeOnlyCommand, claudeModels, claudeInitializeRequest),
+    discover(['codex', 'debug', 'models'], (output) => codexModels(output, codexModel)),
+    discover(['agy', 'models'], (output) => agyModels(output, agyModel)),
+    discover(
+      claudeInitializeOnlyCommand,
+      (output) => claudeModels(output, claudeModel),
+      claudeInitializeRequest,
+    ),
   ])
   return { codex, agy, claude }
 }

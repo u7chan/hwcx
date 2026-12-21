@@ -74,7 +74,13 @@ export type Project = {
   agents: Agent[]
 }
 
-export type Model = { id: string; name: string; efforts: string[]; defaultEffort?: string }
+export type Model = {
+  id: string
+  name: string
+  efforts: string[]
+  defaultEffort?: string
+  isDefault: boolean
+}
 export type Catalog = Record<Provider, Model[]>
 
 export type BranchSync = {

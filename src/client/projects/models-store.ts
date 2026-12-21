@@ -1,6 +1,6 @@
 import { signal } from 'hono/jsx/signal'
 import { api } from '../api'
-import type { Catalog } from '../../shared/project'
+import type { Agent, Catalog } from '../../shared/project'
 
 export const catalog = signal<Catalog | null | undefined>(undefined)
 export async function loadModels() {
@@ -12,4 +12,10 @@ export async function loadModels() {
   } catch {
     catalog.value = null
   }
+}
+
+export function startupModelName(agent: Agent) {
+  return catalog.value?.[agent.provider]?.find((m) =>
+    agent.model ? m.id === agent.model : m.isDefault,
+  )?.name
 }
