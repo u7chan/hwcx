@@ -26,6 +26,8 @@ import {
 const copyIconPath =
   'M15 5V4a1 1 0 0 0-1-1H4a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h1M10 8h9a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-9a2 2 0 0 1-2-2v-9a2 2 0 0 1 2-2Z'
 
+const checkIconPath = 'M4 12 9 17 20 6'
+
 const branchCleanupIconPath =
   'M6 3v12M18 9a3 3 0 1 0 0-6 3 3 0 0 0 0 6ZM6 21a3 3 0 1 0 0-6 3 3 0 0 0 0 6ZM18 9a9 9 0 0 1-9 9'
 
@@ -144,7 +146,7 @@ export function ProjectMenu({ project }: { project: Project }) {
   const [copied, setCopied] = useState(false)
   const [submenu, setSubmenu] = useState<'github' | 'worktrees' | null>(null)
   const menu = useRef<HTMLDivElement>(null)
-  const location = repository.kind === 'remote' ? repository.url : repository.path
+  const projectPath = repository.kind === 'local' ? repository.path : project.worktrees[0]?.path
   const github = repository.kind === 'remote' ? githubRepositoryUrl(repository.url) : undefined
   const hasRemote = gitStates.value[project.id]?.hasRemote !== false
   const mainBranch = mainBranchToSwitch(project)
@@ -152,8 +154,18 @@ export function ProjectMenu({ project }: { project: Project }) {
   const rows = Math.max(
     4 + (github ? 1 : 0) + (hasRemote ? 2 : 0) + (mainBranch ? 1 : 0),
     viewableTrees.length + 1,
+    github ? githubPages.length + 2 : 0,
   )
   const backToParent = () => slideMenu(menu.current!, 'parent', () => setSubmenu(null))
+  const copyAndClose = async (text: string, event: Event) => {
+    if (!(await copyText(text, event.currentTarget as HTMLButtonElement)))
+      return showMessage('コピーできませんでした')
+    setCopied(true)
+    setTimeout(() => {
+      menu.current?.hidePopover()
+      setCopied(false)
+    }, 700)
+  }
   const openFiles = (worktreeId: string) => {
     menu.current?.hidePopover()
     openWorktreeFiles({ projectId: project.id, worktreeId })
@@ -214,6 +226,12 @@ export function ProjectMenu({ project }: { project: Project }) {
               </span>
             </a>
           ))}
+          {repository.kind === 'remote' && (
+            <button type="button" onClick={(event) => void copyAndClose(repository.url, event)}>
+              <StrokeIcon path={copied ? checkIconPath : copyIconPath} />
+              {copied ? 'コピーしました' : 'URL をコピー'}
+            </button>
+          )}
         </>
       ) : (
         <>
@@ -261,22 +279,11 @@ export function ProjectMenu({ project }: { project: Project }) {
           </button>
           <button
             type="button"
-            onClick={async (event) => {
-              if (!(await copyText(location, event.currentTarget as HTMLButtonElement)))
-                return showMessage('コピーできませんでした')
-              setCopied(true)
-              setTimeout(() => {
-                menu.current?.hidePopover()
-                setCopied(false)
-              }, 700)
-            }}
+            disabled={!projectPath}
+            onClick={(event) => projectPath && void copyAndClose(projectPath, event)}
           >
-            <StrokeIcon path={copied ? 'M4 12 9 17 20 6' : copyIconPath} />
-            {copied
-              ? 'コピーしました'
-              : repository.kind === 'remote'
-                ? 'URL をコピー'
-                : 'パスをコピー'}
+            <StrokeIcon path={copied ? checkIconPath : copyIconPath} />
+            {copied ? 'コピーしました' : 'パスをコピー'}
           </button>
           <button
             type="button"
