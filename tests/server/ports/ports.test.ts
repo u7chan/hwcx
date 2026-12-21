@@ -1,0 +1,135 @@
+import { rmSync } from 'node:fs'
+import { afterEach, beforeEach, expect, test } from 'bun:test'
+import { createApi } from '../../../src/server/api'
+import { parseListeners, parsePortRange } from '../../../src/server/ports/ports'
+import type { PreviewPort } from '../../../src/shared/ports'
+import { createSandbox, submit } from '../../helpers'
+
+let dir: string
+let spawned: Bun.Subprocess[] = []
+beforeEach(async () => {
+  dir = await createSandbox()
+})
+afterEach(() => {
+  for (const child of spawned) child.kill('SIGKILL')
+  spawned = []
+  rmSync(dir, { recursive: true, force: true })
+})
+
+function freePort() {
+  const server = Bun.serve({ port: 0, fetch: () => new Response() })
+  const port = server.port!
+  void server.stop(true)
+  return port
+}
+
+const serveForever = (port: number) =>
+  `Bun.serve({ port: ${port}, hostname: '127.0.0.1', fetch: () => new Response('ok') })`
+
+async function signedIn(port: number, terminalPids = new Map<number, string>()) {
+  const app = createApi(dir, {
+    env: { HWCX_PREVIEW_PORTS: `${port}`, HWCX_PREVIEW_URLS: 'http://192.0.2.10:{port}' },
+    getTerminalPids: async () => terminalPids,
+  })
+  const cookie = (await submit(app, 'register')).headers.get('set-cookie')!.split(';')[0]!
+  return {
+    list: async () => {
+      const response = await app.request('/ports', { headers: { cookie } })
+      return (await response.json()) as { range: unknown; urls: string[]; ports: PreviewPort[] }
+    },
+    stop: (body: unknown) =>
+      app.request('/ports/stop', {
+        method: 'POST',
+        headers: { cookie, 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      }),
+  }
+}
+
+async function listed(list: () => Promise<{ ports: PreviewPort[] }>) {
+  for (let tries = 0; tries < 50; tries++) {
+    const { ports } = await list()
+    if (ports.length) return ports
+    await Bun.sleep(100)
+  }
+  return []
+}
+
+test('the preview range reads a single port or a span and rejects anything else', () => {
+  expect(parsePortRange('3100-3109')).toEqual({ first: 3100, last: 3109 })
+  expect(parsePortRange(' 3100 ')).toEqual({ first: 3100, last: 3100 })
+  for (const value of [undefined, '', '3109-3100', 'all', '3100,3101', '70000'])
+    expect(parsePortRange(value)).toBeUndefined()
+})
+
+test('listeners in the range are read once per process across address families', () => {
+  const output = [
+    'LISTEN 0 5 0.0.0.0:3100 0.0.0.0:* users:(("python3",pid=41,fd=3))',
+    'LISTEN 0 5 [::]:3100 [::]:* users:(("python3",pid=41,fd=4))',
+    'LISTEN 0 512 *:3105 *:* users:(("node",pid=52,fd=20),("node",pid=53,fd=20))',
+    'LISTEN 0 512 0.0.0.0:3000 0.0.0.0:* users:(("bun",pid=60,fd=7))',
+    'LISTEN 0 4096 127.0.0.11:3101 0.0.0.0:*',
+  ].join('\n')
+  expect(parseListeners(output, { first: 3100, last: 3109 })).toEqual([
+    { port: 3100, pid: 41, name: 'python3' },
+    { port: 3105, pid: 52, name: 'node' },
+    { port: 3105, pid: 53, name: 'node' },
+  ])
+})
+
+test('nothing is listed or stopped without a preview range', async () => {
+  const app = createApi(dir, { env: {}, getTerminalPids: async () => new Map() })
+  const cookie = (await submit(app, 'register')).headers.get('set-cookie')!.split(';')[0]!
+  const response = await app.request('/ports', { headers: { cookie } })
+  expect(await response.json()).toEqual({ range: null, urls: [], ports: [] })
+  const stop = await app.request('/ports/stop', {
+    method: 'POST',
+    headers: { cookie, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ port: 3100, pid: 1 }),
+  })
+  expect(stop.status).toBe(404)
+  expect((await createApi(dir).request('/ports')).status).toBe(401)
+})
+
+test('a server names the agent that launched it and stops alone inside a shared group', async () => {
+  const port = freePort()
+  const child = Bun.spawn(['bun', '-e', serveForever(port)], { cwd: dir + '/sandbox/' })
+  spawned.push(child)
+  const { list, stop } = await signedIn(port, new Map([[process.pid, 'codex']]))
+  const [found] = await listed(list)
+  expect(found).toMatchObject({
+    port,
+    pid: child.pid,
+    name: 'bun',
+    agentId: 'codex',
+    projectId: 'sandbox',
+    worktreeId: 'main',
+  })
+  expect(found!.command).toContain('Bun.serve')
+  expect(found!.startedAtMs).toBeLessThanOrEqual(Date.now())
+  expect((await list()).urls).toEqual(['http://192.0.2.10:{port}'])
+  expect((await stop({ port, pid: child.pid + 1 })).status).toBe(404)
+  expect((await stop({ port, pid: child.pid })).status).toBe(200)
+  await child.exited
+  expect((await list()).ports).toEqual([])
+  expect((await stop({ port, pid: child.pid })).status).toBe(404)
+})
+
+test('a detached server stops with the processes that launched it', async () => {
+  const port = freePort()
+  const shell = Bun.spawn(
+    ['setsid', 'sh', '-c', `bun -e "${serveForever(port)}" & while :; do sleep 0.2; done`],
+    {
+      cwd: '/',
+    },
+  )
+  spawned.push(shell)
+  const { list, stop } = await signedIn(port)
+  const [found] = await listed(list)
+  expect(found).toMatchObject({ port, name: 'bun' })
+  expect(found!.agentId).toBeUndefined()
+  expect(found!.projectId).toBeUndefined()
+  expect((await stop({ port, pid: found!.pid })).status).toBe(200)
+  await shell.exited
+  expect((await list()).ports).toEqual([])
+})

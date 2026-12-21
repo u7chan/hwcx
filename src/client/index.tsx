@@ -22,6 +22,8 @@ import { Resizer } from './resizer'
 import { loadSelfRestartSettings } from './settings/self-restart-store'
 import { loadStartupSettings } from './settings/startup-store'
 import { Settings } from './settings/settings'
+import { Ports } from './ports/ports'
+import { watchPorts } from './ports/ports-store'
 import { followSystemTheme } from './settings/theme-store'
 import { loadCoreStatus } from './core/core-store'
 import { Usage, UsageDialog } from './usage/usage'
@@ -52,6 +54,7 @@ function App() {
         <header class="app-header">
           <Logo />
           <Usage />
+          <Ports />
           <Settings />
         </header>
         <Projects />
@@ -113,5 +116,6 @@ void checkSession().then((ok) => {
   void loadProjects()
   void loadModels()
   watchAgentStatuses()
+  watchPorts()
   watchApprovals()
 })

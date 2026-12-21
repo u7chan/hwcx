@@ -14,6 +14,6 @@
 
 ## 運用と開発
 
-- [常駐と更新](operations.md) — 本番モードでの起動、Pull 後の再起動
+- [常駐と更新](operations.md) — 本番モードでの起動、開発サーバーのプレビューと停止、Pull 後の再起動
 - [実サーバーでの確認](testing.md)
 - [実装メモ](implementation-notes.md)

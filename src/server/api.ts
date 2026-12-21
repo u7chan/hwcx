@@ -13,7 +13,14 @@ import { agentSelector, projectRoutes, workspaceSelector } from './projects/rout
 import { readStartupSettings, writeStartupSettings, type StartupSettings } from './projects/startup'
 import { sendQueuedNow, sendMessage, stopMessage } from './terminal/messages'
 import { NotInstalledError, requireHc } from './terminal/installation'
-import { agentStatuses, closeTerminal, openTerminal, restartTerminal } from './terminal/terminal'
+import {
+  agentStatuses,
+  agentTerminalPids,
+  closeTerminal,
+  openTerminal,
+  restartTerminal,
+} from './terminal/terminal'
+import { portRoutes } from './ports/routes'
 import { createUsage } from './usage/usage'
 import { selfRestartRoutes } from './self-restart/routes'
 import { createSelfRestart } from './self-restart/self-restart'
@@ -40,6 +47,8 @@ type Dependencies = {
   mcp: ReturnType<typeof createMcp>
   previews: PagePreviews
   scheduled: ScheduledMessages
+  env: Record<string, string | undefined>
+  getTerminalPids: typeof agentTerminalPids
 }
 
 function parseMcpToggleRequest(body: unknown): McpToggleRequest | null {
@@ -84,6 +93,8 @@ export function createApi(dir: string, overrides: Partial<Dependencies> = {}) {
     usage = createUsage(),
     mcp = createMcp(dir),
     previews = new PagePreviews(),
+    env = process.env,
+    getTerminalPids = agentTerminalPids,
   } = overrides
   const messages = overrides.messages ?? new AgentMessages(dir, events)
   const scheduled = overrides.scheduled ?? new ScheduledMessages(dir, events, messages.queues, send)
@@ -124,6 +135,7 @@ export function createApi(dir: string, overrides: Partial<Dependencies> = {}) {
       projectRoutes(dir, closing, { open, close, restart, events, getAgentStatuses, selfRestart }),
     )
     .route('/', selfRestartRoutes(selfRestart))
+    .route('/', portRoutes(dir, env, getTerminalPids))
     .route(
       '/',
       conversationRoutes(dir, selectAgent, selectWorkspace, {

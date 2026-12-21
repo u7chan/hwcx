@@ -1,0 +1,302 @@
+.app-header .ports-button {
+  position: relative;
+  margin-right: 0;
+}
+
+.app-header .dialog-group:has(> .ports-button) ~ .dialog-group > .project-action {
+  margin-left: 0;
+}
+
+.ports-badge {
+  position: absolute;
+  top: 3px;
+  right: 1px;
+  box-sizing: border-box;
+  min-width: 19px;
+  height: 19px;
+  padding: 0 5px;
+  border: 2px solid var(--color-surface);
+  border-radius: 10px;
+  background: var(--color-primary);
+  color: white;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 15px;
+  text-align: center;
+}
+
+.ports-dialog {
+  & .ports-header {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 44px;
+    padding: 6px var(--dialog-padding);
+    overflow: visible;
+
+    & .dialog-back {
+      margin: 0 0 0 -8px;
+    }
+  }
+
+  & .ports-range {
+    font-family: var(--font-mono);
+    font-size: 12px;
+    font-weight: 400;
+    color: var(--color-text-subtle);
+  }
+
+  & .ports-refresh {
+    flex: none;
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    margin: 0 -13px 0 auto;
+    padding: 0;
+    background: transparent;
+    color: var(--color-text-muted);
+
+    & .spinner {
+      margin: 0;
+    }
+
+    &:enabled:active {
+      background: var(--color-active);
+    }
+  }
+
+  & form:not(.dialog-subpage) > .ports-body {
+    min-height: 300px;
+    padding: 0;
+    gap: 0;
+  }
+
+  & .ports-body > [role='alert'] {
+    margin: 0;
+    padding: 12px var(--dialog-padding) 0;
+  }
+
+  & .port-rows {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  & .port-row {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    padding: 8px 6px 8px var(--dialog-padding);
+    border-bottom: 1px solid var(--color-divider);
+  }
+
+  & .port-main {
+    flex: 1;
+    min-width: 0;
+    display: grid;
+    gap: 2px;
+  }
+
+  & .port-line {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+  }
+
+  & .port-number {
+    flex: none;
+    font-family: var(--font-mono);
+    font-size: 17px;
+    font-weight: 700;
+    color: var(--color-text-strong);
+  }
+
+  & .port-process {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-family: var(--font-mono);
+    font-size: 13px;
+    color: var(--color-text-muted);
+  }
+
+  & .port-line .model-hint {
+    position: static;
+    display: flex;
+    margin-block: -12px;
+    margin-left: -10px;
+  }
+
+  & .port-line .model-trigger {
+    padding: 0;
+    background: transparent;
+    color: var(--color-text-subtle);
+
+    &:active,
+    &[aria-expanded='true'] {
+      color: var(--color-link);
+    }
+  }
+
+  & .port-row .model-panel {
+    top: calc(100% - 6px);
+    bottom: auto;
+    inset-inline: 12px;
+    width: auto;
+    max-width: none;
+    padding: 12px;
+    transform-origin: 30% top;
+  }
+
+  & .port-details {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 6px 12px;
+    margin: 0;
+    font-size: 12px;
+    line-height: 1.6;
+    text-align: left;
+
+    & dt {
+      color: var(--color-text-subtle);
+    }
+
+    & dd {
+      margin: 0;
+      overflow-wrap: anywhere;
+      font-family: var(--font-mono);
+      color: var(--color-text-strong);
+      user-select: text;
+    }
+
+    & .port-agent {
+      font-family: inherit;
+    }
+  }
+
+  & .port-place {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+    font-size: 13px;
+    color: var(--color-text-muted);
+
+    & > svg {
+      flex: none;
+      width: 14px;
+      height: 14px;
+    }
+
+    & .port-project {
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    & .branch-name {
+      min-width: 0;
+      font-family: var(--font-mono);
+      font-size: 12px;
+      color: var(--color-text-subtle);
+    }
+
+    &.unknown {
+      color: var(--color-warning);
+    }
+  }
+
+  & .port-ended {
+    flex: none;
+    padding: 0 6px;
+    border: 1px solid var(--color-border);
+    border-radius: 6px;
+    font-size: 11px;
+    color: var(--color-text-subtle);
+  }
+
+  & .port-age {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    font-size: 12px;
+    color: var(--color-text-subtle);
+  }
+
+  & :is(.port-open, .port-stop) {
+    flex: none;
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    border-radius: var(--radius-md);
+    background: transparent;
+
+    &:active {
+      background: var(--color-active);
+    }
+
+    @media (hover: hover) and (pointer: fine) {
+      &:hover {
+        background: var(--color-hover);
+      }
+    }
+  }
+
+  & .port-open {
+    color: var(--color-link);
+  }
+
+  & .port-stop {
+    color: var(--color-danger);
+  }
+
+  & .ports-empty {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    min-height: 300px;
+    margin: 0;
+    padding: 24px var(--dialog-padding);
+    text-align: center;
+    text-wrap: balance;
+    font-size: 14px;
+    color: var(--color-text-subtle);
+  }
+
+  & .ports-question {
+    margin: 0;
+    font-size: 17px;
+    font-weight: 700;
+    color: var(--color-text-strong);
+  }
+
+  & .port-target {
+    display: grid;
+    gap: 6px;
+    padding: 12px 14px;
+    border: 1px solid var(--color-divider);
+    border-radius: 10px;
+    background: var(--color-canvas);
+
+    & .port-process {
+      overflow-wrap: anywhere;
+      white-space: normal;
+    }
+  }
+
+  & .ports-note {
+    margin: 0;
+    font-size: 14px;
+    line-height: 1.7;
+    color: var(--color-text-muted);
+  }
+}

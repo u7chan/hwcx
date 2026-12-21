@@ -3,15 +3,19 @@ import { authDir } from '../auth/credentials'
 import { savedAgents, type Target } from '../projects/agents'
 import { readSettings, writeSettings } from '../settings'
 
+export function previewUrlTemplates(env: Record<string, string | undefined> = process.env) {
+  return (env.HWCX_PREVIEW_URLS ?? '')
+    .split(',')
+    .map((url) => url.trim())
+    .filter(Boolean)
+}
+
 export function devServerPreviewInstructions(
   env: Record<string, string | undefined> = process.env,
 ) {
   const ports = env.HWCX_PREVIEW_PORTS?.trim()
   if (!ports) return undefined
-  const urls = (env.HWCX_PREVIEW_URLS ?? '')
-    .split(',')
-    .map((url) => url.trim())
-    .filter(Boolean)
+  const urls = previewUrlTemplates(env)
   const bind = `When starting a dev server for external preview, bind to 0.0.0.0 on an available port in ${ports} (if in use, try the next port in that range; never use ports outside it).`
   if (!urls.length) return bind
   const target = urls.length === 1 ? 'the preview URL' : 'all preview URLs'

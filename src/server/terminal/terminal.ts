@@ -29,6 +29,18 @@ export async function listTerminals() {
   return terminals as { name: string; address: string; status?: string | null }[]
 }
 
+export async function agentTerminalPids() {
+  if (!isHcInstalled()) return new Map<number, string>()
+  const terminals = await listTerminals()
+  const entries = await Promise.all(
+    terminals.map(async ({ name, address }) => {
+      const { pid } = await Bun.$`hc get --json ${address}`.quiet().json()
+      return [pid as number, name.slice('hwcx-'.length)] as const
+    }),
+  )
+  return new Map(entries)
+}
+
 async function terminalStatus(
   terminal: Awaited<ReturnType<typeof listTerminals>>[number] | undefined,
   id: string,
