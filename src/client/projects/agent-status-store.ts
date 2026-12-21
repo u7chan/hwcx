@@ -3,6 +3,7 @@ import { providerLabels, type Agent, type AgentStatuses } from '../../shared/pro
 import { openUpdateStream } from '../update-stream'
 import { selectedAgentId } from './projects-store'
 import { api } from '../api'
+import { startupModelName } from './models-store'
 
 const fetchedAgentStatuses = signal<AgentStatuses>({})
 const seenDoneAgentIds = signal<ReadonlySet<string>>(new Set())
@@ -18,8 +19,8 @@ export const agentStatuses = computed(() => {
 })
 
 export function agentDisplayName(agent: Agent) {
-  const title = agentStatuses.value[agent.id]?.title
-  return title && agent.name === providerLabels[agent.provider] ? title : agent.name
+  if (agent.name !== providerLabels[agent.provider]) return agent.name
+  return agentStatuses.value[agent.id]?.title || startupModelName(agent) || agent.name
 }
 
 export const hasWorkingAgent = computed(() =>

@@ -6,7 +6,7 @@ import { AttachmentList, useAttachments } from './composer-attachments'
 import { draggedReference } from './references-store'
 import { useEffect, useId, useRef, useState } from 'hono/jsx'
 import { InfoHint } from './info-hint'
-import { permissionLabels, providerLabels, type Agent } from '../../shared/project'
+import { permissionLabels, type Agent } from '../../shared/project'
 import { isShellCommand } from '../../shared/shell-command'
 import { shortTokens } from './short-tokens'
 import { Spinner } from './status-icon'
@@ -38,7 +38,6 @@ import {
   setSchedulingOn,
 } from './scheduled-store'
 import { agentDisplayName } from './agent-status-store'
-import { startupModelName } from './models-store'
 import './composer.css'
 
 function ContextMeter() {
@@ -282,10 +281,7 @@ function ModelInfo({ agent }: { agent: Agent }) {
       ) : (
         <span>
           <ProviderIcon id={agent.provider} />
-          <span class="model-name">
-            {(agent.name === providerLabels[agent.provider] && startupModelName(agent)) ||
-              agentDisplayName(agent)}
-          </span>
+          <span class="model-name">{agentDisplayName(agent)}</span>
         </span>
       )}
       <CacheTimer />
