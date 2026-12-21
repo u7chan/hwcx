@@ -63,6 +63,7 @@
 - 手動圧縮の完了時に、開始時刻が付いた `/compact` が `compact_boundary` の後に記録される。開始時刻が区切り以前なら、会話には発言を先に表示する（`src/server/providers/claude.ts`）。
 - プラグインディレクトリの引数は、既存の端末と照合するため `src/server` から見た相対表記のまま渡す。表記を変えると、起動済みの端末を同じエージェントの端末と判定できなくなる（`src/server/providers/commands.ts`）。
 - Claude Code のモデルは `session.start` で取得し、メインの `turn.step` ごとにリクエストのモデルとエフォートで更新する。初回送信までは GUI の起動設定で補い、送信後にエフォートが省略された場合は表示しない。コンテキスト使用量とは更新のタイミングが異なるため、同じディレクトリの `<sessionId>.model.json` に保存する。
+- `/clear`・`/resume`・`/branch` で会話が新しいセッション ID に切り替わっても `session.start` は発火しない。そのため `session.load` の `next` が新しい ID を返した後に、モデルとコンテキスト使用量を保存し直す（`claude-mod/hooks/register.mjs`）。
 - ステータスラインの `used_percentage` は、v2.1.336 からモデルの上限ではなく自動圧縮ウィンドウ（100万トークンのモデルでは標準で40万）に対する割合になった。hwcx の割合はモデルの上限に対する値のため、両者は一致しない。実際に圧縮が始まる目安は、`$.session.usage` に `breakdown` を渡したときだけ `autoCompactThreshold` で得られる。自動圧縮がオフのときは値がない（`claude-mod/hooks/register.mjs`）。
 - プロンプトキャッシュの期限は、会話の記録から求める。`api-request` 行（`querySource` が `repl_main_thread`）の `timestamp` を要求の送信時刻とし、`id` と応答の `requestRef` で対応づける。応答はブロックごとに複数行へ分かれ、どの行にも同じ `usage` が入るため、要求ごとに1回だけ数える。書き込みがすべて `ephemeral_1h_input_tokens` の応答では送信時刻の1時間後を期限とし、5分の書き込みを含む応答では期限を出さない。読み込みだけの応答は、どのキャッシュに当たったか区別できないため、同じモデル・エフォートで追跡中の期限内に送った場合だけ延長する。圧縮（`compact_boundary`）と、`/model`・`/effort` の出力（`Set model to`・`Set effort level to`）でキャッシュは切れる（`src/server/providers/claude-cache.ts`）。
 - 権限モードはモデル行のすぐ下に `⏸ manual mode on` や `⏵⏵ auto mode on (shift+tab to cycle)` の形で表示される。manual のときもこの行は出る（`src/server/providers/model-info.ts`）。
