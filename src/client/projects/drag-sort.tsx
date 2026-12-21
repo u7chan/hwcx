@@ -3,7 +3,7 @@ import { itemTops, slideItems } from './slide-items'
 type Reorder = (ids: string[]) => Promise<void>
 
 export function pressHeading(event: PointerEvent, reorder: Reorder) {
-  if (event.button !== 0 || (event.target as Element).closest('button')) return
+  if (event.button !== 0 || (event.target as Element).closest('button, dialog')) return
   const handle = event.currentTarget as HTMLElement
   if (event.pointerType !== 'touch') {
     event.preventDefault()
@@ -25,7 +25,7 @@ const rowDragThreshold = 4
 
 export function pressRow(event: PointerEvent, reorder: Reorder) {
   if (event.pointerType !== 'mouse' || event.button !== 0) return
-  if ((event.target as Element).closest('button')) return
+  if ((event.target as Element).closest('button, dialog')) return
   event.preventDefault()
   const handle = event.currentTarget as HTMLElement
   const startY = event.clientY
