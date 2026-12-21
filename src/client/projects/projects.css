@@ -31,6 +31,7 @@
 }
 
 .active-list > .active-band,
+.idle-projects li,
 .agents > li {
   position: relative;
 
@@ -46,6 +47,7 @@
 
 @media (prefers-reduced-motion: no-preference) {
   .active-list > .active-band,
+  .idle-projects li,
   .agents > li {
     transition: opacity 200ms;
   }
@@ -244,7 +246,8 @@
   }
 }
 
-.active-heading h3 {
+.active-heading h3,
+.idle-projects li {
   user-select: none;
   -webkit-user-select: none;
   -webkit-touch-callout: none;
@@ -254,8 +257,10 @@
   }
 }
 
-.active-band.dragging {
+.active-band.dragging,
+.idle-projects li.dragging {
   background: var(--color-canvas);
+  cursor: grabbing;
 
   & .active-heading h3 {
     cursor: grabbing;

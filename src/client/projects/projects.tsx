@@ -150,7 +150,19 @@ function AgentRow({
   )
 }
 
-function IdleProjects({ projects, open }: { projects: Project[]; open: boolean }) {
+function preventScrollWhileDragging(event: TouchEvent) {
+  if ((event.currentTarget as Element).closest('.dragging')) event.preventDefault()
+}
+
+function IdleProjects({
+  projects,
+  open,
+  reorder,
+}: {
+  projects: Project[]
+  open: boolean
+  reorder: (ids: string[]) => Promise<void>
+}) {
   return (
     <details class="idle-projects" open={open}>
       <summary onClick={toggleDetails}>
@@ -159,7 +171,13 @@ function IdleProjects({ projects, open }: { projects: Project[]; open: boolean }
       </summary>
       <ul>
         {projects.map((project) => (
-          <li key={project.id}>
+          <li
+            key={project.id}
+            data-drag-id={project.id}
+            onPointerDown={(event: PointerEvent) => pressHeading(event, reorder)}
+            onTouchMove={preventScrollWhileDragging}
+            onContextMenu={(event: Event) => event.preventDefault()}
+          >
             <RepositoryIcon repository={project.repository} />
             <span class="active-project-name">{project.name}</span>
             <span class="active-git-count">
@@ -180,6 +198,8 @@ function ActiveList({ projects }: { projects: Project[] }) {
 
   const reorderActive = (ids: string[]) =>
     reorderProjects([...ids, ...idle.map((project) => project.id)])
+  const reorderIdle = (ids: string[]) =>
+    reorderProjects([...active.map((project) => project.id), ...ids])
 
   return (
     <>
@@ -201,10 +221,7 @@ function ActiveList({ projects }: { projects: Project[] }) {
               <div class="active-heading">
                 <h3
                   onPointerDown={(event: PointerEvent) => pressHeading(event, reorderActive)}
-                  onTouchMove={(event: TouchEvent) => {
-                    if ((event.currentTarget as Element).closest('.dragging'))
-                      event.preventDefault()
-                  }}
+                  onTouchMove={preventScrollWhileDragging}
                   onContextMenu={(event: Event) => event.preventDefault()}
                 >
                   <RepositoryIcon repository={repository} />
@@ -239,7 +256,9 @@ function ActiveList({ projects }: { projects: Project[] }) {
           )
         })}
       </div>
-      {idle.length > 0 && <IdleProjects projects={idle} open={!active.length} />}
+      {idle.length > 0 && (
+        <IdleProjects projects={idle} open={!active.length} reorder={reorderIdle} />
+      )}
     </>
   )
 }
