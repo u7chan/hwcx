@@ -2,6 +2,10 @@ import { rmSync, writeFileSync, readFileSync } from 'node:fs'
 import { afterEach, beforeEach, expect, test, setSystemTime, spyOn, mock } from 'bun:test'
 import { createApi } from '../../../src/server/api'
 import { clearPin } from '../../../src/server/auth/clear-pin'
+import {
+  activeSubscriptions,
+  saveSubscription,
+} from '../../../src/server/notifications/subscriptions'
 import { createServer } from '../../../src/server/app'
 import { createSandbox, submit, authorized } from '../../helpers'
 import { TerminalSession } from '../../../src/server/terminal/websocket'
@@ -31,10 +35,17 @@ test('only the first valid registration succeeds and persists across restarts', 
   expect((await submit(restarted, 'login')).status).toBe(200)
 })
 
-test('clear-pin allows registration again and invalidates old cookies', async () => {
+test('clear-pin allows registration again, invalidates old cookies and stops notifications', async () => {
   const app = createApi(dir)
   const cookie = cookieOf(await submit(app, 'register'))
+  saveSubscription(dir, {
+    sessionId: 'phone',
+    expires: Date.now() + 60_000,
+    endpoint: 'https://push.example/phone',
+    keys: { p256dh: '', auth: '' },
+  })
   clearPin(dir)
+  expect(activeSubscriptions(dir)).toEqual([])
   expect((await submit(app, 'login')).status).toBe(409)
   expect((await submit(app, 'register', '654321')).status).toBe(200)
   expect((await app.request('/projects', { headers: { cookie } })).status).toBe(401)

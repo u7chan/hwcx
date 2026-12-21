@@ -412,6 +412,7 @@ export function Conversation({ agent }: { agent: Agent & { projectId: string } }
             projectId={agent.projectId}
             agentId={agent.id}
             name={agentDisplayName(agent)}
+            notificationsDisabled={agent.notificationsDisabled}
             busy={canStop}
             restartable={mode === 'TUI' || !(busy || canStop || blocked.value)}
           />

@@ -17,9 +17,9 @@ import { AddAgent } from './add-agent'
 import { previewPorts } from '../ports/ports-store'
 import { portsIconPath } from '../ports/ports'
 import './projects.css'
-import type { GitRepository, Project, Agent } from '../../shared/project'
+import { agentHash, type Agent, type GitRepository, type Project } from '../../shared/project'
 import { agentDisplayName, agentStatuses } from './agent-status-store'
-import { agentHash, currentHash } from './navigation-store'
+import { currentHash } from './navigation-store'
 import { projectsState, reorderAgents, reorderProjects } from './projects-store'
 
 const visibleStatuses = new Set(['working', 'blocked', 'confirm', 'stopped', 'done'])
@@ -155,6 +155,7 @@ function AgentRow({
         projectId={projectId}
         agentId={agent.id}
         name={name}
+        notificationsDisabled={agent.notificationsDisabled}
         busy={status === 'working'}
         restartable={!status || !unrestartableStatuses.has(status)}
         first={first}

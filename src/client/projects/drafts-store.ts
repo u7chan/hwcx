@@ -1,6 +1,7 @@
 import { signal } from 'hono/jsx/signal'
 import { api } from '../api'
-import { agentHash, currentHash } from './navigation-store'
+import { agentHash } from '../../shared/project'
+import { currentHash } from './navigation-store'
 import {
   draftFiles,
   readDraft,

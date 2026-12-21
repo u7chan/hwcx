@@ -9,6 +9,8 @@ import { PagePreviews } from './conversation/page-previews'
 import { conversationRoutes } from './conversation/routes'
 import { ScheduledMessages } from './conversation/scheduled'
 import { createMcp } from './mcp/mcp'
+import { Notifier } from './notifications/notifier'
+import { notificationRoutes } from './notifications/routes'
 import { agentSelector, projectRoutes, workspaceSelector } from './projects/routes'
 import { readStartupSettings, writeStartupSettings, type StartupSettings } from './projects/startup'
 import { sendQueuedNow, sendMessage, stopMessage, trustFolder } from './terminal/messages'
@@ -49,6 +51,7 @@ type Dependencies = {
   mcp: ReturnType<typeof createMcp>
   previews: PagePreviews
   scheduled: ScheduledMessages
+  notifier: Notifier
   env: Record<string, string | undefined>
   getAgentTerminals: typeof agentTerminals
 }
@@ -101,11 +104,15 @@ export function createApi(dir: string, overrides: Partial<Dependencies> = {}) {
   } = overrides
   const messages = overrides.messages ?? new AgentMessages(dir, events)
   const scheduled = overrides.scheduled ?? new ScheduledMessages(dir, events, messages.queues, send)
+  const notifier = overrides.notifier ?? new Notifier(dir, events, getAgentStatuses)
   const closing = new Set<string>()
   const selectAgent = agentSelector(dir, closing)
   const selectWorkspace = workspaceSelector(dir, closing)
   const selfRestart = createSelfRestart(dir)
-  return createAuth(dir, (id) => events.disconnect(id))
+  return createAuth(dir, (id) => {
+    events.disconnect(id)
+    notifier.unsubscribe(id)
+  })
     .get('/approval', (c) => {
       let previous: ReturnType<AgentMessages['current']> | undefined
       return events.subscribe(c.env.session!, c.req.raw.signal, async () => {
@@ -137,6 +144,7 @@ export function createApi(dir: string, overrides: Partial<Dependencies> = {}) {
       projectRoutes(dir, closing, { open, close, restart, events, getAgentStatuses, selfRestart }),
     )
     .route('/', selfRestartRoutes(selfRestart))
+    .route('/', notificationRoutes(dir, notifier))
     .route('/', portRoutes(dir, env, getAgentTerminals))
     .route(
       '/',

@@ -9,6 +9,7 @@ import { UpdateStream } from './update-stream'
 import { Hono } from 'hono'
 import { createApi } from './api'
 import { ScheduledMessages } from './conversation/scheduled'
+import { Notifier } from './notifications/notifier'
 import { PagePreviews, previewRoutes } from './conversation/page-previews'
 import { maxAttachmentBytes, maxAttachments } from '../shared/attachments'
 import type { AuthBindings } from './auth/auth'
@@ -48,7 +49,9 @@ export function createServer(dir: string, events = new HistoryEvents()) {
   const messages = new AgentMessages(dir, events)
   const scheduled = new ScheduledMessages(dir, events, messages.queues)
   scheduled.start()
-  app.route('/api', createApi(dir, { previews, events, messages, scheduled }))
+  const notifier = new Notifier(dir, events)
+  notifier.watchWhileSubscribed()
+  app.route('/api', createApi(dir, { previews, events, messages, scheduled, notifier }))
   app.route('/preview', previewRoutes(previews))
   app.get(
     '/manifest.webmanifest',

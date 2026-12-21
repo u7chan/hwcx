@@ -7,7 +7,7 @@ import { logout } from '../auth/auth-store'
 import { InfoHint } from '../projects/info-hint'
 import { agentIconPath } from '../projects/projects-store'
 import { slideMenu } from '../projects/slide-menu'
-import { StrokeIcon, infoIconPath, terminalIconPath } from '../projects/stroke-icon'
+import { StrokeIcon, bellIconPath, infoIconPath, terminalIconPath } from '../projects/stroke-icon'
 import {
   autoInterrupt,
   setAutoInterrupt,
@@ -19,6 +19,12 @@ import {
 } from './display-store'
 import { McpRow, McpSubpage, McpToolsSubpage } from './mcp'
 import { openMcp } from './mcp-store'
+import {
+  canReceiveNotifications,
+  notificationsOn,
+  savingNotifications,
+  setNotifications,
+} from './notifications-store'
 import { loadRuntime } from './runtime-store'
 import { RuntimeRow, RuntimeSubpage } from './runtime'
 import { SelfRestartForm, SelfRestartRow } from './self-restart'
@@ -66,6 +72,41 @@ function ThreeChoices<T extends string>({
           {label}
         </button>
       ))}
+    </div>
+  )
+}
+
+function NotificationsRow() {
+  if (canReceiveNotifications)
+    return (
+      <ToggleSwitch
+        label={
+          <span class="settings-label">
+            <StrokeIcon path={bellIconPath} size={18} />
+            <span>この端末に通知</span>
+          </span>
+        }
+        on={notificationsOn.value === true}
+        disabled={notificationsOn.value === null || savingNotifications.value}
+        onChange={(on) => void setNotifications(on)}
+      />
+    )
+  return (
+    <div class="settings-label unavailable-notifications">
+      <StrokeIcon path={bellIconPath} size={18} />
+      <span>この端末に通知</span>
+      <InfoHint
+        details={() => (
+          <span>
+            HTTPS で開くと使えます
+            <br />
+            iPhone と iPad では、さらにホーム画面に追加したアプリから開いてください
+          </span>
+        )}
+      >
+        {() => <StrokeIcon path={infoIconPath} size={18} />}
+      </InfoHint>
+      <span class="settings-link-note">使えません</span>
     </div>
   )
 }
@@ -142,6 +183,7 @@ export function Settings() {
               onChange={setAutoInterrupt}
             />
           </div>
+          <NotificationsRow />
           <ToggleSwitch
             label={
               <span class="settings-label">

@@ -8,7 +8,8 @@ import { branchMergeStatus } from './git-cleanup'
 import { OptionsMenu } from './options-menu'
 import { slideAgent } from './slide-items'
 import { slideMenu } from './slide-menu'
-import { StrokeIcon } from './stroke-icon'
+import { StrokeIcon, bellIconPath } from './stroke-icon'
+import { notificationsOn } from '../settings/notifications-store'
 import {
   closeAgent,
   loadAgentWorktreeBranch,
@@ -16,6 +17,7 @@ import {
   renameAgent,
   restartAgent,
   restartingAgentIds,
+  setAgentNotifications,
   startingAgentIds,
 } from './projects-store'
 import type { MoveDestination } from './projects-store'
@@ -46,6 +48,7 @@ export function AgentMenu({
   agentId,
   worktreeId,
   name,
+  notificationsDisabled,
   busy,
   restartable,
   first = true,
@@ -55,6 +58,7 @@ export function AgentMenu({
   agentId: string
   worktreeId: string
   name: string
+  notificationsDisabled?: boolean
   busy: boolean
   restartable: boolean
   first?: boolean
@@ -88,7 +92,7 @@ export function AgentMenu({
     <span class="dialog-group">
       <OptionsMenu
         triggerClass="agent-options"
-        menuHeight={movable && linked ? 288 : movable || linked ? 244 : 200}
+        menuHeight={200 + 44 * [movable, linked, notificationsOn.value].filter(Boolean).length}
         menuRef={menu}
         onOpen={() => setChoosingMove(false)}
       >
@@ -135,6 +139,18 @@ export function AgentMenu({
               <StrokeIcon path="M15 5V4Q15 3 14 3H4Q3 3 3 4V14Q3 15 4 15H5M8 10Q8 8 10 8H19Q21 8 21 10V19Q21 21 19 21H10Q8 21 8 19Z" />
               エージェント ID をコピー
             </button>
+            {notificationsOn.value && (
+              <ToggleSwitch
+                label={
+                  <>
+                    <StrokeIcon path={bellIconPath} />
+                    通知
+                  </>
+                }
+                on={!notificationsDisabled}
+                onChange={(on) => void setAgentNotifications(agentId, on)}
+              />
+            )}
             {movable && (
               <button
                 type="button"

@@ -49,12 +49,17 @@ export function canDisableSkills(provider: Provider) {
 export type Agent = {
   permissionMode?: PermissionMode
   skillsDisabled?: boolean
+  notificationsDisabled?: boolean
   provider: Provider
   model?: string
   effort?: string
   id: string
   name: string
   worktreeId: Worktree['id']
+}
+
+export function agentHash(projectId: string, agentId: string) {
+  return `#chat/${encodeURIComponent(projectId)}/${encodeURIComponent(agentId)}`
 }
 
 export type AgentStatus = {

@@ -1,3 +1,5 @@
+self.addEventListener('install', () => self.skipWaiting())
+
 self.addEventListener('fetch', (event) => {
   const { request } = event
   if (request.mode !== 'navigate' || request.method !== 'GET') return
@@ -20,4 +22,30 @@ self.addEventListener('fetch', (event) => {
         ),
     ),
   )
+})
+
+self.addEventListener('push', (event) => {
+  const { title, body, agentId, hash } = event.data.json()
+  event.waitUntil(
+    self.registration.showNotification(title, {
+      body,
+      tag: agentId,
+      renotify: true,
+      icon: '/static/icon-192.png',
+      data: { hash },
+    }),
+  )
+})
+
+async function openConversation(hash) {
+  const windows = await self.clients.matchAll({ type: 'window', includeUncontrolled: true })
+  const app = windows.find(({ url }) => new URL(url).pathname === '/')
+  if (!app) return self.clients.openWindow('/' + hash)
+  app.postMessage({ hash })
+  return app.focus()
+}
+
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close()
+  event.waitUntil(openConversation(event.notification.data.hash))
 })

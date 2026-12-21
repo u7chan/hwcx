@@ -7,10 +7,6 @@ window.addEventListener('hashchange', () => {
   navigate(location.hash, 'GUI')
 })
 
-export function agentHash(projectId: string, agentId: string) {
-  return `#chat/${encodeURIComponent(projectId)}/${encodeURIComponent(agentId)}`
-}
-
 export const conversationMode = signal<'GUI' | 'TUI'>('GUI')
 
 export function setConversationMode(mode: 'GUI' | 'TUI') {

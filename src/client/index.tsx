@@ -21,6 +21,7 @@ import { StrokeIcon } from './projects/stroke-icon'
 import { readStorage, writeStorage } from './storage'
 import { Resizer } from './resizer'
 import { loadSelfRestartSettings } from './settings/self-restart-store'
+import { loadNotifications, reportViewedAgent } from './settings/notifications-store'
 import { loadStartupSettings } from './settings/startup-store'
 import { Settings } from './settings/settings'
 import { Ports } from './ports/ports'
@@ -107,6 +108,7 @@ void checkSession().then((ok) => {
   void loadCoreStatus()
   void loadSelfRestartSettings()
   void loadStartupSettings()
+  void loadNotifications()
   watchUsage()
   effect(watchDraftFiles)
   effect(watchHistory)
@@ -117,6 +119,7 @@ void checkSession().then((ok) => {
   void loadProjects()
   void loadModels()
   watchAgentStatuses()
+  effect(reportViewedAgent)
   watchPorts()
   watchApprovals()
 })

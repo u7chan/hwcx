@@ -1,0 +1,9 @@
+# 通知
+
+- iPhone の Safari は、届いた Web Push を通知として表示しないと購読を取り消す。そのため、会話を表示中の端末への通知は Service Worker で捨てず、サーバーが送る前に止める（`src/server/notifications/notifier.ts`）。
+- スマホは画面を消すと通信ごと止まり、「見るのをやめた」という知らせが届かないことがある。届かなくても通知が止まり続けないよう、表示中の知らせは定期的に送り直し、途切れたら見ていないとみなす（`src/client/settings/notifications-store.ts`、`src/server/notifications/notifier.ts`）。
+- Service Worker は、更新しても古い版の画面がすべて閉じるまで待機する。通知を処理しない古い版が残ると、届いた通知を表示できず iPhone で購読が取り消されるため、`skipWaiting` ですぐに切り替える（`src/client/pwa/sw.js`）。
+- iPhone では、通知の許可はタップの処理の中で求めないと表示されない。そのため、鍵の取得などの通信より先に `Notification.requestPermission` を呼ぶ（`src/client/settings/notifications-store.ts`）。
+- Apple の配信サーバーは、署名に入れる連絡先が `https://localhost` などだと `BadJwtToken` で拒否する。`https://example.com` なら受け付けるため、利用者のメールアドレスやホスト名は入れない（`src/server/notifications/notifier.ts`）。
+- 購読の `endpoint` は、知っていれば送信先として使える値なので、送信に失敗してもログに出さない（`src/server/notifications/notifier.ts`）。
+- 入力待ちの間は `agentStatuses` が会話の題名を返さない。通知の見出しでエージェントを区別できるよう、直前の状態の題名を使う（`src/server/notifications/notifier.ts`）。

@@ -6,6 +6,7 @@ import { api } from '../api'
 import { startupModelName } from './models-store'
 
 const fetchedAgentStatuses = signal<AgentStatuses>({})
+export const pageVisible = signal(!document.hidden)
 const seenDoneAgentIds = signal<ReadonlySet<string>>(new Set())
 
 export const agentStatuses = computed(() => {
@@ -28,9 +29,8 @@ export const hasWorkingAgent = computed(() =>
 )
 
 export function watchAgentStatuses() {
-  const visible = signal(!document.hidden)
   document.addEventListener('visibilitychange', () => {
-    visible.value = !document.hidden
+    pageVisible.value = !document.hidden
   })
 
   effect(() => {
@@ -39,7 +39,8 @@ export function watchAgentStatuses() {
     const seenIds = [...untracked(() => seenDoneAgentIds.value)].filter(
       (id) => statuses[id]?.state === 'done',
     )
-    if (visible.value && openedId && statuses[openedId]?.state === 'done') seenIds.push(openedId)
+    if (pageVisible.value && openedId && statuses[openedId]?.state === 'done')
+      seenIds.push(openedId)
     seenDoneAgentIds.value = new Set(seenIds)
   })
 

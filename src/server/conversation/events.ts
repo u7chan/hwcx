@@ -4,7 +4,22 @@ import type { Session } from '../auth/auth'
 import { NotInstalledError, requireHc } from '../terminal/installation'
 import { startupMs } from '../terminal/terminal'
 
-type Listener = { session: Session; refresh: () => void; close: () => void }
+type Listener = { sessionId?: string; refresh: () => void; close: () => void }
+
+function oneAtATime(task: () => Promise<void>) {
+  let running = false
+  let requested = false
+  return async () => {
+    requested = true
+    if (running) return
+    running = true
+    while (requested) {
+      requested = false
+      await task()
+    }
+    running = false
+  }
+}
 
 function startWatcher() {
   requireHc()
@@ -27,21 +42,39 @@ export class HistoryEvents {
   private timer?: ReturnType<typeof setTimeout>
   private startupTimer?: ReturnType<typeof setTimeout>
 
+  private remove(listener: Listener) {
+    if (!this.listeners.delete(listener)) return false
+    if (!this.listeners.size) {
+      clearTimeout(this.timer)
+      this.timer = undefined
+      this.watcher?.kill()
+      this.watcher = undefined
+    }
+    return true
+  }
+
+  watchInBackground(read: () => Promise<void>, onClosed: () => void) {
+    const listener: Listener = {
+      refresh: oneAtATime(read),
+      close: () => {
+        if (this.remove(listener)) onClosed()
+      },
+    }
+    this.listeners.add(listener)
+    listener.refresh()
+    if (!this.watcher) void this.watch()
+    return () => void this.remove(listener)
+  }
+
   subscribe(session: Session, signal: AbortSignal, read: () => Promise<unknown>) {
     let cancel: () => void
     const body = new ReadableStream<Uint8Array>({
       start: (controller) => {
         const encoder = new TextEncoder()
         const cleanup = () => {
-          if (!this.listeners.delete(listener)) return false
+          if (!this.remove(listener)) return false
           clearInterval(heartbeat)
           signal.removeEventListener('abort', close)
-          if (!this.listeners.size) {
-            clearTimeout(this.timer)
-            this.timer = undefined
-            this.watcher?.kill()
-            this.watcher = undefined
-          }
           return true
         }
         const close = () => {
@@ -51,23 +84,12 @@ export class HistoryEvents {
           if (session.revoked || session.expires <= Date.now()) return close()
           controller.enqueue(encoder.encode(data))
         }
-        let reading = false
-        let pending = false
-        const refresh = async () => {
-          if (reading) {
-            pending = true
-            return
-          }
-          reading = true
-          do {
-            pending = false
-            const update = await read()
-            if (!this.listeners.has(listener)) return
-            if (update) write('data: ' + JSON.stringify(update) + '\n\n')
-          } while (pending && this.listeners.has(listener))
-          reading = false
-        }
-        const listener = { session, refresh, close }
+        const refresh = oneAtATime(async () => {
+          const update = await read()
+          if (update && this.listeners.has(listener))
+            write('data: ' + JSON.stringify(update) + '\n\n')
+        })
+        const listener: Listener = { sessionId: session.id, refresh, close }
         this.listeners.add(listener)
         const heartbeat = setInterval(() => write(': keep-alive\n\n'), 15000)
         cancel = cleanup
@@ -89,7 +111,7 @@ export class HistoryEvents {
   }
 
   disconnect(id: string) {
-    for (const listener of this.listeners) if (listener.session.id === id) listener.close()
+    for (const listener of this.listeners) if (listener.sessionId === id) listener.close()
   }
 
   changed() {

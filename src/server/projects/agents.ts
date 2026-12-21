@@ -54,6 +54,18 @@ export function removeAgent(dir: string, id: string) {
   removeAgentSession(dir, id)
 }
 
+export function setAgentNotifications(dir: string, id: string, enabled: boolean) {
+  const saved = savedAgents(dir)
+  if (!saved.some((agent) => agent.id === id)) return false
+  writeSettings(
+    dir + '/agents.json',
+    saved.map((agent) =>
+      agent.id === id ? { ...agent, notificationsDisabled: enabled ? undefined : true } : agent,
+    ),
+  )
+  return true
+}
+
 export function reorderAgents(dir: string, projectId: string, ids: string[]) {
   const saved = savedAgents(dir)
   const current = saved.filter((agent) => agent.projectId === projectId)

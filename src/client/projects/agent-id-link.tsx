@@ -1,6 +1,6 @@
 import type { Child } from 'hono/jsx'
 import { agentIdPattern, publicAgentId } from '../../shared/messaging'
-import { agentHash } from './navigation-store'
+import { agentHash } from '../../shared/project'
 import { projectsState } from './projects-store'
 
 export function agentPage(id: string) {

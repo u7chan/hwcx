@@ -109,6 +109,10 @@
     font-size: 12px;
   }
 
+  & .toggle-track {
+    margin-left: auto;
+  }
+
   & .menu-branch {
     min-width: 0;
     overflow: hidden;

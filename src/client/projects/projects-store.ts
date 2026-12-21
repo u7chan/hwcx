@@ -1,8 +1,14 @@
-import { agentHash, currentHash, navigate } from './navigation-store'
+import { currentHash, navigate } from './navigation-store'
 import { draftFiles, writeDraft, writeDraftReferences } from './drafts'
 import { showMessage } from '../dialog-store'
 import { computed, signal } from 'hono/jsx/signal'
-import type { Agent, AgentWorktreeBranch, Project, Provider } from '../../shared/project'
+import {
+  agentHash,
+  type Agent,
+  type AgentWorktreeBranch,
+  type Project,
+  type Provider,
+} from '../../shared/project'
 import { api } from '../api'
 
 type ProjectsState =
@@ -86,6 +92,30 @@ export async function renameAgent(projectId: string, agentId: string, name: stri
   } catch {
     return failure
   }
+}
+
+export async function setAgentNotifications(agentId: string, enabled: boolean) {
+  const show = (on: boolean) =>
+    updateProjects((projects) =>
+      projects.map((project) => ({
+        ...project,
+        agents: project.agents.map((agent) =>
+          agent.id === agentId ? { ...agent, notificationsDisabled: !on } : agent,
+        ),
+      })),
+    )
+  show(enabled)
+  try {
+    const response = await api.agents[':id'].notifications.$put({
+      param: { id: agentId },
+      json: { enabled },
+    })
+    if (response.ok) return
+    showMessage((await response.json()).error)
+  } catch {
+    showMessage('通知の設定を保存できませんでした')
+  }
+  show(!enabled)
 }
 
 export async function loadAgentWorktreeBranch(id: string): Promise<AgentWorktreeBranch | null> {

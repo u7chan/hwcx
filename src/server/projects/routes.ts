@@ -43,6 +43,7 @@ import {
   readNames,
   projectList,
   savedAgents,
+  setAgentNotifications,
   findTarget,
   findWorktreeWorkspace,
 } from './agents'
@@ -335,6 +336,19 @@ export function projectRoutes(
         names[projectId + '/' + agentId] = name
         writeSettings(dir + '/agent-names.json', names)
         return c.json({ name }, 200)
+      },
+    )
+    .put(
+      '/agents/:id/notifications',
+      validator('json', (body: { enabled: boolean }, c) =>
+        typeof body?.enabled === 'boolean'
+          ? { enabled: body.enabled }
+          : c.json({ error: '設定を確認してください' }, 400),
+      ),
+      (c) => {
+        if (!setAgentNotifications(dir, c.req.param('id'), c.req.valid('json').enabled))
+          return c.json({ error: 'エージェントが見つかりません' }, 404)
+        return c.json({ ok: true }, 200)
       },
     )
     .get('/agents/:id/worktree-branch', (c) => {

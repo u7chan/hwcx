@@ -1,0 +1,239 @@
+import { rmSync } from 'node:fs'
+import { afterEach, beforeEach, expect, test } from 'bun:test'
+import { WebPushError } from 'web-push'
+import { createApi } from '../../../src/server/api'
+import { HistoryEvents } from '../../../src/server/conversation/events'
+import { Notifier } from '../../../src/server/notifications/notifier'
+import { activeSubscriptions } from '../../../src/server/notifications/subscriptions'
+import type { PushMessage, PushTarget } from '../../../src/shared/notifications'
+import type { AgentStatuses } from '../../../src/shared/project'
+import { createSandbox, submit } from '../../helpers'
+
+let dir: string
+let stop: () => void
+beforeEach(async () => {
+  dir = await createSandbox()
+})
+afterEach(() => {
+  stop()
+  rmSync(dir, { recursive: true, force: true })
+})
+
+const headersFor = (cookie: string) => ({ cookie, 'Content-Type': 'application/json' })
+
+function target(name: string): PushTarget {
+  return {
+    endpoint: 'https://push.example/' + name,
+    keys: {
+      p256dh: Buffer.alloc(65, 4).toString('base64url'),
+      auth: Buffer.alloc(16, 1).toString('base64url'),
+    },
+  }
+}
+
+function setup() {
+  let statuses: AgentStatuses = {}
+  let checked = Promise.withResolvers<void>()
+  let watchers = 0
+  let watcher: ReturnType<typeof startWatcher> | undefined
+  function startWatcher() {
+    watchers++
+    return Bun.spawn(['cat'], { stdin: 'pipe', stdout: 'pipe', stderr: 'ignore' })
+  }
+  const events = new HistoryEvents(() => (watcher = startWatcher()))
+  const sent: { device: string; message: PushMessage }[] = []
+  let failure: unknown
+  const notifier = new Notifier(
+    dir,
+    events,
+    async () => {
+      checked.resolve()
+      return statuses
+    },
+    async (_dir, { endpoint }, message) => {
+      sent.push({ device: endpoint.split('/').at(-1)!, message })
+      if (failure) throw failure
+    },
+  )
+  const app = createApi(dir, { events, notifier })
+  stop = () => watcher?.kill()
+
+  async function change(next: AgentStatuses) {
+    statuses = next
+    checked = Promise.withResolvers()
+    events.changed()
+    await checked.promise
+    await Bun.sleep(0)
+    return sent.splice(0)
+  }
+  async function login(device: string, action: 'register' | 'login' = 'login') {
+    const cookie = (await submit(app, action)).headers.get('set-cookie')!.split(';')[0]!
+    const response = await app.request('/notifications/subscription', {
+      method: 'PUT',
+      headers: headersFor(cookie),
+      body: JSON.stringify(target(device)),
+    })
+    expect(response.status).toBe(200)
+    await Bun.sleep(0)
+    return cookie
+  }
+  return {
+    app,
+    notifier,
+    change,
+    login,
+    watcherCount: () => watchers,
+    watcherExit: () => watcher!.exited,
+    failWith: (error: unknown) => (failure = error),
+    start: (initial: AgentStatuses) => (statuses = initial),
+  }
+}
+
+test('a finished or waiting agent is announced once, and never for the state found at startup', async () => {
+  const { start, login, change } = setup()
+  start({ codex: { state: 'done' }, claude: { state: 'working' } })
+  await login('phone', 'register')
+  expect(await change({ codex: { state: 'done' }, claude: { state: 'working' } })).toEqual([])
+  expect(
+    await change({ codex: { state: 'done' }, claude: { state: 'done', title: '設計の相談' } }),
+  ).toEqual([
+    {
+      device: 'phone',
+      message: {
+        title: 'claude',
+        body: 'sandbox 完了しました',
+        agentId: 'claude',
+        hash: '#chat/sandbox/claude',
+      },
+    },
+  ])
+  expect(
+    await change({ codex: { state: 'working', title: '題名' }, claude: { state: 'done' } }),
+  ).toEqual([])
+  expect(
+    (await change({ codex: { state: 'blocked' }, claude: { state: 'done' } })).map(
+      ({ message }) => [message.title, message.body],
+    ),
+  ).toEqual([['題名', 'sandbox 入力待ちです']])
+})
+
+test('only a confirmation that follows a start counts as waiting', async () => {
+  const { start, login, change } = setup()
+  start({ codex: { state: 'starting' }, claude: { state: 'idle' }, agy: { state: 'starting' } })
+  await login('phone', 'register')
+  const announced = await change({
+    codex: { state: 'confirm' },
+    claude: { state: 'confirm' },
+    agy: { state: 'done' },
+  })
+  expect(announced.map(({ message }) => message.agentId)).toEqual(['codex'])
+  expect(await change({ codex: { state: 'blocked' } })).toEqual([])
+})
+
+test('the device showing the conversation is skipped until it stops viewing', async () => {
+  const { app, start, login, change } = setup()
+  start({ codex: { state: 'working' }, claude: { state: 'working' } })
+  const phone = await login('phone', 'register')
+  await login('desktop')
+  const view = (viewing: boolean) =>
+    app.request('/notifications/viewing', {
+      method: 'POST',
+      headers: headersFor(phone),
+      body: JSON.stringify({ agentId: 'codex', viewing }),
+    })
+  const recipients = async (next: AgentStatuses) =>
+    (await change(next)).map(({ device, message }) => device + ' ' + message.agentId)
+  await view(true)
+  expect(await recipients({ codex: { state: 'done' }, claude: { state: 'done' } })).toEqual([
+    'desktop codex',
+    'phone claude',
+    'desktop claude',
+  ])
+  await view(false)
+  await change({ codex: { state: 'working' }, claude: { state: 'done' } })
+  expect(await recipients({ codex: { state: 'done' }, claude: { state: 'done' } })).toEqual([
+    'phone codex',
+    'desktop codex',
+  ])
+})
+
+test('an agent switched off stays silent on every device until it is switched on', async () => {
+  const { app, start, login, change } = setup()
+  start({ codex: { state: 'working' } })
+  const cookie = await login('phone', 'register')
+  const setEnabled = (id: string, enabled: unknown) =>
+    app.request('/agents/' + id + '/notifications', {
+      method: 'PUT',
+      headers: headersFor(cookie),
+      body: JSON.stringify({ enabled }),
+    })
+  const codexSetting = async () => {
+    const response = await app.request('/projects', { headers: { cookie } })
+    const [project] = (await response.json()) as { agents: { id: string }[] }[]
+    return project.agents.find(({ id }) => id === 'codex')
+  }
+  expect((await setEnabled('codex', 'no')).status).toBe(400)
+  expect((await setEnabled('unknown', false)).status).toBe(404)
+  expect((await setEnabled('codex', false)).status).toBe(200)
+  expect(await codexSetting()).toMatchObject({ notificationsDisabled: true })
+  expect(await change({ codex: { state: 'done' } })).toEqual([])
+  await setEnabled('codex', true)
+  expect(await codexSetting()).not.toHaveProperty('notificationsDisabled')
+  await change({ codex: { state: 'working' } })
+  expect(await change({ codex: { state: 'done' } })).toHaveLength(1)
+})
+
+test('terminals are watched only while a device is subscribed, and logging out unsubscribes', async () => {
+  const { app, login, notifier, watcherCount, watcherExit } = setup()
+  notifier.watchWhileSubscribed()
+  expect(watcherCount()).toBe(0)
+  const phone = await login('phone', 'register')
+  const desktop = await login('desktop')
+  expect(watcherCount()).toBe(1)
+  await app.request('/auth/logout', { method: 'POST', headers: { cookie: phone } })
+  expect(activeSubscriptions(dir).map(({ endpoint }) => endpoint)).toEqual([
+    target('desktop').endpoint,
+  ])
+  expect(await Promise.race([watcherExit(), Bun.sleep(50).then(() => 'running')])).toBe('running')
+  await app.request('/notifications/subscription', {
+    method: 'DELETE',
+    headers: { cookie: desktop },
+  })
+  await watcherExit()
+})
+
+test('a subscription the push service has dropped is removed, other failures keep it', async () => {
+  const { start, login, change, failWith } = setup()
+  start({ codex: { state: 'working' } })
+  await login('phone', 'register')
+  const rejected = (statusCode: number) => new WebPushError('', statusCode, {}, '', '')
+  failWith(rejected(500))
+  await change({ codex: { state: 'done' } })
+  expect(activeSubscriptions(dir)).toHaveLength(1)
+  await change({ codex: { state: 'working' } })
+  failWith(rejected(410))
+  await change({ codex: { state: 'done' } })
+  await Bun.sleep(0)
+  expect(activeSubscriptions(dir)).toEqual([])
+})
+
+test('a subscription needs a login, an https endpoint and usable keys', async () => {
+  const { app, login } = setup()
+  const put = (cookie: string, body: unknown) =>
+    app.request('/notifications/subscription', {
+      method: 'PUT',
+      headers: headersFor(cookie),
+      body: JSON.stringify(body),
+    })
+  expect((await put('', target('phone'))).status).toBe(401)
+  const cookie = await login('phone', 'register')
+  const { endpoint, keys } = target('other')
+  for (const body of [
+    null,
+    { endpoint: 'http://push.example/other', keys },
+    { endpoint, keys: { ...keys, auth: 'short' } },
+    { endpoint },
+  ])
+    expect((await put(cookie, body)).status).toBe(400)
+  expect(activeSubscriptions(dir)).toHaveLength(1)
+})

@@ -1,6 +1,6 @@
 import { toggleDetails } from './toggle-details'
 import { shortAgentId, type Exchange } from '../../shared/messaging'
-import { agentHash } from './navigation-store'
+import { agentHash } from '../../shared/project'
 import { projectsState } from './projects-store'
 import { memo } from 'hono/jsx/dom'
 import { formatClock } from './clock'
