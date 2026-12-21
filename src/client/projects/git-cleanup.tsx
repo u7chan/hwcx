@@ -57,11 +57,16 @@ function worktreeStatus(tree: CleanupWorktree) {
   return { label: '未使用', tone: 'clean' }
 }
 
+export function branchMergeStatus(branch: { merged: boolean; noCommits: boolean }) {
+  if (branch.noCommits) return { label: 'コミットなし', tone: 'neutral' }
+  if (branch.merged) return { label: 'マージ済み', tone: 'merged' }
+  return { label: '未マージ', tone: 'unmerged' }
+}
+
 function branchStatus(branch: CleanupBranch) {
   if (branch.isDefault) return { label: 'デフォルト', tone: 'neutral' }
   if (branch.checkedOut) return { label: 'チェックアウト中', tone: 'active' }
-  if (branch.merged) return { label: 'マージ済み', tone: 'merged' }
-  return { label: '未マージ', tone: 'unmerged' }
+  return branchMergeStatus(branch)
 }
 
 export function GitCleanupDialog() {
@@ -412,8 +417,8 @@ export function GitCleanupDialog() {
                       <span class="cleanup-confirm-name">
                         <code>{branch.name}</code>
                       </span>
-                      <span class="cleanup-badge" data-tone={branch.merged ? 'merged' : 'unmerged'}>
-                        {branch.merged ? 'マージ済み' : '未マージ'}
+                      <span class="cleanup-badge" data-tone={branchMergeStatus(branch).tone}>
+                        {branchMergeStatus(branch).label}
                       </span>
                     </li>
                   ))}

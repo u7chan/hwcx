@@ -115,18 +115,21 @@ test('GET /projects/:id/cleanup lists worktrees and branches with statuses, time
     const byBranch = new Map(info.branches.map((item) => [item.name, item]))
     expect(byBranch.get('merged-old')).toMatchObject({
       merged: true,
+      noCommits: true,
       isDefault: false,
       checkedOut: false,
       updatedAt: Date.parse('2026-01-10T00:00:00Z'),
     })
     expect(byBranch.get('merged-via-origin')).toMatchObject({
       merged: true,
+      noCommits: false,
       isDefault: false,
       checkedOut: false,
       updatedAt: Date.parse('2026-01-12T00:00:00Z'),
     })
     expect(byBranch.get('unmerged-old')).toMatchObject({
       merged: false,
+      noCommits: false,
       isDefault: false,
       checkedOut: false,
       updatedAt: Date.parse('2026-01-11T00:00:00Z'),
@@ -275,10 +278,14 @@ test('agent close can optionally delete merged or confirmed unmerged worktree br
 
     const mergedTree = dir + '/wt-merged'
     const unmergedTree = dir + '/wt-unmerged'
+    const landedTree = dir + '/wt-landed'
     const detachedTree = dir + '/wt-detached'
     await Bun.$`git -C ${root} worktree add -q -b topic-merged ${mergedTree}`
     await Bun.$`git -C ${root} worktree add -q -b topic-unmerged ${unmergedTree}`
     await commit(unmergedTree, 'wip', '2026-01-11T00:00:00Z')
+    await Bun.$`git -C ${root} worktree add -q -b topic-landed ${landedTree}`
+    await commit(landedTree, 'landed', '2026-01-12T00:00:00Z')
+    await Bun.$`git -C ${root} merge -q --ff-only topic-landed`
     await Bun.$`git -C ${root} worktree add -q --detach ${detachedTree}`
 
     registerProject(dir, root)
@@ -308,22 +315,26 @@ test('agent close can optionally delete merged or confirmed unmerged worktree br
     const mainAgent = await add('main')
     const mergedAgent = await add(mergedTree)
     const unmergedAgent = await add(unmergedTree)
+    const landedAgent = await add(landedTree)
     const detachedAgent = await add(detachedTree)
 
     expect((await app.request(`/agents/${mergedAgent}/worktree-branch`)).status).toBe(401)
     expect((await app.request('/agents/missing/worktree-branch', { headers })).status).toBe(404)
     expect(
       await (await app.request(`/agents/${mainAgent}/worktree-branch`, { headers })).json(),
-    ).toEqual({ branch: null, merged: false })
+    ).toEqual({ branch: null, merged: false, noCommits: false })
     expect(
       await (await app.request(`/agents/${detachedAgent}/worktree-branch`, { headers })).json(),
-    ).toEqual({ branch: null, merged: false })
+    ).toEqual({ branch: null, merged: false, noCommits: false })
     expect(
       await (await app.request(`/agents/${mergedAgent}/worktree-branch`, { headers })).json(),
-    ).toEqual({ branch: 'topic-merged', merged: true })
+    ).toEqual({ branch: 'topic-merged', merged: true, noCommits: true })
+    expect(
+      await (await app.request(`/agents/${landedAgent}/worktree-branch`, { headers })).json(),
+    ).toEqual({ branch: 'topic-landed', merged: true, noCommits: false })
     expect(
       await (await app.request(`/agents/${unmergedAgent}/worktree-branch`, { headers })).json(),
-    ).toEqual({ branch: 'topic-unmerged', merged: false })
+    ).toEqual({ branch: 'topic-unmerged', merged: false, noCommits: false })
 
     const close = (id: string, body: object) =>
       app.request(`/agents/${id}/close`, {

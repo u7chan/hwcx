@@ -111,6 +111,7 @@ export type CleanupBranch = {
   name: string
   updatedAt?: number
   merged: boolean
+  noCommits: boolean
   isDefault: boolean
   checkedOut: boolean
 }
@@ -139,6 +140,7 @@ export type CleanupResult = {
 export type AgentWorktreeBranch = {
   branch: string | null
   merged: boolean
+  noCommits: boolean
 }
 
 export function isRemovableCleanupWorktree(tree: CleanupWorktree) {

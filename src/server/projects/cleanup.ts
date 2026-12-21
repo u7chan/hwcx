@@ -59,6 +59,11 @@ function isBranchMerged(root: string, branch: string, targets: string[]) {
   )
 }
 
+function hasNoCommitsSinceCreated(root: string, branch: string) {
+  const git = gitSync(root, 'log', '-g', '-n1', '--format=%gs', 'refs/heads/' + branch, '--')
+  return git.success && git.stdout.toString().startsWith('branch: Created from ')
+}
+
 function localBranches(root: string) {
   const git = gitSync(
     root,
@@ -214,13 +219,18 @@ export async function projectCleanupInfo(
     )
 
   const branches: CleanupBranch[] = rawBranches
-    .map((item) => ({
-      name: item.name,
-      updatedAt: item.updatedAt,
-      merged: mergedSet.has(item.name),
-      isDefault: item.name === defaultBranch,
-      checkedOut: checkedOutBranches.has(item.name),
-    }))
+    .map((item) => {
+      const merged = mergedSet.has(item.name)
+      const isDefault = item.name === defaultBranch
+      return {
+        name: item.name,
+        updatedAt: item.updatedAt,
+        merged,
+        noCommits: merged && !isDefault && hasNoCommitsSinceCreated(root, item.name),
+        isDefault,
+        checkedOut: checkedOutBranches.has(item.name),
+      }
+    })
     .toSorted(
       (a, b) =>
         branchRank(a) - branchRank(b) ||
@@ -329,7 +339,7 @@ export function agentWorktreeBranch(dir: string, agentId: string): AgentWorktree
   const agent = project?.agents.find((item) => item.id === agentId)
   if (!project || !agent) return
   const root = removableWorktreeRoot(dir, agentId, agent.worktreeId)
-  if (!root) return { branch: null, merged: false }
+  if (!root) return { branch: null, merged: false, noCommits: false }
   const trees = detailedWorktrees(root)
   const tree = trees.find((item) => item.id !== 'main' && item.path === agent.worktreeId)
   const defaultBranch = resolvedDefaultBranch(project)
@@ -340,11 +350,16 @@ export function agentWorktreeBranch(dir: string, agentId: string): AgentWorktree
     tree.branch === defaultBranch ||
     trees.filter((item) => item.branch === tree.branch).length > 1
   )
-    return { branch: null, merged: false }
+    return { branch: null, merged: false, noCommits: false }
   if (!gitSync(root, 'show-ref', '--verify', '--quiet', 'refs/heads/' + tree.branch).success)
-    return { branch: null, merged: false }
+    return { branch: null, merged: false, noCommits: false }
   const targets = mergeTargets(root, project.worktreeBase, defaultBranch)
-  return { branch: tree.branch, merged: isBranchMerged(root, tree.branch, targets) }
+  const merged = isBranchMerged(root, tree.branch, targets)
+  return {
+    branch: tree.branch,
+    merged,
+    noCommits: merged && hasNoCommitsSinceCreated(root, tree.branch),
+  }
 }
 
 export function prepareAgentBranchDeletion(

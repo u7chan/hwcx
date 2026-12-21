@@ -4,6 +4,7 @@ import { ToggleSwitch } from '../toggle-switch'
 import { Spinner } from './status-icon'
 import { useRef, useState } from 'hono/jsx'
 import type { AgentWorktreeBranch } from '../../shared/project'
+import { branchMergeStatus } from './git-cleanup'
 import { OptionsMenu } from './options-menu'
 import { slideAgent } from './slide-items'
 import { slideMenu } from './slide-menu'
@@ -284,11 +285,8 @@ export function AgentMenu({
                       />
                       <small class="close-branch-meta">
                         <code>{branchInfo.branch}</code>
-                        <span
-                          class="cleanup-badge"
-                          data-tone={branchInfo.merged ? 'merged' : 'unmerged'}
-                        >
-                          {branchInfo.merged ? 'マージ済み' : '未マージ'}
+                        <span class="cleanup-badge" data-tone={branchMergeStatus(branchInfo).tone}>
+                          {branchMergeStatus(branchInfo).label}
                         </span>
                       </small>
                       {deleteBranch && !branchInfo.merged && (
