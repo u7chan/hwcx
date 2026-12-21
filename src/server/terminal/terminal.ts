@@ -87,11 +87,22 @@ export async function agentStatuses(agents: Agent[], dir?: string): Promise<Agen
   )
 }
 
+async function namedTerminal(agent: Target) {
+  const current = (await listTerminals()).find((t) => t.name === agent.name)
+  if (!current) return
+  const info = await Bun.$`hc get --json ${current.address}`.quiet().json()
+  return { address: current.address, info }
+}
+
+function providerStatus(agent: Target, info: { status?: { app?: string; state: string } | null }) {
+  return info.status?.app === providers[agent.cli].statusApp ? String(info.status.state) : undefined
+}
+
 export async function findTerminal(agent: Target) {
   const { cli, cwd } = agent
-  const current = (await listTerminals()).find((t) => t.name === agent.name)
+  const current = await namedTerminal(agent)
   if (current) {
-    const info = await Bun.$`hc get --json ${current.address}`.quiet().json()
+    const { info } = current
     if (info.cwd !== cwd || !matchesCommand(agent, info.argv))
       throw new Error('Unexpected terminal')
     const provider = providers[cli]
@@ -103,7 +114,7 @@ export async function findTerminal(agent: Target) {
       starting: !threadPrefix && isStarting(info),
       selection: threadPrefix ? provider.modelFromTitle?.(info.title, threadPrefix) : undefined,
       context: threadPrefix && provider.context ? provider.context(info.title, threadPrefix) : null,
-      status: info.status?.app === provider.statusApp ? String(info.status.state) : undefined,
+      status: providerStatus(agent, info),
     }
   }
 }
@@ -130,9 +141,10 @@ async function findOrStart(agent: Target, resumedThread?: string | null, dir?: s
 export async function closeTerminal(agent: Target, confirmed: string) {
   if (!isHcInstalled()) return {}
   await pending[agent.id]
-  const terminal = await findTerminal(agent)
+  const terminal = await namedTerminal(agent)
   if (!terminal) return {}
-  const { status, address } = terminal
+  const { info, address } = terminal
+  const status = providerStatus(agent, info)
   if ((status === 'working' || status === 'blocked') && confirmed !== status)
     return { warning: status }
   const result = await Bun.$`hc kill --json ${address}`.quiet().json()
