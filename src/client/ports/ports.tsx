@@ -20,7 +20,7 @@ import {
   portsError,
   previewPorts,
   previewUrl,
-  stopPort,
+  stopPorts,
 } from './ports-store'
 import './ports.css'
 
@@ -137,7 +137,7 @@ function PortRow({
   )
 }
 
-function StopConfirmation({ port, onBack }: { port: PreviewPort; onBack: () => void }) {
+function StopConfirmation({ ports, onBack }: { ports: PreviewPort[]; onBack: () => void }) {
   const [stopping, setStopping] = useState(false)
   const [error, setError] = useState('')
   return (
@@ -147,7 +147,7 @@ function StopConfirmation({ port, onBack }: { port: PreviewPort; onBack: () => v
       onSubmit={async (event: Event) => {
         event.preventDefault()
         setStopping(true)
-        const failure = await stopPort(port)
+        const failure = await stopPorts(ports)
         setStopping(false)
         if (failure) setError(failure)
         else onBack()
@@ -160,16 +160,23 @@ function StopConfirmation({ port, onBack }: { port: PreviewPort; onBack: () => v
         </button>
       </strong>
       <div class="dialog-body">
-        <p class="ports-question">ポート {port.port} を止めますか？</p>
-        <div class="port-target">
-          <span class="port-line">
-            <span class="port-number">{port.port}</span>
-            <span class="port-process">{port.command}</span>
-          </span>
-          <PortPlace port={port} />
-        </div>
+        <p class="ports-question">
+          {ports.length === 1
+            ? `ポート ${ports[0]!.port} を止めますか？`
+            : `${ports.length}件をすべて止めますか？`}
+        </p>
+        {ports.map((port) => (
+          <div key={`${port.port}/${port.pid}`} class="port-target">
+            <span class="port-line">
+              <span class="port-number">{port.port}</span>
+              <span class="port-process">{port.command}</span>
+            </span>
+            <PortPlace port={port} />
+          </div>
+        ))}
         <p class="ports-note">
-          このプロセスと、一緒に起動された子プロセスを終了します。数秒たっても残っていれば強制終了します
+          {ports.length === 1 ? 'このプロセス' : 'それぞれのプロセス'}
+          と、一緒に起動された子プロセスを終了します。数秒たっても残っていれば強制終了します
         </p>
         {error && <p role="alert">{error}</p>}
       </div>
@@ -188,11 +195,13 @@ function StopConfirmation({ port, onBack }: { port: PreviewPort; onBack: () => v
 
 export function Ports() {
   const dialog = useRef<HTMLDialogElement>(null)
-  const [confirming, setConfirming] = useState<PreviewPort | null>(null)
+  const [confirming, setConfirming] = useState<PreviewPort[] | null>(null)
   const data = previewPorts.value
   if (!data?.range) return null
   const { first, last } = data.range
   const count = data.ports.length
+  const confirm = (ports: PreviewPort[]) =>
+    slideMenu(dialog.current!, 'submenu', () => setConfirming(ports))
   return (
     <span class="dialog-group">
       <button
@@ -234,7 +243,7 @@ export function Ports() {
                     key={`${port.port}/${port.pid}`}
                     port={port}
                     urls={data.urls}
-                    onStop={() => slideMenu(dialog.current!, 'submenu', () => setConfirming(port))}
+                    onStop={() => confirm([port])}
                   />
                 ))}
               </ul>
@@ -246,12 +255,18 @@ export function Ports() {
             )}
           </div>
           <footer>
+            {count > 1 && (
+              <button type="button" class="ports-stop-all" onClick={() => confirm(data.ports)}>
+                <StrokeIcon path={stopIconPath} size={18} />
+                すべて止める
+              </button>
+            )}
             <button>閉じる</button>
           </footer>
         </form>
         {confirming && (
           <StopConfirmation
-            port={confirming}
+            ports={confirming}
             onBack={() => slideMenu(dialog.current!, 'parent', () => setConfirming(null))}
           />
         )}

@@ -150,6 +150,41 @@
     max-width: none;
     padding: 12px;
     transform-origin: 30% top;
+
+    &[data-open='false'] {
+      display: none;
+    }
+
+    @media (prefers-reduced-motion: no-preference) {
+      &[data-open='false'] {
+        transition:
+          transform 180ms cubic-bezier(0.5, -0.7, 0.8, 0.4),
+          opacity 120ms 60ms,
+          visibility 0s 180ms,
+          display 180ms allow-discrete;
+      }
+
+      @starting-style {
+        &[data-open='true'] {
+          transform: scale(0.78);
+          opacity: 0;
+        }
+      }
+    }
+  }
+
+  & .ports-stop-all {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin-right: auto;
+    padding-inline: 10px;
+    background: transparent;
+    color: var(--color-danger);
+
+    &:enabled:active {
+      background: var(--color-active);
+    }
   }
 
   & .port-details {

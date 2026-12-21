@@ -27,15 +27,21 @@ export async function loadPorts() {
   }
 }
 
-export async function stopPort({ port, pid }: PreviewPort) {
+async function requestStop({ port, pid }: PreviewPort) {
   try {
     const response = await api.ports.stop.$post({ json: { port, pid } })
     if (Number(response.status) === 401) return '再ログインしてください'
-    if (response.status === 404) return ''
-    if (!response.ok) return ((await response.json()) as { error: string }).error
-    return ''
+    if (response.ok || response.status === 404) return ''
+    return ((await response.json()) as { error: string }).error
   } catch {
     return '止められませんでした。もう一度お試しください'
+  }
+}
+
+export async function stopPorts(ports: PreviewPort[]) {
+  try {
+    const failures = await Promise.all(ports.map(requestStop))
+    return failures.find(Boolean) ?? ''
   } finally {
     await loadPorts()
   }
