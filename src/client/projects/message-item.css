@@ -106,8 +106,38 @@
   }
 }
 
-.queued-message > :not(.message-meta) {
+:is(.queued-message, .sending-message) > :not(.message-meta) {
   opacity: 0.75;
+}
+
+.user-message.queued-message > p {
+  position: relative;
+  background: transparent;
+  box-shadow: inset 0 0 0 1.5px var(--color-primary);
+  color: var(--color-text);
+  opacity: 1;
+
+  @media (prefers-reduced-motion: no-preference) {
+    &::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      padding: 1.5px;
+      border-radius: inherit;
+      background: conic-gradient(
+        from var(--awaiting-light-angle),
+        transparent 0deg 250deg,
+        light-dark(rgb(147 197 253 / 40%), rgb(124 172 255 / 40%)) 310deg,
+        light-dark(#93c5fd, #7cacff) 350deg,
+        transparent 360deg
+      );
+      mask:
+        linear-gradient(#000 0 0) content-box exclude,
+        linear-gradient(#000 0 0);
+      pointer-events: none;
+      animation: awaiting-light-orbit 3.5s linear infinite;
+    }
+  }
 }
 
 .command-message {

@@ -36,9 +36,11 @@ function AssistantBody({ message }: { message: HistoryMessage }) {
 
 function messageClass(message: HistoryMessage) {
   if (message.role === 'user')
-    return message.queued || message.sending
+    return message.queued
       ? 'message user-message queued-message'
-      : 'message user-message'
+      : message.sending
+        ? 'message user-message sending-message'
+        : 'message user-message'
   if (message.role === 'command')
     return message.ranBy === 'user'
       ? 'message command-message user-command'
