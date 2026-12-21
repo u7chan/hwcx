@@ -159,26 +159,29 @@ function StopConfirmation({ ports, onBack }: { ports: PreviewPort[]; onBack: () 
           ポート
         </button>
       </strong>
-      <div class="dialog-body">
-        <p class="ports-question">
-          {ports.length === 1
-            ? `ポート ${ports[0]!.port} を止めますか？`
-            : `${ports.length}件をすべて止めますか？`}
-        </p>
-        {ports.map((port) => (
-          <div key={`${port.port}/${port.pid}`} class="port-target">
-            <span class="port-line">
-              <span class="port-number">{port.port}</span>
-              <span class="port-process">{port.command}</span>
-            </span>
-            <PortPlace port={port} />
-          </div>
-        ))}
-        <p class="ports-note">
-          {ports.length === 1 ? 'このプロセス' : 'それぞれのプロセス'}
-          と、一緒に起動された子プロセスを終了します。数秒たっても残っていれば強制終了します
-        </p>
-        {error && <p role="alert">{error}</p>}
+      <div class="dialog-body ports-confirm-body">
+        <div class="ports-confirm-head">
+          <p class="ports-question">
+            {ports.length === 1
+              ? `ポート ${ports[0]!.port} を止めますか？`
+              : `${ports.length}件をすべて止めますか？`}
+          </p>
+          <p class="ports-note">子プロセスも一緒に終了し、数秒たっても残っていれば強制終了します</p>
+          {error && <p role="alert">{error}</p>}
+        </div>
+        <ul class="port-rows ports-targets">
+          {ports.map((port) => (
+            <li key={`${port.port}/${port.pid}`} class="port-row">
+              <span class="port-main">
+                <span class="port-line">
+                  <span class="port-number">{port.port}</span>
+                  <span class="port-process">{port.name}</span>
+                </span>
+                <PortPlace port={port} />
+              </span>
+            </li>
+          ))}
+        </ul>
       </div>
       <footer>
         <button type="button" disabled={stopping} onClick={onBack}>

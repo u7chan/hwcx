@@ -307,6 +307,26 @@
     color: var(--color-text-subtle);
   }
 
+  & .ports-confirm-body {
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+    padding: 0;
+    overflow: hidden;
+  }
+
+  & .ports-confirm-head {
+    flex: none;
+    display: grid;
+    gap: 6px;
+    padding: var(--dialog-body-padding-block) var(--dialog-padding);
+    border-bottom: 1px solid var(--color-divider);
+
+    & [role='alert'] {
+      margin: 0;
+    }
+  }
+
   & .ports-question {
     margin: 0;
     font-size: 17px;
@@ -314,24 +334,23 @@
     color: var(--color-text-strong);
   }
 
-  & .port-target {
-    display: grid;
-    gap: 6px;
-    padding: 12px 14px;
-    border: 1px solid var(--color-divider);
-    border-radius: 10px;
-    background: var(--color-canvas);
-
-    & .port-process {
-      overflow-wrap: anywhere;
-      white-space: normal;
-    }
-  }
-
   & .ports-note {
     margin: 0;
     font-size: 14px;
-    line-height: 1.7;
+    line-height: 1.6;
     color: var(--color-text-muted);
+  }
+
+  & .ports-targets {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+
+    & .port-row {
+      min-height: 60px;
+      box-sizing: border-box;
+    }
   }
 }
