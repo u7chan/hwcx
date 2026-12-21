@@ -90,6 +90,7 @@
 
 .terminal-keys {
   flex-direction: column;
+  touch-action: manipulation;
 
   & > div {
     display: flex;
