@@ -20,8 +20,10 @@ import { pageRevision } from '../core/revision-store'
 import {
   autoInterrupt,
   setAutoInterrupt,
+  setShowHostLoad,
   setShowToolCalls,
   setUsageDisplay,
+  showHostLoad,
   showToolCalls,
   usageDisplay,
   type UsageDisplay,
@@ -69,6 +71,9 @@ const themeIconPath =
 const titleIconPath = 'M4 7V4h16v3M9 20h6M12 4v16'
 
 const usageIconPath = 'M12 14l4-4M3.34 19a10 10 0 1 1 17.32 0'
+
+const hostLoadIconPath =
+  'M6 4h12a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2ZM9 9h6v6H9ZM15 2v2M15 20v2M2 15h2M2 9h2M20 15h2M20 9h2M9 2v2M9 20v2'
 
 const sendIconPath = 'M22 2 11 13M22 2 15 22 11 13 2 9Z'
 
@@ -214,6 +219,11 @@ function TopPage() {
             onChange={setUsageDisplay}
           />
         </ChoiceRow>
+        <ToggleSwitch
+          label={<SettingsLabel icon={hostLoadIconPath}>サーバーの負荷</SettingsLabel>}
+          on={showHostLoad.value}
+          onChange={setShowHostLoad}
+        />
         <ToggleSwitch
           label={
             <SettingsLabel icon={terminalIconPath}>実行したコマンドと MCP を表示</SettingsLabel>

@@ -33,6 +33,7 @@ import { settingsPage } from './settings/settings-page-store'
 import { Ports } from './ports/ports'
 import { watchPorts } from './ports/ports-store'
 import { followSystemTheme } from './settings/theme-store'
+import { showHostLoad } from './settings/display-store'
 import { applyTitle } from './settings/title-store'
 import { loadCoreStatus } from './core/core-store'
 import { Usage, UsageDialog } from './usage/usage'
@@ -65,7 +66,7 @@ function App() {
       <aside class="sidebar">
         <header class="app-header">
           <Logo />
-          <HostLoadMeter />
+          {showHostLoad.value && <HostLoadMeter />}
           <AddProject />
           <Ports />
           <SettingsButton />

@@ -1,5 +1,5 @@
 .host-load {
-  flex: none;
+  flex: 1 0 auto;
   display: grid;
   align-content: center;
   gap: 2px;
@@ -26,6 +26,8 @@
   }
 
   @container (width < 345px) {
+    flex: none;
+
     & .usage-bar {
       display: none;
     }
@@ -50,7 +52,7 @@
   }
 
   & .usage-bar {
-    width: 24px;
+    flex: 1 0 24px;
   }
 
   & .usage-value {

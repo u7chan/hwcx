@@ -62,7 +62,10 @@ export function HostLoadMeter() {
       hostLoadShown.value = entries.at(-1)!.isIntersecting
     })
     observer.observe(button.current!)
-    return () => observer.disconnect()
+    return () => {
+      observer.disconnect()
+      hostLoadShown.value = false
+    }
   }, [])
 
   const load = hostLoad.value

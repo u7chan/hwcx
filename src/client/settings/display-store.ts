@@ -25,6 +25,13 @@ export function setUsageDisplay(display: UsageDisplay) {
   writeStorage('usageDirection', display === 'used' ? display : '')
 }
 
+export const showHostLoad = signal(readStorage('showHostLoad') !== 'off')
+
+export function setShowHostLoad(show: boolean) {
+  showHostLoad.value = show
+  writeStorage('showHostLoad', show ? '' : 'off')
+}
+
 export const autoInterrupt = signal(readStorage('autoInterrupt') === 'on')
 
 export function setAutoInterrupt(enabled: boolean) {
