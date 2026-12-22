@@ -6,7 +6,7 @@ type RateLimitWindow = {
   windowDurationMins: number
   resetsAt: number | null
 }
-export type RateLimits = {
+type RateLimits = {
   rateLimits: { primary: RateLimitWindow | null; secondary: RateLimitWindow | null }
 }
 

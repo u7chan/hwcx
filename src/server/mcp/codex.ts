@@ -28,7 +28,7 @@ export type RawCodexServerStatus = {
 export type RawCodexConfiguredServers = Record<string, { enabled?: unknown } | null | undefined>
 export type RawCodexAppsConfig = Record<string, { enabled?: unknown } | null | undefined>
 
-export type CodexMcpReadResult = {
+type CodexMcpReadResult = {
   servers: McpServer[]
   connectorsEnabled: boolean
 }

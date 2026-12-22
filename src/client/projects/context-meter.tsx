@@ -1,0 +1,128 @@
+import { compacting, canCompact, contextUsage, sendMessage } from './history-store'
+import { InfoHint } from './info-hint'
+import { shortTokens } from './short-tokens'
+import { Spinner } from './status-icon'
+import { StrokeIcon } from './stroke-icon'
+
+export function ContextMeter() {
+  const usage = contextUsage.value
+  if (!usage) return null
+  const { tokens, window, compactAt, compactPercent } = usage
+  const percent = Math.round(compactPercent ?? (tokens / window) * 100)
+  const percentToCompaction = compactAt ? (tokens / compactAt) * 100 : percent
+  const compactLinePercent = compactAt && (compactAt / window) * 100
+  const [headline, headlineValue] =
+    compactPercent != null
+      ? ['自動圧縮のしきい値の', `${percent}%`]
+      : compactAt
+        ? ['圧縮まで', `約 ${shortTokens(Math.max(0, compactAt - tokens))}`]
+        : ['残り', shortTokens(Math.max(0, window - tokens))]
+  const color =
+    percentToCompaction >= 90
+      ? 'light-dark(#dc2626, #ff7070)'
+      : percentToCompaction >= 70
+        ? 'light-dark(#d97706, #fbbf24)'
+        : 'light-dark(#3976e8, #639bff)'
+  return (
+    <InfoHint
+      details={(close) => (
+        <>
+          <div class="context-headline">
+            {headline} <strong>{headlineValue}</strong>
+          </div>
+          <div class="context-bar">
+            <progress style={{ color }} value={percent} max={100} />
+            {compactLinePercent && (
+              <div class="compact-line" style={{ left: `${compactLinePercent}%` }} />
+            )}
+          </div>
+          <table>
+            <tbody>
+              <tr>
+                <th>
+                  <i class="context-mark" style={{ background: color }} />
+                  使用中
+                </th>
+                <td>{shortTokens(tokens)}</td>
+                <td>{compactPercent == null && `${percent}%`}</td>
+              </tr>
+              {compactAt && compactLinePercent && (
+                <tr>
+                  <th>
+                    <i class="context-mark compact-mark" />
+                    自動圧縮
+                  </th>
+                  <td>約 {shortTokens(compactAt)}</td>
+                  <td>{Math.round(compactLinePercent)}%</td>
+                </tr>
+              )}
+              <tr>
+                <th>
+                  <i class="context-mark" />
+                  {compactPercent == null ? '上限' : 'モデル上限'}
+                </th>
+                <td>{shortTokens(window)}</td>
+                <td />
+              </tr>
+            </tbody>
+          </table>
+          <button
+            type="button"
+            class="compact-context"
+            disabled={!canCompact.value}
+            onClick={() => {
+              close()
+              void sendMessage('/compact')
+            }}
+          >
+            {compacting.value ? (
+              <Spinner />
+            ) : (
+              <StrokeIcon
+                size={16}
+                path="M3 3h18M3 21h18M12 3v7m-3-3 3 3 3-3M12 21v-7m-3 3 3-3 3 3"
+              />
+            )}
+            コンテキストを圧縮
+          </button>
+        </>
+      )}
+    >
+      {() => (
+        <>
+          <svg
+            width="18"
+            height="18"
+            viewBox="0 0 20 20"
+            fill="none"
+            stroke-width="3"
+            aria-hidden="true"
+          >
+            <circle cx="10" cy="10" r="8" style={{ stroke: 'light-dark(#d5ddea, #334155)' }} />
+            <circle
+              cx="10"
+              cy="10"
+              r="8"
+              style={{ stroke: color }}
+              pathLength="100"
+              stroke-dasharray={Math.min(100, percent) + ' 100'}
+              transform="rotate(-90 10 10)"
+            />
+            {compactLinePercent && (
+              <line
+                x1="10"
+                y1="0"
+                x2="10"
+                y2="5"
+                stroke-width="2"
+                style={{ stroke: 'var(--color-text)' }}
+                transform={`rotate(${compactLinePercent * 3.6} 10 10)`}
+              />
+            )}
+          </svg>
+          <span>{percent}%</span>
+        </>
+      )}
+    </InfoHint>
+  )
+}

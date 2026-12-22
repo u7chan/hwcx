@@ -3,7 +3,7 @@ import type { McpErrorCode, McpServer } from '../../shared/mcp'
 import type { Provider } from '../../shared/project'
 import { api } from '../api'
 
-export type ProviderMcpState = {
+type ProviderMcpState = {
   servers: McpServer[] | null
   connectorsEnabled?: boolean
   loading: boolean
@@ -56,7 +56,7 @@ async function readErrorMessage(response: { json: () => Promise<unknown> }) {
   return 'MCP の設定を変更できませんでした'
 }
 
-export async function loadMcp(provider: Provider, refresh = false) {
+async function loadMcp(provider: Provider, refresh = false) {
   const current = mcpByProvider.value[provider]
   if (current.loading) {
     if (refresh) queuedRefresh[provider] = true

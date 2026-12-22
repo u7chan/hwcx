@@ -46,7 +46,7 @@ export function DialogFrame({
   )
 }
 
-export function DialogForm({
+function DialogForm({
   title,
   children,
   confirmLabel,

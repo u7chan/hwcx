@@ -49,12 +49,12 @@ export type RawClaudeMcpStatus = {
   mcpServers?: RawClaudeServer[] | null
 }
 
-export type ClaudeMcpReadResult = {
+type ClaudeMcpReadResult = {
   servers: McpServer[]
   connectorsEnabled: boolean
 }
 
-export type ClaudeMcpSettings = {
+type ClaudeMcpSettings = {
   connectorsEnabled: boolean
   deniedServerNames: string[]
 }
@@ -189,7 +189,7 @@ function claudeTools(rawTools: RawClaudeServer['tools']): McpTool[] | undefined 
   return tools
 }
 
-export function isClaudeMcpPending(response: RawClaudeMcpStatus | null | undefined) {
+function isClaudeMcpPending(response: RawClaudeMcpStatus | null | undefined) {
   if (!response || typeof response !== 'object') return false
   if (response.connectorsPending === true) return true
   return (

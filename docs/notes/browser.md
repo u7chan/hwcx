@@ -6,12 +6,12 @@
 - WebSocket の接続を HTTP のエラーで拒否しても、ブラウザからはステータスコードが見えず、通信断と区別できない。そのため、ログイン切れなどでは接続を受け入れてから 1008 で閉じ、再接続させない（`src/server/update-stream.ts`）。
 - iPhone では、スリープから復帰したとき、`filter: blur()` でアニメーションしていた文字がぼけたまま残ることがある。そのため、返答を順に表示する演出では `filter` を使わない（`src/client/projects/markdown.css`）。
 - モーダルで開いた `<dialog>` の中では、フォーカスできない要素をクリックすると、`<dialog>` 自体にフォーカスが移る。`InfoHint` はフォーカスが外へ移ると閉じるため、パネルに `tabindex="-1"` を付け、クリックしたときにパネル自身がフォーカスを受けるようにする（`src/client/projects/info-hint.tsx`）。
-- iPhone（Safari・Chrome とも WebKit）では、`provider: claude` のように「英字 + `:`」で始まる文字列をコピーすると URL としても扱われ、貼り付け先によっては空白や改行が `%20`・`%0A` にエスケープされる。そのため、モデル情報のポップアップでコピーする文字列は `provider = claude` のように `=` でつなぐ（`src/client/projects/composer.tsx`）。
+- iPhone（Safari・Chrome とも WebKit）では、`provider: claude` のように「英字 + `:`」で始まる文字列をコピーすると URL としても扱われ、貼り付け先によっては空白や改行が `%20`・`%0A` にエスケープされる。そのため、モデル情報のポップアップでコピーする文字列は `provider = claude` のように `=` でつなぐ（`src/client/projects/model-info.tsx`）。
 - iPhone はキーボードを出しても `position: fixed` の基準の高さを変えず、表示範囲だけを下へずらす。画面の中央に置いたダイアログは上にはみ出すため、`visualViewport` の位置と高さを基準に置く（`src/client/visible-area.ts`、`src/client/dialog.css`）。
 - xterm.js は文字を canvas に描くため、スマホの長押しでは端末の文字を選択できない。そのため、表示中の画面の文字を `<pre>` に書き出して重ね、ブラウザ標準の選択でコピーできるようにする。端末側で折り返された行は改行せずにつなぐ（`src/client/projects/terminal.tsx`）。
 - PC のスクロールバーは会話の表示幅を狭めるが、会話の外にある処理中の行には影響しない。経過時間の右端がコマンドの所要時間とずれないよう、両方に `scrollbar-gutter: stable` を指定し、処理中の行にはこれを効かせるために `overflow: hidden` も付ける（`src/client/projects/conversation.css`）。
 - `.mpeg` は既定では `video/mpeg` として返り、`nosniff` も付くため、中身が MP3 でもブラウザによっては再生できない。そのため `audio/mpeg` で返す（`src/server/conversation/linked-files.ts`）。
-- `<audio>` は `src` が変わると再生が止まる。ほかの作業先のファイル一覧を開いている間は `fileUrl` の結果が変わるため、返信のプレーヤーは最初の URL を使い続ける（`src/client/projects/file-preview.tsx`）。
+- `<audio>` は `src` が変わると再生が止まる。ほかの作業先のファイル一覧を開いている間は `fileUrl` の結果が変わるため、返信のプレーヤーは最初の URL を使い続ける（`src/client/projects/file-links.tsx`）。
 - サブメニューは、押したときの表示を `popovertarget` に任せる。`onClick` で開くと、押した時点でブラウザが「外側を押した」とみなしてサブメニューを閉じ、開き直すためちらつく（`src/client/projects/options-menu.tsx`）。
 - サブメニューを横に出すのは、画面幅が 768px 以上のときだけにする。これより狭いと左右どちらにも入りきらないことがあり、カーソルの下に重なって別の項目を押してしまう（`src/client/projects/options-menu.tsx`）。
 
@@ -23,10 +23,10 @@
 
 ## 全画面のファイルプレビュー
 
-- 「戻る」の操作で会話に戻れるよう、開くときに同じ URL の履歴を1つ積む。×ボタンなどで閉じたときは、その履歴をアプリ側から戻す（`src/client/projects/file-preview.tsx`）。
-- ファイル一覧からファイルを開いたときや、一覧経由のプレビューを閉じた状態から開き直したときは、一覧に戻れるよう履歴を2段積む。何段目かは `history.state.filePreview` に持ち、×ボタンではその段数だけまとめて戻す（`src/client/projects/file-preview.tsx`）。
-- `popstate` は、「戻る」だけでなく `#` のリンクを押したときにも発生する。会話の横に並べているときにそのたびに閉じると、エージェントを切り替えるたびに閉じてしまうため、全画面のときだけ閉じる（`src/client/projects/file-preview.tsx`）。
-- 画面端からのスワイプで戻ると、ブラウザ側で遷移アニメーションが付くことがある。二重に動かないよう、`hasUAVisualTransition` が `false` と分かる場合以外は、戻る操作で閉じるアニメーションを付けない（`src/client/projects/file-preview.tsx`）。
+- 「戻る」の操作で会話に戻れるよう、開くときに同じ URL の履歴を1つ積む。×ボタンなどで閉じたときは、その履歴をアプリ側から戻す（`src/client/projects/preview-panes.ts`、`src/client/projects/file-preview.tsx`）。
+- ファイル一覧からファイルを開いたときや、一覧経由のプレビューを閉じた状態から開き直したときは、一覧に戻れるよう履歴を2段積む。何段目かは `history.state.filePreview` に持ち、×ボタンではその段数だけまとめて戻す（`src/client/projects/preview-panes.ts`、`src/client/projects/file-preview.tsx`）。
+- `popstate` は、「戻る」だけでなく `#` のリンクを押したときにも発生する。会話の横に並べているときにそのたびに閉じると、エージェントを切り替えるたびに閉じてしまうため、全画面のときだけ閉じる（`src/client/projects/preview-panes.ts`）。
+- 画面端からのスワイプで戻ると、ブラウザ側で遷移アニメーションが付くことがある。二重に動かないよう、`hasUAVisualTransition` が `false` と分かる場合以外は、戻る操作で閉じるアニメーションを付けない（`src/client/projects/preview-panes.ts`）。
 
 ## 設定・会話履歴の画面
 

@@ -18,12 +18,12 @@ export type CleanupItem = {
   updatedAt?: number
 }
 
-export type CleanupSummary = {
+type CleanupSummary = {
   deleted: number
   failures: CleanupFailure[]
 }
 
-export type GitCleanupState = {
+type GitCleanupState = {
   projectId: string
   projectName: string
   status: 'loading' | 'ready' | 'error'

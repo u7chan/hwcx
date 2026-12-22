@@ -37,7 +37,7 @@ function pushedBranches(cwd: string) {
   return [...new Set([upstream, branch])].filter((name) => name && name !== defaultBranch)
 }
 
-export function lastMentionedPullRequest(messages: Message[], repositoryUrl: string) {
+function lastMentionedPullRequest(messages: Message[], repositoryUrl: string) {
   const prefix = repositoryUrl.toLowerCase() + '/pull/'
   for (const { role, text } of messages.toReversed()) {
     if (role !== 'assistant') continue

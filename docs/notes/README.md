@@ -18,4 +18,5 @@
 - [サーバーの負荷](host-load.md) — CPU とメモリの使用率
 - [Git](git.md) — Git の操作と状態の取得
 - [自己再起動](self-restart.md) — 画面からの再起動
+- [Bun](bun.md) — サーバーの実行環境に依存する事情
 - [Docker のビルドキャッシュ](docker-cache.md) — 回収見込みの取得と削除

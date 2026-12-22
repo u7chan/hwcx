@@ -1,4 +1,4 @@
-export type CommandPart = { text: string; isName: boolean }
+type CommandPart = { text: string; isName: boolean }
 
 const separators = ';|&\n('
 const assignment = /[A-Za-z_]\w*=/y

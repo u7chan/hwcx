@@ -3,7 +3,7 @@ import type { PreviewPort } from '../../shared/ports'
 import type { Project } from '../../shared/project'
 import type { AgentTerminal } from '../terminal/terminal'
 
-export type PortRange = { first: number; last: number }
+type PortRange = { first: number; last: number }
 type Listener = { port: number; pid: number; name: string }
 type ProcessInfo = { ppid: number; pgid: number; elapsedSeconds: number }
 type Processes = Map<number, ProcessInfo>
@@ -32,7 +32,7 @@ export function parseListeners(output: string, { first, last }: PortRange): List
   return [...found.values()]
 }
 
-export function parseProcesses(output: string): Processes {
+function parseProcesses(output: string): Processes {
   const processes: Processes = new Map()
   for (const line of output.trim().split('\n')) {
     const [pid = 0, ppid = 0, pgid = 0, elapsedSeconds = 0] = line.trim().split(/\s+/).map(Number)

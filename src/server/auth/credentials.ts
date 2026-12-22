@@ -2,7 +2,7 @@ import { randomBytes } from 'node:crypto'
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 
-export type Credentials = { pin: string; secret: string }
+type Credentials = { pin: string; secret: string }
 export const pinPattern = /^\d{6}$/
 
 export const authDir = `${homedir()}/.local/state/hwcx`

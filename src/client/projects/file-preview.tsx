@@ -1,135 +1,61 @@
-import { useEffect, useId, useLayoutEffect, useRef, useState } from 'hono/jsx'
-import type { LinkedFile } from '../../server/conversation/linked-files'
+import { useRef } from 'hono/jsx'
 import { showMessage } from '../dialog-store'
 import { ModeSwitch } from '../mode-switch'
-import { ToggleSwitch } from '../toggle-switch'
 import { Resizer } from '../resizer'
+import { appSettings, changeAppSettings } from '../settings/app-settings-store'
+import { ToggleSwitch } from '../toggle-switch'
+import { AgentPlace, WorktreePlace } from './agent-place'
+import { CommitBody, CommitTitle } from './commit-preview'
 import { CopyButton, copyText, useCopied } from './copy-button'
-import { deleteEnvFile, envEditor } from './env-file-store'
+import { DiffPreview } from './diff-preview'
 import { EnvFileForm } from './env-file-form'
-import type { DiffLine } from './diff'
-import { DiffPreview, type FileJump } from './diff-preview'
-import { LineCounts } from './line-counts'
-import { Notice } from './notice'
+import { deleteEnvFile, envEditor } from './env-file-store'
+import { FilePath } from './file-path'
 import {
-  agentFileUrl,
   canSplitDiff,
   closeFilePreview,
   commitPreview,
-  type CommitFileStats,
-  type CommitPreviewState,
   diffShown,
   fileDiff,
+  fileListShown,
+  filePreview,
+  filePreviewShown,
+  fileUrl,
   hasDiff,
   hasRawView,
-  setDiffShown,
-  setPreviewBesideChat,
-  setTreeBesidePreview,
-  fileUrl,
-  filePreview,
-  type FilePreviewState,
-  fileListShown,
-  filePreviewShown,
   loadFilePreview,
-  openAgentFilePreview,
   openFilePreview,
   previewBesideChat,
-  previewRestored,
+  rawPreview,
   rawSwitchInBar,
   returnToAgentPreview,
-  type PreviewFile,
-  rawPreview,
+  setDiffShown,
   setRawPreview,
-  showFileList,
   treeBesidePreview,
+  type FilePreviewState,
+  type PreviewFile,
 } from './file-preview-store'
-import { AgentPlace, WorktreePlace } from './agent-place'
-import { formatDateTime } from './clock'
-import { appSettings, changeAppSettings } from '../settings/app-settings-store'
-import { InfoHint } from './info-hint'
 import { FileTree } from './file-tree'
-import { editsEnvFile, rememberedListScroll, splitPath, withheldText } from './file-tree-store'
-import { browsedWorktree } from './projects-store'
-import { addDraftReference } from './references-store'
-import { MiddleEllipsis } from './middle-ellipsis'
+import { editsEnvFile, splitPath, withheldText } from './file-tree-store'
+import { Notice } from './notice'
 import { OptionsMenu } from './options-menu'
 import { PathActions } from './path-actions'
-import { Spinner } from './status-icon'
 import {
-  StrokeIcon,
-  checkIconPath,
-  downloadIconPath,
-  fileIconPath,
-  trashIconPath,
-} from './stroke-icon'
+  backToFileList,
+  fileFromListPage,
+  previewPagesInHistory,
+  resizePanel,
+  resizeTreeBesidePreview,
+  useSideBySideWhenWide,
+  useSlideBetweenPages,
+  type Panes,
+} from './preview-panes'
+import { ChangedLineCounts, PreviewLoading, SplitToggle } from './preview-parts'
+import { browsedWorktree } from './projects-store'
+import { addDraftReference } from './references-store'
+import { StrokeIcon, checkIconPath, downloadIconPath, trashIconPath } from './stroke-icon'
 import { TextPreview, indentedExtensions, textLines } from './text-preview'
 import './file-preview.css'
-
-const pageIconPath =
-  'M5 4h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2Z M3 9h18 M6.5 6.5h.01 M9.5 6.5h.01'
-
-function FilePath({ path }: { path: string }) {
-  const tailLength = 10
-  return (
-    <MiddleEllipsis
-      class="file-path"
-      head={path.slice(0, -tailLength)}
-      tail={path.slice(-tailLength)}
-    />
-  )
-}
-
-function AudioPlayer({ path }: { path: string }) {
-  const [url] = useState(() => agentFileUrl(path))
-  return (
-    <div class="message-audio">
-      <FilePath path={path} />
-      <audio src={url} controls preload="metadata" />
-    </div>
-  )
-}
-
-export function FileLinks({ links }: { links: LinkedFile[] }) {
-  return (
-    <div class="message-links">
-      {links.map((link) =>
-        link.view === 'audio' ? (
-          <AudioPlayer key={link.path} path={link.path} />
-        ) : link.view === 'pdf' ? (
-          <a
-            key={link.path}
-            class="file-chip"
-            href={agentFileUrl(link.path)}
-            target="_blank"
-            rel="noreferrer"
-          >
-            <StrokeIcon path={fileIconPath} size={18} />
-            <FilePath path={link.path} />
-            <span class="link-action">を開く</span>
-          </a>
-        ) : link.view === 'download' ? (
-          <a key={link.path} class="file-chip" href={agentFileUrl(link.path)} download>
-            <StrokeIcon path={downloadIconPath} size={18} />
-            <FilePath path={link.path} />
-            <span class="link-action">をダウンロード</span>
-          </a>
-        ) : (
-          <button
-            key={link.path}
-            type="button"
-            class="file-chip"
-            aria-haspopup="dialog"
-            onClick={() => void openAgentFilePreview(link)}
-          >
-            <StrokeIcon path={link.view === 'page' ? pageIconPath : fileIconPath} size={18} />
-            <FilePath path={link.path} />
-            <span class="link-action">を開く</span>
-          </button>
-        ),
-      )}
-    </div>
-  )
-}
 
 function formatSize(bytes: number) {
   if (bytes < 1024) return `${bytes} B`
@@ -224,8 +150,6 @@ function PreviewOptions({ path, onChoose }: { path: string; onChoose: () => void
 }
 
 function PreviewBar({ preview }: { preview: FilePreviewState }) {
-  const lines = fileDiff.value?.lines ?? []
-  const count = (kind: DiffLine['kind']) => lines.filter((line) => line.kind === kind).length
   const changed = hasDiff(preview)
   const switchesRaw = !diffShown.value && rawSwitchInBar(preview)
   if (!changed && !switchesRaw) return null
@@ -248,122 +172,10 @@ function PreviewBar({ preview }: { preview: FilePreviewState }) {
           <RawSwitch path={preview.path} />
         </span>
       ) : (
-        <LineCounts added={count('added')} removed={count('removed')} />
+        <ChangedLineCounts lines={fileDiff.value?.lines ?? []} />
       )}
       {canSplitDiff(preview) && <SplitToggle />}
     </div>
-  )
-}
-
-function SplitToggle() {
-  return (
-    <button
-      type="button"
-      class="split-toggle"
-      aria-pressed={appSettings.value.splitDiff ? 'true' : 'false'}
-      onClick={() => changeAppSettings({ splitDiff: !appSettings.value.splitDiff })}
-    >
-      <StrokeIcon path="M5 4h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2ZM12 4v16" />
-      2列
-    </button>
-  )
-}
-
-function CommitTitle({ commit }: { commit: CommitPreviewState }) {
-  return (
-    <strong class="preview-title commit-title">
-      <InfoHint
-        copyValues={commit.fullHash ? [commit.fullHash] : undefined}
-        details={() => (
-          <span class="commit-details">
-            <span>{commit.subject}</span>
-            {commit.committedAtMs !== undefined && (
-              <small>
-                <span>{commit.author}</span>
-                <span>{formatDateTime(commit.committedAtMs)}</span>
-              </small>
-            )}
-          </span>
-        )}
-      >
-        {() => (
-          <>
-            <code>{commit.hash}</code>
-            <span class="commit-subject">{commit.subject}</span>
-          </>
-        )}
-      </InfoHint>
-    </strong>
-  )
-}
-
-const fileChangeLabels = { A: '追加', D: '削除' }
-
-function placeBelow(menu: HTMLElement, trigger: HTMLElement) {
-  const { left, bottom } = trigger.getBoundingClientRect()
-  menu.style.top = bottom + 'px'
-  menu.style.left = left + 'px'
-  menu.style.maxHeight = innerHeight - bottom - 12 + 'px'
-}
-
-function CommitFileMenu({
-  files,
-  choose,
-}: {
-  files: CommitFileStats[]
-  choose: (file: number) => void
-}) {
-  const id = useId()
-  const menu = useRef<HTMLDivElement>(null)
-  return (
-    <>
-      <button
-        type="button"
-        class="commit-files"
-        popovertarget={id}
-        onClick={(event) => placeBelow(menu.current!, event.currentTarget as HTMLElement)}
-      >
-        {files.length}ファイル
-        <StrokeIcon path="m6 9 6 6 6-6" size={16} />
-      </button>
-      <div id={id} class="agent-menu commit-file-menu" popover="auto" ref={menu}>
-        {files.map(({ path, change, added, removed }, index) => (
-          <button
-            type="button"
-            key={path}
-            onClick={() => {
-              menu.current?.hidePopover()
-              choose(index)
-            }}
-          >
-            <FilePath path={path} />
-            {(change === 'A' || change === 'D') && (
-              <span class="menu-note">{fileChangeLabels[change]}</span>
-            )}
-            <LineCounts added={added} removed={removed} />
-          </button>
-        ))}
-      </div>
-    </>
-  )
-}
-
-function CommitBody({ commit, split }: { commit: CommitPreviewState; split: boolean }) {
-  const [jump, setJump] = useState<FileJump | null>(null)
-  if (commit.error) return <Notice icon="failed" text={commit.error} />
-  if (!commit.lines || !commit.files) return <PreviewLoading />
-  if (!commit.lines.length) return <Notice icon="unchanged" text="表示できる差分はありません" />
-  const count = (kind: DiffLine['kind']) =>
-    commit.lines!.filter((line) => line.kind === kind).length
-  return (
-    <>
-      <div class="preview-bar">
-        <CommitFileMenu files={commit.files} choose={(file) => setJump({ file })} />
-        <LineCounts added={count('added')} removed={count('removed')} />
-        {previewBesideChat.value && <SplitToggle />}
-      </div>
-      <DiffPreview key={String(split)} lines={commit.lines} split={split} jump={jump} />
-    </>
   )
 }
 
@@ -373,14 +185,6 @@ function DiffBody({ split }: { split: boolean }) {
   if (!diff?.lines) return <PreviewLoading />
   if (!diff.lines.length) return <Notice icon="unchanged" text="表示できる差分はありません" />
   return <DiffPreview key={String(split)} lines={diff.lines} split={split} />
-}
-
-function PreviewLoading() {
-  return (
-    <p class="preview-notice">
-      <Spinner size={24} />
-    </p>
-  )
 }
 
 function DeleteEnvFileItem({ path, close }: { path: string; close: () => void }) {
@@ -497,145 +301,6 @@ function PreviewBody({ split }: { split: boolean }) {
       </a>
     </Notice>
   )
-}
-
-const minPaneWidth = 400
-const minSideBySideWidth = 2 * minPaneWidth
-const minChatBesidePanesWidth = 320
-const minTreeBesidePreviewWidth = minChatBesidePanesWidth + 2 * minPaneWidth
-
-type Panes = 'tree' | 'page' | 'both'
-
-const firstPage = 1
-const fileFromListPage = 2
-
-function previewPagesInHistory(): number {
-  return history.state?.filePreview ?? 0
-}
-
-function pushPreviewHistory(pages: number) {
-  for (let page = previewPagesInHistory() + 1; page <= pages; page++)
-    history.pushState({ filePreview: page }, '')
-}
-
-function backToFileList() {
-  if (previewPagesInHistory() === fileFromListPage) history.back()
-  else showFileList()
-}
-
-function closeOnBack(preview: HTMLDialogElement, event: PopStateEvent) {
-  preview.close()
-  const browserAnimatesBack = event.hasUAVisualTransition ?? true
-  if (browserAnimatesBack) preview.getAnimations().forEach((animation) => animation.finish())
-}
-
-function useSideBySideWhenWide(
-  dialog: { current: HTMLDialogElement | null },
-  open: boolean,
-  browserMovesPage: { current: boolean },
-) {
-  useEffect(() => {
-    const preview = dialog.current
-    const host = preview?.parentElement
-    if (!open || !preview || !host) return
-    const place = () => {
-      const sideBySide = host.clientWidth >= minSideBySideWidth
-      setTreeBesidePreview(host.clientWidth >= minTreeBesidePreviewWidth)
-      const alreadyPlaced = preview.open && sideBySide === !preview.matches(':modal')
-      if (alreadyPlaced) return
-      const listScroll = rememberedListScroll()
-      preview.close()
-      preview.classList.toggle('side-by-side', sideBySide)
-      setPreviewBesideChat(sideBySide)
-      if (sideBySide) preview.show()
-      else {
-        const pages = fileListShown.peek() && filePreview.peek() ? fileFromListPage : firstPage
-        pushPreviewHistory(pages)
-        preview.showModal()
-      }
-      preview.querySelector('.file-rows')?.scrollTo(0, listScroll)
-      if (previewRestored.peek())
-        for (const element of [preview, host])
-          element.getAnimations().forEach((animation) => animation.finish())
-    }
-    place()
-    const onPopState = (event: PopStateEvent) => {
-      if (previewPagesInHistory()) {
-        if (!fileListShown.peek()) return
-        browserMovesPage.current = event.hasUAVisualTransition ?? true
-        showFileList()
-      } else if (preview.matches(':modal')) closeOnBack(preview, event)
-    }
-    window.addEventListener('popstate', onPopState)
-    const observer = new ResizeObserver(() => {
-      if (preview.open && preview.isConnected) place()
-    })
-    observer.observe(host)
-    return () => {
-      observer.disconnect()
-      window.removeEventListener('popstate', onPopState)
-    }
-  }, [open])
-}
-
-function useSlideBetweenPages(
-  dialog: { current: HTMLDialogElement | null },
-  panes: Panes,
-  browserMovesPage: { current: boolean },
-) {
-  const shownPanes = useRef(panes)
-  useLayoutEffect(() => {
-    const movedByBrowser = browserMovesPage.current
-    browserMovesPage.current = false
-    if (shownPanes.current === panes) return
-    const pageSwitched = shownPanes.current !== 'both' && panes !== 'both'
-    shownPanes.current = panes
-    const listing = panes === 'tree'
-    const still =
-      !pageSwitched ||
-      movedByBrowser ||
-      previewRestored.peek() ||
-      !dialog.current?.open ||
-      matchMedia('(prefers-reduced-motion: reduce)').matches
-    if (still) return
-    dialog.current
-      ?.querySelector(listing ? '.tree-pane' : '.preview-page')
-      ?.animate(
-        { translate: [listing ? '-20px' : '20px', '0px'], opacity: [0, 1] },
-        { duration: 200, easing: 'cubic-bezier(0.2, 0.8, 0.3, 1)' },
-      )
-  }, [panes])
-}
-
-function paneWidths(handle: HTMLElement) {
-  const dialog = handle.closest<HTMLElement>('.file-preview')!
-  const host = dialog.parentElement!
-  const { right, width } = host.getBoundingClientRect()
-  return {
-    style: host.parentElement!.style,
-    hostWidth: width,
-    panelLeft: dialog.getBoundingClientRect().left,
-    pageRight:
-      dialog.querySelector('.tree-pane:not([hidden])')?.getBoundingClientRect().left ?? right,
-    right,
-  }
-}
-
-function setPreviewWidth(style: CSSStyleDeclaration, width: number, hostWidth: number) {
-  style.setProperty('--preview-width', `${(width / hostWidth) * 100}%`)
-}
-
-function resizePanel(left: number, handle: HTMLElement, panes: Panes) {
-  const { style, hostWidth, pageRight, right } = paneWidths(handle)
-  if (panes === 'tree') style.setProperty('--tree-width', `${right - left}px`)
-  else setPreviewWidth(style, pageRight - left, hostWidth)
-}
-
-function resizeTreeBesidePreview(left: number, handle: HTMLElement) {
-  const { style, hostWidth, panelLeft, right } = paneWidths(handle)
-  const treeLeft = Math.min(Math.max(left, panelLeft + minPaneWidth), right - minPaneWidth)
-  style.setProperty('--tree-width', `${right - treeLeft}px`)
-  setPreviewWidth(style, treeLeft - panelLeft, hostWidth)
 }
 
 export function FilePreview() {

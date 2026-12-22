@@ -1,6 +1,6 @@
 # Git
 
-- `git status` はインデックスを更新するためにロックを取ることがあり、エージェントの Git 操作と競合する。そのため、ファイル一覧やワークツリー整理の一覧では `--no-optional-locks` を付ける（`src/server/conversation/workspace-tree.ts`、`src/server/projects/cleanup.ts`、`src/server/projects/repositories.ts`）。
+- `git status` はインデックスを更新するためにロックを取ることがあり、エージェントの Git 操作と競合する。そのため、ファイル一覧やワークツリー整理の一覧では `--no-optional-locks` を付ける（`src/server/conversation/workspace-tree.ts`、`src/server/projects/repositories.ts`）。
 - `git diff` は `@@` の行に直前の見出しや関数名を添えるが、80バイトで切り詰めるため日本語が途中で壊れ、文字コードを判定できなくなる。そのため、差分を返すときにこの部分を取り除く（`src/server/conversation/workspace-tree.ts`）。
 - `.env` などを誤って表示しないよう、隠しファイルは Git に登録済みのものだけを一覧に出し、中身もその対象に限って返す（`src/server/conversation/workspace-tree.ts`、`src/server/conversation/linked-files.ts`）。
 - ワークツリー間でリモート追跡ブランチを共有するため、Fetch はリポジトリ単位で実行する。Pull は作業ファイルも更新するため、選択したワークツリーでのみ実行する。

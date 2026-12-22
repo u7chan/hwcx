@@ -1,6 +1,6 @@
 import type { ProviderUsage, UsageWindow } from '../../shared/usage'
 
-export type UsageDirection = 'used' | 'remaining'
+type UsageDirection = 'used' | 'remaining'
 
 const minuteMs = 60_000
 const staleMs = 30 * minuteMs

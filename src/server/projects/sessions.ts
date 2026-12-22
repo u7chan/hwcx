@@ -6,7 +6,7 @@ import type { Target } from './agents'
 
 const sessionsFile = (dir: string) => dir + '/agent-sessions.json'
 
-export function readAgentSessions(dir: string): Record<string, string> {
+function readAgentSessions(dir: string): Record<string, string> {
   return readSettings(sessionsFile(dir), {})
 }
 

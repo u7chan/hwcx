@@ -1,7 +1,7 @@
 import { promisify } from 'node:util'
 import { crc32, deflateRaw } from 'node:zlib'
 
-export type ZipSource = { name: string; modifiedMs: number; read: () => Promise<Uint8Array> }
+type ZipSource = { name: string; modifiedMs: number; read: () => Promise<Uint8Array> }
 
 export const maxZipEntries = 0xffff
 

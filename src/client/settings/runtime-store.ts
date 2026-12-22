@@ -4,8 +4,8 @@ import { coreStatus } from '../core/core-store'
 import { pageRevision } from '../core/revision-store'
 import type { Runtime } from '../../shared/runtime'
 
-export type RuntimeItem = { label: string; value: string; missing?: boolean }
-export type RuntimeSection = { title: string; items: RuntimeItem[] }
+type RuntimeItem = { label: string; value: string; missing?: boolean }
+type RuntimeSection = { title: string; items: RuntimeItem[] }
 
 export const runtime = signal<Runtime | null | undefined>(undefined)
 
