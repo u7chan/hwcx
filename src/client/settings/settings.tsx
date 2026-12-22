@@ -192,7 +192,7 @@ export function Settings() {
             label={
               <span class="settings-label">
                 <StrokeIcon path={terminalIconPath} size={18} />
-                <span>実行したコマンドを表示</span>
+                <span>実行したコマンドと MCP を表示</span>
               </span>
             }
             on={showToolCalls.value}

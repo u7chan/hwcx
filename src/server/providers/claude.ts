@@ -7,6 +7,7 @@ import { completeRecords } from './records'
 import { promptCacheTracker } from './claude-cache'
 import { uuidPattern as uuid } from '../uuid'
 import { maxThreads, threadTitle, type ThreadSummary } from '../conversation/threads'
+import { mcpCallMessage } from './mcp-call'
 
 export const contextDir = homedir() + '/.local/share/hwcx/claude-context'
 const root = process.env.CLAUDE_CONFIG_DIR || homedir() + '/.claude'
@@ -190,25 +191,30 @@ function readUserSlashCommand(body: string, timestampMs: number | null, state: H
   return false
 }
 
+function readToolCall(part: TranscriptRow, timestampMs: number | null): Message | undefined {
+  const [, server, tool] = /^mcp__(.+?)__(.+)$/.exec(part.name) ?? []
+  if (server && tool) return mcpCallMessage(server, tool, part.input, timestampMs)
+  if (part.name !== 'Bash' || typeof part.input?.command !== 'string') return
+  return {
+    role: 'command',
+    text: part.input.command,
+    ranBy: 'agent',
+    ...(typeof part.input.description === 'string' && part.input.description
+      ? { description: part.input.description }
+      : {}),
+    output: '',
+    timestampMs,
+  }
+}
+
 function readToolParts(body: unknown[], timestampMs: number | null, state: HistoryState) {
   for (const part of body as TranscriptRow[]) {
-    if (
-      part.type === 'tool_use' &&
-      part.name === 'Bash' &&
-      typeof part.input?.command === 'string'
-    ) {
-      const command: Message = {
-        role: 'command',
-        text: part.input.command,
-        ranBy: 'agent',
-        ...(typeof part.input.description === 'string' && part.input.description
-          ? { description: part.input.description }
-          : {}),
-        output: '',
-        timestampMs,
+    if (part.type === 'tool_use') {
+      const call = readToolCall(part, timestampMs)
+      if (call) {
+        state.agentCommands.set(part.id, call)
+        state.messages.push(call)
       }
-      state.agentCommands.set(part.id, command)
-      state.messages.push(command)
     }
     const command = part.type === 'tool_result' && state.agentCommands.get(part.tool_use_id)
     if (command) {

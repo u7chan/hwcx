@@ -176,6 +176,31 @@ test('Claude shows user shell commands and Bash tool calls with their output', (
   ])
 })
 
+test('Claude shows MCP tool calls with arguments and results, except the built-in server', () => {
+  const row = (role: string, content: unknown) =>
+    JSON.stringify({ type: role, cwd: sandbox, sessionId: 'active', message: { role, content } })
+  const use = (id: string, name: string, input = {}) => ({ type: 'tool_use', id, name, input })
+  const history = [
+    row('assistant', [
+      use('one', 'mcp__demo_calc__divide__all', { a: 1, b: 0 }),
+      use('two', 'mcp__hwcx__request', { text: 'hi' }),
+    ]),
+    row('user', [{ type: 'tool_result', tool_use_id: 'one', is_error: true, content: 'zero' }]),
+    row('user', [{ type: 'tool_result', tool_use_id: 'two', content: 'sent' }]),
+  ]
+  expect(parseClaudeHistory(history.join('\n'), 'active', sandbox).messages).toEqual([
+    {
+      role: 'command',
+      text: '{"a":1,"b":0}',
+      mcpTool: { server: 'demo_calc', name: 'divide__all' },
+      ranBy: 'agent',
+      output: 'zero',
+      commandFailed: true,
+      timestampMs: null,
+    },
+  ])
+})
+
 test('Claude shows slash commands with their output instead of the raw tags', () => {
   const row = (role: string, content: unknown) =>
     JSON.stringify({ type: role, cwd: sandbox, sessionId: 'active', message: { role, content } })

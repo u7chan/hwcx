@@ -6,6 +6,7 @@ import { generatedImageUrl } from '../conversation/generated-images'
 import { uuidPattern as uuid } from '../uuid'
 import { maxThreads, threadTitle, type ThreadSummary } from '../conversation/threads'
 import { completeRecords } from './records'
+import { mcpCallMessage } from './mcp-call'
 
 const root = homedir() + '/.gemini/antigravity-cli'
 
@@ -144,6 +145,41 @@ function decodeToolArgument(value: string) {
   }
 }
 
+type ToolCall = {
+  name?: string
+  args?: {
+    CommandLine?: string
+    toolSummary?: string
+    ServerName?: string
+    ToolName?: string
+    Arguments?: string
+  }
+}
+
+function readToolCall({ name, args }: ToolCall, timestampMs: number | null): Message | undefined {
+  if (
+    name === 'call_mcp_tool' &&
+    typeof args?.ServerName === 'string' &&
+    typeof args.ToolName === 'string'
+  )
+    return mcpCallMessage(
+      decodeToolArgument(args.ServerName).replace(/^hwcx_/, ''),
+      decodeToolArgument(args.ToolName),
+      args.Arguments,
+      timestampMs,
+    )
+  if (name !== 'run_command' || typeof args?.CommandLine !== 'string') return
+  const description = typeof args.toolSummary === 'string' && decodeToolArgument(args.toolSummary)
+  return {
+    role: 'command',
+    text: decodeToolArgument(args.CommandLine),
+    ranBy: 'agent',
+    ...(description ? { description } : {}),
+    output: '',
+    timestampMs,
+  }
+}
+
 const conversationImagePattern = /\/brain\/([0-9a-f-]{36})\/([\w-]+\.(?:png|jpe?g|webp|gif))/g
 
 function conversationImages(content: unknown, id: string) {
@@ -203,7 +239,8 @@ export function parseAgyHistory(content: string, id = '') {
           row.content.split('Command output:')[0]!,
         )?.[1]
         if (exitCode) command.exitCode = Number(exitCode)
-        if (command.exitCode) command.commandFailed = true
+        const mcpCallFailed = command.mcpTool && ['ERROR', 'CANCELED'].includes(row.status)
+        if (command.exitCode || mcpCallFailed) command.commandFailed = true
       }
     } else if (row?.type === 'USER_INPUT' && row.source === 'USER_EXPLICIT') {
       const text =
@@ -222,20 +259,10 @@ export function parseAgyHistory(content: string, id = '') {
         unansweredImages = []
       }
       awaitingResults = (Array.isArray(row.tool_calls) ? row.tool_calls : []).map(
-        (call: { name?: string; args?: { CommandLine?: string; toolSummary?: string } }) => {
-          if (call.name !== 'run_command' || typeof call.args?.CommandLine !== 'string') return
-          const description =
-            typeof call.args.toolSummary === 'string' && decodeToolArgument(call.args.toolSummary)
-          const command: Message = {
-            role: 'command',
-            text: decodeToolArgument(call.args.CommandLine),
-            ranBy: 'agent',
-            ...(description ? { description } : {}),
-            output: '',
-            timestampMs,
-          }
-          messages.push(command)
-          return command
+        (call: ToolCall) => {
+          const message = readToolCall(call, timestampMs)
+          if (message) messages.push(message)
+          return message
         },
       )
     }

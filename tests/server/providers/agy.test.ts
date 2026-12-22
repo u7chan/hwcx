@@ -115,6 +115,46 @@ test('Antigravity reports usage against auto-compaction separately from raw capa
   expect(agyContext('Antigravity', id)).toBeNull()
 })
 
+test('Antigravity shows MCP tool calls with arguments and results, except the built-in server', () => {
+  const call = (server: string) => ({
+    name: 'call_mcp_tool',
+    args: { ServerName: `"${server}"`, ToolName: '"divide"', Arguments: '{"a":1,"b":0}' },
+  })
+  const messages = parseAgyMessages(
+    [
+      {
+        type: 'PLANNER_RESPONSE',
+        source: 'MODEL',
+        tool_calls: [call('hwcx_hwcx'), call('hwcx_demo-calc'), call('other')],
+      },
+      { type: 'GENERIC', source: 'MODEL', status: 'DONE', content: 'sent' },
+      { type: 'GENERIC', source: 'MODEL', status: 'ERROR', content: 'zero' },
+      { type: 'GENERIC', source: 'MODEL', status: 'DONE', content: 'ok' },
+    ]
+      .map((row) => JSON.stringify(row))
+      .join('\n'),
+  )
+  expect(messages).toEqual([
+    {
+      role: 'command',
+      text: '{"a":1,"b":0}',
+      mcpTool: { server: 'demo-calc', name: 'divide' },
+      ranBy: 'agent',
+      output: 'zero',
+      commandFailed: true,
+      timestampMs: null,
+    },
+    {
+      role: 'command',
+      text: '{"a":1,"b":0}',
+      mcpTool: { server: 'other', name: 'divide' },
+      ranBy: 'agent',
+      output: 'ok',
+      timestampMs: null,
+    },
+  ])
+})
+
 test('Antigravity shows run_command calls with output and user shell commands by time', () => {
   const created_at = '2026-01-01T12:00:00Z'
   const timestampMs = Date.parse(created_at)

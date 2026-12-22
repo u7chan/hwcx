@@ -3,6 +3,7 @@ import { contextUsage } from '../conversation/context'
 import { generatedImageUrl } from '../conversation/generated-images'
 import { maxThreads, threadTitle } from '../conversation/threads'
 import { completeRecords } from './records'
+import { mcpCallMessage } from './mcp-call'
 
 type Page<T> = { data: T[]; nextCursor: string | null }
 type Thread = {
@@ -37,6 +38,17 @@ type Turn = {
         exitCode?: number | null
         durationMs?: number | null
         aggregatedOutput?: string | null
+        startedAtMs?: number | null
+      }
+    | {
+        type: 'mcpToolCall'
+        server: string
+        tool: string
+        arguments: unknown
+        status: string
+        result?: { content: { type: string; text?: string }[] } | null
+        error?: { message: string } | null
+        durationMs?: number | null
         startedAtMs?: number | null
       }
   )[]
@@ -121,6 +133,20 @@ export function codexMessages(turn: Turn) {
         ...(item.durationMs != null ? { durationMs: item.durationMs } : {}),
         timestampMs: item.startedAtMs ?? unixMs(turn.startedAt),
       })
+    } else if (item.type === 'mcpToolCall') {
+      const call = mcpCallMessage(
+        item.server,
+        item.tool,
+        item.arguments,
+        item.startedAtMs ?? unixMs(turn.startedAt),
+      )
+      if (!call) continue
+      call.output =
+        item.error?.message ??
+        (item.result?.content ?? []).flatMap((part) => part.text ?? []).join('\n')
+      if (item.status === 'failed') call.commandFailed = true
+      if (item.durationMs != null) call.durationMs = item.durationMs
+      result.push(call)
     } else if (
       item.type === 'agentMessage' &&
       (item.phase === 'final_answer' || turn.status === 'interrupted')

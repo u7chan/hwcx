@@ -103,6 +103,44 @@ test('Codex shows user and agent shell commands without the login shell wrapper'
   expect(codexCommandText("/bin/bash -lc 'unterminated")).toBe("/bin/bash -lc 'unterminated")
 })
 
+test('Codex shows MCP tool calls with arguments and results, except the built-in server', () => {
+  const call = (changes: object) => ({
+    type: 'mcpToolCall' as const,
+    server: 'demo-calc',
+    tool: 'divide',
+    arguments: { a: 1, b: 2 },
+    status: 'completed',
+    result: { content: [{ type: 'text', text: '0.5' }, { type: 'image' }] },
+    durationMs: 12,
+    startedAtMs: 1200,
+    ...changes,
+  })
+  const messages = codexMessages({
+    ...turn,
+    status: 'completed',
+    items: [
+      call({}),
+      call({ server: 'hwcx' }),
+      call({ status: 'failed', result: null, error: { message: 'rejected' } }),
+      call({ status: 'inProgress', result: null, durationMs: null }),
+    ],
+  })
+  expect(messages[0]).toEqual({
+    role: 'command',
+    text: '{"a":1,"b":2}',
+    mcpTool: { server: 'demo-calc', name: 'divide' },
+    ranBy: 'agent',
+    output: '0.5',
+    durationMs: 12,
+    timestampMs: 1200,
+  })
+  expect(messages.map(({ output, commandFailed }) => [output, commandFailed])).toEqual([
+    ['0.5', undefined],
+    ['rejected', true],
+    ['', undefined],
+  ])
+})
+
 test('Codex marks only the messages added after the one that started the turn', () => {
   const added = { type: 'userMessage' as const, content: [{ type: 'text', text: 'added' }] }
   const messages = codexMessages({

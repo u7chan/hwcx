@@ -84,10 +84,16 @@ function CommandBody({ message }: { message: HistoryMessage }) {
               <span class="task-status">
                 {taskStatusLabels[message.taskStatus ?? ''] ?? 'タスク通知'}
               </span>
+            ) : message.mcpTool ? (
+              <>
+                <span class="task-status">MCP</span>
+                {message.mcpTool.server} /{' '}
+                <span class="command-name">{message.mcpTool.name}</span>{' '}
+              </>
             ) : (
               !message.slashCommand && '$ '
             )}
-            {message.role === 'command' && !message.slashCommand
+            {message.role === 'command' && !message.slashCommand && !message.mcpTool
               ? splitCommandNames(message.content.value).map(({ text, isName }) =>
                   isName ? <span class="command-name">{text}</span> : text,
                 )

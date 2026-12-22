@@ -21,6 +21,7 @@ export type Message = {
   text: string
   ranBy?: 'user' | 'agent'
   description?: string
+  mcpTool?: { server: string; name: string }
   slashCommand?: boolean
   commandFailed?: boolean
   exitCode?: number
