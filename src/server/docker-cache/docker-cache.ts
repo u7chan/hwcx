@@ -5,6 +5,11 @@ const shownErrorLines = 10
 
 type DiskUsage = { Type: string; Reclaimable: string }
 
+function roundSize(dockerSize: string) {
+  const [, amount, unit] = dockerSize.match(/^([\d.]+)([A-Za-z]+)/)!
+  return `${amount!.includes('.') ? Number(amount).toFixed(1) : amount} ${unit}`
+}
+
 export function createDockerCache(docker = 'docker') {
   let pruning: Promise<DockerCachePruneFailure | null> | undefined
 
@@ -51,7 +56,7 @@ export function createDockerCache(docker = 'docker') {
           .split('\n')
           .map((line) => JSON.parse(line))
         const buildCache = usages.find(({ Type }) => Type === 'Build Cache')
-        return buildCache ? { reclaimable: buildCache.Reclaimable.split(' ')[0]! } : null
+        return buildCache ? { reclaimable: roundSize(buildCache.Reclaimable) } : null
       } catch {
         return null
       }

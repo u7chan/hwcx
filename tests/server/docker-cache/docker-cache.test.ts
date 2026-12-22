@@ -38,12 +38,21 @@ afterEach(() => rmSync(dir, { recursive: true, force: true }))
 
 test('only the build cache is measured and pruned', async () => {
   const request = await client(await fakeDocker(`[ "$1" = system ] && echo '${diskUsage}'; exit 0`))
-  expect(await (await request('GET', '/docker-cache')).json()).toEqual({ reclaimable: '2.027GB' })
+  expect(await (await request('GET', '/docker-cache')).json()).toEqual({ reclaimable: '2.0 GB' })
   expect((await request('POST', '/docker-cache/prune')).status).toBe(200)
   expect((await Bun.file(dir + '/calls').text()).trim().split('\n')).toEqual([
     'system df --format {{json .}}',
     'builder prune --all --force',
   ])
+})
+
+test.each([
+  ['12.96MB', '13.0 MB'],
+  ['512MB', '512 MB'],
+  ['0B', '0 B'],
+])('a reclaimable size of %s is shown as %s', async (dockerSize, reclaimable) => {
+  const usage = JSON.stringify({ Type: 'Build Cache', Reclaimable: dockerSize })
+  expect(await (await fakeDocker(`echo '${usage}'`)).read()).toEqual({ reclaimable })
 })
 
 test('docker is never called outside a server environment', async () => {
