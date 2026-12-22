@@ -233,16 +233,18 @@ test('a new agent receives the chosen prompt from an agent in an active conversa
       body: JSON.stringify({ provider: 'codex', name: '開発', worktreeId: 'main', delegation }),
     })
   expect((await post({ sourceAgentId: 'claude', promptId: 'unknown' })).status).toBe(400)
-  expect((await post({ sourceAgentId: 'unknown', promptId: 'echo' })).status).toBe(400)
-  expect((await post({ sourceAgentId: 'agy', promptId: 'echo' })).status).toBe(409)
+  expect((await post({ sourceAgentId: 'unknown', promptId: 'connection-check' })).status).toBe(400)
+  expect((await post({ sourceAgentId: 'agy', promptId: 'connection-check' })).status).toBe(409)
   expect(savedAgents(dir)).toHaveLength(3)
-  const sent = await (await post({ sourceAgentId: 'claude', promptId: 'echo' })).json()
-  const unsent = await (await post({ sourceAgentId: 'claude', promptId: 'echo' })).json()
+  const sent = await (await post({ sourceAgentId: 'claude', promptId: 'connection-check' })).json()
+  const unsent = await (
+    await post({ sourceAgentId: 'claude', promptId: 'connection-check' })
+  ).json()
   expect([sent.delegated, unsent.delegated]).toEqual([true, false])
   expect(await (await post()).json()).not.toHaveProperty('delegated')
   expect(delegated).toEqual([
-    ['claude', sent.id, 'echo'],
-    ['claude', unsent.id, 'echo'],
+    ['claude', sent.id, 'connection-check'],
+    ['claude', unsent.id, 'connection-check'],
   ])
   expect(savedAgents(dir).at(-1)).not.toHaveProperty('delegation')
 })
