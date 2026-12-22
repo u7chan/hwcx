@@ -106,36 +106,36 @@ function GitMenuItems({ project }: { project: Project }) {
   )
 }
 
-function mainBranchToSwitch(project: Project) {
+function SwitchMenuItem({ project }: { project: Project }) {
   const state = gitStates.value[project.id]
+  const branch = state?.defaultBranch ?? defaultBranchName(project)
   const mainBranch = state?.branches?.find((item) => item.id === 'main')?.branch
-  const defaultBranch = state?.defaultBranch ?? defaultBranchName(project)
-  return mainBranch && defaultBranch && mainBranch !== defaultBranch ? mainBranch : undefined
-}
-
-function SwitchMenuItem({ project, mainBranch }: { project: Project; mainBranch: string }) {
-  const state = gitStates.value[project.id]!
-  const branch = state.defaultBranch ?? defaultBranchName(project)
   const main = project.worktrees.find((tree) => tree.id === 'main')
-  const blocker = project.agents.some((agent) => agent.worktreeId === 'main')
-    ? 'エージェントあり'
-    : !main?.available
-      ? '作業先なし'
-      : state.branches?.some((item) => item.id !== 'main' && item.branch === branch)
-        ? '他で使用中'
-        : state.mainDirty
-          ? '未コミットあり'
-          : ''
+  const blocker = !mainBranch
+    ? ''
+    : mainBranch === branch
+      ? '切り替え済み'
+      : project.agents.some((agent) => agent.worktreeId === 'main')
+        ? 'エージェントあり'
+        : !main?.available
+          ? '作業先なし'
+          : state?.branches?.some((item) => item.id !== 'main' && item.branch === branch)
+            ? '他で使用中'
+            : state?.mainDirty
+              ? '未コミットあり'
+              : ''
   return (
     <button
       type="button"
-      disabled={!!state.busy || !!blocker}
-      onClick={() => main && void updateGit(project.id, 'switch', { ...main, branch: mainBranch })}
+      disabled={!!state?.busy || !mainBranch || !!blocker}
+      onClick={() =>
+        main && mainBranch && void updateGit(project.id, 'switch', { ...main, branch: mainBranch })
+      }
     >
       <StrokeIcon path={switchIconPath} />
       Switch
       <span class="menu-branch">{branch}</span>
-      <span class="menu-note">{state.busy === 'switch' ? <Spinner /> : blocker}</span>
+      <span class="menu-note">{state?.busy === 'switch' ? <Spinner /> : blocker}</span>
     </button>
   )
 }
@@ -149,10 +149,9 @@ export function ProjectMenu({ project }: { project: Project }) {
   const projectPath = repository.kind === 'local' ? repository.path : project.worktrees[0]?.path
   const github = repository.kind === 'remote' ? githubRepositoryUrl(repository.url) : undefined
   const hasRemote = gitStates.value[project.id]?.hasRemote !== false
-  const mainBranch = mainBranchToSwitch(project)
   const viewableTrees = project.worktrees.filter((tree) => tree.available)
   const rows = Math.max(
-    4 + (github ? 1 : 0) + (hasRemote ? 2 : 0) + (mainBranch ? 1 : 0),
+    5 + (github ? 1 : 0) + (hasRemote ? 2 : 0),
     viewableTrees.length + 1,
     github ? githubPages.length + 2 : 0,
   )
@@ -265,7 +264,7 @@ export function ProjectMenu({ project }: { project: Project }) {
             </button>
           )}
           {hasRemote && <GitMenuItems project={project} />}
-          {mainBranch && <SwitchMenuItem project={project} mainBranch={mainBranch} />}
+          <SwitchMenuItem project={project} />
           <button
             type="button"
             disabled={!project.worktrees.length}
