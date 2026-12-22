@@ -30,6 +30,7 @@ function startWatcher() {
 }
 
 const coalesceEventsMs = 350
+export const rereadWhileWorkingMs = 2000
 
 export class HistoryEvents {
   constructor(
@@ -66,14 +67,21 @@ export class HistoryEvents {
     return () => void this.remove(listener)
   }
 
-  subscribe(session: Session, signal: AbortSignal, read: () => Promise<unknown>) {
+  subscribe(
+    session: Session,
+    signal: AbortSignal,
+    read: () => Promise<unknown>,
+    isWorking = () => false,
+  ) {
     let cancel: () => void
+    let rereadTimer: ReturnType<typeof setTimeout> | undefined
     const body = new ReadableStream<Uint8Array>({
       start: (controller) => {
         const encoder = new TextEncoder()
         const cleanup = () => {
           if (!this.remove(listener)) return false
           clearInterval(heartbeat)
+          clearTimeout(rereadTimer)
           signal.removeEventListener('abort', close)
           return true
         }
@@ -85,9 +93,12 @@ export class HistoryEvents {
           controller.enqueue(encoder.encode(data))
         }
         const refresh = oneAtATime(async () => {
+          clearTimeout(rereadTimer)
           const update = await read()
-          if (update && this.listeners.has(listener))
-            write('data: ' + JSON.stringify(update) + '\n\n')
+          if (!this.listeners.has(listener)) return
+          if (update) write('data: ' + JSON.stringify(update) + '\n\n')
+          if (isWorking() && this.listeners.has(listener))
+            rereadTimer = setTimeout(refresh, rereadWhileWorkingMs)
         })
         const listener: Listener = { sessionId: session.id, refresh, close }
         this.listeners.add(listener)

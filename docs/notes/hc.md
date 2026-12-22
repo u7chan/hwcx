@@ -8,6 +8,7 @@
 - 知らないコマンドを受け取っても、hc の応答は成功になる。Codex は文を入力欄に残すため、画面のエラー文と入力欄の両方で判定し、Ctrl+C を1回送って消す。入力欄が空のときの Ctrl+C は終了の操作になるため、文が残っていることを確かめてから送る。Claude Code は文を捨て、会話の記録に `Unknown command: /…` という `system` 行を残す。この行は hc の応答より0.1〜0.2秒遅れて書かれるため、0.5秒待ってから読む（`src/server/terminal/messages.ts`）。
 - 端末の画面からは、権限モードと、プラグインや起動設定で得られないモデル情報を読み取るために CLI のフッター行だけを解析する。端末の行をそのままクライアントに渡してはならない（`src/server/providers/model-info.ts`）。
 - 権限モードを shift+tab で切り替えても、hc のイベントは出ない。GUI の表示は、端末の状態・ターン・タイトルが次に変わったときか、会話画面を開き直したときに更新される（`src/server/conversation/events.ts`）。
+- ツールの実行が始まっても終わっても、hc のイベントは出ない。途中の内容も見せるため、会話を開いていて作業中の間だけ、イベントを待たずに履歴を読み直す（`src/server/conversation/events.ts`）。
 - `hc run` は、hwcx ではなく hc のサーバー側の PATH でコマンドを探す。hwcx の PATH で調べると、導入済みの CLI を未導入と誤判定しうる。また、`hc run` の `spawn_failed` は作業フォルダーがないときにも返るため、CLI の有無は `hc exec` で調べる（`src/server/terminal/installation.ts`）。
 - `hc` コマンドがないときは端末の有無を確かめられない。この状態で作ったエージェントも片付けられるよう、端末はないものとして終了とワークツリーの削除を通す。端末の起動後に `hc` だけが PATH から外れた場合は、動いている端末が残る（`src/server/terminal/terminal.ts`）。
 - `hc get` の `status_ms` は、状態（working・done など）が最後に変わった時刻を表し、作業内容の表示（`status.msg`）が変わっても更新されない。画面を閉じている間の変化も反映されるため、一覧の経過時間と終わった時刻にはこの値を使い、hwcx 側では記録しない。なお、`status_ms` は `hc ls` には含まれない（`src/server/terminal/terminal.ts`）。

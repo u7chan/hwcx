@@ -1,7 +1,7 @@
 import { rmSync } from 'node:fs'
 import { afterEach, beforeEach, expect, jest, test } from 'bun:test'
 import { createApi } from '../../../src/server/api'
-import { HistoryEvents } from '../../../src/server/conversation/events'
+import { HistoryEvents, rereadWhileWorkingMs } from '../../../src/server/conversation/events'
 import { startupMs } from '../../../src/server/terminal/terminal'
 import { authorized, createSandbox, messageForm, submit } from '../../helpers'
 
@@ -26,6 +26,42 @@ test('a starting agent shows as starting, then asks for TUI confirmation without
     history = null
     jest.advanceTimersByTime(startupMs * 2)
     expect((await reader.read()).value).toContain('"tuiNotice"')
+  } finally {
+    jest.useRealTimers()
+    await reader.cancel()
+  }
+})
+
+test('a working conversation is read again without a terminal event until it stops working', async () => {
+  jest.useFakeTimers()
+  let reads = 0
+  let text = 'first'
+  let working = true
+  const app = createApi(dir, {
+    events: new HistoryEvents(() => Bun.spawn(['cat'], { stdin: 'pipe', stdout: 'pipe' })),
+    getHistory: async () => {
+      reads++
+      return {
+        messages: [{ role: 'user', text, timestampMs: null }],
+        modelInfo: null,
+        threadPrefix: 'active',
+        working,
+        blocked: false,
+      }
+    },
+  })
+  const response = await authorized(app, '/conversation/events?agentId=codex')
+  const reader = response.body!.pipeThrough(new TextDecoderStream()).getReader()
+  try {
+    expect((await reader.read()).value).toContain(': connected')
+    expect((await reader.read()).value).toContain('first')
+    text = 'second'
+    working = false
+    jest.advanceTimersByTime(rereadWhileWorkingMs)
+    expect((await reader.read()).value).toContain('second')
+    expect(reads).toBe(2)
+    jest.advanceTimersByTime(rereadWhileWorkingMs * 3)
+    expect(reads).toBe(2)
   } finally {
     jest.useRealTimers()
     await reader.cancel()

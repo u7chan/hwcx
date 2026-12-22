@@ -188,23 +188,30 @@ export function conversationRoutes(
     .get('/conversation/events', selectAgent, (c) => {
       const { session, target } = c.env
       let previous: History | null = null
-      return events.subscribe(session!, c.req.raw.signal, async () => {
-        try {
-          const next = await read(target!)
-          if ('tuiNotice' in next || 'starting' in next) {
+      let working = false
+      return events.subscribe(
+        session!,
+        c.req.raw.signal,
+        async () => {
+          try {
+            const next = await read(target!)
+            working = 'working' in next && next.working
+            if ('tuiNotice' in next || 'starting' in next) {
+              previous = null
+              return next
+            }
+            if (Bun.deepEquals(previous, next)) return
+            const update = historyDelta(previous ?? undefined, next)
+            previous = next
+            return update
+          } catch (error) {
+            console.error(c.req.path, error)
             previous = null
-            return next
+            return { error: '会話履歴を取得できません' }
           }
-          if (Bun.deepEquals(previous, next)) return
-          const update = historyDelta(previous ?? undefined, next)
-          previous = next
-          return update
-        } catch (error) {
-          console.error(c.req.path, error)
-          previous = null
-          return { error: '会話履歴を取得できません' }
-        }
-      })
+        },
+        () => working,
+      )
     })
     .post(
       '/conversation/send-now',

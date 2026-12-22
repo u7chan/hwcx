@@ -141,14 +141,16 @@ function HistoryEnd({
   useEffect(() => {
     const scroller = end.current?.parentElement
     if (!scroller) return
+    const savedPosition = scrollPositions.get(scrollKey)
     if (firstScroll.current) {
       firstScroll.current = false
-      const savedPosition = scrollPositions.get(scrollKey)
       if (savedPosition) {
         scroller.scrollTop = savedPosition.atBottom ? scroller.scrollHeight : savedPosition.top
         return
       }
     }
+    const readingAbove = savedPosition && !savedPosition.atBottom
+    if (working.value && readingAbove && !last.sending) return
     const lastMessage = lastMessageEnd.current?.previousElementSibling
     const target = last.reveal ? lastMessage : end.current
     target?.scrollIntoView({ block: 'nearest' })
