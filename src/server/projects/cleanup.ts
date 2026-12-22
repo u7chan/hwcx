@@ -11,7 +11,7 @@ import {
   type Project,
   type ProjectCleanupInfo,
 } from '../../shared/project'
-import { projectList, removableWorktreeRoot } from './agents'
+import { projectList, removableWorktreeRoot, savedAgents } from './agents'
 import {
   detailedWorktrees,
   gitSync,
@@ -270,7 +270,6 @@ export async function cleanupProject(
   if (!project || !mainTree?.available) return
   const root = mainTree.path
   const defaultBranch = resolvedDefaultBranch(project)
-  const usedWorktreeIds = new Set(project.agents.map((agent) => agent.worktreeId))
   const deletedWorktrees: string[] = []
   const deletedBranches: string[] = []
   const failures: CleanupFailure[] = []
@@ -290,16 +289,19 @@ export async function cleanupProject(
       fail('メインのワークツリーは削除できません')
       continue
     }
-    if (usedWorktreeIds.has(tree.id)) {
-      fail('エージェントが使用中です')
-      continue
-    }
     if (tree.locked) {
       fail('ロックされているため削除できません')
       continue
     }
     if (tree.available && !(await isClean(tree.path))) {
       fail('未コミットの変更や未追跡ファイルがあります')
+      continue
+    }
+    const inUse = savedAgents(dir).some(
+      (agent) => agent.projectId === projectId && agent.worktreeId === tree.id,
+    )
+    if (inUse) {
+      fail('エージェントが使用中です')
       continue
     }
     if (removeWorktree(root, tree.path)) deletedWorktrees.push(tree.path)

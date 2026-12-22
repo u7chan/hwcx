@@ -20,7 +20,7 @@ export type CloseRequest = {
   sharingAgentIds?: string[]
 }
 
-function sharingAgentsChanged(dir: string, id: string, expectedIds: string[] = []) {
+function sharingAgentsChanged(dir: string, id: string, expectedIds: string[]) {
   const currentIds = agentsSharingWorktree(dir, id).map((agent) => agent.id)
   return new Set(currentIds).symmetricDifference(new Set(expectedIds)).size > 0
 }
@@ -28,20 +28,20 @@ function sharingAgentsChanged(dir: string, id: string, expectedIds: string[] = [
 async function checkWorktreeRemoval(
   dir: string,
   { id, cwd }: Target,
-  { deleteWorktree, deleteBranch, forceDeleteBranch, sharingAgentIds }: CloseRequest,
+  { deleteWorktree, deleteBranch, forceDeleteBranch, sharingAgentIds = [] }: CloseRequest,
 ): Promise<{ error: string } | { removeBranch?: () => boolean }> {
   if (deleteWorktree === undefined) return {}
   if (deleteWorktree !== cwd || !removableWorktreeRoot(dir, id, cwd))
     return { error: 'メインの作業先は削除できません' }
-  if (sharingAgentsChanged(dir, id, sharingAgentIds))
-    return {
-      error:
-        'このワークツリーを使うエージェントが変わりました。画面を再読み込みしてからお試しください',
-    }
   if (!(await isClean(cwd)))
     return {
       error:
         '作業先の状態を確認してください。未コミットの変更や未追跡ファイルがある場合は削除できません',
+    }
+  if (sharingAgentsChanged(dir, id, sharingAgentIds))
+    return {
+      error:
+        'このワークツリーを使うエージェントが変わりました。画面を再読み込みしてからお試しください',
     }
   if (deleteBranch === undefined) return {}
   const force = !!forceDeleteBranch
@@ -65,11 +65,13 @@ export async function closeAgent(
     getAgentStatuses: typeof agentStatuses
   },
 ) {
-  const { confirmed, sharingAgentIds } = request
+  const { confirmed, sharingAgentIds = [] } = request
   const removesWorktree = request.deleteWorktree !== undefined
   const removal = await checkWorktreeRemoval(dir, agent, request)
   if ('error' in removal) return { error: removal.error }
-  const sharingAgents = removesWorktree ? agentsSharingWorktree(dir, agent.id) : []
+  const sharingAgents = agentsSharingWorktree(dir, agent.id).filter(({ id }) =>
+    sharingAgentIds.includes(id),
+  )
   const targets = [agent, ...sharingAgents.flatMap(({ id }) => findTarget(dir, id) ?? [])]
   const targetIds = targets.map(({ id }) => id)
   if (targetIds.some((id) => closing.has(id) || isRestarting(id))) return { error: '処理中です' }

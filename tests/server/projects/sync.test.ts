@@ -2,7 +2,8 @@ import { expect, test } from 'bun:test'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { createApi } from '../../../src/server/api'
-import { submit } from '../../helpers'
+import { worktrees } from '../../../src/server/projects/repositories'
+import { holdGitStatus, submit } from '../../helpers'
 
 test('fetch shares tracking refs and pull fast-forwards only the requested worktree', async () => {
   const dir = mkdtempSync(tmpdir() + '/hwcx-sync-')
@@ -155,6 +156,38 @@ test('switching the main worktree to the default branch refuses agents, dirty fi
       branches: [{ id: 'main', branch: 'main' }, { branch: 'detached HEAD' }],
     })
     expect(await sync('switch', 'main')).toHaveProperty('error')
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('an agent added to the main worktree while it is checked keeps its branch', async () => {
+  const dir = mkdtempSync(tmpdir() + '/hwcx-sync-race-')
+  try {
+    const repo = dir + '/repo'
+    await Bun.$`git init -q -b main ${repo}`
+    await Bun.$`git -C ${repo} -c user.name=test -c user.email=test@example.org commit -qm init --allow-empty`
+    await Bun.$`git -C ${repo} switch -q -c topic`
+    await Bun.write(dir + '/projects.json', JSON.stringify([{ id: 'tmp', path: repo }]))
+    const app = createApi(dir)
+    const headers = {
+      'Content-Type': 'application/json',
+      cookie: (await submit(app, 'register')).headers.get('set-cookie')!.split(';')[0]!,
+    }
+    const status = await holdGitStatus(repo)
+    const switching = app.request('/projects/tmp/git', {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({ action: 'switch', worktreeId: 'main', branch: 'topic' }),
+    })
+    await status.untilRunning()
+    const agents = [{ id: 'claude', projectId: 'tmp', worktreeId: 'main', cli: 'claude' }]
+    await Bun.write(dir + '/agents.json', JSON.stringify(agents))
+    await status.release()
+    expect(await (await switching).json()).toEqual({
+      error: 'メインの作業先にエージェントがいるため切り替えられません',
+    })
+    expect(worktrees(repo)[0]?.branch).toBe('topic')
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }

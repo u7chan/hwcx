@@ -5,7 +5,7 @@ import { createApi } from '../../../src/server/api'
 import { registerProject, registeredProjects } from '../../../src/server/projects/registry'
 import { worktrees } from '../../../src/server/projects/repositories'
 import type { CleanupResult, ProjectCleanupInfo } from '../../../src/shared/project'
-import { submit } from '../../helpers'
+import { holdGitStatus, submit } from '../../helpers'
 
 async function commit(path: string, message: string, date: string) {
   await Bun.$`git -C ${path} -c user.name=test -c user.email=test@example.org commit -qm ${message} --allow-empty`.env(
@@ -434,6 +434,38 @@ test('squash-merged branches count as merged until they gain new commits', async
     expect(result.deletedBranches).toEqual(['squashed'])
     expect(await branchExists(root, 'squashed')).toBe(false)
     expect(await branchExists(root, 'squashed-then-changed')).toBe(true)
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('cleanup keeps a worktree that gains an agent while it is checked', async () => {
+  const dir = mkdtempSync(tmpdir() + '/hwcx-cleanup-race-')
+  try {
+    const root = dir + '/repo'
+    const linked = dir + '/linked'
+    await Bun.$`git init -q -b main ${root}`
+    await commit(root, 'init', '2026-01-10T00:00:00Z')
+    await Bun.$`git -C ${root} worktree add -q -b topic ${linked}`
+    registerProject(dir, root)
+    const app = createApi(dir, { open: async () => 't1' })
+    const cookie = (await submit(app, 'register')).headers.get('set-cookie')!.split(';')[0]!
+    const post = (path: string, body: object) =>
+      app.request(`/projects/${registeredProjects(dir)[0]!.id}/${path}`, {
+        method: 'POST',
+        headers: { cookie, 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      })
+    const status = await holdGitStatus(root)
+    const cleaning = post('cleanup', { worktrees: [linked] })
+    await status.untilRunning()
+    const agent = { name: 'Codex', provider: 'codex', worktreeId: linked }
+    expect((await post('agents', agent)).status).toBe(201)
+    await status.release()
+    const result = (await (await cleaning).json()) as CleanupResult
+    expect(result.deletedWorktrees).toEqual([])
+    expect(result.failures.map((item) => item.reason)).toEqual(['エージェントが使用中です'])
+    expect(worktrees(root)).toHaveLength(2)
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }

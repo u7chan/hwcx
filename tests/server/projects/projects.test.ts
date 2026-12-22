@@ -1,6 +1,6 @@
 import { browse } from '../../../src/server/projects/directories'
 import { createApi } from '../../../src/server/api'
-import { seedProject, submit } from '../../helpers'
+import { holdGitStatus, seedProject, submit } from '../../helpers'
 
 import {
   displayPath,
@@ -354,6 +354,58 @@ test('worktree deletion protects main, dirty and unconfirmed shared trees and ke
     expect(worktrees(root)).toHaveLength(1)
     expect(targets(dir).map((agent) => agent.cwd)).toEqual([root])
     await Bun.$`git -C ${root} show-ref --verify --quiet refs/heads/topic`
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('an agent added while its worktree is checked for deletion keeps running', async () => {
+  const dir = mkdtempSync(tmpdir() + '/hwcx-remove-race-')
+  try {
+    const root = dir + '/repo'
+    const linked = dir + '/linked'
+    await Bun.$`git init -q -b main ${root}`
+    await Bun.$`git -C ${root} -c user.name=test -c user.email=test@example.org commit -qm init --allow-empty`
+    await Bun.$`git -C ${root} worktree add -q -b topic ${linked}`
+    registerProject(dir, root)
+    const closed: string[] = []
+    const app = createApi(dir, {
+      open: async () => 't1',
+      close: async (agent) => {
+        closed.push(agent.id)
+        return {}
+      },
+      getAgentStatuses: async (agents) =>
+        Object.fromEntries(agents.map(({ id }) => [id, { state: 'idle' }])),
+    })
+    const cookie = (await submit(app, 'register')).headers.get('set-cookie')!.split(';')[0]!
+    const post = (path: string, body: object) =>
+      app.request(path, {
+        method: 'POST',
+        headers: { cookie, 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      })
+    const add = () =>
+      post('/projects/' + registeredProjects(dir)[0]!.id + '/agents', {
+        name: 'Codex',
+        provider: 'codex',
+        worktreeId: linked,
+      })
+    const { id } = (await (await add()).json()) as { id: string }
+    const status = await holdGitStatus(root)
+    const closing = post('/agents/' + id + '/close', { deleteWorktree: linked })
+    await status.untilRunning()
+    expect((await add()).status).toBe(201)
+    await status.release()
+    const response = await closing
+    expect(response.status).toBe(409)
+    expect(await response.json()).toEqual({
+      error:
+        'このワークツリーを使うエージェントが変わりました。画面を再読み込みしてからお試しください',
+    })
+    expect(closed).toEqual([])
+    expect(savedAgents(dir)).toHaveLength(2)
+    expect(worktrees(root)).toHaveLength(2)
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }

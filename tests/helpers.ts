@@ -1,4 +1,4 @@
-import { mkdtempSync } from 'node:fs'
+import { existsSync, mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import type { createApi } from '../src/server/api'
 
@@ -55,4 +55,26 @@ export async function createSandbox() {
   const dir = mkdtempSync(tmpdir() + '/hwcx-test-')
   await seedProject(dir)
   return dir
+}
+
+export async function holdGitStatus(repository: string) {
+  const [hook, running, released] = ['hook', 'running', 'released'].map(
+    (name) => `${repository}/.git/status-${name}`,
+  ) as [string, string, string]
+  writeFileSync(
+    hook,
+    `#!/bin/sh
+touch '${running}'
+for attempt in $(seq 200); do [ -e '${released}' ] && break; sleep 0.02; done
+exit 1
+`,
+    { mode: 0o755 },
+  )
+  await Bun.$`git -C ${repository} config core.fsmonitor ${hook}`
+  return {
+    untilRunning: async () => {
+      while (!existsSync(running)) await Bun.sleep(5)
+    },
+    release: () => Bun.write(released, ''),
+  }
 }

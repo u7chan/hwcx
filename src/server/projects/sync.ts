@@ -83,6 +83,7 @@ async function switchRefusal(
   branch?: string,
 ) {
   const main = project.worktrees[0]!
+  const clean = main.available && (await isClean(main.path))
   if (!main.available || main.branch !== branch || branch === defaultBranch)
     return '作業先が変わりました。再読み込みしてください'
   const agentsOnMain = savedAgents(dir).some(
@@ -91,7 +92,7 @@ async function switchRefusal(
   if (agentsOnMain) return 'メインの作業先にエージェントがいるため切り替えられません'
   if (project.worktrees.some((tree) => tree.id !== 'main' && tree.branch === defaultBranch))
     return defaultBranch + ' は別の作業先で開いているため切り替えられません'
-  if (!(await isClean(main.path))) return '未コミットの変更があるため切り替えられません'
+  if (!clean) return '未コミットの変更があるため切り替えられません'
 }
 
 export async function syncProject(
