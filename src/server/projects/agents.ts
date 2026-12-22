@@ -6,7 +6,10 @@ import { registeredProject, registeredProjects } from './registry'
 import { removeAgentSession } from './sessions'
 import { readSettings, writeSettings } from '../settings'
 
-export type Target = Pick<Agent, 'model' | 'effort' | 'permissionMode' | 'skillsDisabled'> & {
+export type Target = Pick<
+  Agent,
+  'model' | 'effort' | 'permissionMode' | 'skillsDisabled' | 'remoteMcpServers'
+> & {
   id: string
   cli: Provider
   cwd: string
@@ -137,6 +140,7 @@ export function findTarget(dir: string, id: string): Target | undefined {
     effort: agent.effort,
     permissionMode: agent.permissionMode,
     skillsDisabled: agent.skillsDisabled,
+    remoteMcpServers: agent.remoteMcpServers,
     cwd: tree.path,
     name: 'hwcx-' + id,
   }

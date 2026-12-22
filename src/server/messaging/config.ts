@@ -51,7 +51,7 @@ export function legacyPluginDir(id: string) {
 }
 
 export function messagingOptions(
-  { id, cli }: Target,
+  { id, cli, remoteMcpServers = [] }: Target,
   create = false,
   dir = authDir,
   env: Record<string, string | undefined> = process.env,
@@ -68,9 +68,18 @@ export function messagingOptions(
     writeSettings(path, token)
   }
   const url = 'http://127.0.0.1:3000/mcp/' + id + '/' + token
-  if (cli === 'codex') return ['-c', 'mcp_servers.hwcx.url=' + JSON.stringify(url)]
-  if (cli === 'claude')
-    return ['--mcp-config', JSON.stringify({ mcpServers: { hwcx: { type: 'http', url } } })]
+  const servers = [{ name: 'hwcx', url }, ...remoteMcpServers]
+  if (cli === 'codex')
+    return servers.flatMap(({ name, url }) => [
+      '-c',
+      `mcp_servers.${name}.url=${JSON.stringify(url)}`,
+    ])
+  if (cli === 'claude') {
+    const mcpServers = Object.fromEntries(
+      servers.map(({ name, url }) => [name, { type: 'http', url }]),
+    )
+    return ['--mcp-config', JSON.stringify({ mcpServers })]
+  }
   if (create) {
     const plugin = workspace + '/.agents/plugins/hwcx'
     mkdirSync(plugin, { recursive: true, mode: 0o700 })
@@ -82,6 +91,7 @@ export function messagingOptions(
     writeSettings(plugin + '/mcp_config.json', {
       mcpServers: {
         hwcx: { serverUrl: url, tools: { list_agents: {}, request: {}, respond: {}, notify: {} } },
+        ...Object.fromEntries(remoteMcpServers.map(({ name, url }) => [name, { serverUrl: url }])),
       },
     })
     const rulesDir = plugin + '/rules'

@@ -427,7 +427,7 @@
     color: var(--color-danger);
   }
 
-  & .skills-off {
+  & :is(.remote-mcp-selected, .skills-off) {
     margin-left: auto;
 
     & .model-panel {
@@ -436,7 +436,17 @@
     }
   }
 
-  & :is(.skills-off, .permission-mode) {
+  & .remote-mcp-selected + .skills-off {
+    margin-left: 0;
+  }
+
+  & .remote-mcp-name {
+    display: block;
+    color: var(--color-text-muted);
+    overflow-wrap: anywhere;
+  }
+
+  & :is(.remote-mcp-selected, .skills-off, .permission-mode) {
     flex: none;
 
     & .model-panel {

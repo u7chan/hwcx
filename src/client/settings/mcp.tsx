@@ -2,7 +2,12 @@ import type { McpErrorCode, McpServer, McpSource, McpStatus, McpTool } from '../
 import { providerLabels, type Provider } from '../../shared/project'
 import { ProviderIcon } from '../projects/provider-icons'
 import { Spinner } from '../projects/status-icon'
-import { StrokeIcon, refreshIconPath, warningIconPath } from '../projects/stroke-icon'
+import {
+  StrokeIcon,
+  refreshIconPath,
+  warningIconPath,
+  remoteIconPath,
+} from '../projects/stroke-icon'
 import { ToggleSwitch } from '../toggle-switch'
 import {
   mcpByProvider,
@@ -15,8 +20,6 @@ import {
 
 const mcpIconPath = 'M12 22v-5M9 8V2M15 8V2M18 8v5a4 4 0 0 1-4 4h-4a4 4 0 0 1-4-4V8Z'
 const connectorIconPath = 'M6 18a4.5 4.5 0 0 1-.8-8.9A7 7 0 0 1 18.5 10a4 4 0 0 1-.5 8Z'
-const remoteIconPath =
-  'M5 3h14a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2ZM5 13h14a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4a2 2 0 0 1 2-2ZM7 7h.01M7 17h.01'
 const providers = Object.keys(providerLabels) as Provider[]
 
 const sourceLabels: Record<McpSource, string> = {
@@ -73,7 +76,6 @@ function RemoteMcpRow({ onOpen }: { onOpen: () => void }) {
         <StrokeIcon path={remoteIconPath} size={18} />
         <span>リモート MCP</span>
       </span>
-      <span class="settings-link-note">準備中</span>
       <StrokeIcon path="m9 18 6-6-6-6" size={16} />
     </button>
   )

@@ -35,6 +35,15 @@
   }
 }
 
+.remote-mcp-picker {
+  gap: 0;
+
+  & .toggle-switch > span:first-child {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+}
+
 .fixed-worktree {
   display: flex;
   justify-content: space-between;

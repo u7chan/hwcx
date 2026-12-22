@@ -20,6 +20,11 @@ import { catalog, loadModels } from './models-store'
 import { ModeSwitch } from '../mode-switch'
 import { SelectBox } from '../select-box'
 import { ToggleSwitch } from '../toggle-switch'
+import {
+  loadRemoteMcpServers,
+  remoteMcpError,
+  remoteMcpServers,
+} from '../settings/remote-mcp-store'
 import { readStorage, writeStorage } from '../storage'
 import './add-agent.css'
 
@@ -37,6 +42,7 @@ export function AddAgent({ project }: { project: Project }) {
         class="project-action"
         onClick={() => {
           setAdding(true)
+          void loadRemoteMcpServers()
           showDialog(dialog.current)
         }}
       >
@@ -141,6 +147,7 @@ function AddAgentForm({
     setModelId(choices.modelId)
     setLevel(choices.level)
   }
+  const [remoteMcpNames, setRemoteMcpNames] = useState<string[]>([])
   const waitingForModel = !!modelId && catalog.value === undefined
   const [name, setName] = useState('')
   const [error, setError] = useState('')
@@ -164,6 +171,7 @@ function AddAgentForm({
           skillsDisabled: canDisableSkills(provider) && !skillsOn,
           model: model?.id,
           effort,
+          remoteMcpNames,
           worktreeId: newTree ? 'new' : (tree.current?.value ?? available.id),
         })
         setSaving(false)
@@ -352,6 +360,30 @@ function AddAgentForm({
               setSkillsOn(on)
             }}
           />
+        )}
+        {remoteMcpError.value ? (
+          <small>{remoteMcpError.value}</small>
+        ) : (
+          !!remoteMcpServers.value?.length && (
+            <div class="remote-mcp-picker">
+              リモート MCP
+              {remoteMcpServers.value.map(({ name }) => (
+                <ToggleSwitch
+                  key={name}
+                  label={<span>{name}</span>}
+                  on={remoteMcpNames.includes(name)}
+                  disabled={saving}
+                  onChange={(on) =>
+                    setRemoteMcpNames(
+                      on
+                        ? [...remoteMcpNames, name]
+                        : remoteMcpNames.filter((selected) => selected !== name),
+                    )
+                  }
+                />
+              ))}
+            </div>
+          )
         )}
         <label>
           エージェント名

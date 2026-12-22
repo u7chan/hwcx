@@ -24,7 +24,13 @@ import { CachePie, cacheRemaining } from './cache-pie'
 import { appendQuote, requestQuote, requestedQuote } from './quote-store'
 import { ProviderIcon } from './provider-icons'
 import { claudeAliasName } from './models-store'
-import { StrokeIcon, clockIconPath, skillsOffIconPath, unlockIconPath } from './stroke-icon'
+import {
+  StrokeIcon,
+  clockIconPath,
+  remoteIconPath,
+  skillsOffIconPath,
+  unlockIconPath,
+} from './stroke-icon'
 import { ComposerUsage } from '../usage/usage'
 import { ToggleSwitch } from '../toggle-switch'
 import { formatClock, formatScheduledDay } from './clock'
@@ -295,6 +301,24 @@ function ModelInfo({ agent }: { agent: Agent }) {
       )}
       <CacheTimer />
       <ScheduleIndicator />
+      {agent.remoteMcpServers && (
+        <span class="remote-mcp-selected">
+          <InfoHint
+            details={() => (
+              <span>
+                リモート MCP
+                {agent.remoteMcpServers!.map(({ name }) => (
+                  <span key={name} class="remote-mcp-name">
+                    {name}
+                  </span>
+                ))}
+              </span>
+            )}
+          >
+            {() => <StrokeIcon size={16} path={remoteIconPath} />}
+          </InfoHint>
+        </span>
+      )}
       {agent.skillsDisabled && (
         <span class="skills-off">
           <InfoHint

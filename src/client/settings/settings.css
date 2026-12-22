@@ -275,23 +275,6 @@
     }
   }
 
-  & .mcp-notice {
-    display: flex;
-    align-items: flex-start;
-    gap: 8px;
-    padding: 10px 12px;
-    border-radius: var(--radius-md);
-    background: light-dark(#fef3c7, #451a03);
-    color: var(--color-warning);
-    font-size: 13px;
-    line-height: 1.5;
-
-    & svg {
-      flex: none;
-      margin-top: 1px;
-    }
-  }
-
   & input[data-invalid='true'] {
     border-color: var(--color-danger);
 

@@ -12,6 +12,7 @@ import { StrokeIcon, bellIconPath } from './stroke-icon'
 import { ProviderIcon } from './provider-icons'
 import { AddAgentDialog } from './add-agent'
 import { agentDisplayName, agentStatuses } from './agent-status-store'
+import { loadRemoteMcpServers } from '../settings/remote-mcp-store'
 import { notificationsOn } from '../settings/notifications-store'
 import {
   closeAgent,
@@ -167,6 +168,7 @@ export function AgentMenu({
               onClick={() => {
                 menu.current?.hidePopover()
                 setAddingAgent(true)
+                void loadRemoteMcpServers()
                 showDialog(addAgent.current)
               }}
             >

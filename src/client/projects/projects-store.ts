@@ -202,6 +202,7 @@ export async function createAgent(
     effort: string | undefined
     permissionMode: Agent['permissionMode']
     skillsDisabled: Agent['skillsDisabled']
+    remoteMcpNames: string[]
     name: string
     provider: Provider
     worktreeId: string

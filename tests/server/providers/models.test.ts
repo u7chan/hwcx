@@ -1,4 +1,8 @@
+import { mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
 import { resolve } from 'node:path'
+import type { Provider } from '../../../src/shared/project'
+import { messagingOptions } from '../../../src/server/messaging/config'
 import { contextDir } from '../../../src/server/providers/claude'
 import { expect, test } from 'bun:test'
 import { agyModels, claudeModels, codexModels } from '../../../src/server/providers/models'
@@ -254,6 +258,33 @@ test('disabled skills add a fixed flag that is retained when resuming', async ()
     expect(matchesCommand({ ...target, cli }, command)).toBe(false)
     expect(matchesCommand(agent, await prepareCommand({ ...target, cli }, thread))).toBe(false)
   }
+})
+
+test('selected remote MCP servers are passed to every provider next to hwcx', async () => {
+  const dir = mkdtempSync(tmpdir() + '/hwcx-')
+  const demo = 'http://192.0.2.10:8000/mcp'
+  const options = (cli: Provider) =>
+    messagingOptions(
+      { ...target, id: 'c'.repeat(24), cli, remoteMcpServers: [{ name: 'demo-calc', url: demo }] },
+      true,
+      dir,
+    )
+  const hwcx = expect.stringContaining('http://127.0.0.1:3000/mcp/')
+  expect(options('codex')).toEqual([
+    '-c',
+    expect.stringContaining('mcp_servers.hwcx.url="http://127.0.0.1:3000/mcp/'),
+    '-c',
+    `mcp_servers.demo-calc.url="${demo}"`,
+  ])
+  expect(JSON.parse(options('claude')[1]!)).toEqual({
+    mcpServers: { hwcx: { type: 'http', url: hwcx }, 'demo-calc': { type: 'http', url: demo } },
+  })
+  const plugin = options('agy')[1] + '/.agents/plugins/hwcx/mcp_config.json'
+  expect((await Bun.file(plugin).json()).mcpServers).toMatchObject({
+    hwcx: { serverUrl: hwcx },
+    'demo-calc': { serverUrl: demo },
+  })
+  rmSync(dir, { recursive: true, force: true })
 })
 
 test('existing Antigravity terminals with the context-only title still match', () => {

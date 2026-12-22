@@ -1,3 +1,5 @@
+import type { RemoteMcpServer } from './mcp'
+
 export type GitRepository =
   { kind: 'remote'; url: string } | { kind: 'local'; path: string; displayPath: string }
 
@@ -49,6 +51,7 @@ export function canDisableSkills(provider: Provider) {
 export type Agent = {
   permissionMode?: PermissionMode
   skillsDisabled?: boolean
+  remoteMcpServers?: RemoteMcpServer[]
   notificationsDisabled?: boolean
   provider: Provider
   model?: string
@@ -57,6 +60,8 @@ export type Agent = {
   name: string
   worktreeId: Worktree['id']
 }
+
+export type NewAgent = Omit<Agent, 'id' | 'remoteMcpServers'> & { remoteMcpNames?: string[] }
 
 export function agentHash(projectId: string, agentId: string) {
   return `#chat/${encodeURIComponent(projectId)}/${encodeURIComponent(agentId)}`

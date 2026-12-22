@@ -219,7 +219,7 @@
   font-weight: normal;
 
   & label,
-  & .worktree-picker {
+  & :is(.worktree-picker, .remote-mcp-picker) {
     display: grid;
     gap: var(--space-sm);
     min-width: 0;

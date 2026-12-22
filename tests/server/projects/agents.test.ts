@@ -1,6 +1,8 @@
 import { rmSync } from 'node:fs'
 import { afterEach, beforeEach, expect, test } from 'bun:test'
 import { createApi } from '../../../src/server/api'
+import { writeRemoteMcp } from '../../../src/server/mcp/remote-registry'
+import { findTarget, type Target } from '../../../src/server/projects/agents'
 import { HistoryEvents } from '../../../src/server/conversation/events'
 import { authorized, createSandbox, messageForm, submit } from '../../helpers'
 
@@ -183,6 +185,34 @@ test('created agents persist and route requests to distinct terminals in the sel
   expect(renamed.status).toBe(200)
   const list = await (await reopened.request('/projects', { headers })).json()
   expect(list.at(-1).agents.slice(-2)).toMatchObject([{ ...a, name: '更新' }, b])
+})
+
+test('an agent keeps the remote MCP servers chosen at creation after the registration changes', async () => {
+  const demo = { name: 'demo-calc', url: 'http://192.0.2.10:8000/mcp' }
+  const other = { name: 'other', url: 'http://192.0.2.10:8001/mcp' }
+  writeRemoteMcp(dir, [demo, other])
+  const opened: Target[] = []
+  const app = createApi(dir, {
+    open: async (target) => {
+      opened.push(target)
+      return 't1'
+    },
+  })
+  const cookie = (await submit(app, 'register')).headers.get('set-cookie')!.split(';')[0]!
+  const post = (input: object) =>
+    app.request('/projects/sandbox/agents', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', cookie },
+      body: JSON.stringify({ provider: 'codex', name: '開発', worktreeId: 'main', ...input }),
+    })
+  for (const remoteMcpNames of ['demo-calc', ['unknown'], ['demo-calc', 'demo-calc']])
+    expect((await post({ remoteMcpNames })).status).toBe(400)
+  const chosen = await (await post({ remoteMcpNames: ['demo-calc'] })).json()
+  const unchosen = await (await post({ remoteMcpNames: [], remoteMcpServers: [other] })).json()
+  expect(opened.map((target) => target.remoteMcpServers)).toEqual([[demo], undefined])
+  writeRemoteMcp(dir, [])
+  expect(findTarget(dir, chosen.id)?.remoteMcpServers).toEqual([demo])
+  expect(findTarget(dir, unchosen.id)?.remoteMcpServers).toBeUndefined()
 })
 
 test('closing needs confirmation for active work, removes the agent across restarts', async () => {

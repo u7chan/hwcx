@@ -55,8 +55,13 @@ export async function checkRemoteMcp(server: RemoteMcpServer) {
   if (!check) remoteMcpError.value = '疎通を確認できませんでした'
 }
 
+export function loadRemoteMcpServers() {
+  dismissRemoteMcpError()
+  return requestServers(api['remote-mcp'].$get(), 'リモート MCP の一覧を取得できませんでした')
+}
+
 export async function loadRemoteMcp() {
-  if (!(await requestServers(api['remote-mcp'].$get(), '一覧を取得できませんでした'))) return
+  if (!(await loadRemoteMcpServers())) return
   for (const server of remoteMcpServers.value ?? []) void checkRemoteMcp(server)
 }
 

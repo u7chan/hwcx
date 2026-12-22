@@ -12,6 +12,7 @@ import { cloneProject } from './clone'
 import { initializeProject } from './initialize'
 import { browse } from './directories'
 import { writeSettings } from '../settings'
+import { readRemoteMcp } from '../mcp/remote-registry'
 import { registerProject, reorderProjects, unregisterProject } from './registry'
 import { Hono } from 'hono'
 import type { AuthBindings } from '../auth/auth'
@@ -31,8 +32,8 @@ import type { SelfRestart } from '../self-restart/self-restart'
 import {
   canDisableSkills,
   isPermissionMode,
-  type Agent,
   type AgentStatuses,
+  type NewAgent,
 } from '../../shared/project'
 import {
   type Target,
@@ -250,12 +251,15 @@ export function projectRoutes(
     )
     .post(
       '/projects/:projectId/agents',
-      validator('json', async (body: Omit<Agent, 'id'>, c) => {
+      validator('json', async (body: NewAgent, c) => {
         const name = agentName(body?.name)
         if (!name) return c.json({ error: nameError }, 400)
         if (!Object.hasOwn(providers, body.provider))
           return c.json({ error: 'プロバイダーを選択してください' }, 400)
         const { provider, model, effort, worktreeId, permissionMode, skillsDisabled } = body
+        const remoteMcpNames = body.remoteMcpNames ?? []
+        if (!Array.isArray(remoteMcpNames))
+          return c.json({ error: 'リモート MCP を選び直してください' }, 400)
         if (permissionMode !== undefined && !isPermissionMode(provider, permissionMode))
           return c.json({ error: '権限モードを選び直してください' }, 400)
         if (
@@ -273,13 +277,30 @@ export function projectRoutes(
           )
             return c.json({ error: 'モデルとエフォートを選び直してください' }, 400)
         }
-        return { name, provider, worktreeId, model, effort, permissionMode, skillsDisabled }
+        return {
+          name,
+          provider,
+          worktreeId,
+          model,
+          effort,
+          permissionMode,
+          skillsDisabled,
+          remoteMcpNames,
+        }
       }),
       async (c) => {
         const projectId = c.req.param('projectId')
         const project = projectList(dir).find((item) => item.id === projectId)
         if (!project) return c.json({ error: 'プロジェクトが見つかりません' }, 404)
-        const input = c.req.valid('json')
+        const { remoteMcpNames, ...input } = c.req.valid('json')
+        const remoteMcpServers = readRemoteMcp(dir).filter(({ name }) =>
+          remoteMcpNames.includes(name),
+        )
+        if (remoteMcpServers.length !== remoteMcpNames.length)
+          return c.json(
+            { error: '選んだリモート MCP の登録が変わっています。開き直してからお試しください' },
+            400,
+          )
         const newWorktree = input.worktreeId === 'new'
         if (newWorktree) {
           const root = project.worktrees[0]
@@ -299,7 +320,11 @@ export function projectRoutes(
           !project.worktrees.some((tree) => tree.id === input.worktreeId && tree.available)
         )
           return c.json({ error: '作業先が見つかりません' }, 400)
-        const agent = { ...input, id: newAgentId(dir) }
+        const agent = {
+          ...input,
+          ...(remoteMcpServers.length ? { remoteMcpServers } : {}),
+          id: newAgentId(dir),
+        }
         writeSettings(dir + '/agents.json', [...savedAgents(dir), { ...agent, projectId }])
         try {
           const target = findTarget(dir, agent.id)!

@@ -1,6 +1,6 @@
 import type { RemoteMcpCheck, RemoteMcpFailure, RemoteMcpServer } from '../../shared/mcp'
 import { Spinner } from '../projects/status-icon'
-import { StrokeIcon, infoIconPath, refreshIconPath, warningIconPath } from '../projects/stroke-icon'
+import { StrokeIcon, refreshIconPath, warningIconPath } from '../projects/stroke-icon'
 import { ToolList } from './mcp'
 import {
   addRemoteMcp,
@@ -59,15 +59,6 @@ function CheckResult({ check }: { check?: RemoteMcpCheck | 'checking' }) {
   )
 }
 
-function NotLinkedNotice() {
-  return (
-    <div class="mcp-notice">
-      <StrokeIcon path={infoIconPath} size={18} />
-      <span>今は登録と疎通確認だけできます。エージェントからはまだ使えません</span>
-    </div>
-  )
-}
-
 function RemoteMcpError() {
   if (!remoteMcpError.value) return null
   return (
@@ -117,7 +108,7 @@ export function RemoteMcpSubpage({
         </button>
       </strong>
       <div class="dialog-body">
-        <NotLinkedNotice />
+        <small class="mcp-note">使うかどうかは、エージェントを追加するときに選びます</small>
         {!!servers?.length && (
           <div class="mcp-list">
             {servers.map((server) => (
@@ -228,6 +219,9 @@ export function RemoteMcpDetailSubpage({
         )}
         {check && check !== 'checking' && check.ok && <ToolList tools={check.tools} />}
         <RemoteMcpError />
+        <small class="mcp-note">
+          登録を削除しても、この MCP を選んで追加したエージェントでは引き続き使えます
+        </small>
         <button
           type="button"
           class="mcp-remove"
