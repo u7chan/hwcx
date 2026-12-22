@@ -89,10 +89,9 @@ export function AddAgent({ project }: { project: Project }) {
           onSubmit={async (event) => {
             event.preventDefault()
             if (waitingForModel || saving || !available) return
-            if (!name.trim()) return setError('名前を入力してください')
             setSaving(true)
             const message = await createAgent(project.id, {
-              name: name.trim(),
+              name: name.trim() || providers[provider],
               provider,
               permissionMode,
               skillsDisabled: canDisableSkills(provider) && !skillsOn,
@@ -284,9 +283,8 @@ export function AddAgent({ project }: { project: Project }) {
             <label>
               エージェント名
               <input
-                required
                 maxLength={64}
-                placeholder="未入力"
+                placeholder="未入力の場合はモデル名を使用"
                 value={name}
                 disabled={saving}
                 onInput={(event) => setName((event.target as HTMLInputElement).value)}
