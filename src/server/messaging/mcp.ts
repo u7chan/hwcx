@@ -1,5 +1,5 @@
 import { publicAgentId } from '../../shared/messaging'
-import { devServerPreviewInstructions, validCaller } from './config'
+import { agentInstructions, validCaller } from './config'
 import { type AgentMessages, destinations } from './messages'
 
 export const tools = [
@@ -50,14 +50,13 @@ export async function handleMcp(
   const error = (code: number, message: string) =>
     Response.json({ jsonrpc: '2.0', id, error: { code, message } })
   if (method === 'initialize') {
-    const instructions = devServerPreviewInstructions(env)
     return reply({
       protocolVersion: ['2025-11-25', '2025-06-18', '2025-03-26'].includes(params?.protocolVersion)
         ? params.protocolVersion
         : '2025-06-18',
       capabilities: { tools: {} },
       serverInfo: { name: 'hwcx', version: '1.0.0' },
-      ...(instructions ? { instructions } : {}),
+      instructions: agentInstructions(env),
     })
   }
   if (method === 'ping') return reply({})

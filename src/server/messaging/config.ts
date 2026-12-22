@@ -1,4 +1,4 @@
-import { mkdirSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, writeFileSync } from 'node:fs'
 import { isIP } from 'node:net'
 import { authDir } from '../auth/credentials'
 import { savedAgents, type Target } from '../projects/agents'
@@ -21,9 +21,7 @@ function previewAllowedHosts(urls: string[]) {
   return [...new Set(hosts)]
 }
 
-export function devServerPreviewInstructions(
-  env: Record<string, string | undefined> = process.env,
-) {
+function devServerPreviewInstructions(env: Record<string, string | undefined>) {
   const ports = env.HWCX_PREVIEW_PORTS?.trim()
   if (!ports) return undefined
   const urls = previewUrlTemplates(env)
@@ -35,6 +33,13 @@ export function devServerPreviewInstructions(
     : ''
   const target = urls.length === 1 ? 'the preview URL' : 'all preview URLs'
   return `${bind}${allowHosts} Share ${target} using ${urls.join(', ')} (replace {port} with the chosen port).`
+}
+
+const respondInstructions =
+  'When you receive a message headed [hwcx agent SENDER request REQUEST_ID], finish the task, then send the result with the hwcx respond tool using that REQUEST_ID. A normal chat reply does not reach the sender.'
+
+export function agentInstructions(env: Record<string, string | undefined> = process.env) {
+  return [respondInstructions, devServerPreviewInstructions(env)].filter(Boolean).join('\n\n')
 }
 
 export function messagingDir(dir: string, id: string, cli: Target['cli']) {
@@ -80,14 +85,8 @@ export function messagingOptions(
       },
     })
     const rulesDir = plugin + '/rules'
-    const rulesFile = rulesDir + '/AGENTS.md'
-    const instructions = devServerPreviewInstructions(env)
-    if (instructions) {
-      mkdirSync(rulesDir, { recursive: true, mode: 0o700 })
-      writeFileSync(rulesFile, instructions + '\n', { mode: 0o600 })
-    } else {
-      rmSync(rulesFile, { force: true })
-    }
+    mkdirSync(rulesDir, { recursive: true, mode: 0o700 })
+    writeFileSync(rulesDir + '/AGENTS.md', agentInstructions(env) + '\n', { mode: 0o600 })
   }
   return ['--add-dir', workspace]
 }

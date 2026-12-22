@@ -444,7 +444,7 @@ test('new Codex threads can receive requests before their short title resolves',
   expect(service.exchanges.request(requestId)?.targetSession).toBeNull()
 })
 
-test('MCP initialize includes dev server preview instructions only when HWCX_PREVIEW_PORTS is set', async () => {
+test('MCP initialize always explains how to respond and adds preview instructions only when HWCX_PREVIEW_PORTS is set', async () => {
   const { dir, messages, sender } = await setup()
   const config = messagingOptions(findTarget(dir, sender)!, true, dir)
   const url = JSON.parse(config[1]!.split('=')[1]!)
@@ -466,12 +466,17 @@ test('MCP initialize includes dev server preview instructions only when HWCX_PRE
     return (await res.json()).result
   }
 
-  expect(await init({})).not.toHaveProperty('instructions')
-  expect(
-    await init({ HWCX_PREVIEW_PORTS: '   ', HWCX_PREVIEW_URLS: 'http://192.0.2.1:{port}' }),
-  ).not.toHaveProperty('instructions')
+  for (const env of [
+    {},
+    { HWCX_PREVIEW_PORTS: '   ', HWCX_PREVIEW_URLS: 'http://192.0.2.1:{port}' },
+  ]) {
+    const { instructions } = await init(env)
+    expect(instructions).toContain('hwcx respond tool')
+    expect(instructions).not.toContain('dev server')
+  }
 
   const portsOnly = await init({ HWCX_PREVIEW_PORTS: ' 3100-3109 ' })
+  expect(portsOnly.instructions).toContain('hwcx respond tool')
   expect(portsOnly.instructions).toContain('0.0.0.0')
   expect(portsOnly.instructions).toContain('3100-3109')
   expect(portsOnly.instructions).not.toContain('Share')
@@ -497,7 +502,7 @@ test('MCP initialize includes dev server preview instructions only when HWCX_PRE
   expect(multiUrl.instructions).not.toContain('allowedHosts')
 })
 
-test('Antigravity plugin writes and clears dev server preview rules according to env', async () => {
+test('Antigravity plugin rules always explain how to respond and follow the preview env', async () => {
   const { dir } = await setup()
   const id = 'd'.repeat(24)
   writeSettings(
@@ -507,7 +512,9 @@ test('Antigravity plugin writes and clears dev server preview rules according to
   const agent = findTarget(dir, id)!
   const [, workspace] = messagingOptions(agent, true, dir, {})
   const rulesFile = workspace + '/.agents/plugins/hwcx/rules/AGENTS.md'
-  expect(await Bun.file(rulesFile).exists()).toBe(false)
+  const withoutPreview = await Bun.file(rulesFile).text()
+  expect(withoutPreview).toContain('hwcx respond tool')
+  expect(withoutPreview).not.toContain('dev server')
 
   messagingOptions(agent, true, dir, {
     HWCX_PREVIEW_PORTS: '3100-3109',
@@ -515,6 +522,7 @@ test('Antigravity plugin writes and clears dev server preview rules according to
       'https://preview-{port}.preview.home.arpa,http://192.0.2.10:{port},http://198.51.100.10:{port}',
   })
   const text = await Bun.file(rulesFile).text()
+  expect(text).toContain('hwcx respond tool')
   expect(text).toContain('0.0.0.0')
   expect(text).toContain('3100-3109')
   expect(text).toContain("server.allowedHosts: ['.preview.home.arpa']")
@@ -523,5 +531,5 @@ test('Antigravity plugin writes and clears dev server preview rules according to
   )
 
   messagingOptions(agent, true, dir, {})
-  expect(await Bun.file(rulesFile).exists()).toBe(false)
+  expect(await Bun.file(rulesFile).text()).toBe(withoutPreview)
 })
