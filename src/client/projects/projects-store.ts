@@ -9,7 +9,7 @@ import {
   type Project,
   type Provider,
 } from '../../shared/project'
-import type { Delegation } from '../../shared/delegation'
+import { delegationWaitMinutes, type Delegation } from '../../shared/delegation'
 import { api } from '../api'
 
 type ProjectsState =
@@ -228,8 +228,12 @@ export async function createAgent(
         ),
       }
     }
-    if (!delegated) navigate(agentHash(projectId, agent.id), 'GUI')
-    if (delegated === false)
+    if (delegated !== 'sent') navigate(agentHash(projectId, agent.id), 'GUI')
+    if (delegated === 'waiting')
+      showMessage(
+        `まだ依頼を送れていません。フォルダーの信頼確認などを${delegationWaitMinutes}分以内に済ませると、自動で送ります`,
+      )
+    if (delegated === 'failed')
       showMessage('エージェントは追加しましたが、依頼の送信を確認できませんでした')
     return ''
   } catch {

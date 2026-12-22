@@ -1,5 +1,9 @@
 export type Delegation = { sourceAgentId: string; promptId: string }
 
+export type DelegationResult = 'sent' | 'waiting' | 'failed'
+
+export const delegationWaitMinutes = 10
+
 export type DelegationPrompt = { id: string; name: string; text: string }
 
 export const delegationPrompts: DelegationPrompt[] = [

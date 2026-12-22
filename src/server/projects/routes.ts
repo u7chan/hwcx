@@ -51,7 +51,7 @@ import {
 } from './agents'
 import { readAgentSession } from './sessions'
 import type { AgentMessages } from '../messaging/messages'
-import { delegationPrompts } from '../../shared/delegation'
+import { delegationPrompts, type DelegationResult } from '../../shared/delegation'
 
 const nameError = '名前は1〜64文字で入力してください'
 
@@ -348,7 +348,7 @@ export function projectRoutes(
           id: newAgentId(dir),
         }
         writeSettings(dir + '/agents.json', [...savedAgents(dir), { ...agent, projectId }])
-        let delegated = delegation ? false : undefined
+        let delegated: DelegationResult | undefined = delegation && 'failed'
         try {
           const target = findTarget(dir, agent.id)!
           const address = await open({ ...target, newWorktree })

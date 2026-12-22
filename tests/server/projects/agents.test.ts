@@ -222,7 +222,7 @@ test('a new agent receives the chosen prompt from an agent in an active conversa
   messages.hasConversation = async (id) => id !== 'agy'
   messages.delegate = async (sender, recipient, prompt) => {
     delegated.push([sender, recipient, prompt.id])
-    return delegated.length === 1
+    return delegated.length === 1 ? 'sent' : 'waiting'
   }
   const app = createApi(dir, { messages, open: async () => 't1' })
   const cookie = (await submit(app, 'register')).headers.get('set-cookie')!.split(';')[0]!
@@ -240,7 +240,7 @@ test('a new agent receives the chosen prompt from an agent in an active conversa
   const unsent = await (
     await post({ sourceAgentId: 'claude', promptId: 'connection-check' })
   ).json()
-  expect([sent.delegated, unsent.delegated]).toEqual([true, false])
+  expect([sent.delegated, unsent.delegated]).toEqual(['sent', 'waiting'])
   expect(await (await post()).json()).not.toHaveProperty('delegated')
   expect(delegated).toEqual([
     ['claude', sent.id, 'connection-check'],

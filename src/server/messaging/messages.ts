@@ -9,12 +9,20 @@ import { publicAgentId, type SendApproval } from '../../shared/messaging'
 import { findTarget, projectList } from '../projects/agents'
 import type { HistoryEvents } from '../conversation/events'
 import { findTerminal } from '../terminal/terminal'
-import { sendMessage } from '../terminal/messages'
-import type { DelegationPrompt } from '../../shared/delegation'
+import { sendMessage, startAgyConversation } from '../terminal/messages'
+import {
+  delegationWaitMinutes,
+  type DelegationPrompt,
+  type DelegationResult,
+} from '../../shared/delegation'
 
-const delegationTimeoutMs = 30_000
-const delegationRetryMs = 500
-const retriedDelegationResults = ['unavailable', 'working', 'changed']
+const delegationTimings = {
+  startupMs: 30_000,
+  retryMs: 500,
+  waitMs: delegationWaitMinutes * 60_000,
+  checkMs: 2_000,
+}
+const startupResults = ['unavailable', 'working', 'changed']
 
 function delegationText({ name, text }: DelegationPrompt) {
   return `${text}\n\nこの依頼は、ユーザーが hwcx の画面から送ったもので、依頼元のエージェントは依頼したことを知りません。回答の冒頭に、ユーザーが hwcx の画面から送った「${name}」への回答であることと、依頼の要約を書いてください。`
@@ -44,6 +52,7 @@ export class AgentMessages {
     private find = findTerminal,
     private send = sendMessage,
     private resolveCodex = resumableCodexThread,
+    private startConversation = startAgyConversation,
   ) {
     this.exchanges = new Exchanges(dir)
   }
@@ -93,19 +102,47 @@ export class AgentMessages {
     sender: string,
     recipient: string,
     prompt: DelegationPrompt,
-    timeoutMs = delegationTimeoutMs,
-  ) {
-    const deadlineMs = Date.now() + timeoutMs
-    const { signal } = new AbortController()
-    for (;;) {
-      const result = await this.deliver(sender, recipient, delegationText(prompt), signal, {
-        kind: 'request',
-        id: crypto.randomUUID(),
-      })
-      if (result === 'sent' || result === 'queued') return true
-      if (!retriedDelegationResults.includes(result) || Date.now() >= deadlineMs) return false
-      await Bun.sleep(delegationRetryMs)
+    { startupMs, retryMs, waitMs, checkMs } = delegationTimings,
+  ): Promise<DelegationResult> {
+    const source = findTarget(this.dir, sender)
+    const session = source && (await this.sessionId(source))
+    if (!session) return 'failed'
+    const deliverOnceStarted = async (): Promise<DelegationResult> => {
+      const deadlineMs = Date.now() + startupMs
+      const { signal } = new AbortController()
+      for (;;) {
+        const current = await this.sessionId(source)
+        if (current && current !== session) return 'failed'
+        const result = await this.deliver(sender, recipient, delegationText(prompt), signal, {
+          kind: 'request',
+          id: crypto.randomUUID(),
+        })
+        if (result === 'sent' || result === 'queued') return 'sent'
+        if (result === 'blocked') return 'waiting'
+        if (!startupResults.includes(result)) return 'failed'
+        if (Date.now() >= deadlineMs) return 'waiting'
+        await Bun.sleep(retryMs)
+      }
     }
+    const deliverAfterConfirmation = async () => {
+      const deadlineMs = Date.now() + waitMs
+      while (Date.now() < deadlineMs) {
+        await Bun.sleep(checkMs)
+        const target = findTarget(this.dir, recipient)
+        if (!target) return
+        const terminal = await this.find(target).catch(() => undefined)
+        if (!terminal?.status || terminal.status === 'blocked') continue
+        if (!terminal.threadPrefix)
+          await this.startConversation(target, terminal.address, this.events)
+        if ((await deliverOnceStarted()) !== 'waiting') return
+      }
+    }
+    const result = await deliverOnceStarted()
+    if (result === 'waiting')
+      void deliverAfterConfirmation().catch((error) =>
+        console.error('delegation', recipient, error),
+      )
+    return result
   }
 
   async respond(sender: string, requestId: string, text: string, signal: AbortSignal) {

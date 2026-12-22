@@ -8,3 +8,4 @@
 - CLI はツールの説明を必要になるまで読み込まないことがある。返信方法を `respond` の説明だけに書くと、受け手が通常の返答で終えてしまい、依頼元に届かない。
 - Antigravity（1.6.1）は MCP のツールを遅延ロードの名前一覧でだけ示すため、受け手が「`respond` は読み込まれていない」と判断して返信をやめることがある。プラグイン名とサーバー名をつないだ `hwcx_hwcx` を `call_mcp_tool` で呼ぶ方法を、Antigravity 用のルールにだけ書く（`src/server/messaging/config.ts`）。
 - 画面から送った依頼は、依頼元の CLI の会話には残らない。何への回答かを本文に書かせないと、依頼元のモデルは身に覚えのない応答として扱う（`src/server/messaging/messages.ts`）。
+- Antigravity は、TUI で信頼確認を済ませても会話 ID がないままになる。GUI の「信頼する」と違って `/new` を送る処理が動かないため、待っている依頼の側から会話を始める（`src/server/messaging/messages.ts`）。

@@ -4,7 +4,7 @@ import { HistoryEvents } from '../../../src/server/conversation/events'
 import { AgentMessages } from '../../../src/server/messaging/messages'
 import { handleMcp } from '../../../src/server/messaging/mcp'
 import { messagingOptions, validCaller } from '../../../src/server/messaging/config'
-import { findTarget, savedAgents } from '../../../src/server/projects/agents'
+import { findTarget, removeAgent, savedAgents } from '../../../src/server/projects/agents'
 import { writeSettings } from '../../../src/server/settings'
 import { publicAgentId } from '../../../src/shared/messaging'
 
@@ -536,17 +536,19 @@ test('Antigravity plugin rules always explain how to respond and follow the prev
   expect(await Bun.file(rulesFile).text()).toBe(withoutPreview)
 })
 
-test('a delegated prompt waits for the new agent to start and gives up when it needs the user', async () => {
+async function setupDelegation() {
   const dir = await createSandbox()
   const sent: string[] = []
-  const statuses: (string | undefined)[] = [undefined, 'idle']
+  const started: string[] = []
+  const source = { thread: 'source' }
+  const recipient: { status?: string; thread?: string } = {}
   const messages = new AgentMessages(
     dir,
     new HistoryEvents(),
-    async (agent) => ({
-      threadPrefix: agent.id,
-      address: agent.id,
-      status: agent.id === 'claude' ? 'idle' : statuses.length > 1 ? statuses.shift() : statuses[0],
+    async ({ id }) => ({
+      threadPrefix: id === 'claude' ? source.thread : recipient.thread,
+      address: id,
+      status: id === 'claude' ? 'idle' : recipient.status,
       starting: false,
       context: null,
       selection: undefined,
@@ -555,17 +557,65 @@ test('a delegated prompt waits for the new agent to start and gives up when it n
       sent.push(text)
       return 'sent'
     },
+    undefined,
+    async ({ id }) => {
+      started.push(id)
+      recipient.thread = 'started'
+    },
   )
   const prompt = { id: 'review', name: 'レビュー', text: '差分を確認' }
+  const timings = { startupMs: 40, retryMs: 5, waitMs: 400, checkMs: 5 }
+  return {
+    dir,
+    messages,
+    sent,
+    started,
+    source,
+    recipient,
+    delegate: () => messages.delegate('claude', 'agy', prompt, timings),
+  }
+}
+
+test('a delegated prompt is sent once the new agent has started', async () => {
+  const { messages, sent, recipient, delegate } = await setupDelegation()
   expect(await messages.hasConversation('claude')).toBe(true)
   expect(await messages.hasConversation('missing')).toBe(false)
-  expect(await messages.delegate('claude', 'agy', prompt)).toBe(true)
+  const delegated = delegate()
+  await Bun.sleep(10)
+  Object.assign(recipient, { status: 'idle', thread: 'recipient' })
+  expect(await delegated).toBe('sent')
   expect(sent).toHaveLength(1)
   expect(sent[0]).toMatch(/^\[hwcx agent hwcx_claude request [a-f0-9-]{36}\]\n差分を確認\n/)
   expect(sent[0]).toContain('「レビュー」への回答')
-  statuses[0] = 'blocked'
-  expect(await messages.delegate('claude', 'agy', prompt)).toBe(false)
-  statuses[0] = undefined
-  expect(await messages.delegate('claude', 'agy', prompt, 0)).toBe(false)
+})
+
+test('a delegated prompt blocked by a trust prompt is sent once after the user confirms', async () => {
+  const { sent, started, recipient, delegate } = await setupDelegation()
+  recipient.status = 'blocked'
+  expect(await delegate()).toBe('waiting')
+  await Bun.sleep(30)
+  expect(sent).toEqual([])
+  recipient.status = 'idle'
+  await Bun.sleep(100)
+  expect(started).toEqual(['agy'])
   expect(sent).toHaveLength(1)
+})
+
+test('a waiting prompt is dropped when either conversation is gone or the wait expires', async () => {
+  const confirm = { status: 'idle', thread: 'recipient' }
+  const switched = await setupDelegation()
+  const closed = await setupDelegation()
+  const expired = await setupDelegation()
+  for (const { recipient, delegate } of [switched, closed, expired]) {
+    recipient.status = 'blocked'
+    expect(await delegate()).toBe('waiting')
+  }
+  switched.source.thread = 'another'
+  removeAgent(closed.dir, 'agy')
+  Object.assign(switched.recipient, confirm)
+  Object.assign(closed.recipient, confirm)
+  await Bun.sleep(500)
+  Object.assign(expired.recipient, confirm)
+  await Bun.sleep(50)
+  expect([switched, closed, expired].flatMap(({ sent }) => sent)).toEqual([])
 })
