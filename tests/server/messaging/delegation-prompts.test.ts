@@ -30,6 +30,7 @@ test('delegation prompts start with a review and keep additions, edits and remov
     (await response.json()).prompts.map(({ name }: { name: string }) => name)
   expect(await names(await call('GET'))).toEqual(['レビュー依頼'])
   const text = '一行目\r\n二行目'
+  const options = { icon: 'bug', acceptsMessage: false }
   for (const invalid of [
     { name: ' ', text },
     { name: '改\n行', text },
@@ -38,21 +39,24 @@ test('delegation prompts start with a review and keep additions, edits and remov
     { name: 'テスト', text: '\u0007' },
     { name: 'テスト', text: 'a'.repeat(maxDelegationTextLength + 1) },
     { name: 'テスト' },
+    { name: 'テスト', text, icon: 'signal' },
+    { name: 'テスト', text, acceptsMessage: 'yes' },
   ])
-    expect((await call('POST', '', invalid)).status).toBe(400)
+    expect((await call('POST', '', { ...options, ...invalid })).status).toBe(400)
   for (const name of ['レビュー依頼', connectionCheckPrompt.name])
-    expect((await call('POST', '', { name, text })).status).toBe(409)
-  const added = (await (await call('POST', '', { name: ' テスト ', text })).json()).prompts[1]
-  expect(added).toMatchObject({ name: 'テスト', text: '一行目\n二行目' })
+    expect((await call('POST', '', { name, text, ...options })).status).toBe(409)
+  const added = (await (await call('POST', '', { name: ' テスト ', text, ...options })).json())
+    .prompts[1]
+  expect(added).toMatchObject({ name: 'テスト', text: '一行目\n二行目', ...options })
   expect(findDelegationPrompt(dir, added.id)).toEqual(added)
   const path = '/' + added.id
-  expect((await call('PUT', path, { name: 'レビュー依頼', text })).status).toBe(409)
-  expect((await call('PUT', path, { name: 'テスト', text: '更新' })).status).toBe(200)
+  expect((await call('PUT', path, { name: 'レビュー依頼', text, ...options })).status).toBe(409)
+  expect((await call('PUT', path, { name: 'テスト', text: '更新', ...options })).status).toBe(200)
   expect(findDelegationPrompt(dir, added.id)?.text).toBe('更新')
   expect(await names(await call('DELETE', '/review'))).toEqual(['テスト'])
   expect(await names(await call('DELETE', path))).toEqual([])
   expect(await names(await call('GET'))).toEqual([])
-  expect((await call('PUT', path, { name: 'テスト', text })).status).toBe(404)
+  expect((await call('PUT', path, { name: 'テスト', text, ...options })).status).toBe(404)
   await call('DELETE', '/' + connectionCheckPrompt.id)
   expect(findDelegationPrompt(dir, connectionCheckPrompt.id)).toEqual(connectionCheckPrompt)
 })

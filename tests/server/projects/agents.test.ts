@@ -217,11 +217,11 @@ test('an agent keeps the remote MCP servers chosen at creation after the registr
 })
 
 test('a new agent receives the chosen prompt from an agent in an active conversation', async () => {
-  const delegated: string[][] = []
+  const delegated: (string | undefined)[][] = []
   const messages = new AgentMessages(dir, new HistoryEvents())
   messages.hasConversation = async (id) => id !== 'agy'
-  messages.delegate = async (sender, recipient, prompt) => {
-    delegated.push([sender, recipient, prompt.id])
+  messages.delegate = async (sender, recipient, prompt, message) => {
+    delegated.push([sender, recipient, prompt.id, message])
     return delegated.length === 1 ? 'sent' : 'waiting'
   }
   const app = createApi(dir, { messages, open: async () => 't1' })
@@ -235,16 +235,21 @@ test('a new agent receives the chosen prompt from an agent in an active conversa
   expect((await post({ sourceAgentId: 'claude', promptId: 'unknown' })).status).toBe(400)
   expect((await post({ sourceAgentId: 'unknown', promptId: 'connection-check' })).status).toBe(400)
   expect((await post({ sourceAgentId: 'agy', promptId: 'connection-check' })).status).toBe(409)
+  const connectionCheck = { sourceAgentId: 'claude', promptId: 'connection-check' }
+  expect((await post({ ...connectionCheck, message: '付けられない' })).status).toBe(400)
+  const review = { sourceAgentId: 'claude', promptId: 'review' }
+  for (const message of ['a'.repeat(2001), '\u0007', 1])
+    expect((await post({ ...review, message })).status).toBe(400)
   expect(savedAgents(dir)).toHaveLength(3)
-  const sent = await (await post({ sourceAgentId: 'claude', promptId: 'connection-check' })).json()
+  const sent = await (await post({ ...review, message: ' 互換性を\r\n重点的に ' })).json()
   const unsent = await (
     await post({ sourceAgentId: 'claude', promptId: 'connection-check' })
   ).json()
   expect([sent.delegated, unsent.delegated]).toEqual(['sent', 'waiting'])
   expect(await (await post()).json()).not.toHaveProperty('delegated')
   expect(delegated).toEqual([
-    ['claude', sent.id, 'connection-check'],
-    ['claude', unsent.id, 'connection-check'],
+    ['claude', sent.id, 'review', '互換性を\n重点的に'],
+    ['claude', unsent.id, 'connection-check', ''],
   ])
   expect(savedAgents(dir).at(-1)).not.toHaveProperty('delegation')
 })

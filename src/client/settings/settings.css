@@ -454,6 +454,41 @@
     scrollbar-width: thin;
   }
 
+  & .prompt-icons {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 8px;
+
+    @container (width >= 560px) {
+      grid-template-columns: repeat(8, 1fr);
+    }
+
+    & button {
+      display: grid;
+      place-items: center;
+      border: 1px solid var(--color-border);
+      border-radius: 10px;
+      background: var(--color-surface);
+      color: var(--color-text-muted);
+
+      &:active,
+      &[aria-pressed='true'] {
+        background: var(--color-active);
+      }
+
+      &[aria-pressed='true'] {
+        border-color: var(--color-primary);
+        color: var(--color-link);
+      }
+
+      @media (hover: hover) and (pointer: fine) {
+        &:enabled:not([aria-pressed='true']):hover {
+          background: var(--color-hover);
+        }
+      }
+    }
+  }
+
   & .prompt-remove {
     display: flex;
     align-items: center;

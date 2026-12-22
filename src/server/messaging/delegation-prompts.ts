@@ -2,6 +2,8 @@ import { Hono } from 'hono'
 import { validator } from 'hono/validator'
 import {
   connectionCheckPrompt,
+  delegationIcons,
+  maxDelegationMessageLength,
   maxDelegationNameLength,
   maxDelegationTextLength,
   type DelegationPrompt,
@@ -13,6 +15,8 @@ import { readSettings, writeSettings } from '../settings'
 const reviewPrompt: DelegationPrompt = {
   id: 'review',
   name: 'レビュー依頼',
+  icon: 'search',
+  acceptsMessage: true,
   text: `この作業先の変更をレビューしてください。
 
 - 対象は、デフォルトブランチとの差分と、未コミットの変更（新規ファイルを含む）です。どちらもなければ、直近のコミットを対象にしてください。
@@ -25,29 +29,44 @@ const reviewPrompt: DelegationPrompt = {
 回答の最後に、依頼元のエージェントに向けて「指摘が妥当かを確かめ、対応方針をユーザーに報告してください。ユーザーの指示があるまで修正はしないでください」と書いてください。`,
 }
 
+const unsetOptions = { icon: 'message', acceptsMessage: true } as const
+
 const settingsFile = (dir: string) => dir + '/delegation-prompts.json'
 
 function readPrompts(dir: string) {
-  return readSettings<DelegationPrompt[]>(settingsFile(dir), [reviewPrompt])
+  const prompts = readSettings<DelegationPrompt[]>(settingsFile(dir), [reviewPrompt])
+  return prompts.map((prompt) => ({ ...unsetOptions, ...prompt }))
 }
 
 export function findDelegationPrompt(dir: string, id: string) {
   return [...readPrompts(dir), connectionCheckPrompt].find((prompt) => prompt.id === id)
 }
 
+function normalizeText(value: string, maxLength: number) {
+  const text = value.replaceAll('\r\n', '\n').trim().toWellFormed()
+  if (text.length <= maxLength && !/[^\P{Cc}\n\t]/u.test(text)) return text
+}
+
+export function normalizeDelegationMessage(value: unknown) {
+  if (value === undefined) return ''
+  if (typeof value === 'string') return normalizeText(value, maxDelegationMessageLength)
+}
+
 function normalizePrompt(body: DelegationPromptInput) {
   if (typeof body?.name !== 'string' || typeof body.text !== 'string') return
   const name = body.name.trim().toWellFormed()
-  const text = body.text.replaceAll('\r\n', '\n').trim().toWellFormed()
+  const text = normalizeText(body.text, maxDelegationTextLength)
+  const { icon, acceptsMessage } = body
   if (!name || name.length > maxDelegationNameLength || /\p{Cc}/u.test(name)) return
-  if (!text || text.length > maxDelegationTextLength || /[^\P{Cc}\n\t]/u.test(text)) return
-  return { name, text }
+  if (!text || typeof acceptsMessage !== 'boolean') return
+  if (!delegationIcons.some((preset) => preset === icon)) return
+  return { name, text, icon, acceptsMessage }
 }
 
 const promptValidator = validator(
   'json',
   (body: DelegationPromptInput, c) =>
-    normalizePrompt(body) ?? c.json({ error: '名前と本文を確認してください' }, 400),
+    normalizePrompt(body) ?? c.json({ error: '依頼の内容を確認してください' }, 400),
 )
 
 const duplicateNameError = '同じ名前の依頼があります'

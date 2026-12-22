@@ -51,7 +51,7 @@ import {
 } from './agents'
 import { readAgentSession } from './sessions'
 import type { AgentMessages } from '../messaging/messages'
-import { findDelegationPrompt } from '../messaging/delegation-prompts'
+import { findDelegationPrompt, normalizeDelegationMessage } from '../messaging/delegation-prompts'
 import type { DelegationResult } from '../../shared/delegation'
 
 const nameError = '名前は1〜64文字で入力してください'
@@ -268,7 +268,9 @@ export function projectRoutes(
           return c.json({ error: 'MCP を選び直してください' }, 400)
         if (
           delegation !== undefined &&
-          (typeof delegation?.sourceAgentId !== 'string' || typeof delegation.promptId !== 'string')
+          (typeof delegation?.sourceAgentId !== 'string' ||
+            typeof delegation.promptId !== 'string' ||
+            normalizeDelegationMessage(delegation.message) === undefined)
         )
           return c.json({ error: '依頼を選び直してください' }, 400)
         if (permissionMode !== undefined && !isPermissionMode(provider, permissionMode))
@@ -314,6 +316,7 @@ export function projectRoutes(
             400,
           )
         const prompt = delegation && findDelegationPrompt(dir, delegation.promptId)
+        const message = normalizeDelegationMessage(delegation?.message)
         if (delegation) {
           const { sourceAgentId } = delegation
           if (!prompt)
@@ -323,6 +326,11 @@ export function projectRoutes(
             )
           if (!project.agents.some(({ id }) => id === sourceAgentId))
             return c.json({ error: '依頼元のエージェントが見つかりません' }, 400)
+          if (message && !prompt.acceptsMessage)
+            return c.json(
+              { error: 'この依頼には追加メッセージを付けられません。開き直してからお試しください' },
+              400,
+            )
           if (!(await messages.hasConversation(sourceAgentId).catch(() => false)))
             return c.json(
               { error: '依頼元の会話が始まっていません。メッセージを送ってからお試しください' },
@@ -360,7 +368,7 @@ export function projectRoutes(
           const address = await open({ ...target, newWorktree })
           startConversation(target, address)
           if (delegation && prompt)
-            delegated = await messages.delegate(delegation.sourceAgentId, agent.id, prompt)
+            delegated = await messages.delegate(delegation.sourceAgentId, agent.id, prompt, message)
         } catch (error) {
           console.error(c.req.path, error)
         }

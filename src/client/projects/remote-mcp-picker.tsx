@@ -13,7 +13,7 @@ export function RemoteMcpPickerRow({
 }) {
   const [firstName = 'なし', ...others] = selectedNames
   return (
-    <button type="button" class="remote-mcp-picker-row" disabled={disabled} onClick={onOpen}>
+    <button type="button" class="picker-row" disabled={disabled} onClick={onOpen}>
       <span class="picker-label">使う MCP</span>
       <span class="picker-selection">
         {others.length ? `${selectedNames.length}件選択` : firstName}

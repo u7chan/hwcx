@@ -2,17 +2,27 @@ import { computed, signal } from 'hono/jsx/signal'
 import type { DelegationPrompt, DelegationPromptInput } from '../../shared/delegation'
 import { api } from '../api'
 
+const emptyPrompt: DelegationPromptInput = {
+  name: '',
+  text: '',
+  icon: 'message',
+  acceptsMessage: true,
+}
+
 type EditedPrompt = DelegationPromptInput & { id?: string }
 
 export const delegationPrompts = signal<DelegationPrompt[] | null>(null)
 export const delegationPromptsError = signal('')
 export const savingDelegationPrompt = signal(false)
 export const openedDelegationPrompt = signal<EditedPrompt | null>(null)
-export const delegationPromptDraft = signal<DelegationPromptInput>({ name: '', text: '' })
+export const delegationPromptDraft = signal(emptyPrompt)
 export const hasUnsavedDelegationPrompt = computed(() => {
   const opened = openedDelegationPrompt.value
-  const { name, text } = delegationPromptDraft.value
-  return !!opened && (opened.name !== name || opened.text !== text)
+  const draft = delegationPromptDraft.value
+  return (
+    !!opened &&
+    (['name', 'text', 'icon', 'acceptsMessage'] as const).some((key) => opened[key] !== draft[key])
+  )
 })
 
 async function requestPrompts(
@@ -37,14 +47,14 @@ export function loadDelegationPrompts() {
   return requestPrompts(api['delegation-prompts'].$get(), '依頼の一覧を取得できませんでした')
 }
 
-export function openDelegationPrompt(prompt: EditedPrompt = { name: '', text: '' }) {
+export function openDelegationPrompt(prompt: EditedPrompt = emptyPrompt) {
   openedDelegationPrompt.value = prompt
   discardDelegationPromptChanges()
 }
 
 export function discardDelegationPromptChanges() {
-  const { name, text } = openedDelegationPrompt.value ?? { name: '', text: '' }
-  delegationPromptDraft.value = { name, text }
+  const { name, text, icon, acceptsMessage } = openedDelegationPrompt.value ?? emptyPrompt
+  delegationPromptDraft.value = { name, text, icon, acceptsMessage }
   delegationPromptsError.value = ''
 }
 

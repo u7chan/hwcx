@@ -563,7 +563,13 @@ async function setupDelegation() {
       recipient.thread = 'started'
     },
   )
-  const prompt = { id: 'review', name: 'レビュー', text: '差分を確認' }
+  const prompt = {
+    id: 'review',
+    name: 'レビュー',
+    text: '差分を確認',
+    icon: 'search',
+    acceptsMessage: true,
+  } as const
   const timings = { startupMs: 40, retryMs: 5, waitMs: 400, checkMs: 5 }
   return {
     dir,
@@ -572,7 +578,7 @@ async function setupDelegation() {
     started,
     source,
     recipient,
-    delegate: () => messages.delegate('claude', 'agy', prompt, timings),
+    delegate: (message?: string) => messages.delegate('claude', 'agy', prompt, message, timings),
   }
 }
 
@@ -587,18 +593,20 @@ test('a delegated prompt is sent once the new agent has started', async () => {
   expect(sent).toHaveLength(1)
   expect(sent[0]).toMatch(/^\[hwcx agent hwcx_claude request [a-f0-9-]{36}\]\n差分を確認\n/)
   expect(sent[0]).toContain('「レビュー」への回答')
+  expect(sent[0]).not.toContain('追加メッセージ')
 })
 
 test('a delegated prompt blocked by a trust prompt is sent once after the user confirms', async () => {
   const { sent, started, recipient, delegate } = await setupDelegation()
   recipient.status = 'blocked'
-  expect(await delegate()).toBe('waiting')
+  expect(await delegate('互換性を重点的に')).toBe('waiting')
   await Bun.sleep(30)
   expect(sent).toEqual([])
   recipient.status = 'idle'
   await Bun.sleep(100)
   expect(started).toEqual(['agy'])
   expect(sent).toHaveLength(1)
+  expect(sent[0]).toEndWith('こちらを優先）\n\n互換性を重点的に')
 })
 
 test('a waiting prompt is dropped when either conversation is gone or the wait expires', async () => {

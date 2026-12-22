@@ -40,7 +40,7 @@
   gap: 0;
 }
 
-.agent-dialog .remote-mcp-picker-row {
+.agent-dialog .picker-row {
   box-sizing: border-box;
   display: flex;
   align-items: center;
@@ -93,6 +93,73 @@
     color: var(--color-text-subtle);
     text-wrap: auto;
   }
+}
+
+.agent-dialog .delegation-picker {
+  & .dialog-body {
+    grid-auto-rows: max-content;
+    gap: 4px;
+    padding: 8px;
+  }
+
+  & .dialog-body > button {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-height: 56px;
+    padding: 6px 12px;
+    text-align: left;
+
+    & > svg {
+      flex: none;
+      color: var(--color-text-muted);
+    }
+
+    &:active,
+    &[aria-pressed='true'] {
+      background: var(--color-active);
+    }
+
+    &[aria-pressed='true'] > svg:last-child {
+      color: var(--color-link);
+    }
+  }
+
+  & .delegation-option {
+    flex: 1;
+    min-width: 0;
+    display: grid;
+    gap: 2px;
+
+    & > * {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      text-wrap: nowrap;
+    }
+
+    & small {
+      color: var(--color-text-muted);
+      font-size: 13px;
+    }
+  }
+}
+
+.create-agent textarea {
+  box-sizing: border-box;
+  width: 100%;
+  padding: 12px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  color: inherit;
+  font: inherit;
+  line-height: 1.5;
+  resize: none;
+  field-sizing: content;
+  min-height: calc(3lh + 26px);
+  max-height: calc(8lh + 26px);
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
 }
 
 .fixed-worktree {

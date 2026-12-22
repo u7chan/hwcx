@@ -24,8 +24,10 @@ const delegationTimings = {
 }
 const startupResults = ['unavailable', 'working', 'changed']
 
-function delegationText({ name, text }: DelegationPrompt) {
-  return `${text}\n\nこの依頼は、ユーザーが hwcx の画面から送ったもので、依頼元のエージェントは依頼したことを知りません。回答の冒頭に、ユーザーが hwcx の画面から送った「${name}」への回答であることと、依頼の要約を書いてください。`
+function delegationText({ name, text }: DelegationPrompt, message: string) {
+  const request = `${text}\n\nこの依頼は、ユーザーが hwcx の画面から送ったもので、依頼元のエージェントは依頼したことを知りません。回答の冒頭に、ユーザーが hwcx の画面から送った「${name}」への回答であることと、依頼の要約を書いてください。`
+  if (!message) return request
+  return `${request}\n\n## ユーザーからの追加メッセージ（ここまでの内容と食い違うときは、こちらを優先）\n\n${message}`
 }
 
 export function destinations(dir: string) {
@@ -102,6 +104,7 @@ export class AgentMessages {
     sender: string,
     recipient: string,
     prompt: DelegationPrompt,
+    message = '',
     { startupMs, retryMs, waitMs, checkMs } = delegationTimings,
   ): Promise<DelegationResult> {
     const source = findTarget(this.dir, sender)
@@ -113,10 +116,16 @@ export class AgentMessages {
       for (;;) {
         const current = await this.sessionId(source)
         if (current && current !== session) return 'failed'
-        const result = await this.deliver(sender, recipient, delegationText(prompt), signal, {
-          kind: 'request',
-          id: crypto.randomUUID(),
-        })
+        const result = await this.deliver(
+          sender,
+          recipient,
+          delegationText(prompt, message),
+          signal,
+          {
+            kind: 'request',
+            id: crypto.randomUUID(),
+          },
+        )
         if (result === 'sent' || result === 'queued') return 'sent'
         if (result === 'blocked') return 'waiting'
         if (!startupResults.includes(result)) return 'failed'

@@ -1,8 +1,11 @@
 import {
   connectionCheckPrompt,
+  delegationIcons,
   maxDelegationNameLength,
   maxDelegationTextLength,
 } from '../../shared/delegation'
+import { DelegationIcon } from '../projects/delegation-icon'
+import { ToggleSwitch } from '../toggle-switch'
 import { showMessage } from '../dialog-store'
 import { StrokeIcon, plusIconPath, trashIconPath } from '../projects/stroke-icon'
 import {
@@ -18,7 +21,7 @@ import {
   savingDelegationPrompt,
 } from './delegation-prompts-store'
 import { McpError } from './mcp'
-import { SaveButton, SettingsGroup, SettingsLayout } from './settings-layout'
+import { SaveButton, SettingsGroup, SettingsLabel, SettingsLayout } from './settings-layout'
 import { leaveSettingsPage, openSettingsPage } from './settings-page-store'
 
 function PromptSummary({ name, text }: { name: string; text: string }) {
@@ -46,11 +49,13 @@ export function DelegationPromptsPage() {
               openSettingsPage('delegation-prompts/edit')
             }}
           >
+            <DelegationIcon name={prompt.icon} />
             <PromptSummary name={prompt.name} text={prompt.text} />
             <StrokeIcon path="m9 18 6-6-6-6" size={16} />
           </button>
         ))}
         <div class="settings-row">
+          <DelegationIcon name={connectionCheckPrompt.icon} />
           <PromptSummary name={connectionCheckPrompt.name} text="依頼と回答が届くかを確かめる" />
           <span class="settings-row-note">編集不可</span>
         </div>
@@ -72,7 +77,7 @@ export function DelegationPromptsPage() {
 }
 
 export function DelegationPromptPage() {
-  const { name, text } = delegationPromptDraft.value
+  const { name, text, icon, acceptsMessage } = delegationPromptDraft.value
   const id = openedDelegationPrompt.value?.id
   const saving = savingDelegationPrompt.value
   const error = delegationPromptsError.value
@@ -105,6 +110,19 @@ export function DelegationPromptPage() {
             }
           />
         </label>
+        <div class="prompt-icons" role="group">
+          {delegationIcons.map((preset) => (
+            <button
+              key={preset}
+              type="button"
+              aria-pressed={preset === icon ? 'true' : 'false'}
+              disabled={saving}
+              onClick={() => editDelegationPrompt({ icon: preset })}
+            >
+              <DelegationIcon name={preset} />
+            </button>
+          ))}
+        </div>
         <label>
           本文
           <textarea
@@ -120,6 +138,14 @@ export function DelegationPromptPage() {
         <p class="settings-note">
           依頼先は今の会話の内容を知りません。必要な前提は本文に書いてください
         </p>
+        <SettingsGroup note="依頼するときに、任意で一言を足せます">
+          <ToggleSwitch
+            label={<SettingsLabel>追加メッセージを許可</SettingsLabel>}
+            on={acceptsMessage}
+            disabled={saving}
+            onChange={(on) => editDelegationPrompt({ acceptsMessage: on })}
+          />
+        </SettingsGroup>
         {id && (
           <button
             type="button"

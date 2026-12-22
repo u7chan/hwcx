@@ -14,7 +14,7 @@ import {
   type Provider,
   type Worktree,
 } from '../../shared/project'
-import { connectionCheckPrompt } from '../../shared/delegation'
+import { connectionCheckPrompt, maxDelegationMessageLength } from '../../shared/delegation'
 import { delegationPrompts, delegationPromptsError } from '../settings/delegation-prompts-store'
 import { currentBranch } from './branch'
 import { ProviderIcon } from './provider-icons'
@@ -29,6 +29,7 @@ import {
   remoteMcpServers,
 } from '../settings/remote-mcp-store'
 import { readStorage, writeStorage } from '../storage'
+import { DelegationPickerRow, DelegationPickerSubpage } from './delegation-picker'
 import { RemoteMcpPickerRow, RemoteMcpPickerSubpage } from './remote-mcp-picker'
 import { slideMenu } from './slide-menu'
 import './add-agent.css'
@@ -158,7 +159,7 @@ function AddAgentForm({
     setRemoteMcpChoice(choices.remoteMcpChoice)
   }
   const [remoteMcpOn, setRemoteMcpOn] = useState(false)
-  const [choosingRemoteMcp, setChoosingRemoteMcp] = useState(false)
+  const [subpage, setSubpage] = useState<'delegation' | 'remote-mcp' | null>(null)
   const [remoteMcpChoice, setRemoteMcpChoice] = useState(initial.remoteMcpChoice)
   const registeredMcpNames = remoteMcpServers.value?.map(({ name }) => name) ?? []
   const remoteMcpNames = remoteMcpChoice
@@ -168,14 +169,19 @@ function AddAgentForm({
   const registeredPrompts = delegationPrompts.value
   const prompts = [...(registeredPrompts ?? []), connectionCheckPrompt]
   const [savedPromptId, setSavedPromptId] = useState(() => readStorage('delegation-prompt'))
-  const promptId =
-    savedPromptId === withoutPrompt || prompts.some(({ id }) => id === savedPromptId)
-      ? savedPromptId
-      : prompts[0]!.id
-  const waitingForPrompts = !!delegationSource && !registeredPrompts && promptId !== withoutPrompt
+  const prompt =
+    savedPromptId === withoutPrompt
+      ? undefined
+      : (prompts.find(({ id }) => id === savedPromptId) ?? prompts[0])
+  const waitingForPrompts = !!delegationSource && !registeredPrompts && !!prompt
+  const [message, setMessage] = useState('')
   const delegation =
-    delegationSource && promptId !== withoutPrompt
-      ? { sourceAgentId: delegationSource.id, promptId }
+    delegationSource && prompt
+      ? {
+          sourceAgentId: delegationSource.id,
+          promptId: prompt.id,
+          message: prompt.acceptsMessage ? message : undefined,
+        }
       : undefined
   const [name, setName] = useState('')
   const [error, setError] = useState('')
@@ -186,15 +192,16 @@ function AddAgentForm({
     (t) => t.available && (!fixedWorktreeId || t.id === fixedWorktreeId),
   )
   const tree = useRef<HTMLSelectElement>(null)
+  const closeSubpage = () => slideMenu(dialogRef.current!, 'parent', () => setSubpage(null))
   return (
     <>
       <form
-        data-covered={String(choosingRemoteMcp)}
+        data-covered={String(!!subpage)}
         onSubmit={async (event) => {
           event.preventDefault()
           if (waitingForModel || waitingForPrompts || saving || !available) return
           setSaving(true)
-          const message = await createAgent(project.id, {
+          const failure = await createAgent(project.id, {
             name: name.trim() || providers[provider],
             provider,
             permissionMode,
@@ -206,36 +213,35 @@ function AddAgentForm({
             delegation,
           })
           setSaving(false)
-          setError(message)
-          if (!message) dialogRef.current?.close()
+          setError(failure)
+          if (!failure) dialogRef.current?.close()
         }}
       >
         <strong>{project.name} にエージェントを追加</strong>
         <div class="dialog-body">
           {delegationSource && (
+            <DelegationPickerRow
+              prompt={prompt}
+              disabled={saving}
+              onOpen={() =>
+                slideMenu(dialogRef.current!, 'submenu', () => setSubpage('delegation'))
+              }
+            />
+          )}
+          {waitingForPrompts && delegationPromptsError.value && (
+            <small role="alert">{delegationPromptsError.value}</small>
+          )}
+          {delegationSource && prompt?.acceptsMessage && (
             <label>
-              依頼
-              <SelectBox>
-                <select
-                  disabled={saving}
-                  value={promptId}
-                  onChange={(event) => {
-                    const { value } = event.target as HTMLSelectElement
-                    writeStorage('delegation-prompt', value)
-                    setSavedPromptId(value)
-                  }}
-                >
-                  <option value={withoutPrompt}>依頼なし</option>
-                  {prompts.map(({ id, name }) => (
-                    <option key={id} value={id}>
-                      {name}
-                    </option>
-                  ))}
-                </select>
-              </SelectBox>
-              {waitingForPrompts && delegationPromptsError.value && (
-                <small role="alert">{delegationPromptsError.value}</small>
-              )}
+              追加メッセージ（任意）
+              <textarea
+                value={message}
+                rows={3}
+                maxLength={maxDelegationMessageLength}
+                disabled={saving}
+                placeholder="例: 互換性が崩れていないかを重点的に見てほしい"
+                onInput={(event) => setMessage((event.target as HTMLTextAreaElement).value)}
+              />
             </label>
           )}
           <div class="provider-options" role="group">
@@ -432,7 +438,7 @@ function AddAgentForm({
                     selectedNames={remoteMcpNames}
                     disabled={saving}
                     onOpen={() =>
-                      slideMenu(dialogRef.current!, 'submenu', () => setChoosingRemoteMcp(true))
+                      slideMenu(dialogRef.current!, 'submenu', () => setSubpage('remote-mcp'))
                     }
                   />
                 )}
@@ -461,14 +467,28 @@ function AddAgentForm({
           </button>
         </footer>
       </form>
-      {choosingRemoteMcp && (
+      {subpage === 'delegation' && (
+        <DelegationPickerSubpage
+          prompts={prompts}
+          selected={prompt}
+          onSelect={(selected) => {
+            const id = selected?.id ?? withoutPrompt
+            writeStorage('delegation-prompt', id)
+            setSavedPromptId(id)
+            setError('')
+            closeSubpage()
+          }}
+          onBack={closeSubpage}
+        />
+      )}
+      {subpage === 'remote-mcp' && (
         <RemoteMcpPickerSubpage
           selectedNames={remoteMcpNames}
           onChange={(names) => {
             save('remote-mcp:' + provider, names.join(','))
             setRemoteMcpChoice(names)
           }}
-          onBack={() => slideMenu(dialogRef.current!, 'parent', () => setChoosingRemoteMcp(false))}
+          onBack={() => closeSubpage()}
         />
       )}
     </>
