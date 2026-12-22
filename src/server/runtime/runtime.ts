@@ -1,3 +1,4 @@
+import { existsSync, readFileSync } from 'node:fs'
 import { hostname, release, userInfo } from 'node:os'
 import type { Runtime, RuntimeTool } from '../../shared/runtime'
 
@@ -38,8 +39,41 @@ async function run(command: string[]) {
   }
 }
 
+function installedCommand(commands: string[]) {
+  return commands.find((command) => Bun.which(command))
+}
+
+let environmentDescription: string | undefined
+
+export function describeEnvironment() {
+  environmentDescription ??= buildEnvironmentDescription()
+  return environmentDescription
+}
+
+function buildEnvironmentDescription() {
+  const { username } = userInfo()
+  const osRelease = existsSync('/etc/os-release') ? readFileSync('/etc/os-release', 'utf8') : ''
+  const os = (osNameFromRelease(osRelease) ?? process.platform).replace(/(\d+\.\d+)\.\d+/, '$1')
+  const groups = Bun.spawnSync(['id', '-Gn'])
+    .stdout.toString()
+    .trim()
+    .split(/\s+/)
+    .filter((group) => group && group !== username)
+  const user = [
+    'ユーザー ' + username,
+    Bun.which('sudo') ? 'sudo あり' : 'sudo なし',
+    ...(groups.length ? [groups.join(', ') + ' グループに所属'] : []),
+  ]
+  const commands = tools.map(({ commands }) => installedCommand(commands)).filter(Boolean)
+  return [
+    '実行環境: ' + (existsSync('/.dockerenv') ? `Docker コンテナ（${os}）` : os),
+    '- ' + user.join('、'),
+    '- 使えるコマンド: ' + ['bun', ...commands].join(', '),
+  ].join('\n')
+}
+
 async function toolVersion({ name, commands }: (typeof tools)[number]) {
-  const path = commands.map((command) => Bun.which(command)).find(Boolean)
+  const path = installedCommand(commands)
   if (!path) return null
   const version = versionFromOutput((await run([path, '--version'])) ?? '')
   return version ? { name, version } : null

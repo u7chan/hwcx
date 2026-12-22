@@ -410,6 +410,24 @@
   }
 }
 
+.settings-card > .system-prompt-environment {
+  gap: 0;
+  padding-left: 2px;
+
+  & .toggle-switch {
+    padding: 0;
+    background: transparent;
+  }
+
+  & .model-panel {
+    top: auto;
+    bottom: calc(100% - 4px);
+    transform-origin: 24px bottom;
+    white-space: pre-line;
+    overflow-wrap: anywhere;
+  }
+}
+
 .prompt-summary {
   flex: 1;
   min-width: 0;

@@ -6,12 +6,14 @@ import { findTarget, savedAgents } from '../../../src/server/projects/agents'
 import { parseClaudeSystemPrompt } from '../../../src/server/providers/claude'
 import { parseCodexSystemPrompt } from '../../../src/server/providers/codex'
 import { matchesCommand, prepareCommand } from '../../../src/server/providers/commands'
+import { describeEnvironment } from '../../../src/server/runtime/runtime'
 import { writeSettings } from '../../../src/server/settings'
 import {
   readSystemPrompt,
   splitSystemPromptArgs,
   systemPromptOutdated,
   taggedSystemPrompt,
+  writeSystemPromptSettings,
 } from '../../../src/server/system-prompt/system-prompt'
 import { maxSystemPromptLength } from '../../../src/shared/system-prompt'
 import { createSandbox, submit } from '../../helpers'
@@ -103,7 +105,7 @@ test('saving validates the text and leaves Antigravity rules unchanged until the
     app.request('/system-prompt', {
       method: 'PUT',
       headers: { cookie, origin: 'http://localhost', 'Content-Type': 'application/json' },
-      body: JSON.stringify({ text }),
+      body: JSON.stringify({ text, includeEnvironment: true }),
     })
 
   mkdirSync(dir + '/messaging', { recursive: true })
@@ -115,8 +117,9 @@ test('saving validates the text and leaves Antigravity rules unchanged until the
 
   expect(await (await save(' ' + prompt.replaceAll('\n', '\r\n') + '\n')).json()).toEqual({
     text: prompt,
+    includeEnvironment: true,
   })
-  expect(readSystemPrompt(dir)).toBe(prompt)
+  expect(readSystemPrompt(dir, {})).toBe(prompt)
   expect(await rules.text()).toBe(withoutPrompt)
   expect(launchedAgySystemPrompt(id, dir)).toBe('')
   launch()
@@ -125,10 +128,26 @@ test('saving validates the text and leaves Antigravity rules unchanged until the
 
   for (const invalid of [1, 'a'.repeat(maxSystemPromptLength + 1), 'a\0b'])
     expect((await save(invalid)).status).toBe(400)
-  expect(readSystemPrompt(dir)).toBe(prompt)
+  expect(readSystemPrompt(dir, {})).toBe(prompt)
 
   expect((await save('')).status).toBe(200)
   expect(launchedAgySystemPrompt(id, dir)).toBe(prompt)
   launch()
   expect(await rules.text()).toBe(withoutPrompt)
+})
+
+test('the environment follows the prompt by default, only on a server', async () => {
+  const dir = await createSandbox()
+  const server = { HWCX_SERVER: '1' }
+  try {
+    expect(readSystemPrompt(dir, server)).toBe(describeEnvironment())
+    expect(readSystemPrompt(dir, {})).toBe('')
+    writeSystemPromptSettings(dir, { text: prompt, includeEnvironment: true })
+    expect(readSystemPrompt(dir, server)).toBe(prompt + '\n\n' + describeEnvironment())
+    expect(readSystemPrompt(dir, {})).toBe(prompt)
+    writeSystemPromptSettings(dir, { text: prompt, includeEnvironment: false })
+    expect(readSystemPrompt(dir, server)).toBe(prompt)
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
 })

@@ -205,7 +205,7 @@ function selfRestartNote() {
 }
 
 function TopPage() {
-  const prompt = systemPrompt.value
+  const prompt = systemPrompt.value?.text
   return (
     <SettingsLayout page="top" title="設定">
       <SettingsGroup title="表示">
@@ -271,7 +271,7 @@ function TopPage() {
         <SettingsLink
           icon={systemPromptIconPath}
           label="システムプロンプト"
-          note={prompt === null ? undefined : prompt ? '設定済み' : '未設定'}
+          note={prompt === undefined ? undefined : prompt ? '設定済み' : '未設定'}
           onOpen={() => openSettingsPage('system-prompt')}
         />
         <SettingsLink

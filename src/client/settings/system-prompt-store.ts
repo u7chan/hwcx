@@ -1,31 +1,43 @@
 import { computed, signal } from 'hono/jsx/signal'
+import type { SystemPromptSettings } from '../../shared/system-prompt'
 import { api } from '../api'
 
-export const systemPrompt = signal<string | null>(null)
-const editedSystemPrompt = signal<string | null>(null)
-export const systemPromptDraft = computed(
-  () => editedSystemPrompt.value ?? systemPrompt.value ?? '',
-)
-export const hasUnsavedSystemPrompt = computed(
-  () => systemPrompt.value !== null && systemPromptDraft.value !== systemPrompt.value,
-)
+export const systemPrompt = signal<SystemPromptSettings | null>(null)
+export const systemPromptEnvironment = signal<string | null>(null)
+const systemPromptChanges = signal<Partial<SystemPromptSettings>>({})
+export const systemPromptDraft = computed<SystemPromptSettings>(() => ({
+  text: '',
+  includeEnvironment: true,
+  ...systemPrompt.value,
+  ...systemPromptChanges.value,
+}))
+export const hasUnsavedSystemPrompt = computed(() => {
+  const saved = systemPrompt.value
+  const draft = systemPromptDraft.value
+  return (
+    !!saved && (draft.text !== saved.text || draft.includeEnvironment !== saved.includeEnvironment)
+  )
+})
 export const systemPromptError = signal('')
 export const savingSystemPrompt = signal(false)
 
 export async function loadSystemPrompt() {
   try {
     const response = await api['system-prompt'].$get()
-    if (response.ok) systemPrompt.value = (await response.json()).text
+    if (!response.ok) return
+    const { environment, ...settings } = await response.json()
+    systemPrompt.value = settings
+    systemPromptEnvironment.value = environment
   } catch {}
 }
 
 export function discardSystemPromptChanges() {
-  editedSystemPrompt.value = null
+  systemPromptChanges.value = {}
   systemPromptError.value = ''
 }
 
-export function editSystemPrompt(text: string) {
-  editedSystemPrompt.value = text
+export function editSystemPrompt(changes: Partial<SystemPromptSettings>) {
+  systemPromptChanges.value = { ...systemPromptChanges.value, ...changes }
   systemPromptError.value = ''
 }
 
@@ -33,11 +45,11 @@ export async function saveSystemPrompt() {
   if (savingSystemPrompt.value) return false
   savingSystemPrompt.value = true
   try {
-    const response = await api['system-prompt'].$put({ json: { text: systemPromptDraft.value } })
+    const response = await api['system-prompt'].$put({ json: systemPromptDraft.value })
     const result = await response.json()
     if ('error' in result) systemPromptError.value = result.error
     else {
-      systemPrompt.value = result.text
+      systemPrompt.value = result
       discardSystemPromptChanges()
     }
   } catch {

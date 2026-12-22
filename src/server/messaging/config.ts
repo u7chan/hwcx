@@ -114,7 +114,7 @@ export function messagingOptions(
     const rules = [
       agyLazyToolInstructions,
       agentInstructions(env),
-      taggedSystemPrompt(readSystemPrompt(dir)),
+      taggedSystemPrompt(readSystemPrompt(dir, env)),
     ]
     writeFileSync(agyRulesFile(plugin), rules.filter(Boolean).join('\n\n') + '\n', { mode: 0o600 })
   }

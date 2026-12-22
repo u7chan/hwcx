@@ -30,12 +30,14 @@ import { dockerCacheRoutes } from './docker-cache/routes'
 import { portRoutes } from './ports/routes'
 import { createUsage } from './usage/usage'
 import {
+  availableEnvironment,
   normalizeSystemPrompt,
-  readSystemPrompt,
-  writeSystemPrompt,
+  readSystemPromptSettings,
+  writeSystemPromptSettings,
 } from './system-prompt/system-prompt'
 import { selfRestartRoutes } from './self-restart/routes'
 import { createSelfRestart } from './self-restart/self-restart'
+import type { SystemPromptSettings } from '../shared/system-prompt'
 import { readRuntime } from './runtime/runtime'
 import { readHostLoad } from './host-load/host-load'
 
@@ -245,19 +247,23 @@ export function createApi(dir: string, overrides: Partial<Dependencies> = {}) {
       }),
       (c) => c.json(writeStartupSettings(dir, c.req.valid('json')), 200),
     )
-    .get('/system-prompt', (c) => c.json({ text: readSystemPrompt(dir) }))
+    .get('/system-prompt', (c) =>
+      c.json({ ...readSystemPromptSettings(dir), environment: availableEnvironment(env) }),
+    )
     .put(
       '/system-prompt',
-      validator('json', (body: { text: string }, c) => {
+      validator('json', (body: SystemPromptSettings, c) => {
         const text = normalizeSystemPrompt(body?.text)
         if (text === undefined) return c.json({ error: '本文を確認してください' }, 400)
-        return { text }
+        if (typeof body.includeEnvironment !== 'boolean')
+          return c.json({ error: '設定を確認してください' }, 400)
+        return { text, includeEnvironment: body.includeEnvironment }
       }),
       (c) => {
-        const { text } = c.req.valid('json')
-        writeSystemPrompt(dir, text)
+        const settings = c.req.valid('json')
+        writeSystemPromptSettings(dir, settings)
         events.changed()
-        return c.json({ text }, 200)
+        return c.json(settings, 200)
       },
     )
     .get('/runtime', async (c) => c.json(await readRuntime()))

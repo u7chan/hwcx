@@ -1,6 +1,11 @@
-import { maxSystemPromptLength, type SystemPromptOutdated } from '../../shared/system-prompt'
+import {
+  maxSystemPromptLength,
+  type SystemPromptOutdated,
+  type SystemPromptSettings,
+} from '../../shared/system-prompt'
 import type { Provider } from '../../shared/project'
 import { authDir } from '../auth/credentials'
+import { describeEnvironment } from '../runtime/runtime'
 import { readSettings, writeSettings } from '../settings'
 
 const openingTag = '<hwcx-system-prompt>\n'
@@ -8,14 +13,35 @@ const closingTag = '\n</hwcx-system-prompt>'
 const claudeFlag = '--append-system-prompt='
 const codexSetting = 'developer_instructions='
 
-const settingsFile = (dir: string) => dir + '/system-prompt.json'
+const textFile = (dir: string) => dir + '/system-prompt.json'
+const includeEnvironmentFile = (dir: string) => dir + '/system-prompt-environment.json'
 
-export function readSystemPrompt(dir = authDir) {
-  return readSettings<string>(settingsFile(dir), '')
+export function readSystemPromptSettings(dir: string): SystemPromptSettings {
+  return {
+    text: readSettings(textFile(dir), ''),
+    includeEnvironment: readSettings(includeEnvironmentFile(dir), true),
+  }
 }
 
-export function writeSystemPrompt(dir: string, text: string) {
-  writeSettings(settingsFile(dir), text)
+export function writeSystemPromptSettings(
+  dir: string,
+  { text, includeEnvironment }: SystemPromptSettings,
+) {
+  writeSettings(textFile(dir), text)
+  writeSettings(includeEnvironmentFile(dir), includeEnvironment)
+}
+
+export function availableEnvironment(env: Record<string, string | undefined>) {
+  return env.HWCX_SERVER === '1' ? describeEnvironment() : null
+}
+
+export function readSystemPrompt(
+  dir = authDir,
+  env: Record<string, string | undefined> = process.env,
+) {
+  const { text, includeEnvironment } = readSystemPromptSettings(dir)
+  const environment = includeEnvironment && availableEnvironment(env)
+  return [text, environment].filter(Boolean).join('\n\n')
 }
 
 export function normalizeSystemPrompt(value: unknown) {
