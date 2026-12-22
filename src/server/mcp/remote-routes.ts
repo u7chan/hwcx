@@ -1,0 +1,54 @@
+import { Hono } from 'hono'
+import { validator } from 'hono/validator'
+import type { RemoteMcpServer } from '../../shared/mcp'
+import type { AuthBindings } from '../auth/auth'
+import { readSettings, writeSettings } from '../settings'
+import { checkRemoteMcp } from './remote-check'
+
+const namePattern = /^[A-Za-z0-9_-]{1,40}$/
+const builtinName = 'hwcx'
+
+function invalidReason({ name, url }: RemoteMcpServer) {
+  if (typeof name !== 'string' || !namePattern.test(name))
+    return '名前は半角の英数字、ハイフン、アンダースコアを使い、40文字以内で入力してください'
+  if (name === builtinName) return `${builtinName} は使えない名前です`
+  const parsed = typeof url === 'string' ? URL.parse(url) : null
+  if (!parsed || !['http:', 'https:'].includes(parsed.protocol))
+    return 'http:// か https:// で始まる URL を入力してください'
+  if (parsed.username || parsed.password || parsed.search || parsed.hash)
+    return '認証情報やパラメーターを含む URL は登録できません'
+}
+
+export function remoteMcpRoutes(dir: string) {
+  const path = dir + '/remote-mcp.json'
+  const readServers = () => readSettings<RemoteMcpServer[]>(path, [])
+
+  return new Hono<{ Bindings: AuthBindings }>()
+    .get('/remote-mcp', (c) => c.json({ servers: readServers() }, 200))
+    .post(
+      '/remote-mcp',
+      validator('json', (body: RemoteMcpServer, c) => {
+        const error = invalidReason(body ?? {})
+        return error ? c.json({ error }, 400) : { name: body.name, url: body.url }
+      }),
+      (c) => {
+        const server = c.req.valid('json')
+        const servers = readServers()
+        if (servers.some(({ name }) => name === server.name))
+          return c.json({ error: '同じ名前の MCP が登録されています' }, 409)
+        const next = [...servers, server]
+        writeSettings(path, next)
+        return c.json({ servers: next }, 200)
+      },
+    )
+    .delete('/remote-mcp/:name', (c) => {
+      const next = readServers().filter(({ name }) => name !== c.req.param('name'))
+      writeSettings(path, next)
+      return c.json({ servers: next }, 200)
+    })
+    .post('/remote-mcp/:name/check', async (c) => {
+      const server = readServers().find(({ name }) => name === c.req.param('name'))
+      if (!server) return c.json({ error: 'この MCP は登録されていません' }, 404)
+      return c.json(await checkRemoteMcp(server.url), 200)
+    })
+}

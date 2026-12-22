@@ -9,6 +9,7 @@ import { PagePreviews } from './conversation/page-previews'
 import { conversationRoutes } from './conversation/routes'
 import { ScheduledMessages } from './conversation/scheduled'
 import { createMcp } from './mcp/mcp'
+import { remoteMcpRoutes } from './mcp/remote-routes'
 import { Notifier } from './notifications/notifier'
 import { notificationRoutes } from './notifications/routes'
 import { agentSelector, projectRoutes, workspaceSelector } from './projects/routes'
@@ -146,6 +147,7 @@ export function createApi(dir: string, overrides: Partial<Dependencies> = {}) {
     .route('/', selfRestartRoutes(selfRestart))
     .route('/', notificationRoutes(dir, notifier))
     .route('/', portRoutes(dir, env, getAgentTerminals))
+    .route('/', remoteMcpRoutes(dir))
     .route(
       '/',
       conversationRoutes(dir, selectAgent, selectWorkspace, {

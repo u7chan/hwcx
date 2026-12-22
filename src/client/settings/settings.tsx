@@ -1,5 +1,5 @@
 import { useRef, useState } from 'hono/jsx'
-import type { McpServer } from '../../shared/mcp'
+import type { McpServer, RemoteMcpServer } from '../../shared/mcp'
 import { DialogForm, DialogFrame, showDialog } from '../dialog'
 import { ModeSwitch } from '../mode-switch'
 import { ToggleSwitch } from '../toggle-switch'
@@ -19,6 +19,8 @@ import {
 } from './display-store'
 import { McpRow, McpSubpage, McpToolsSubpage } from './mcp'
 import { openMcp } from './mcp-store'
+import { RemoteMcpDetailSubpage, RemoteMcpSubpage } from './remote-mcp'
+import { loadRemoteMcp } from './remote-mcp-store'
 import {
   canReceiveNotifications,
   notificationsOn,
@@ -111,12 +113,14 @@ function NotificationsRow() {
   )
 }
 
-type SettingsPage = 'top' | 'restart' | 'mcp' | 'tools' | 'runtime'
+type SettingsPage =
+  'top' | 'restart' | 'mcp' | 'tools' | 'remote-mcp' | 'remote-mcp-detail' | 'runtime'
 
 export function Settings() {
   const dialog = useRef<HTMLDialogElement>(null)
   const [page, setPage] = useState<SettingsPage>('top')
   const [selectedServer, setSelectedServer] = useState<McpServer | null>(null)
+  const [selectedRemote, setSelectedRemote] = useState<RemoteMcpServer | null>(null)
 
   return (
     <span class="dialog-group">
@@ -243,6 +247,10 @@ export function Settings() {
           <McpSubpage
             key="mcp"
             onBack={() => slideMenu(dialog.current!, 'parent', () => setPage('top'))}
+            onOpenRemote={() => {
+              void loadRemoteMcp()
+              slideMenu(dialog.current!, 'submenu', () => setPage('remote-mcp'))
+            }}
             onSelectServer={(server) => {
               setSelectedServer(server)
               slideMenu(dialog.current!, 'submenu', () => setPage('tools'))
@@ -254,6 +262,24 @@ export function Settings() {
             key="tools"
             server={selectedServer}
             onBack={() => slideMenu(dialog.current!, 'parent', () => setPage('mcp'))}
+          />
+        )}
+        {page === 'remote-mcp' && (
+          <RemoteMcpSubpage
+            key="remote-mcp"
+            onBack={() => slideMenu(dialog.current!, 'parent', () => setPage('mcp'))}
+            onClose={() => dialog.current?.close()}
+            onSelect={(server) => {
+              setSelectedRemote(server)
+              slideMenu(dialog.current!, 'submenu', () => setPage('remote-mcp-detail'))
+            }}
+          />
+        )}
+        {page === 'remote-mcp-detail' && selectedRemote && (
+          <RemoteMcpDetailSubpage
+            key="remote-mcp-detail"
+            server={selectedRemote}
+            onBack={() => slideMenu(dialog.current!, 'parent', () => setPage('remote-mcp'))}
           />
         )}
       </DialogFrame>

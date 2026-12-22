@@ -5,3 +5,5 @@
 - Claude Code の `claude mcp list` は、パイプに出しても制御文字が混ざるため使わず、`stream-json` の `mcp_status` で取る。`mcp_toggle` はプロジェクト単位の設定にしか保存されないため、全体の切り替えは `settings.json` の `disableClaudeAiConnectors` と `deniedMcpServers` に書く。こうして無効にした項目は `mcp_status` から消えるため、`settings.json` を読んで無効の項目として補う（`src/server/mcp/claude.ts`）。
 - Antigravity の `agy mcp list` には `--json` がなく、人向けの表示は解析が不安定なため使わない。`~/.gemini/config/mcp_config.json` と `agy plugin list --json` を読む（`src/server/mcp/agy.ts`）。
 - MCP の設定や CLI のエラー出力には、トークンを含む URL やヘッダーが入りうる。そのため、クライアントには `name`・`source`・`status`・`tools` だけを返し、CLI の `stderr` は返さない。取得には Bun の既定の10秒より長くかかることがあるため、`/api/mcp/*` だけは30秒まで待つ（`src/server/mcp/`、`src/server/app.tsx`）。
+- リモート MCP の応答は、サーバーによって JSON と SSE のどちらでも届く。SSE は返答のあとも接続が開いたままのことがあり、空のイベントや通知が先に届くこともあるため、終わりを待たず、リクエストと同じ `id` の返答が届いた時点で読み終える（`src/server/mcp/remote-check.ts`）。
+- リモート MCP の名前は、エージェントに渡すときに Codex の設定キー（`mcp_servers.<名前>`）になる。`.` や空白が入ると別のキーとして読まれるため、英数字・`-`・`_` に限る（`src/server/mcp/remote-routes.ts`）。

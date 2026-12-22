@@ -30,3 +30,14 @@ export type ProviderMcpResult = {
 export type McpToggleRequest =
   | { target: 'connectors'; enabled: boolean }
   | { target: 'server'; source: 'user' | 'connector'; id: string; enabled: boolean }
+
+export type RemoteMcpServer = {
+  name: string
+  url: string
+}
+
+export type RemoteMcpFailure = 'unreachable' | 'timeout' | 'not-mcp' | 'tools-failed'
+
+export type RemoteMcpCheck =
+  | { ok: true; elapsedMs: number; tools: McpTool[] }
+  | { ok: false; reason: RemoteMcpFailure; httpStatus?: number }

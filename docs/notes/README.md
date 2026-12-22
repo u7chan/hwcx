@@ -11,7 +11,7 @@
 - [Antigravity（agy）](antigravity.md) — Antigravity の transcript、ロック、中断
 - [コンテキスト圧縮](compaction.md) — 圧縮中の判定と使用量
 - [エージェント間通信](messaging.md) — MCP での送受信とプレビューの決まり
-- [MCP サーバー一覧の取得](mcp.md) — 3つの CLI の MCP 一覧と有効・無効の切り替え
+- [MCP サーバー一覧の取得](mcp.md) — 3つの CLI の MCP 一覧と有効・無効の切り替え、リモート MCP の疎通確認
 - [利用枠](usage.md) — 利用枠の取得
 - [認証と HTML プレビュー](security.md) — ログインの Cookie、Origin の確認、sandbox
 - [通知](notifications.md) — Web Push の購読、送信、Service Worker

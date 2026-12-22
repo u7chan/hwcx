@@ -1,4 +1,4 @@
-import type { McpErrorCode, McpServer, McpSource, McpStatus } from '../../shared/mcp'
+import type { McpErrorCode, McpServer, McpSource, McpStatus, McpTool } from '../../shared/mcp'
 import { providerLabels, type Provider } from '../../shared/project'
 import { ProviderIcon } from '../projects/provider-icons'
 import { Spinner } from '../projects/status-icon'
@@ -15,6 +15,8 @@ import {
 
 const mcpIconPath = 'M12 22v-5M9 8V2M15 8V2M18 8v5a4 4 0 0 1-4 4h-4a4 4 0 0 1-4-4V8Z'
 const connectorIconPath = 'M6 18a4.5 4.5 0 0 1-.8-8.9A7 7 0 0 1 18.5 10a4 4 0 0 1-.5 8Z'
+const remoteIconPath =
+  'M5 3h14a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2ZM5 13h14a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4a2 2 0 0 1 2-2ZM7 7h.01M7 17h.01'
 const providers = Object.keys(providerLabels) as Provider[]
 
 const sourceLabels: Record<McpSource, string> = {
@@ -59,6 +61,19 @@ export function McpRow({ onOpen }: { onOpen: () => void }) {
         <StrokeIcon path={mcpIconPath} size={18} />
         <span>MCP</span>
       </span>
+      <StrokeIcon path="m9 18 6-6-6-6" size={16} />
+    </button>
+  )
+}
+
+function RemoteMcpRow({ onOpen }: { onOpen: () => void }) {
+  return (
+    <button type="button" class="settings-link" onClick={onOpen}>
+      <span class="settings-label">
+        <StrokeIcon path={remoteIconPath} size={18} />
+        <span>リモート MCP</span>
+      </span>
+      <span class="settings-link-note">準備中</span>
       <StrokeIcon path="m9 18 6-6-6-6" size={16} />
     </button>
   )
@@ -163,9 +178,11 @@ function ServerList({
 
 export function McpSubpage({
   onBack,
+  onOpenRemote,
   onSelectServer,
 }: {
   onBack: () => void
+  onOpenRemote: () => void
   onSelectServer: (server: McpServer) => void
 }) {
   const provider = mcpProvider.value
@@ -196,6 +213,9 @@ export function McpSubpage({
           {state.loading ? <Spinner size={18} /> : <StrokeIcon path={refreshIconPath} size={18} />}
         </button>
       </strong>
+      <div class="mcp-remote-link">
+        <RemoteMcpRow onOpen={onOpenRemote} />
+      </div>
       <div class="mcp-providers">
         <div class="provider-options" role="group">
           {providers.map((id) => (
@@ -275,9 +295,21 @@ export function McpSubpage({
   )
 }
 
-export function McpToolsSubpage({ server, onBack }: { server: McpServer; onBack: () => void }) {
-  const tools = server.tools ?? []
+export function ToolList({ tools }: { tools: McpTool[] }) {
+  if (tools.length === 0) return <small class="mcp-empty">ツールはありません</small>
+  return (
+    <ul class="mcp-tools">
+      {tools.map((tool, index) => (
+        <li key={`${tool.name}:${index}`} class="mcp-tool">
+          <code class="mcp-tool-name">{tool.name}</code>
+          {tool.description && <p class="mcp-tool-description">{tool.description}</p>}
+        </li>
+      ))}
+    </ul>
+  )
+}
 
+export function McpToolsSubpage({ server, onBack }: { server: McpServer; onBack: () => void }) {
   return (
     <form method="dialog" class="dialog-subpage mcp-subpage">
       <strong class="mcp-header">
@@ -287,18 +319,7 @@ export function McpToolsSubpage({ server, onBack }: { server: McpServer; onBack:
         </button>
       </strong>
       <div class="dialog-body">
-        {tools.length === 0 ? (
-          <small class="mcp-empty">ツールはありません</small>
-        ) : (
-          <ul class="mcp-tools">
-            {tools.map((tool, index) => (
-              <li key={`${tool.name}:${index}`} class="mcp-tool">
-                <code class="mcp-tool-name">{tool.name}</code>
-                {tool.description && <p class="mcp-tool-description">{tool.description}</p>}
-              </li>
-            ))}
-          </ul>
-        )}
+        <ToolList tools={server.tools ?? []} />
       </div>
       <footer>
         <button>閉じる</button>
