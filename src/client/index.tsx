@@ -9,6 +9,7 @@ import { AuthGate } from './auth/auth-gate'
 import { checkSession } from './auth/auth-store'
 import { effect } from 'hono/jsx/signal'
 import {
+  leaveBrowsedWorktreeOnAgentSwitch,
   switchFilePreviewWithWorkspace,
   refreshFileListAfterWork,
 } from './projects/file-preview-store'
@@ -62,7 +63,6 @@ function App() {
       <Messaging />
       <UsageDialog />
       <GitCleanupDialog />
-      {browsedWorktree.value && <FilePreview />}
       <aside class="sidebar">
         <header class="app-header">
           <Logo />
@@ -86,20 +86,25 @@ function App() {
           writeStorage('sidebar-width', String(sidebarWidth))
         }}
       />
-      {settingsPage.value ? (
-        <SettingsScreen page={settingsPage.value} />
-      ) : agent && threadListOpen.value ? (
-        <ThreadListScreen key={chatHash.value} />
-      ) : agent ? (
+      {agent && !settingsPage.value && !threadListOpen.value ? (
         <Conversation key={chatHash.value} agent={agent} />
       ) : (
-        <div class="empty-chat">
-          <StrokeIcon
-            path="M14 4.1 12 6M5.1 8l-2.9-.8M6 12l-1.9 2M7.2 2.2 8 5.1M9.04 9.69a.5.5 0 0 1 .65-.65l11 4.5a.5.5 0 0 1-.07.95l-4.35 1.04a1 1 0 0 0-.74.74l-1.04 4.35a.5.5 0 0 1-.95.07z"
-            size={36}
-            strokeWidth={1.6}
-          />
-          <span>エージェントを選択してください</span>
+        <div class="page-area">
+          {settingsPage.value ? (
+            <SettingsScreen page={settingsPage.value} />
+          ) : agent ? (
+            <ThreadListScreen key={chatHash.value} />
+          ) : (
+            <div class="empty-chat">
+              <StrokeIcon
+                path="M14 4.1 12 6M5.1 8l-2.9-.8M6 12l-1.9 2M7.2 2.2 8 5.1M9.04 9.69a.5.5 0 0 1 .65-.65l11 4.5a.5.5 0 0 1-.07.95l-4.35 1.04a1 1 0 0 0-.74.74l-1.04 4.35a.5.5 0 0 1-.95.07z"
+                size={36}
+                strokeWidth={1.6}
+              />
+              <span>エージェントを選択してください</span>
+            </div>
+          )}
+          {browsedWorktree.value && <FilePreview />}
         </div>
       )}
     </div>
@@ -137,6 +142,7 @@ void checkSession().then((ok) => {
   effect(loadListedThreads)
   effect(updateClockAtCacheExpiry)
   effect(watchGit)
+  effect(leaveBrowsedWorktreeOnAgentSwitch)
   effect(switchFilePreviewWithWorkspace)
   effect(refreshFileListAfterWork)
   effect(watchPullRequest)

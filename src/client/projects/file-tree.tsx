@@ -1,13 +1,7 @@
 import { type Child, useEffect, useLayoutEffect, useRef, useState } from 'hono/jsx'
 import type { WorkspaceFile } from '../../server/conversation/workspace-tree'
 import { FileIcon, FolderIcon } from './file-icon'
-import {
-  filePreview,
-  fileUrl,
-  filePreviewKind,
-  previewBesideChat,
-  type PreviewFile,
-} from './file-preview-store'
+import { filePreview, fileUrl, filePreviewKind, type PreviewFile } from './file-preview-store'
 import { FolderContent } from './folder-content'
 import { LineCounts } from './line-counts'
 import { Notice } from './notice'
@@ -412,10 +406,12 @@ function useRowMenu() {
 
 export function FileTree({
   hidden,
+  draggable,
   open,
   addToInput,
 }: {
   hidden: boolean
+  draggable: boolean
   open: OpenFile
   addToInput?: (path: string) => void
 }) {
@@ -478,7 +474,7 @@ export function FileTree({
         onPointerDown={(event: PointerEvent) => {
           rowMenu.press(event)
           const line = (event.target as Element).closest<HTMLElement>('.row-line')
-          if (line) line.draggable = event.pointerType === 'mouse' && previewBesideChat.peek()
+          if (line) line.draggable = event.pointerType === 'mouse' && draggable
         }}
         onClick={rowMenu.click}
         onDragStart={startDrag}

@@ -12,6 +12,7 @@ import { DiffPreview, type FileJump } from './diff-preview'
 import { LineCounts } from './line-counts'
 import { Notice } from './notice'
 import {
+  agentFileUrl,
   canSplitDiff,
   closeFilePreview,
   commitPreview,
@@ -33,10 +34,12 @@ import {
   filePreviewShown,
   indentGuides,
   loadFilePreview,
+  openAgentFilePreview,
   openFilePreview,
   previewBesideChat,
   previewRestored,
   rawSwitchInBar,
+  returnToAgentPreview,
   type PreviewFile,
   rawPreview,
   setIndentGuides,
@@ -80,7 +83,7 @@ function FilePath({ path }: { path: string }) {
 }
 
 function AudioPlayer({ path }: { path: string }) {
-  const [url] = useState(() => fileUrl(path))
+  const [url] = useState(() => agentFileUrl(path))
   return (
     <div class="message-audio">
       <FilePath path={path} />
@@ -99,7 +102,7 @@ export function FileLinks({ links }: { links: LinkedFile[] }) {
           <a
             key={link.path}
             class="file-chip"
-            href={fileUrl(link.path)}
+            href={agentFileUrl(link.path)}
             target="_blank"
             rel="noreferrer"
           >
@@ -108,7 +111,7 @@ export function FileLinks({ links }: { links: LinkedFile[] }) {
             <span class="link-action">を開く</span>
           </a>
         ) : link.view === 'download' ? (
-          <a key={link.path} class="file-chip" href={fileUrl(link.path)} download>
+          <a key={link.path} class="file-chip" href={agentFileUrl(link.path)} download>
             <StrokeIcon path={downloadIconPath} size={18} />
             <FilePath path={link.path} />
             <span class="link-action">をダウンロード</span>
@@ -119,7 +122,7 @@ export function FileLinks({ links }: { links: LinkedFile[] }) {
             type="button"
             class="file-chip"
             aria-haspopup="dialog"
-            onClick={() => void openFilePreview(link)}
+            onClick={() => void openAgentFilePreview(link)}
           >
             <StrokeIcon path={link.view === 'page' ? pageIconPath : fileIconPath} size={18} />
             <FilePath path={link.path} />
@@ -536,11 +539,11 @@ function useSideBySideWhenWide(
 ) {
   useEffect(() => {
     const preview = dialog.current
-    const conversation = preview?.parentElement
-    if (!open || !preview || !conversation) return
+    const host = preview?.parentElement
+    if (!open || !preview || !host) return
     const place = () => {
-      const sideBySide = !browsedWorktree.peek() && conversation.clientWidth >= minSideBySideWidth
-      setTreeBesidePreview(conversation.clientWidth >= minTreeBesidePreviewWidth)
+      const sideBySide = host.clientWidth >= minSideBySideWidth
+      setTreeBesidePreview(host.clientWidth >= minTreeBesidePreviewWidth)
       const alreadyPlaced = preview.open && sideBySide === !preview.matches(':modal')
       if (alreadyPlaced) return
       const listScroll = rememberedListScroll()
@@ -555,7 +558,7 @@ function useSideBySideWhenWide(
       }
       preview.querySelector('.file-rows')?.scrollTo(0, listScroll)
       if (previewRestored.peek())
-        for (const element of [preview, conversation])
+        for (const element of [preview, host])
           element.getAnimations().forEach((animation) => animation.finish())
     }
     place()
@@ -570,7 +573,7 @@ function useSideBySideWhenWide(
     const observer = new ResizeObserver(() => {
       if (preview.open && preview.isConnected) place()
     })
-    observer.observe(conversation)
+    observer.observe(host)
     return () => {
       observer.disconnect()
       window.removeEventListener('popstate', onPopState)
@@ -608,12 +611,12 @@ function useSlideBetweenPages(
 }
 
 function paneWidths(handle: HTMLElement) {
-  const conversation = handle.closest<HTMLElement>('.conversation')!
-  const { right, width } = conversation.getBoundingClientRect()
   const dialog = handle.closest<HTMLElement>('.file-preview')!
+  const host = dialog.parentElement!
+  const { right, width } = host.getBoundingClientRect()
   return {
-    style: conversation.parentElement!.style,
-    conversationWidth: width,
+    style: host.parentElement!.style,
+    hostWidth: width,
     panelLeft: dialog.getBoundingClientRect().left,
     pageRight:
       dialog.querySelector('.tree-pane:not([hidden])')?.getBoundingClientRect().left ?? right,
@@ -621,21 +624,21 @@ function paneWidths(handle: HTMLElement) {
   }
 }
 
-function setPreviewWidth(style: CSSStyleDeclaration, width: number, conversationWidth: number) {
-  style.setProperty('--preview-width', `${(width / conversationWidth) * 100}%`)
+function setPreviewWidth(style: CSSStyleDeclaration, width: number, hostWidth: number) {
+  style.setProperty('--preview-width', `${(width / hostWidth) * 100}%`)
 }
 
 function resizePanel(left: number, handle: HTMLElement, panes: Panes) {
-  const { style, conversationWidth, pageRight, right } = paneWidths(handle)
+  const { style, hostWidth, pageRight, right } = paneWidths(handle)
   if (panes === 'tree') style.setProperty('--tree-width', `${right - left}px`)
-  else setPreviewWidth(style, pageRight - left, conversationWidth)
+  else setPreviewWidth(style, pageRight - left, hostWidth)
 }
 
 function resizeTreeBesidePreview(left: number, handle: HTMLElement) {
-  const { style, conversationWidth, panelLeft, right } = paneWidths(handle)
+  const { style, hostWidth, panelLeft, right } = paneWidths(handle)
   const treeLeft = Math.min(Math.max(left, panelLeft + minPaneWidth), right - minPaneWidth)
   style.setProperty('--tree-width', `${right - treeLeft}px`)
-  setPreviewWidth(style, treeLeft - panelLeft, conversationWidth)
+  setPreviewWidth(style, treeLeft - panelLeft, hostWidth)
 }
 
 export function FilePreview() {
@@ -649,7 +652,9 @@ export function FilePreview() {
   const split = commit
     ? previewBesideChat.value && splitDiff.value
     : !!preview && hasDiff(preview) && canSplitDiff(preview) && splitDiff.value
-  const close = () => dialog.current?.close()
+  const close = () => {
+    if (!returnToAgentPreview()) dialog.current?.close()
+  }
   function openFromList(file: PreviewFile, showsDiff: boolean) {
     if (dialog.current?.matches(':modal')) history.pushState({ filePreview: fileFromListPage }, '')
     void openFilePreview(file, showsDiff)
@@ -671,6 +676,9 @@ export function FilePreview() {
       data-split={String(split)}
       data-panes={panes}
       closedby="closerequest"
+      onCancel={(event: Event) => {
+        if (event.target === dialog.current && returnToAgentPreview()) event.preventDefault()
+      }}
       onClose={() => {
         const element = dialog.current
         if (!element || element.open) return
@@ -719,7 +727,12 @@ export function FilePreview() {
             <StrokeIcon path="M6 6l12 12M18 6 6 18" />
           </button>
         </header>
-        <FileTree hidden={!showsTree} open={openFromList} addToInput={addToInput} />
+        <FileTree
+          hidden={!showsTree}
+          draggable={!worktree && previewBesideChat.value}
+          open={openFromList}
+          addToInput={addToInput}
+        />
         {panes === 'both' && <Resizer onResize={resizeTreeBesidePreview} />}
       </div>
       <Resizer onResize={(left, handle) => resizePanel(left, handle, panes)} />

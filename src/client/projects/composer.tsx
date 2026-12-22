@@ -1,6 +1,6 @@
 import { draftRestorations, restoredFiles } from './drafts-store'
 import { readDraft, writeDraft } from './drafts'
-import { openFiles } from './file-preview-store'
+import { openAgentFiles } from './file-preview-store'
 import { AttachmentList, useAttachments } from './composer-attachments'
 import { draggedReference } from './references-store'
 import { useEffect, useId, useRef, useState } from 'hono/jsx'
@@ -685,7 +685,7 @@ function MessageForm({
       >
         <StrokeIcon size={22} strokeWidth={2.2} path="M12 5v14M5 12h14" />
       </button>
-      <button type="button" class="browse-files" onClick={openFiles}>
+      <button type="button" class="browse-files" onClick={openAgentFiles}>
         <StrokeIcon
           size={21}
           strokeWidth={2}

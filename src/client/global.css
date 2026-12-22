@@ -162,6 +162,10 @@ pre code {
   .empty-chat {
     display: none;
   }
+
+  .page-area {
+    display: contents;
+  }
 }
 
 @property --sidebar-width {
@@ -196,7 +200,7 @@ pre code {
     position: relative;
     z-index: 4;
 
-    &:has(+ :is(.conversation, .page))::before {
+    &:has(+ .conversation, + .page-area > .page)::before {
       content: '';
       display: block;
       height: 56px;
@@ -223,6 +227,12 @@ pre code {
 
   .back-to-projects {
     display: none;
+  }
+
+  .page-area {
+    display: grid;
+    grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+    min-width: 0;
   }
 
   .empty-chat {

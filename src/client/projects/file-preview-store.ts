@@ -19,6 +19,7 @@ import {
 import { working } from './history-store'
 import {
   browsedWorktree,
+  selectedAgentId,
   viewedWorkspaceKey,
   viewedWorkspaceQuery,
   type WorktreeRef,
@@ -147,6 +148,11 @@ export function openFiles() {
   openFileList()
 }
 
+export function openAgentFiles() {
+  leaveBrowsedWorktree()
+  openFiles()
+}
+
 export function refreshFileListAfterWork() {
   if (!working.value && fileListShown.peek()) void loadWorkspaceFiles()
 }
@@ -178,6 +184,11 @@ function fileQuery(path: string) {
 
 export function fileUrl(path: string) {
   return '/api' + api.conversation['workspace-files'].$path({ query: fileQuery(path) })
+}
+
+export function agentFileUrl(path: string) {
+  const query = { agentId: selectedAgentId.peek()!, path }
+  return '/api' + api.conversation['workspace-files'].$path({ query })
 }
 
 export function folderZipUrl(path: string) {
@@ -314,6 +325,7 @@ async function loadCommitPreview(hash: string) {
 }
 
 export function openCommitPreview(hash: string) {
+  leaveBrowsedWorktree()
   fileListShown.value = false
   filePreview.value = null
   setRawPreview(false)
@@ -332,6 +344,11 @@ export function openFilePreview(file: PreviewFile, showsDiff = false) {
   const loading = loadFilePreview(file)
   filePreviewShown.value = true
   return loading
+}
+
+export function openAgentFilePreview(file: PreviewFile) {
+  leaveBrowsedWorktree()
+  return openFilePreview(file)
 }
 
 export function openLinkedFile(file: PreviewFile) {
@@ -364,26 +381,51 @@ export async function loadFilePreview({ path, view, change, withheld, anchor }: 
   if (filePreview.value === opening) filePreview.value = { ...opening, ...result }
 }
 
+function rememberListPreview() {
+  if (!fileListShown.peek()) return
+  const preview = filePreview.peek()
+  rememberedListPreview = preview
+    ? {
+        file: previewFileOf(preview),
+        raw: rawPreview.peek(),
+        diff: diffShown.peek(),
+      }
+    : null
+}
+
 export async function closeFilePreview(slideOut?: Promise<unknown>) {
-  if (fileListShown.peek()) {
-    const preview = filePreview.peek()
-    rememberedListPreview = preview
-      ? {
-          file: previewFileOf(preview),
-          raw: rawPreview.peek(),
-          diff: diffShown.peek(),
-        }
-      : null
-  }
+  rememberListPreview()
   filePreviewShown.value = false
   await slideOut
   if (filePreviewShown.value) return
   filePreview.value = null
   commitPreview.value = null
   fileListShown.value = false
+  leaveBrowsedWorktree()
+}
+
+function leaveBrowsedWorktree() {
   if (!browsedWorktree.peek()) return
+  rememberListPreview()
+  filePreviewShown.value = false
   browsedWorktree.value = null
   switchFilePreviewWithWorkspace()
+}
+
+export function returnToAgentPreview() {
+  const agentId = selectedAgentId.peek()
+  if (!browsedWorktree.peek() || !agentId || !previewStates.get(agentId)?.shown) return false
+  leaveBrowsedWorktree()
+  return true
+}
+
+let agentIdBesidePreview: string | undefined
+
+export function leaveBrowsedWorktreeOnAgentSwitch() {
+  const agentId = selectedAgentId.value
+  if (agentId === agentIdBesidePreview) return
+  agentIdBesidePreview = agentId
+  leaveBrowsedWorktree()
 }
 
 function previewState() {

@@ -144,12 +144,20 @@
 }
 
 .conversation {
-  --clamped-preview-width: clamp(400px, var(--preview-width, 50%), 100% - 400px);
   --message-gutter: max(16px, var(--chat-gutter));
   --chat-gutter: max(0px, (100% - 768px) / 2);
+  overflow-x: clip;
+
+  &:has(> .file-preview.side-by-side[data-split='true'][open]) {
+    overflow-x: visible;
+  }
+}
+
+.conversation,
+.page-area {
+  --clamped-preview-width: clamp(400px, var(--preview-width, 50%), 100% - 400px);
   position: relative;
   box-sizing: border-box;
-  overflow-x: clip;
   padding-right: calc(var(--preview-openness) * var(--clamped-preview-width));
 
   &:has(> .file-preview.side-by-side[open]) {
@@ -170,10 +178,6 @@
           100% - 320px - var(--tree-beside-preview-width)
         )
     );
-  }
-
-  &:has(> .file-preview.side-by-side[data-split='true'][open]) {
-    overflow-x: visible;
   }
 
   @media (prefers-reduced-motion: no-preference) {
