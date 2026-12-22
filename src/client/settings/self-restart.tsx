@@ -71,47 +71,49 @@ export function SelfRestartPage() {
       }
     >
       {error && <small role="alert">{error}</small>}
-      <SettingsGroup>
-        <label class="settings-row settings-field">
-          <SettingsLabel icon={terminalIconPath}>コマンドの絶対パス</SettingsLabel>
-          <input
-            value={command}
-            disabled={saving}
-            autoCapitalize="none"
-            autoComplete="off"
-            spellcheck={false}
-            placeholder="/usr/local/bin/restart-hwcx"
-            onInput={(event) =>
-              editSelfRestart({ command: (event.target as HTMLInputElement).value })
-            }
-          />
-        </label>
-        <label class="settings-row settings-field">
-          <SettingsLabel icon={folderIconPath}>対象プロジェクト</SettingsLabel>
-          <SelectBox>
-            <select
-              value={projectId}
+      {selfRestartSettings.value && (
+        <SettingsGroup>
+          <label class="settings-row settings-field">
+            <SettingsLabel icon={terminalIconPath}>コマンドの絶対パス</SettingsLabel>
+            <input
+              value={command}
               disabled={saving}
-              onChange={(event) =>
-                editSelfRestart({ projectId: (event.target as HTMLSelectElement).value })
+              autoCapitalize="none"
+              autoComplete="off"
+              spellcheck={false}
+              placeholder="/usr/local/bin/restart-hwcx"
+              onInput={(event) =>
+                editSelfRestart({ command: (event.target as HTMLInputElement).value })
               }
-            >
-              <option value="">選択してください</option>
-              {projects.map(({ id, name }) => (
-                <option key={id} value={id}>
-                  {name}
-                </option>
-              ))}
-            </select>
-          </SelectBox>
-        </label>
-        <ToggleSwitch
-          label={<SettingsLabel icon={pullIconPath}>プル成功後に実行</SettingsLabel>}
-          on={afterPull}
-          disabled={saving}
-          onChange={(on) => editSelfRestart({ afterPull: on })}
-        />
-      </SettingsGroup>
+            />
+          </label>
+          <label class="settings-row settings-field">
+            <SettingsLabel icon={folderIconPath}>対象プロジェクト</SettingsLabel>
+            <SelectBox>
+              <select
+                value={projectId}
+                disabled={saving}
+                onChange={(event) =>
+                  editSelfRestart({ projectId: (event.target as HTMLSelectElement).value })
+                }
+              >
+                <option value="">選択してください</option>
+                {projects.map(({ id, name }) => (
+                  <option key={id} value={id}>
+                    {name}
+                  </option>
+                ))}
+              </select>
+            </SelectBox>
+          </label>
+          <ToggleSwitch
+            label={<SettingsLabel icon={pullIconPath}>プル成功後に実行</SettingsLabel>}
+            on={afterPull}
+            disabled={saving}
+            onChange={(on) => editSelfRestart({ afterPull: on })}
+          />
+        </SettingsGroup>
+      )}
     </SettingsLayout>
   )
 }

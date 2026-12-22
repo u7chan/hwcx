@@ -25,9 +25,10 @@ export function selfRestartRoutes(selfRestart: SelfRestart) {
         }
       }),
       (c) => {
-        const error = selfRestart.save(c.req.valid('json'))
+        const settings = c.req.valid('json')
+        const error = selfRestart.save(settings)
         if (error) return c.json({ error }, 400)
-        return c.json(selfRestart.settings(), 200)
+        return c.json(settings, 200)
       },
     )
     .post('/self-restart', (c) => {

@@ -7,6 +7,7 @@ import {
   openedDelegationPrompt,
   saveDelegationPrompt,
 } from './delegation-prompts-store'
+import { loadDockerCache } from './docker-cache-store'
 import { openMcp, selectedMcpServer } from './mcp-store'
 import { dismissRemoteMcpError, loadRemoteMcp, selectedRemoteMcp } from './remote-mcp-store'
 import { loadRuntime } from './runtime-store'
@@ -37,6 +38,7 @@ function leaveUnavailablePage() {
 }
 
 const prepare: Partial<Record<SettingsPage, () => void>> = {
+  top: () => void loadDockerCache(),
   'system-prompt': () => void loadSystemPrompt(),
   'delegation-prompts': () => void loadDelegationPrompts(),
   'delegation-prompts/edit': () => {

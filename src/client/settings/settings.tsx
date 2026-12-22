@@ -29,6 +29,7 @@ import {
   type UsageDisplay,
 } from './display-store'
 import { DelegationPromptPage, DelegationPromptsPage } from './delegation-prompts'
+import { DockerCacheRow } from './docker-cache'
 import { CliMcpPage, McpToolsPage } from './mcp'
 import {
   canReceiveNotifications,
@@ -293,13 +294,16 @@ function TopPage() {
         <NotificationsRow />
       </SettingsGroup>
       <SettingsGroup title="サーバー">
-        <SettingsLink
-          icon={refreshIconPath}
-          label="再起動の設定"
-          note={selfRestartNote()}
-          failed={!!selfRestartFailure.value}
-          onOpen={() => openSettingsPage('restart')}
-        />
+        {selfRestartSettings.value && (
+          <SettingsLink
+            icon={refreshIconPath}
+            label="再起動の設定"
+            note={selfRestartNote()}
+            failed={!!selfRestartFailure.value}
+            onOpen={() => openSettingsPage('restart')}
+          />
+        )}
+        <DockerCacheRow />
         <SettingsLink
           icon={runtimeIconPath}
           label="実行環境"
@@ -309,7 +313,7 @@ function TopPage() {
       </SettingsGroup>
       <SelfRestartFailure />
       <div class="settings-commands">
-        <RestartButton />
+        {selfRestartSettings.value && <RestartButton />}
         <button type="button" class="danger" onClick={logout}>
           <StrokeIcon path={logoutIconPath} size={18} />
           ログアウト

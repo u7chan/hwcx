@@ -6,6 +6,7 @@ import { readSettings, writeSettings } from '../settings'
 
 const responseFlushMs = 100
 const shownErrorLines = 10
+const serverOnly = 'サーバー環境でのみ使えます'
 
 function isExecutableFile(path: string) {
   if (!isAbsolute(path) || /\p{Cc}/u.test(path)) return false
@@ -37,7 +38,7 @@ async function run(command: string, cwd: string): Promise<RestartFailure> {
   }
 }
 
-export function createSelfRestart(dir: string) {
+export function createSelfRestart(dir: string, onServer: boolean) {
   const path = dir + '/restart.json'
   let running = false
   let lastRun: Promise<RestartFailure> | undefined
@@ -51,6 +52,7 @@ export function createSelfRestart(dir: string) {
   }
 
   function start() {
+    if (!onServer) return serverOnly
     if (running) return
     const { command, projectId } = settings()
     const checkout = targetCheckout(projectId)
@@ -62,8 +64,9 @@ export function createSelfRestart(dir: string) {
   }
 
   return {
-    settings,
+    settings: () => (onServer ? settings() : null),
     save(next: SelfRestartSettings) {
+      if (!onServer) return serverOnly
       if (next.command && !isExecutableFile(next.command))
         return 'サーバー上の実行できるファイルを絶対パスで指定してください'
       if (next.command && !targetCheckout(next.projectId))

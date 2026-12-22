@@ -58,7 +58,7 @@ beforeEach(async () => {
       { id: 'other', path: dir + '/other' },
     ]),
   )
-  app = createApi(dir)
+  app = createApi(dir, { env: { HWCX_SERVER: '1' } })
   headers = {
     'Content-Type': 'application/json',
     cookie: (await submit(app, 'register')).headers.get('set-cookie')!.split(';')[0]!,
@@ -106,6 +106,18 @@ test('a failed command reports its exit code and the end of its error output', a
   const { message, errorTail } = await failure()
   expect(message).toContain('3')
   expect(errorTail.split('\n')).toEqual(Array.from({ length: 10 }, (_, index) => `${index + 21}`))
+})
+
+test('outside a server environment, saved settings neither show nor restart', async () => {
+  const command = await script('restart', `touch ${dir}/ran`)
+  await configure(command)
+  app = createApi(dir, { env: {} })
+  expect(await (await request('GET', '/self-restart')).json()).toBeNull()
+  expect((await configure(command)).status).toBe(400)
+  expect((await request('POST', '/self-restart')).status).toBe(409)
+  expect(await pull()).toMatchObject({ restarting: false })
+  expect(await failure()).toBeNull()
+  expect(existsSync(dir + '/ran')).toBe(false)
 })
 
 test('the page carries the revision the server reports', async () => {

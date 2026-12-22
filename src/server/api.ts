@@ -25,6 +25,8 @@ import {
   openTerminal,
   restartTerminal,
 } from './terminal/terminal'
+import { createDockerCache } from './docker-cache/docker-cache'
+import { dockerCacheRoutes } from './docker-cache/routes'
 import { portRoutes } from './ports/routes'
 import { createUsage } from './usage/usage'
 import {
@@ -64,6 +66,7 @@ type Dependencies = {
   notifier: Notifier
   env: Record<string, string | undefined>
   getAgentTerminals: typeof agentTerminals
+  dockerCache: ReturnType<typeof createDockerCache>
 }
 
 function parseMcpToggleRequest(body: unknown): McpToggleRequest | null {
@@ -112,6 +115,7 @@ export function createApi(dir: string, overrides: Partial<Dependencies> = {}) {
     pullRequests = new PullRequests(),
     env = process.env,
     getAgentTerminals = agentTerminals,
+    dockerCache = createDockerCache(),
   } = overrides
   const messages = overrides.messages ?? new AgentMessages(dir, events)
   const scheduled = overrides.scheduled ?? new ScheduledMessages(dir, events, messages.queues, send)
@@ -119,7 +123,8 @@ export function createApi(dir: string, overrides: Partial<Dependencies> = {}) {
   const closing = new Set<string>()
   const selectAgent = agentSelector(dir, closing)
   const selectWorkspace = workspaceSelector(dir, closing)
-  const selfRestart = createSelfRestart(dir)
+  const onServer = env.HWCX_SERVER === '1'
+  const selfRestart = createSelfRestart(dir, onServer)
   return createAuth(dir, (id) => {
     events.disconnect(id)
     notifier.unsubscribe(id)
@@ -163,6 +168,7 @@ export function createApi(dir: string, overrides: Partial<Dependencies> = {}) {
       }),
     )
     .route('/', selfRestartRoutes(selfRestart))
+    .route('/', dockerCacheRoutes(onServer, dockerCache))
     .route('/', notificationRoutes(dir, notifier))
     .route('/', portRoutes(dir, env, getAgentTerminals))
     .route('/', remoteMcpRoutes(dir))
