@@ -175,7 +175,6 @@ function readToolCall({ name, args }: ToolCall, timestampMs: number | null): Mes
     text: decodeToolArgument(args.CommandLine),
     ranBy: 'agent',
     ...(description ? { description } : {}),
-    output: '',
     timestampMs,
   }
 }

@@ -202,7 +202,6 @@ function readToolCall(part: TranscriptRow, timestampMs: number | null): Message 
     ...(typeof part.input.description === 'string' && part.input.description
       ? { description: part.input.description }
       : {}),
-    output: '',
     timestampMs,
   }
 }

@@ -31,7 +31,7 @@ export function ToolGroup({ tools, inProgress }: Omit<ToolRun, 'key'>) {
         {!!failures && <span class="tool-group-failures">失敗 {failures}件</span>}
       </summary>
       {tools.map(({ key, message }) => (
-        <MessageItem key={key} message={message} />
+        <MessageItem key={key} message={message} inProgress={inProgress} />
       ))}
     </details>
   )

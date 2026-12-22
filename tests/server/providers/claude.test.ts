@@ -201,6 +201,20 @@ test('Claude shows MCP tool calls with arguments and results, except the built-i
   ])
 })
 
+test('Claude tool calls have no output until their result arrives, even an empty one', () => {
+  const row = (role: string, content: unknown) =>
+    JSON.stringify({ type: role, cwd: sandbox, sessionId: 'active', message: { role, content } })
+  const history = [
+    row('assistant', [
+      { type: 'tool_use', id: 'one', name: 'Bash', input: { command: 'sleep 1' } },
+      { type: 'tool_use', id: 'two', name: 'mcp__demo__wait', input: {} },
+    ]),
+    row('user', [{ type: 'tool_result', tool_use_id: 'one', content: '' }]),
+  ]
+  const { messages } = parseClaudeHistory(history.join('\n'), 'active', sandbox)
+  expect(messages.map(({ output }) => output)).toEqual(['', undefined])
+})
+
 test('Claude shows slash commands with their output instead of the raw tags', () => {
   const row = (role: string, content: unknown) =>
     JSON.stringify({ type: role, cwd: sandbox, sessionId: 'active', message: { role, content } })

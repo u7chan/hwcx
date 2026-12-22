@@ -14,6 +14,7 @@ import { ImagePreview } from './image-preview'
 import { Markdown } from './markdown'
 import { ReferenceChip } from './reference-chip'
 import { agentPage, linkAgentIds } from './agent-id-link'
+import { Spinner } from './status-icon'
 import { StrokeIcon, fileIconPath } from './stroke-icon'
 import './message-item.css'
 
@@ -57,7 +58,10 @@ const taskStatusLabels: Record<string, string | undefined> = {
 
 const longCommandMs = 1000
 
-function CommandBody({ message }: { message: HistoryMessage }) {
+type MessageProps = { message: HistoryMessage; inProgress?: boolean }
+
+function CommandBody({ message, inProgress }: MessageProps) {
+  const awaitingResult = inProgress && message.ranBy === 'agent' && message.output === undefined
   return (
     <details data-failed={message.commandFailed || message.taskStatus === 'failed' || undefined}>
       <summary
@@ -77,7 +81,11 @@ function CommandBody({ message }: { message: HistoryMessage }) {
         }}
       >
         <span class="command-text">
-          <StrokeIcon path="m9 6 6 6-6 6" size={14} strokeWidth={2.2} />
+          {awaitingResult ? (
+            <Spinner size={14} />
+          ) : (
+            <StrokeIcon path="m9 6 6 6-6 6" size={14} strokeWidth={2.2} />
+          )}
           {message.description && <span class="command-description">{message.description}</span>}
           <span class="command-line">
             {message.role === 'notification' ? (
@@ -201,7 +209,7 @@ function ExchangeCard({ message, exchange }: { message: HistoryMessage; exchange
   )
 }
 
-export const MessageItem = memo(({ message }: { message: HistoryMessage }) => {
+export const MessageItem = memo(({ message, inProgress }: MessageProps) => {
   if (message.exchange)
     return (
       <ExchangeCard
@@ -216,7 +224,7 @@ export const MessageItem = memo(({ message }: { message: HistoryMessage }) => {
       {message.role === 'compaction' ? (
         <div class="turn-notice history-divider">圧縮しました</div>
       ) : message.role === 'command' || message.role === 'notification' ? (
-        <CommandBody message={message} />
+        <CommandBody message={message} inProgress={inProgress} />
       ) : message.role === 'user' ? (
         <>
           {!!message.images?.length && (

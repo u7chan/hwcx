@@ -14,7 +14,6 @@ export function mcpCallMessage(
     text: typeof args === 'string' ? args : JSON.stringify(args ?? {}),
     mcpTool: { server, name: tool },
     ranBy: 'agent',
-    output: '',
     timestampMs,
   }
 }
