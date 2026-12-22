@@ -1,4 +1,4 @@
-import { showToolCalls } from '../settings/display-store'
+import { appSettings } from '../settings/app-settings-store'
 import { memo } from 'hono/jsx/dom'
 import { AgentMenu } from './agent-menu'
 import { RenameAgentDialog, showRenameAgentDialog } from './rename-agent'
@@ -200,7 +200,7 @@ const History = memo(function History({ agentId }: { agentId: string }) {
   const outgoing = sendingMessage.value
   const received = historyState.value
   const history = Array.isArray(received) && outgoing ? [...received, outgoing] : received
-  const showTools = showToolCalls.value
+  const showTools = appSettings.value.showToolCalls
   const thread = currentThread.value
   if (history === null) return null
   if (typeof history === 'string') return <p>{history}</p>

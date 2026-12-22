@@ -25,7 +25,7 @@ import { followVisibleArea } from './visible-area'
 import { Resizer } from './resizer'
 import { loadSelfRestartSettings } from './settings/self-restart-store'
 import { loadNotifications, reportViewedAgent } from './settings/notifications-store'
-import { loadStartupSettings } from './settings/startup-store'
+import { loadLastChoices } from './settings/last-choices-store'
 import { loadDelegationPrompts } from './settings/delegation-prompts-store'
 import { loadSystemPrompt } from './settings/system-prompt-store'
 import { SettingsButton, SettingsScreen } from './settings/settings'
@@ -34,8 +34,7 @@ import { settingsPage } from './settings/settings-page-store'
 import { Ports } from './ports/ports'
 import { watchPorts } from './ports/ports-store'
 import { followSystemTheme } from './settings/theme-store'
-import { showHostLoad } from './settings/display-store'
-import { applyTitle } from './settings/title-store'
+import { appSettings, applyTitle, loadAppSettings } from './settings/app-settings-store'
 import { loadCoreStatus } from './core/core-store'
 import { Usage, UsageDialog } from './usage/usage'
 import { watchUsage } from './usage/usage-store'
@@ -66,7 +65,7 @@ function App() {
       <aside class="sidebar">
         <header class="app-header">
           <Logo />
-          {showHostLoad.value && <HostLoadMeter />}
+          {appSettings.value.showHostLoad && <HostLoadMeter />}
           <AddProject />
           <Ports />
           <SettingsButton />
@@ -113,7 +112,7 @@ function App() {
 
 followSystemTheme()
 followVisibleArea()
-applyTitle()
+effect(applyTitle)
 
 render(
   <AuthGate>
@@ -126,11 +125,10 @@ if ('serviceWorker' in navigator) {
   void navigator.serviceWorker.register('/sw.js').catch(console.error)
 }
 
-void checkSession().then((ok) => {
+void checkSession(() => Promise.all([loadAppSettings(), loadLastChoices()])).then((ok) => {
   if (!ok) return
   void loadCoreStatus()
   void loadSelfRestartSettings()
-  void loadStartupSettings()
   void loadSystemPrompt()
   void loadDelegationPrompts()
   void loadNotifications()

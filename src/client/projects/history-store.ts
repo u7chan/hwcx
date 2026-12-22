@@ -3,7 +3,7 @@ import type { HistoryUpdate } from '../../server/conversation/delta'
 import type { ContextUsage } from '../../server/conversation/context'
 import { computed, signal } from 'hono/jsx/signal'
 import type { Message, listThreads } from '../../server/conversation/history'
-import { autoInterrupt } from '../settings/display-store'
+import { appSettings } from '../settings/app-settings-store'
 import { api } from '../api'
 import { now } from '../usage/usage-store'
 import { openUpdateStream } from '../update-stream'
@@ -329,7 +329,7 @@ export const canSendNow = computed(
     working.value &&
     !blocked.value &&
     queuedMessages.value.length > 0 &&
-    (!autoInterrupt.value ||
+    (!appSettings.value.autoInterrupt ||
       (retryAtMs.value !== null && retryAtMs.value === queuedMessages.value.at(-1)?.timestampMs)),
 )
 
@@ -484,7 +484,7 @@ export async function sendMessage(text: string, files: File[] = [], references: 
         threadPrefix: previous ?? '',
         files,
         references,
-        autoInterrupt: autoInterrupt.value && queued ? 'on' : 'off',
+        autoInterrupt: appSettings.value.autoInterrupt && queued ? 'on' : 'off',
       },
     })
     const data = await readJson(response)

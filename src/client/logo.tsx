@@ -1,5 +1,5 @@
 import { hasWorkingAgent } from './projects/agent-status-store'
-import { appTitle } from './settings/title-store'
+import { appTitle } from './settings/app-settings-store'
 import './logo.css'
 
 export function Logo() {

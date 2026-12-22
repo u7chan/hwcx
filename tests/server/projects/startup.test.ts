@@ -1,47 +1,15 @@
 import { rmSync } from 'node:fs'
 import { afterEach, beforeEach, expect, test } from 'bun:test'
-import { createApi } from '../../../src/server/api'
+import { changeAppSettings } from '../../../src/server/app-settings/app-settings'
 import { saveAgentSession } from '../../../src/server/projects/sessions'
-import {
-  readStartupSettings,
-  restoreAgentsOnStartup,
-  writeStartupSettings,
-} from '../../../src/server/projects/startup'
-import { createSandbox, submit } from '../../helpers'
+import { restoreAgentsOnStartup } from '../../../src/server/projects/startup'
+import { createSandbox } from '../../helpers'
 
 let dir: string
 beforeEach(async () => {
   dir = await createSandbox()
 })
 afterEach(() => rmSync(dir, { recursive: true, force: true }))
-
-test('startup settings default to disabled and persist through the API', async () => {
-  expect(readStartupSettings(dir)).toEqual({ autoStartAgents: false })
-  const app = createApi(dir)
-  expect((await app.request('/settings')).status).toBe(401)
-  const cookie = (await submit(app, 'register')).headers.get('set-cookie')!.split(';')[0]!
-  const headers = { 'Content-Type': 'application/json', cookie }
-  expect(await (await app.request('/settings', { headers })).json()).toEqual({
-    autoStartAgents: false,
-  })
-  expect(
-    (
-      await app.request('/settings', {
-        method: 'PUT',
-        headers,
-        body: JSON.stringify({ autoStartAgents: 'yes' }),
-      })
-    ).status,
-  ).toBe(400)
-  const updated = await app.request('/settings', {
-    method: 'PUT',
-    headers,
-    body: JSON.stringify({ autoStartAgents: true }),
-  })
-  expect(updated.status).toBe(200)
-  expect(await updated.json()).toEqual({ autoStartAgents: true })
-  expect(readStartupSettings(dir)).toEqual({ autoStartAgents: true })
-})
 
 test('restoreAgentsOnStartup syncs running sessions without starting stopped agents when disabled', async () => {
   const synced: string[][] = []
@@ -69,7 +37,7 @@ test('restoreAgentsOnStartup syncs running sessions without starting stopped age
 })
 
 test('restoreAgentsOnStartup retries hc, starts stopped agents, and skips /new for resumed Antigravity', async () => {
-  writeStartupSettings(dir, { autoStartAgents: true })
+  changeAppSettings(dir, { autoStartAgents: true })
   saveAgentSession(dir, 'agy', crypto.randomUUID())
   let attempts = 0
   const opened: string[] = []
@@ -103,7 +71,7 @@ test('restoreAgentsOnStartup retries hc, starts stopped agents, and skips /new f
 })
 
 test('restoreAgentsOnStartup opens an initial Antigravity conversation when no session is saved', async () => {
-  writeStartupSettings(dir, { autoStartAgents: true })
+  changeAppSettings(dir, { autoStartAgents: true })
   const startedAgy: string[] = []
   await restoreAgentsOnStartup(
     dir,

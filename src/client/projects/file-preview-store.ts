@@ -4,7 +4,6 @@ import type { LinkedFile } from '../../server/conversation/linked-files'
 import type { WorkspaceFile } from '../../server/conversation/workspace-tree'
 import { maxTextPreviewBytes } from '../../shared/previews'
 import { api } from '../api'
-import { readStorage, writeStorage } from '../storage'
 import { decodeText } from './decode-text'
 import { type DiffLine, highlightDiff, parseDiff } from './diff'
 import { loadEnvFile } from './env-file-store'
@@ -44,13 +43,6 @@ export const diffShown = signal(false)
 
 export function setDiffShown(shown: boolean) {
   diffShown.value = shown
-}
-
-export const splitDiff = signal(readStorage('split-diff') === 'on')
-
-export function setSplitDiff(split: boolean) {
-  splitDiff.value = split
-  writeStorage('split-diff', split ? 'on' : '')
 }
 
 export const previewBesideChat = signal(false)
@@ -169,13 +161,6 @@ export function rawSwitchInBar({ path, change, withheld }: PreviewFile) {
 
 export function setRawPreview(raw: boolean) {
   rawPreview.value = raw
-}
-
-export const indentGuides = signal(readStorage('indent-guides') !== 'off')
-
-export function setIndentGuides(shown: boolean) {
-  indentGuides.value = shown
-  writeStorage('indent-guides', shown ? '' : 'off')
 }
 
 function fileQuery(path: string) {

@@ -25,14 +25,11 @@ import {
   setDiffShown,
   setPreviewBesideChat,
   setTreeBesidePreview,
-  setSplitDiff,
-  splitDiff,
   fileUrl,
   filePreview,
   type FilePreviewState,
   fileListShown,
   filePreviewShown,
-  indentGuides,
   loadFilePreview,
   openAgentFilePreview,
   openFilePreview,
@@ -42,13 +39,13 @@ import {
   returnToAgentPreview,
   type PreviewFile,
   rawPreview,
-  setIndentGuides,
   setRawPreview,
   showFileList,
   treeBesidePreview,
 } from './file-preview-store'
 import { AgentPlace, WorktreePlace } from './agent-place'
 import { formatDateTime } from './clock'
+import { appSettings, changeAppSettings } from '../settings/app-settings-store'
 import { InfoHint } from './info-hint'
 import { FileTree } from './file-tree'
 import { editsEnvFile, rememberedListScroll, splitPath, withheldText } from './file-tree-store'
@@ -211,9 +208,9 @@ function PreviewOptions({ path, onChoose }: { path: string; onChoose: () => void
     return (
       <ToggleSwitch
         label="インデント線"
-        on={indentGuides.value}
+        on={appSettings.value.indentGuides}
         onChange={(shown) => {
-          setIndentGuides(shown)
+          changeAppSettings({ indentGuides: shown })
           onChoose()
         }}
       />
@@ -263,8 +260,8 @@ function SplitToggle() {
     <button
       type="button"
       class="split-toggle"
-      aria-pressed={splitDiff.value ? 'true' : 'false'}
-      onClick={() => setSplitDiff(!splitDiff.value)}
+      aria-pressed={appSettings.value.splitDiff ? 'true' : 'false'}
+      onClick={() => changeAppSettings({ splitDiff: !appSettings.value.splitDiff })}
     >
       <StrokeIcon path="M5 4h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2ZM12 4v16" />
       2列
@@ -486,7 +483,7 @@ function PreviewBody({ split }: { split: boolean }) {
           text={preview.text}
           path={preview.path}
           raw={raw}
-          indentGuides={indentGuides.value}
+          indentGuides={appSettings.value.indentGuides}
         />
       </div>
     )
@@ -650,8 +647,8 @@ export function FilePreview() {
   const showsPage = !listed || !!preview
   const panes: Panes = showsTree && showsPage ? 'both' : showsTree ? 'tree' : 'page'
   const split = commit
-    ? previewBesideChat.value && splitDiff.value
-    : !!preview && hasDiff(preview) && canSplitDiff(preview) && splitDiff.value
+    ? previewBesideChat.value && appSettings.value.splitDiff
+    : !!preview && hasDiff(preview) && canSplitDiff(preview) && appSettings.value.splitDiff
   const close = () => {
     if (!returnToAgentPreview()) dialog.current?.close()
   }

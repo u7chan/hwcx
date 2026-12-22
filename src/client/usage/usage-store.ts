@@ -2,7 +2,7 @@ import { effect, signal } from 'hono/jsx/signal'
 import { providerLabels } from '../../shared/project'
 import type { ProviderUsage } from '../../shared/usage'
 import { api } from '../api'
-import { showUsage } from '../settings/display-store'
+import { showUsage } from '../settings/app-settings-store'
 import { readStorage, writeStorage } from '../storage'
 
 export const usages = signal<ProviderUsage[]>([])

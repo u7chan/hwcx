@@ -13,11 +13,12 @@ export function clearPinError() {
   authError.value = ''
 }
 
-export async function checkSession() {
+export async function checkSession(loadBeforeShowing: () => Promise<unknown>) {
   try {
     const response = await api.auth.session.$get()
     const session = await response.json()
     registered.value = session.registered
+    if (session.authenticated) await loadBeforeShowing()
     authenticated.value = session.authenticated
   } catch {
     authenticated.value = false

@@ -17,17 +17,8 @@ import {
   terminalIconPath,
 } from '../projects/stroke-icon'
 import { pageRevision } from '../core/revision-store'
-import {
-  autoInterrupt,
-  setAutoInterrupt,
-  setShowHostLoad,
-  setShowToolCalls,
-  setUsageDisplay,
-  showHostLoad,
-  showToolCalls,
-  usageDisplay,
-  type UsageDisplay,
-} from './display-store'
+import { maxTitleLength, type UsageDisplay } from '../../shared/app-settings'
+import { appSettings, changeAppSettings, defaultTitle } from './app-settings-store'
 import { DelegationPromptPage, DelegationPromptsPage } from './delegation-prompts'
 import { DockerCacheRow } from './docker-cache'
 import { CliMcpPage, McpToolsPage } from './mcp'
@@ -56,11 +47,9 @@ import {
   stayOnSettingsPage,
   type SettingsPage,
 } from './settings-page-store'
-import { autoStartAgents, savingAutoStart, setAutoStartAgents } from './startup-store'
 import { SystemPromptPage } from './system-prompt'
 import { systemPrompt } from './system-prompt-store'
 import { setTheme, theme, themes } from './theme-store'
-import { customTitle, defaultTitle, maxTitleLength, setCustomTitle } from './title-store'
 import './settings.css'
 
 const gearIconPath =
@@ -142,22 +131,25 @@ function ChoiceRow({
 }
 
 function TitleRow() {
+  const { title } = appSettings.value
   return (
     <label class="settings-row settings-choice">
       <SettingsLabel icon={titleIconPath}>タイトル</SettingsLabel>
       <span class="title-input">
         <input
-          value={customTitle.value}
+          value={title}
           maxLength={maxTitleLength}
           placeholder={defaultTitle}
           autoComplete="off"
-          onInput={(event) => setCustomTitle((event.target as HTMLInputElement).value)}
+          onInput={(event) =>
+            changeAppSettings({ title: (event.target as HTMLInputElement).value })
+          }
         />
-        {customTitle.value && (
+        {title && (
           <button
             type="button"
             onPointerDown={(event) => event.preventDefault()}
-            onClick={() => setCustomTitle('')}
+            onClick={() => changeAppSettings({ title: '' })}
           >
             <StrokeIcon path="M6 6l12 12M18 6 6 18" size={18} />
           </button>
@@ -205,6 +197,7 @@ function selfRestartNote() {
 }
 
 function TopPage() {
+  const settings = appSettings.value
   const prompt = systemPrompt.value?.text
   return (
     <SettingsLayout page="top" title="設定">
@@ -215,22 +208,22 @@ function TopPage() {
         </ChoiceRow>
         <ChoiceRow icon={usageIconPath} label="利用枠">
           <ThreeChoices
-            value={usageDisplay.value}
+            value={settings.usageDisplay}
             options={usageDisplays}
-            onChange={setUsageDisplay}
+            onChange={(usageDisplay) => changeAppSettings({ usageDisplay })}
           />
         </ChoiceRow>
         <ToggleSwitch
           label={<SettingsLabel icon={hostLoadIconPath}>サーバーの負荷</SettingsLabel>}
-          on={showHostLoad.value}
-          onChange={setShowHostLoad}
+          on={settings.showHostLoad}
+          onChange={(showHostLoad) => changeAppSettings({ showHostLoad })}
         />
         <ToggleSwitch
           label={
             <SettingsLabel icon={terminalIconPath}>実行したコマンドと MCP を表示</SettingsLabel>
           }
-          on={showToolCalls.value}
-          onChange={setShowToolCalls}
+          on={settings.showToolCalls}
+          onChange={(showToolCalls) => changeAppSettings({ showToolCalls })}
         />
       </SettingsGroup>
       <SettingsGroup title="エージェント">
@@ -254,19 +247,18 @@ function TopPage() {
           }
         >
           <ModeSwitch
-            value={autoInterrupt.value}
+            value={settings.autoInterrupt}
             options={[
               [false, '待つ'],
               [true, '中断して送る'],
             ]}
-            onChange={setAutoInterrupt}
+            onChange={(autoInterrupt) => changeAppSettings({ autoInterrupt })}
           />
         </ChoiceRow>
         <ToggleSwitch
           label={<SettingsLabel icon={agentIconPath}>起動時に自動起動</SettingsLabel>}
-          on={autoStartAgents.value === true}
-          disabled={autoStartAgents.value === null || savingAutoStart.value}
-          onChange={(on) => void setAutoStartAgents(on)}
+          on={settings.autoStartAgents}
+          onChange={(autoStartAgents) => changeAppSettings({ autoStartAgents })}
         />
         <SettingsLink
           icon={systemPromptIconPath}

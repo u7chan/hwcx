@@ -16,6 +16,7 @@ import { readRemoteMcp } from '../mcp/remote-registry'
 import { registerProject, reorderProjects, unregisterProject } from './registry'
 import { Hono } from 'hono'
 import type { AuthBindings } from '../auth/auth'
+import { forgetProjectChoices } from '../app-settings/last-choices'
 import { validator } from 'hono/validator'
 import { getCatalog } from '../providers/models'
 import { providers } from '../providers/providers'
@@ -200,6 +201,7 @@ export function projectRoutes(
       if (savedAgents(dir).some((agent) => agent.projectId === id))
         return c.json({ error: '登録を解除するには、先にエージェントをすべて閉じてください' }, 409)
       if (!unregisterProject(dir, id)) return c.json({ error: 'プロジェクトが見つかりません' }, 404)
+      forgetProjectChoices(dir, id)
       return c.json(projectList(dir), 200)
     })
     .put('/projects/order', orderValidator, (c) => {

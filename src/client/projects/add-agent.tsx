@@ -28,7 +28,7 @@ import {
   remoteMcpError,
   remoteMcpServers,
 } from '../settings/remote-mcp-store'
-import { readStorage, writeStorage } from '../storage'
+import { readLastChoice, saveLastChoice } from '../settings/last-choices-store'
 import { DelegationPickerRow, DelegationPickerSubpage } from './delegation-picker'
 import { RemoteMcpPickerRow, RemoteMcpPickerSubpage } from './remote-mcp-picker'
 import { slideMenu } from './slide-menu'
@@ -116,8 +116,8 @@ function AddAgentForm({
   dialogRef: RefObject<HTMLDialogElement | null>
 }) {
   const fixedWorktreeId = delegationSource?.worktreeId
-  const read = (key: string) => readStorage(project.id + ':' + key)
-  const save = (key: string, value: string) => writeStorage(project.id + ':' + key, value)
+  const read = (key: string) => readLastChoice(project.id + ':' + key)
+  const save = (key: string, value: string) => saveLastChoice(project.id + ':' + key, value)
   function savedChoices(id: Provider) {
     const mode = read('permission:' + id)
     const savedModelId = read('model:' + id)
@@ -168,7 +168,7 @@ function AddAgentForm({
   const waitingForModel = !!modelId && catalog.value === undefined
   const registeredPrompts = delegationPrompts.value
   const prompts = [...(registeredPrompts ?? []), connectionCheckPrompt]
-  const [savedPromptId, setSavedPromptId] = useState(() => readStorage('delegation-prompt'))
+  const [savedPromptId, setSavedPromptId] = useState(() => readLastChoice('delegation-prompt'))
   const prompt =
     savedPromptId === withoutPrompt
       ? undefined
@@ -476,7 +476,7 @@ function AddAgentForm({
           selected={prompt}
           onSelect={(selected) => {
             const id = selected?.id ?? withoutPrompt
-            writeStorage('delegation-prompt', id)
+            saveLastChoice('delegation-prompt', id)
             setSavedPromptId(id)
             setError('')
             closeSubpage()

@@ -7,7 +7,7 @@ import { GitHubIcon } from './github-icon'
 import { StrokeIcon } from './stroke-icon'
 import { loadDirectory, registerProject } from './projects-store'
 import { showMessage } from '../dialog-store'
-import { readStorage, writeStorage } from '../storage'
+import { readLastChoice, saveLastChoice } from '../settings/last-choices-store'
 import './add-project.css'
 
 const icons = {
@@ -63,7 +63,7 @@ export function AddProject() {
     setSaving(false)
     setError(message)
     if (message) return
-    writeStorage(lastFolderKey, cloneUrl ? path : path.slice(0, path.lastIndexOf('/')))
+    saveLastChoice(lastFolderKey, cloneUrl ? path : path.slice(0, path.lastIndexOf('/')))
     dialog.current?.close()
   }
   return (
@@ -77,7 +77,7 @@ export function AddProject() {
           setFolder(undefined)
           setUrl('')
           showDialog(dialog.current)
-          void browse(readStorage(lastFolderKey), '')
+          void browse(readLastChoice(lastFolderKey), '')
         }}
       >
         <StrokeIcon path={addProjectIconPath} size={22} />

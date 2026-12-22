@@ -1,4 +1,4 @@
-import { readSettings, writeSettings } from '../settings'
+import { readAppSettings } from '../app-settings/app-settings'
 import { isHcInstalled } from '../terminal/installation'
 import { startAgyConversation } from '../terminal/messages'
 import { agentStatuses, listTerminals, openTerminal } from '../terminal/terminal'
@@ -6,24 +6,8 @@ import type { HistoryEvents } from '../conversation/events'
 import { findTarget, savedAgents } from './agents'
 import { readAgentSession } from './sessions'
 
-export type StartupSettings = {
-  autoStartAgents: boolean
-}
-
-const settingsFile = (dir: string) => dir + '/settings.json'
 const maxListAttempts = 5
 const retryDelayMs = 2000
-
-export function readStartupSettings(dir: string): StartupSettings {
-  const saved = readSettings<Partial<StartupSettings>>(settingsFile(dir), {})
-  return { autoStartAgents: saved.autoStartAgents === true }
-}
-
-export function writeStartupSettings(dir: string, settings: StartupSettings): StartupSettings {
-  const next = { autoStartAgents: settings.autoStartAgents }
-  writeSettings(settingsFile(dir), next)
-  return next
-}
 
 type StartupDeps = {
   hasHc: typeof isHcInstalled
@@ -74,10 +58,10 @@ export async function restoreAgentsOnStartup(
       console.error('startup syncStatuses', error)
     }
   }
-  if (!readStartupSettings(dir).autoStartAgents) return
+  if (!readAppSettings(dir).autoStartAgents) return
   const running = new Set(terminals.map((terminal) => terminal.name))
   for (const agent of agents) {
-    if (!readStartupSettings(dir).autoStartAgents) break
+    if (!readAppSettings(dir).autoStartAgents) break
     if (running.has('hwcx-' + agent.id)) continue
     const target = findTarget(dir, agent.id)
     if (!target) continue

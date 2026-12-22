@@ -3,7 +3,7 @@ import { Dialog, showDialog } from '../dialog'
 import { ProviderIcon } from '../projects/provider-icons'
 import { StrokeIcon, externalLinkIconPath } from '../projects/stroke-icon'
 import { Spinner } from '../projects/status-icon'
-import { usageDisplay } from '../settings/display-store'
+import { appSettings } from '../settings/app-settings-store'
 import { now, refreshUsage, refreshingUsage, skeletonRowCount, usages } from './usage-store'
 import { fetchedText, usageView, type WindowView } from './usage-view'
 import './usage.css'
@@ -36,7 +36,7 @@ function UsageColumn({ title, window }: { title: string; window: WindowView }) {
   return (
     <div>
       <div class="usage-column-heading">
-        {usageDisplay.value === 'remaining' ? `${title} 残り` : title}
+        {appSettings.value.usageDisplay === 'remaining' ? `${title} 残り` : title}
         <UsageValue window={window} />
       </div>
       <UsageBar window={window} />
@@ -60,7 +60,7 @@ function UsageSkeleton() {
 }
 
 export function UsageDialog() {
-  const display = usageDisplay.value
+  const display = appSettings.value.usageDisplay
   const rows =
     display === 'hidden'
       ? []
@@ -113,7 +113,7 @@ export function UsageDialog() {
 }
 
 export function Usage() {
-  const display = usageDisplay.value
+  const display = appSettings.value.usageDisplay
   if (display === 'hidden') return null
   const rows = usages.value.map((usage) => ({
     ...usage,
@@ -146,7 +146,7 @@ export function Usage() {
 }
 
 export function ComposerUsage({ provider }: { provider: Provider }) {
-  const display = usageDisplay.value
+  const display = appSettings.value.usageDisplay
   if (display === 'hidden') return null
   const usage = usages.value.find((item) => item.provider === provider)
   if (!usage) return null

@@ -15,7 +15,7 @@ import { remoteMcpRoutes } from './mcp/remote-routes'
 import { Notifier } from './notifications/notifier'
 import { notificationRoutes } from './notifications/routes'
 import { agentSelector, projectRoutes, workspaceSelector } from './projects/routes'
-import { readStartupSettings, writeStartupSettings, type StartupSettings } from './projects/startup'
+import { appSettingsRoutes } from './app-settings/routes'
 import { sendQueuedNow, sendMessage, stopMessage, trustFolder } from './terminal/messages'
 import { NotInstalledError, requireHc } from './terminal/installation'
 import {
@@ -169,6 +169,7 @@ export function createApi(dir: string, overrides: Partial<Dependencies> = {}) {
         messages,
       }),
     )
+    .route('/', appSettingsRoutes(dir))
     .route('/', selfRestartRoutes(selfRestart))
     .route('/', dockerCacheRoutes(onServer, dockerCache))
     .route('/', notificationRoutes(dir, notifier))
@@ -236,16 +237,6 @@ export function createApi(dir: string, overrides: Partial<Dependencies> = {}) {
         }
         return c.json({ ok: true }, 200)
       },
-    )
-    .get('/settings', (c) => c.json(readStartupSettings(dir)))
-    .put(
-      '/settings',
-      validator('json', (body: StartupSettings, c) => {
-        if (typeof body?.autoStartAgents !== 'boolean')
-          return c.json({ error: '設定を確認してください' }, 400)
-        return { autoStartAgents: body.autoStartAgents }
-      }),
-      (c) => c.json(writeStartupSettings(dir, c.req.valid('json')), 200),
     )
     .get('/system-prompt', (c) =>
       c.json({ ...readSystemPromptSettings(dir), environment: availableEnvironment(env) }),

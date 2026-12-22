@@ -1,0 +1,91 @@
+import { rmSync } from 'node:fs'
+import { afterEach, beforeEach, expect, test } from 'bun:test'
+import { createApi } from '../../../src/server/api'
+import { readLastChoices } from '../../../src/server/app-settings/last-choices'
+import { savedAgents } from '../../../src/server/projects/agents'
+import { writeSettings } from '../../../src/server/settings'
+import { defaultAppSettings } from '../../../src/shared/app-settings'
+import { createSandbox, submit } from '../../helpers'
+
+let dir: string
+let request: (method: string, path: string, body?: unknown) => Promise<Response>
+
+beforeEach(async () => {
+  dir = await createSandbox()
+  const app = createApi(dir)
+  expect((await app.request('/settings')).status).toBe(401)
+  expect((await app.request('/last-choices')).status).toBe(401)
+  const cookie = (await submit(app, 'register')).headers.get('set-cookie')!.split(';')[0]!
+  const headers = { cookie, origin: 'http://localhost', 'Content-Type': 'application/json' }
+  request = async (method, path, body) =>
+    app.request(path, {
+      method,
+      headers,
+      body: body === undefined ? undefined : JSON.stringify(body),
+    })
+})
+afterEach(() => rmSync(dir, { recursive: true, force: true }))
+
+const settings = async () => (await request('GET', '/settings')).json()
+
+test('changing one setting keeps the others, including the ones already saved', async () => {
+  expect(await settings()).toEqual(defaultAppSettings)
+  writeSettings(dir + '/settings.json', { autoStartAgents: true })
+  expect(await settings()).toEqual({ ...defaultAppSettings, autoStartAgents: true })
+  await request('PATCH', '/settings', { title: 'Home' })
+  const changed = await request('PATCH', '/settings', { usageDisplay: 'hidden', splitDiff: true })
+  const expected = {
+    ...defaultAppSettings,
+    autoStartAgents: true,
+    title: 'Home',
+    usageDisplay: 'hidden',
+    splitDiff: true,
+  }
+  expect(await changed.json()).toEqual(expected)
+  expect(await settings()).toEqual(expected)
+})
+
+test('invalid settings are rejected without saving anything', async () => {
+  for (const invalid of [
+    null,
+    { autoStartAgents: 'yes' },
+    { title: 'a'.repeat(31) },
+    { usageDisplay: 'other' },
+    { unknown: true },
+    { splitDiff: true, title: 1 },
+  ])
+    expect((await request('PATCH', '/settings', invalid)).status).toBe(400)
+  expect(await settings()).toEqual(defaultAppSettings)
+})
+
+test('last choices are saved one by one and an empty value removes one', async () => {
+  const save = async (key: unknown, value: unknown) =>
+    (await request('PUT', '/last-choices', { key, value })).status
+  expect(await save('project-folder', '/tmp')).toBe(200)
+  expect(await save('sandbox:model:claude', 'opus')).toBe(200)
+  expect(await save('sandbox:effort:codex:gpt-6[1m]', 'high')).toBe(200)
+  expect(await save('sandbox:model:claude', '')).toBe(200)
+  for (const [key, value] of [
+    ['other', 'x'],
+    ['missing:provider', 'codex'],
+    ['sandbox:draft', 'x'],
+    ['sandbox:provider', 1],
+    ['project-folder', 'a'.repeat(4097)],
+  ])
+    expect(await save(key, value)).toBe(400)
+  expect(await (await request('GET', '/last-choices')).json()).toEqual({
+    'project-folder': '/tmp',
+    'sandbox:effort:codex:gpt-6[1m]': 'high',
+  })
+})
+
+test('unregistering a project forgets only its choices', async () => {
+  await request('PUT', '/last-choices', { key: 'sandbox:provider', value: 'claude' })
+  await request('PUT', '/last-choices', { key: 'delegation-prompt', value: 'review' })
+  writeSettings(
+    dir + '/agents.json',
+    savedAgents(dir).filter(({ projectId }) => projectId !== 'sandbox'),
+  )
+  expect((await request('DELETE', '/projects/sandbox')).status).toBe(200)
+  expect(readLastChoices(dir)).toEqual({ 'delegation-prompt': 'review' })
+})
