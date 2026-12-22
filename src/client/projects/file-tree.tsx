@@ -19,7 +19,9 @@ import {
   type TreeFile,
   changedFiles,
   changedFolders,
+  canCreateEnvFile,
   changedFolderStates,
+  editsEnvFile,
   fileListError,
   fileSearch,
   fileTree,
@@ -88,7 +90,7 @@ function FileRow({
   const row = {
     class: found ? 'found-row' : 'tree-row',
     style: { '--depth': String(depth) },
-    'data-dimmed': file.ignored || file.withheld ? 'true' : undefined,
+    'data-dimmed': (file.ignored || file.withheld) && !editsEnvFile(file) ? 'true' : undefined,
     'aria-current': filePreview.value?.path === file.path ? 'true' : undefined,
   }
   const content = (
@@ -126,6 +128,10 @@ function FileRow({
   )
 }
 
+function newEnvFile(path: string): PreviewFile {
+  return { path, view: 'text', withheld: 'credential' }
+}
+
 function MissingEnvRow({ path, depth, open }: { path: string; depth: number; open: OpenFile }) {
   return (
     <div class="row-line">
@@ -134,7 +140,7 @@ function MissingEnvRow({ path, depth, open }: { path: string; depth: number; ope
         class="tree-row missing-env"
         style={{ '--depth': String(depth) }}
         aria-current={filePreview.value?.path === path ? 'true' : undefined}
-        onClick={() => open({ path, view: 'text', withheld: 'credential' }, false)}
+        onClick={() => open(newEnvFile(path), false)}
       >
         <StrokeIcon path={plusIconPath} size={18} strokeWidth={2} />
         <span class="file-name">.env を作成</span>
@@ -392,7 +398,7 @@ function useRowMenu() {
       button.dataset.open = 'true'
       const { path, downloadable } = button.parentElement!.dataset
       setTarget({ path: path!, downloadable: downloadable === 'true' })
-      placeMenu(menu.current, button, 188)
+      placeMenu(menu.current, button, 232)
       menu.current.showPopover()
     },
     close() {
@@ -419,6 +425,12 @@ export function FileTree({
   useLayoutEffect(() => {
     if (!hidden) list.current?.scrollTo(0, rememberedListScroll())
   }, [hidden])
+  const { path: menuPath, downloadable } = rowMenu.target
+  const envPathInFolder = menuPath + '.env'
+  const newEnvPath =
+    menuPath.endsWith('/') && downloadable && canCreateEnvFile(envPathInFolder)
+      ? envPathInFolder
+      : ''
   const previewPath = filePreview.value?.path
   useEffect(() => {
     list.current?.querySelector('[aria-current="true"]')?.scrollIntoView({ block: 'nearest' })
@@ -476,6 +488,18 @@ export function FileTree({
       </div>
       <div class="agent-menu" popover="auto" ref={rowMenu.menu} onToggle={rowMenu.toggled}>
         <PathActions path={rowMenu.target.path} addToInput={addToInput} close={rowMenu.close} />
+        {newEnvPath && (
+          <button
+            type="button"
+            onClick={() => {
+              rowMenu.close()
+              open(newEnvFile(newEnvPath), false)
+            }}
+          >
+            <StrokeIcon path={plusIconPath} />
+            .env を作成
+          </button>
+        )}
         {rowMenu.target.downloadable && (
           <DownloadLink path={rowMenu.target.path} close={rowMenu.close} />
         )}

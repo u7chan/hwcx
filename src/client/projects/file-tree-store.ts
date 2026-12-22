@@ -1,6 +1,6 @@
 import { computed, signal } from 'hono/jsx/signal'
 import type { WorkspaceFile } from '../../server/conversation/workspace-tree'
-import { envExampleNames } from '../../shared/env-file'
+import { envExampleNames, isEnvPath } from '../../shared/env-file'
 import { api } from '../api'
 import { viewedWorkspaceKey, viewedWorkspaceQuery } from './projects-store'
 
@@ -53,14 +53,22 @@ function mergeSingleFolders(folder: Folder): Folder {
   }
 }
 
-function lacksEnvFile({ path, folders, files }: Folder) {
-  if (path.split('/').some((name) => name.startsWith('.'))) return false
-  const names = files.map((file) => splitPath(file.path).name)
-  const expected = !path || envExampleNames.some((name) => names.includes(name))
-  return expected && !names.includes('.env') && !folders.some(({ name }) => name === '.env')
+export function editsEnvFile({ path, withheld }: Pick<WorkspaceFile, 'path' | 'withheld'>) {
+  return withheld === 'credential' && isEnvPath(path)
+}
+
+export function canCreateEnvFile(path: string, files = presentFiles.value ?? []) {
+  return (
+    isEnvPath(path) &&
+    !splitPath(path)
+      .folder.split('/')
+      .some((name) => name.startsWith('.')) &&
+    !files.some((file) => file.path === path)
+  )
 }
 
 function folderTree(files: WorkspaceFile[]) {
+  const paths = new Set(files.map(({ path }) => path))
   const root: Folder = { name: '', path: '', folders: [], files: [], changed: false }
   const folders = new Map([['', root]])
   function folderAt(path: string): Folder {
@@ -89,9 +97,12 @@ function folderTree(files: WorkspaceFile[]) {
     for (let path = folder; path; path = splitPath(path.slice(0, -1)).folder)
       folderAt(path.slice(0, -1)).changed = true
   }
-  for (const folder of folders.values())
-    if (lacksEnvFile(folder))
-      folder.files.push({ path: folder.path ? `${folder.path}/.env` : '.env', missing: true })
+  for (const folder of folders.values()) {
+    const prefix = folder.path && folder.path + '/'
+    const expected = !prefix || envExampleNames.some((name) => paths.has(prefix + name))
+    if (expected && canCreateEnvFile(prefix + '.env', files))
+      folder.files.push({ path: prefix + '.env', missing: true })
+  }
   return {
     folders: root.folders.toSorted(byName).map(mergeSingleFolders),
     files: root.files.toSorted(byName),
@@ -153,7 +164,7 @@ export const foundFiles = computed(() => {
   if (!words.length) return []
   const includesWords = (text: string) => words.every((word) => text.toLowerCase().includes(word))
   const found = (presentFiles.value ?? []).filter(
-    (file) => !file.withheld && includesWords(file.path),
+    (file) => (!file.withheld || editsEnvFile(file)) && includesWords(file.path),
   )
   const inName = new Set(found.filter((file) => includesWords(splitPath(file.path).name)))
   return [...inName, ...found.filter((file) => !inName.has(file))]

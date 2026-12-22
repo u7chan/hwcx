@@ -1,4 +1,4 @@
-import { useId, useLayoutEffect, useRef } from 'hono/jsx'
+import { useEffect, useId, useRef } from 'hono/jsx'
 import {
   addRow,
   type EnvEditor,
@@ -46,10 +46,10 @@ function KeyInput({ row }: { row: EnvRow }) {
     if (!row?.contains(document.activeElement)) input.current?.focus()
     row?.scrollIntoView({ block: 'center' })
   }
-  useLayoutEffect(() => {
+  useEffect(() => {
     if (!row.key) reveal()
   }, [])
-  useLayoutEffect(() => {
+  useEffect(() => {
     if (row.problem) reveal()
   }, [row.problem])
   return (

@@ -18,7 +18,6 @@ import {
   type CommitFileStats,
   type CommitPreviewState,
   diffShown,
-  editsEnvFile,
   fileDiff,
   hasDiff,
   hasRawView,
@@ -49,7 +48,7 @@ import { AgentPlace, WorktreePlace } from './agent-place'
 import { formatDateTime } from './clock'
 import { InfoHint } from './info-hint'
 import { FileTree } from './file-tree'
-import { rememberedListScroll, splitPath, withheldText } from './file-tree-store'
+import { editsEnvFile, rememberedListScroll, splitPath, withheldText } from './file-tree-store'
 import { browsedWorktree } from './projects-store'
 import { addDraftReference } from './references-store'
 import { MiddleEllipsis } from './middle-ellipsis'

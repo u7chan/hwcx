@@ -2,7 +2,6 @@ import { signal } from 'hono/jsx/signal'
 import type { CommitFile } from '../../server/conversation/commits'
 import type { LinkedFile } from '../../server/conversation/linked-files'
 import type { WorkspaceFile } from '../../server/conversation/workspace-tree'
-import { isEnvPath } from '../../shared/env-file'
 import { maxTextPreviewBytes } from '../../shared/previews'
 import { api } from '../api'
 import { readStorage, writeStorage } from '../storage'
@@ -10,6 +9,7 @@ import { decodeText } from './decode-text'
 import { type DiffLine, highlightDiff, parseDiff } from './diff'
 import { loadEnvFile } from './env-file-store'
 import {
+  editsEnvFile,
   fileTreeState,
   loadWorkspaceFiles,
   openFoldersAbove,
@@ -85,10 +85,6 @@ export function filePreviewKind(path: string): PreviewFile['view'] {
   if (/\.html?$/i.test(path)) return 'page'
   if (/\.pdf$/i.test(path)) return 'pdf'
   return /\.(?:png|jpe?g|webp|gif)$/i.test(path) ? 'image' : 'text'
-}
-
-export function editsEnvFile({ path, withheld }: PreviewFile) {
-  return withheld === 'credential' && isEnvPath(path)
 }
 
 type RememberedPreview = {
