@@ -5,6 +5,7 @@ const tools: { name: string; commands: string[] }[] = [
   { name: 'Node', commands: ['node'] },
   { name: 'npm', commands: ['npm'] },
   { name: 'Python', commands: ['python3'] },
+  { name: 'uv', commands: ['uv'] },
   { name: 'git', commands: ['git'] },
   { name: 'gh', commands: ['gh'] },
   { name: 'curl', commands: ['curl'] },
