@@ -37,7 +37,7 @@ import {
 import { readLastChoice, saveLastChoice } from '../settings/last-choices-store'
 import { DelegationPickerRow, DelegationPickerSubpage } from './delegation-picker'
 import { DelegationTriggerIcon, triggerLabels } from './delegation-trigger'
-import { working } from './history-store'
+import { blocked, working } from './history-store'
 import { RemoteMcpPickerRow, RemoteMcpPickerSubpage } from './remote-mcp-picker'
 import { slideMenu } from './slide-menu'
 import './add-agent.css'
@@ -300,7 +300,7 @@ function AddAgentForm({
                     }}
                   />
                   <small>{triggerHints[trigger]}</small>
-                  {!working.value && (
+                  {!working.value && !blocked.value && (
                     <small>今は作業していないため、次に頼む作業の完了を待ちます</small>
                   )}
                   {!onGitHub && <small>PR を待てるのは GitHub のリポジトリだけです</small>}

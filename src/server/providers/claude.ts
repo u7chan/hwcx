@@ -249,7 +249,13 @@ function readMessageRow(row: TranscriptRow, state: HistoryState) {
     if (last) last.turnEndStatus = 'interrupted'
     return
   }
-  if (text) state.messages.push({ role, text, timestampMs })
+  if (text)
+    state.messages.push({
+      role,
+      text,
+      timestampMs,
+      ...(row.isApiErrorMessage ? { turnEndStatus: 'failed' as const } : {}),
+    })
   if (Array.isArray(body)) readToolParts(body, timestampMs, state)
 }
 

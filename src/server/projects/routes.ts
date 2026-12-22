@@ -56,6 +56,7 @@ import { delegationTriggers } from '../../shared/delegation'
 const reservationErrors = {
   exists: 'この会話にはすでに依頼の予約があります。取り消してからお試しください',
   noConversation: '依頼元の会話が始まっていません。メッセージを送ってからお試しください',
+  changed: '予約の途中で作業が進みました。もう一度お試しください',
   notGitHub: 'GitHub のリポジトリではないため、PR を待つ予約はできません',
 }
 

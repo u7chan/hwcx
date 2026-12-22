@@ -537,6 +537,24 @@ test('Claude records a rejected repeat compaction without a success divider', ()
   ])
 })
 
+test('a Claude reply that is an API error ends the turn as failed', () => {
+  const reply = (text: string, isApiErrorMessage?: boolean) =>
+    JSON.stringify({
+      type: 'assistant',
+      cwd: sandbox,
+      sessionId: 'active',
+      isApiErrorMessage,
+      message: { role: 'assistant', content: [{ type: 'text', text }] },
+    })
+  const content = [reply('working on it'), reply('API Error: 500', true)].join('\n')
+  expect(
+    parseClaudeHistory(content, 'active', sandbox).messages.map((m) => [m.text, m.turnEndStatus]),
+  ).toEqual([
+    ['working on it', undefined],
+    ['API Error: 500', 'failed'],
+  ])
+})
+
 test('Claude title is the latest ai-title, even when it is far from the end', async () => {
   const dir = await mkdtemp(tmpdir() + '/hwcx-claude-title-')
   try {

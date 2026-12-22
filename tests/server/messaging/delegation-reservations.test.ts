@@ -1,4 +1,4 @@
-import { rmSync } from 'node:fs'
+import { renameSync, rmSync } from 'node:fs'
 import { afterEach, beforeEach, expect, test } from 'bun:test'
 import { createApi } from '../../../src/server/api'
 import { HistoryEvents } from '../../../src/server/conversation/events'
@@ -52,6 +52,7 @@ const settings = { name: 'Codex', provider: 'codex', worktreeId: 'main' } as con
 function setup() {
   const source = {
     status: 'working' as string,
+    address: 't1' as string | null,
     threadPrefix,
     completedTurns: 3,
     last: reply(),
@@ -59,6 +60,7 @@ function setup() {
   }
   const launched: string[] = []
   const outcome = { delegated: 'sent' as DelegationResult, launch: async () => {} }
+  const github = { respond: async () => {} }
   const watchers = new Set<() => Promise<void>>()
   const events = {
     changed: () => {},
@@ -67,7 +69,7 @@ function setup() {
       return () => void watchers.delete(read)
     },
   }
-  const create = () =>
+  const create = (intervalMs?: number) =>
     new DelegationReservations(
       dir,
       events,
@@ -76,16 +78,24 @@ function setup() {
         await outcome.launch()
         return { agent: { ...agent, id: 'new' }, delegated: outcome.delegated }
       },
-      { find: async () => source.pullRequest },
-      async () => ({
-        address: 't1',
-        threadPrefix: source.threadPrefix,
-        completedTurns: source.completedTurns,
-        starting: false,
-        selection: undefined,
-        context: null,
-        status: source.status,
-      }),
+      {
+        find: async () => {
+          await github.respond()
+          return source.pullRequest
+        },
+      },
+      async () =>
+        source.address === null
+          ? undefined
+          : {
+              address: source.address,
+              threadPrefix: source.threadPrefix,
+              completedTurns: source.completedTurns,
+              starting: false,
+              selection: undefined,
+              context: null,
+              status: source.status,
+            },
       async () => ({
         messages: [source.last],
         modelInfo: null,
@@ -94,6 +104,7 @@ function setup() {
         blocked: source.status === 'blocked',
       }),
       settleMs,
+      intervalMs,
     )
   const reservations = create()
   const change = async (changes: Partial<typeof source>) => {
@@ -105,6 +116,7 @@ function setup() {
     source,
     launched,
     outcome,
+    github,
     create,
     reservations,
     change,
@@ -183,11 +195,15 @@ test('interrupted work and a switched conversation stop the request and allow a 
   for (const [change, reason] of [
     [{ last: reply('interrupted'), status: 'idle', completedTurns: 4 }, '中断かエラー'],
     [{ last: reply('failed'), status: 'done', completedTurns: 4 }, '中断かエラー'],
+    [{ status: 'error', completedTurns: 4 }, '中断かエラー'],
     [{ threadPrefix: 'another' }, '会話が切り替わった'],
+    [{ address: null }, '端末が終了した'],
+    [{ address: 't2', status: 'idle', completedTurns: 0 }, '端末が終了した'],
   ] as const) {
     const reserved = setup()
     await reserved.reserve('completed')
     await reserved.change(change)
+    Object.assign(reserved.source, { address: 't1' })
     expect(reserved.launched).toEqual([])
     expect(reserved.reservations.view('claude')?.failure).toContain(reason)
     expect(await reserved.reserve('completed')).toBe('reserved')
@@ -222,12 +238,58 @@ test('a reservation survives a restart but is never sent twice', async () => {
   finish()
 })
 
-test('turns are counted again after the source terminal restarts', async () => {
-  const { launched, reserve, change } = setup()
+test('turns are counted again when an idle source terminal restarts', async () => {
+  const { source, launched, reserve, change } = setup()
+  source.status = 'idle'
   await reserve('completed')
-  await change({ status: 'idle', completedTurns: 0 })
+  await change({ address: null })
+  await change({ address: 't2', completedTurns: 0 })
   expect(launched).toEqual([])
   await change({ status: 'done', completedTurns: 1 })
+  expect(launched).toHaveLength(1)
+})
+
+test('work that resumes while GitHub is answering is not treated as finished', async () => {
+  const { source, github, reservations, launched, reserve, change } = setup()
+  await reserve('pullRequest')
+  source.pullRequest = pullRequest(1)
+  github.respond = async () => {
+    github.respond = async () => {}
+    Object.assign(source, { status: 'working' })
+  }
+  await change({ status: 'done', completedTurns: 4 })
+  expect(launched).toEqual([])
+  expect(reservations.view('claude')?.state).toBe('currentTurn')
+  await change({ status: 'done', completedTurns: 5 })
+  expect(launched).toHaveLength(1)
+})
+
+test('a pull request created while reserving is not mistaken for a known one', async () => {
+  const { source, github, reservations, reserve } = setup()
+  github.respond = async () => {
+    Object.assign(source, { status: 'done', completedTurns: 4, pullRequest: pullRequest(1) })
+  }
+  expect(await reserve('pullRequest')).toBe('changed')
+  expect(reservations.view('claude')).toBeUndefined()
+})
+
+test('a completion without an event is found by the periodic check', async () => {
+  const { source, create, launched } = setup()
+  const reservations = create(settleMs)
+  await reservations.reserve('sandbox', settings, delegation, 'completed')
+  Object.assign(source, { status: 'done', completedTurns: 4 })
+  await Bun.sleep(settleMs * 5)
+  expect(launched).toHaveLength(1)
+})
+
+test('a reservation waits while the source folder is unavailable', async () => {
+  const { reservations, launched, reserve, change } = setup()
+  await reserve('completed')
+  renameSync(dir + '/sandbox', dir + '/moved')
+  await change({ status: 'done', completedTurns: 4 })
+  expect(reservations.view('claude')).toBeDefined()
+  renameSync(dir + '/moved', dir + '/sandbox')
+  await change({})
   expect(launched).toHaveLength(1)
 })
 

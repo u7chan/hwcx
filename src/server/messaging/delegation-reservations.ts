@@ -8,7 +8,7 @@ import { githubRepositoryUrl } from '../../shared/remote'
 import type { HistoryEvents } from '../conversation/events'
 import { readConversation, type Message } from '../conversation/history'
 import type { PullRequest, PullRequests } from '../conversation/pull-request'
-import { findTarget, type Target } from '../projects/agents'
+import { findTarget, savedAgents, type Target } from '../projects/agents'
 import type { Launch, LaunchDelegation, NewAgentSettings } from '../projects/launch'
 import { originUrl } from '../projects/repositories'
 import { providers } from '../providers/providers'
@@ -21,13 +21,17 @@ type StoredReservation = {
   delegation: LaunchDelegation
   trigger: DelegationTrigger
   threadPrefix: string
+  address: string
   completedTurns: number
   waitingFor: 'currentTurn' | 'nextTurn' | 'newPullRequest'
   knownPullRequest?: Pick<PullRequest, 'number' | 'headCommit'>
   failure?: string
 }
 
+type Timer = ReturnType<typeof setTimeout>
+
 const rewatchDelayMs = 5000
+const checkIntervalMs = 30_000
 const settledMs = 5000
 
 const interruptedLaunch =
@@ -40,13 +44,22 @@ const launchFailures: Record<Exclude<DelegationResult, 'sent'>, string> = {
   failed: 'エージェントを追加しましたが、依頼の送信を確認できませんでした',
 }
 
+function isBusy(status: string | undefined) {
+  return status === 'working' || status === 'blocked'
+}
+
+function isStopped(status: string | undefined) {
+  return status === 'done' || status === 'idle' || status === 'error'
+}
+
 export class DelegationReservations {
   private path: string
   private reservations: Map<string, StoredReservation>
   private launching = new Set<StoredReservation>()
-  private settling = new Map<StoredReservation, ReturnType<typeof setTimeout>>()
+  private settling = new Map<StoredReservation, Timer>()
   private stopWatching?: () => void
-  private rewatchTimer?: ReturnType<typeof setTimeout>
+  private rewatchTimer?: Timer
+  private checkTimer?: Timer
 
   constructor(
     private dir: string,
@@ -56,6 +69,7 @@ export class DelegationReservations {
     private find: (agent: Target) => ReturnType<typeof findTerminal> = findTerminal,
     private getHistory: typeof readConversation = readConversation,
     private settleMs = settledMs,
+    private intervalMs = checkIntervalMs,
   ) {
     this.path = dir + '/delegation-reservations.json'
     const stored = readSettings<StoredReservation[]>(this.path, [])
@@ -100,17 +114,24 @@ export class DelegationReservations {
         true,
       )
       if (existing) knownPullRequest = { number: existing.number, headCommit: existing.headCommit }
+      const current = await this.find(source)
+      if (
+        current?.address !== terminal.address ||
+        current.threadPrefix !== terminal.threadPrefix ||
+        current.completedTurns !== terminal.completedTurns
+      )
+        return 'changed'
     }
     if (this.isActive(sourceAgentId)) return 'exists'
-    const busy = terminal.status === 'working' || terminal.status === 'blocked'
     this.reservations.set(sourceAgentId, {
       projectId,
       agent,
       delegation,
       trigger,
       threadPrefix: terminal.threadPrefix,
+      address: terminal.address,
       completedTurns: terminal.completedTurns ?? 0,
-      waitingFor: busy ? 'currentTurn' : 'nextTurn',
+      waitingFor: isBusy(terminal.status) ? 'currentTurn' : 'nextTurn',
       knownPullRequest,
     })
     this.save()
@@ -127,8 +148,13 @@ export class DelegationReservations {
 
   watchWhilePending() {
     const pending = this.pending().length > 0
-    if (pending && !this.stopWatching && !this.rewatchTimer) this.watch()
-    if (pending) return
+    if (pending) {
+      this.checkTimer ??= setInterval(() => void this.checkPending(), this.intervalMs)
+      if (!this.stopWatching && !this.rewatchTimer) this.watch()
+      return
+    }
+    clearInterval(this.checkTimer)
+    this.checkTimer = undefined
     clearTimeout(this.rewatchTimer)
     this.rewatchTimer = undefined
     this.stopWatching?.()
@@ -151,9 +177,7 @@ export class DelegationReservations {
 
   private watch() {
     this.stopWatching = this.events.watchInBackground(
-      async () => {
-        await Promise.all(this.pending().map((item) => this.checkSafely(item)))
-      },
+      () => this.checkPending(),
       () => {
         this.stopWatching = undefined
         this.rewatchTimer = setTimeout(() => {
@@ -162,6 +186,10 @@ export class DelegationReservations {
         }, rewatchDelayMs)
       },
     )
+  }
+
+  private async checkPending() {
+    await Promise.all(this.pending().map((item) => this.checkSafely(item)))
   }
 
   private async checkSafely(reservation: StoredReservation) {
@@ -173,55 +201,70 @@ export class DelegationReservations {
   }
 
   private async check(reservation: StoredReservation) {
-    const source = findTarget(this.dir, reservation.delegation.sourceAgentId)
-    const terminal = await (source && this.find(source))
+    const { sourceAgentId } = reservation.delegation
+    const source = findTarget(this.dir, sourceAgentId)
+    if (!source) {
+      if (!savedAgents(this.dir).some(({ id }) => id === sourceAgentId)) this.remove(reservation)
+      return
+    }
+    const terminal = await this.find(source)
     if (!this.isPending(reservation)) return
-    if (!source) return this.remove(reservation)
+    const restarted = terminal?.address !== reservation.address
+    if (restarted && reservation.waitingFor === 'currentTurn')
+      return this.fail(reservation, '作業中に端末が終了したため、依頼を送りませんでした')
     if (!terminal?.threadPrefix) return
     if (terminal.threadPrefix !== reservation.threadPrefix)
       return this.fail(reservation, '会話が切り替わったため、依頼を送りませんでした')
-    const completedTurns = terminal.completedTurns ?? 0
-    const terminalRestarted = completedTurns < reservation.completedTurns
-    if (terminalRestarted) {
-      reservation.completedTurns = completedTurns
+    if (restarted) {
+      reservation.address = terminal.address
+      reservation.completedTurns = 0
       this.save()
     }
-    const finished =
-      (terminal.status === 'done' || terminal.status === 'idle') &&
-      completedTurns > reservation.completedTurns
-    if (!finished) {
+    const completedTurns = terminal.completedTurns ?? 0
+    if (!isStopped(terminal.status) || completedTurns <= reservation.completedTurns) {
       clearTimeout(this.settling.get(reservation))
       this.settling.delete(reservation)
-      if (terminal.status === 'working' && reservation.waitingFor !== 'currentTurn') {
+      if (isBusy(terminal.status) && reservation.waitingFor !== 'currentTurn') {
         reservation.waitingFor = 'currentTurn'
         this.save()
       }
       return
     }
     if (this.settling.has(reservation)) return
-    this.settling.set(
-      reservation,
-      setTimeout(() => void this.finishTurn(reservation, source, completedTurns), this.settleMs),
+    const timer: Timer = setTimeout(
+      () => void this.finishTurn(reservation, source, completedTurns, timer),
+      this.settleMs,
     )
+    this.settling.set(reservation, timer)
   }
 
-  private async finishTurn(reservation: StoredReservation, source: Target, completedTurns: number) {
+  private async finishTurn(
+    reservation: StoredReservation,
+    source: Target,
+    completedTurns: number,
+    timer: Timer,
+  ) {
     try {
       const outcome = await this.turnOutcome(reservation, source)
+      const terminal = await this.find(source)
+      if (this.settling.get(reservation) !== timer) return
       this.settling.delete(reservation)
-      if (!this.isPending(reservation)) return
-      if (outcome === 'working') return
-      if (outcome === 'stopped')
+      const unchanged =
+        terminal?.address === reservation.address &&
+        terminal.threadPrefix === reservation.threadPrefix &&
+        terminal.completedTurns === completedTurns &&
+        isStopped(terminal.status)
+      if (!unchanged) return await this.checkSafely(reservation)
+      if (outcome === 'stopped' || terminal.status === 'error')
         return this.fail(reservation, '作業が中断かエラーで終わったため、依頼を送りませんでした')
+      if (outcome === 'working') return await this.checkSafely(reservation)
       if (outcome === 'ready') return await this.send(reservation)
       reservation.completedTurns = completedTurns
       reservation.waitingFor = outcome
       this.save()
-      await this.checkSafely(reservation)
     } catch (error) {
       console.error('delegation reservation', source.id, error)
-      this.settling.delete(reservation)
-      if (this.isPending(reservation))
+      if (this.settling.get(reservation) === timer)
         this.fail(reservation, '作業の結果を確認できなかったため、依頼を送りませんでした')
     }
   }

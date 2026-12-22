@@ -38,7 +38,10 @@ export async function loadProjectsForNewAgents(agentIds: string[]) {
   if (agentIds.every((id) => listedIds.includes(id))) return
   try {
     const response = await api.projects.$get()
-    if (response.ok) projectsState.value = { status: 'ready', projects: await response.json() }
+    if (!response.ok) return
+    const projects = await response.json()
+    if (projectsState.peek() !== state) return await loadProjectsForNewAgents(agentIds)
+    projectsState.value = { status: 'ready', projects }
   } catch {
     return
   }
