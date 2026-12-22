@@ -3,15 +3,14 @@ import { providerLabels } from '../../shared/project'
 import type { ProviderUsage } from '../../shared/usage'
 import { api } from '../api'
 import { showUsage } from '../settings/app-settings-store'
+import { updateNow } from '../now-store'
 import { readStorage, writeStorage } from '../storage'
 
 export const usages = signal<ProviderUsage[]>([])
 export const refreshingUsage = signal(false)
-export const now = signal(Date.now())
 export const skeletonRowCount =
   Number(readStorage('usageRowCount')) || Object.keys(providerLabels).length
 
-const minuteMs = 60_000
 const oneSpinnerTurnMs = 800
 
 function storeUsages(next: ProviderUsage[]) {
@@ -32,7 +31,7 @@ export async function refreshUsage(manual: boolean) {
   } catch {
   } finally {
     await oneSpinnerTurn
-    now.value = Date.now()
+    updateNow()
     refreshingUsage.value = false
   }
 }
@@ -42,10 +41,6 @@ export function watchUsage() {
     if (showUsage.value) void refreshUsage(false)
   })
   document.addEventListener('visibilitychange', () => {
-    now.value = Date.now()
     if (!document.hidden && showUsage.value) void refreshUsage(false)
   })
-  setInterval(() => {
-    now.value = Date.now()
-  }, minuteMs)
 }

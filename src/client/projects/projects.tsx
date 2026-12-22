@@ -11,7 +11,7 @@ import { RenameAgentDialog, renameIconPath, showRenameAgentDialog } from './rena
 import { BranchIcon, BranchName, currentBranch } from './branch'
 import { Elapsed } from './elapsed'
 import { CachePie, cacheRemaining } from './cache-pie'
-import { now } from '../usage/usage-store'
+import { now } from '../now-store'
 import { formatFinishedTime } from './clock'
 import { ProviderIcon } from './provider-icons'
 import { AttentionIcon, Spinner } from './status-icon'

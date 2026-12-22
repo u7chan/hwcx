@@ -37,6 +37,7 @@ import { followSystemTheme } from './settings/theme-store'
 import { appSettings, applyTitle, loadAppSettings } from './settings/app-settings-store'
 import { loadCoreStatus } from './core/core-store'
 import { Usage, UsageDialog } from './usage/usage'
+import { watchNow } from './now-store'
 import { watchUsage } from './usage/usage-store'
 import { HostLoadMeter } from './host-load/host-load'
 import { watchHostLoad } from './host-load/host-load-store'
@@ -132,6 +133,7 @@ void checkSession(() => Promise.all([loadAppSettings(), loadLastChoices()])).the
   void loadSystemPrompt()
   void loadDelegationPrompts()
   void loadNotifications()
+  watchNow()
   watchUsage()
   effect(watchHostLoad)
   effect(prepareSettingsPage)

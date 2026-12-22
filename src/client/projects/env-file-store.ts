@@ -3,7 +3,7 @@ import { type EnvEntry, type EnvFile, envKeyPattern } from '../../shared/env-fil
 import { api } from '../api'
 import { showMessage } from '../dialog-store'
 import { loadWorkspaceFiles } from './file-tree-store'
-import { viewedWorkspaceKey, viewedWorkspaceQuery } from './projects-store'
+import { viewedFileQuery, viewedWorkspaceKey } from './projects-store'
 
 export type EnvRow = EnvEntry & {
   id: string
@@ -31,22 +31,13 @@ export function isChanged({ added, draft }: EnvRow) {
   return !!added || draft !== undefined
 }
 
-function fileQuery(path: string) {
-  return { ...viewedWorkspaceQuery(), path }
-}
-
 async function request<T>(
   response: Promise<{ status: number; ok: boolean; json: () => Promise<unknown> }>,
 ): Promise<{ data: T } | { error: string; status?: number }> {
   try {
-    const { status, ok, json } = await response.then((result) => ({
-      status: result.status,
-      ok: result.ok,
-      json: () => result.json(),
-    }))
-    if (status === 401) return { error: '再ログインしてください', status }
-    if (ok) return { data: (await json()) as T }
-    return { ...((await json()) as { error: string }), status }
+    const result = await response
+    if (result.ok) return { data: (await result.json()) as T }
+    return { ...((await result.json()) as { error: string }), status: result.status }
   } catch {
     return { error: '通信できません。もう一度お試しください' }
   }
@@ -74,7 +65,7 @@ function rowsWithDrafts(entries: EnvEntry[], unsaved: EnvRow[], creating: boolea
 
 async function readEnvFile(id: string, path: string) {
   const result = await request<EnvFile>(
-    api.conversation['env-file'].$get({ query: fileQuery(path) }),
+    api.conversation['env-file'].$get({ query: viewedFileQuery(path) }),
   )
   if (openedId !== id) return
   if ('error' in result) {
@@ -156,7 +147,7 @@ export async function toggleShown(row: EnvRow) {
   }
   const result = await request<{ value: string }>(
     api.conversation['env-file'].value.$post({
-      query: fileQuery(editor.path),
+      query: viewedFileQuery(editor.path),
       json: { key: row.key },
     }),
   )
@@ -185,7 +176,7 @@ export async function saveEnvFile() {
   change(id, { status: 'saving', error: undefined })
   const values = rows.filter(isChanged).map(({ key, draft = '' }) => ({ key, value: draft }))
   const result = await request<EnvFile>(
-    api.conversation['env-file'].$put({ query: fileQuery(path), json: { version, values } }),
+    api.conversation['env-file'].$put({ query: viewedFileQuery(path), json: { version, values } }),
   )
   if ('error' in result) {
     change(
@@ -201,7 +192,9 @@ export async function saveEnvFile() {
 
 export async function deleteEnvFile(path: string) {
   const id = envEditor.peek()?.id
-  const result = await request(api.conversation['env-file'].$delete({ query: fileQuery(path) }))
+  const result = await request(
+    api.conversation['env-file'].$delete({ query: viewedFileQuery(path) }),
+  )
   if ('error' in result) {
     showMessage(result.error)
     return false

@@ -19,7 +19,7 @@ import {
   currentThread,
   scheduledMessage,
 } from './history-store'
-import { now } from '../usage/usage-store'
+import { now } from '../now-store'
 import { CachePie, cacheRemaining } from './cache-pie'
 import { appendQuote, requestQuote, requestedQuote } from './quote-store'
 import { ProviderIcon } from './provider-icons'

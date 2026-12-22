@@ -11,14 +11,11 @@ export async function loadPorts() {
   loadingPorts.value = true
   try {
     const response = await api.ports.$get()
-    if (Number(response.status) === 401) portsError.value = '再ログインしてください'
+    const data = await response.json()
+    if ('error' in data) portsError.value = data.error
     else {
-      const data = await response.json()
-      if ('error' in data) portsError.value = data.error
-      else {
-        previewPorts.value = data
-        portsError.value = ''
-      }
+      previewPorts.value = data
+      portsError.value = ''
     }
   } catch {
     portsError.value = 'ポートの一覧を取得できません'
@@ -30,7 +27,6 @@ export async function loadPorts() {
 async function requestStop({ port, pid }: PreviewPort) {
   try {
     const response = await api.ports.stop.$post({ json: { port, pid } })
-    if (Number(response.status) === 401) return '再ログインしてください'
     if (response.ok || response.status === 404) return ''
     return ((await response.json()) as { error: string }).error
   } catch {

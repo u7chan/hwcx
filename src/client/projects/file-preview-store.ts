@@ -19,6 +19,7 @@ import { working } from './history-store'
 import {
   browsedWorktree,
   selectedAgentId,
+  viewedFileQuery,
   viewedWorkspaceKey,
   viewedWorkspaceQuery,
   type WorktreeRef,
@@ -102,7 +103,7 @@ export function showFileList() {
   filePreview.value = null
 }
 
-export function openFileList() {
+function openFileList() {
   setFileSearch('')
   showFileList()
   void loadWorkspaceFiles()
@@ -163,12 +164,8 @@ export function setRawPreview(raw: boolean) {
   rawPreview.value = raw
 }
 
-function fileQuery(path: string) {
-  return { ...viewedWorkspaceQuery(), path }
-}
-
 export function fileUrl(path: string) {
-  return '/api' + api.conversation['workspace-files'].$path({ query: fileQuery(path) })
+  return '/api' + api.conversation['workspace-files'].$path({ query: viewedFileQuery(path) })
 }
 
 export function agentFileUrl(path: string) {
@@ -177,7 +174,7 @@ export function agentFileUrl(path: string) {
 }
 
 export function folderZipUrl(path: string) {
-  return '/api' + api.conversation['workspace-folders'].$path({ query: fileQuery(path) })
+  return '/api' + api.conversation['workspace-folders'].$path({ query: viewedFileQuery(path) })
 }
 
 async function loadPage(path: string) {
@@ -185,12 +182,12 @@ async function loadPage(path: string) {
     query: viewedWorkspaceQuery(),
     json: { path },
   })
-  return Number(response.status) === 401 ? null : await response.json()
+  return response.json()
 }
 
 async function loadText(path: string) {
-  const response = await api.conversation['workspace-files'].$get({ query: fileQuery(path) })
-  if (Number(response.status) === 401) return null
+  const response = await api.conversation['workspace-files'].$get({ query: viewedFileQuery(path) })
+  if (Number(response.status) === 401) return (await response.json()) as { error: string }
   if (!response.ok) return { error: 'ファイルが見つかりません' }
   const size = Number(response.headers.get('Content-Length'))
   if (size > maxTextPreviewBytes) {
@@ -204,11 +201,11 @@ async function loadText(path: string) {
 
 async function loadPageWithSource(path: string) {
   const [source, page] = await Promise.all([loadText(path), loadPage(path)])
-  return page && { ...source, ...page }
+  return { ...source, ...page }
 }
 
 async function loadImage(path: string) {
-  const query = new URLSearchParams({ ...fileQuery(path), loadedAt: String(Date.now()) })
+  const query = new URLSearchParams({ ...viewedFileQuery(path), loadedAt: String(Date.now()) })
   return { url: `/api/conversation/workspace-images?${query}` }
 }
 
@@ -221,9 +218,8 @@ async function loadDiff(path: string) {
   fileDiff.value = loading
   let result: typeof fileDiff.value
   try {
-    const response = await api.conversation['workspace-diff'].$get({ query: fileQuery(path) })
-    if (Number(response.status) === 401) result = { error: '再ログインしてください' }
-    else if (response.ok)
+    const response = await api.conversation['workspace-diff'].$get({ query: viewedFileQuery(path) })
+    if (response.ok)
       result = {
         lines: highlightDiff(parseDiff(decodeText(await response.arrayBuffer()).text), path),
       }
@@ -258,9 +254,8 @@ async function commitFileLines(hash: string, { path }: CommitFile): Promise<Diff
   const note = (text: string): DiffLine[] => [header, { kind: 'note', text }]
   try {
     const response = await api.conversation['commit-diff'].$get({
-      query: { ...fileQuery(path), hash },
+      query: { ...viewedFileQuery(path), hash },
     })
-    if (Number(response.status) === 401) return note('再ログインしてください')
     if (!response.ok) return note(((await response.json()) as { error: string }).error)
     const lines = parseDiff(decodeText(await response.arrayBuffer()).text)
     if (!lines.length) return note('表示できる差分はありません')
@@ -275,7 +270,6 @@ async function loadCommit(hash: string): Promise<Omit<CommitPreviewState, 'hash'
     const response = await api.conversation.commits.$get({
       query: { ...viewedWorkspaceQuery(), hash },
     })
-    if (Number(response.status) === 401) return { error: '再ログインしてください' }
     if (!response.ok) return (await response.json()) as { error: string }
     const summary = (await response.json()) as {
       hash: string
@@ -359,7 +353,7 @@ export async function loadFilePreview({ path, view, change, withheld, anchor }: 
           : view === 'audio'
             ? loadAudio
             : loadText
-    result = (await load(path)) ?? { error: '再ログインしてください' }
+    result = await load(path)
   } catch {
     result = { error: 'ファイルを開けません。もう一度お試しください' }
   }

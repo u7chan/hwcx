@@ -1,6 +1,7 @@
 import { computed, signal } from 'hono/jsx/signal'
 import { api } from '../api'
-import { now, usages } from '../usage/usage-store'
+import { now } from '../now-store'
+import { usages } from '../usage/usage-store'
 import { restoreDraft } from './drafts-store'
 import { currentThread, scheduledMessage, sendError } from './history-store'
 import { getSelectedAgent, selectedAgentId } from './projects-store'

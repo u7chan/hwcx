@@ -17,24 +17,19 @@ function isRegistered({ name, url }: RemoteMcpServer) {
 }
 
 async function requestServers(
-  request: Promise<{ status: number; json: () => Promise<unknown> }>,
+  request: Promise<{ json: () => Promise<unknown> }>,
   failureMessage: string,
 ) {
   try {
-    const response = await request
-    if (response.status === 401) remoteMcpError.value = '再ログインしてください'
-    else {
-      const data = (await response.json()) as
-        | { servers: RemoteMcpServer[] }
-        | { error: string; invalidFields?: (keyof RemoteMcpServer)[] }
-      if ('error' in data) {
-        remoteMcpError.value = data.error
-        remoteMcpInvalidFields.value = data.invalidFields ?? []
-      } else {
-        remoteMcpServers.value = data.servers
-        dismissRemoteMcpError()
-        return true
-      }
+    const data = (await (await request).json()) as
+      { servers: RemoteMcpServer[] } | { error: string; invalidFields?: (keyof RemoteMcpServer)[] }
+    if ('error' in data) {
+      remoteMcpError.value = data.error
+      remoteMcpInvalidFields.value = data.invalidFields ?? []
+    } else {
+      remoteMcpServers.value = data.servers
+      dismissRemoteMcpError()
+      return true
     }
   } catch {
     remoteMcpError.value = failureMessage

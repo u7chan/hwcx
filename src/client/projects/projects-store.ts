@@ -81,6 +81,10 @@ export function viewedWorkspaceQuery() {
   return browsedWorktree.peek() ?? { agentId: selectedAgentId.peek()! }
 }
 
+export function viewedFileQuery(path: string) {
+  return { ...viewedWorkspaceQuery(), path }
+}
+
 export async function renameAgent(projectId: string, agentId: string, name: string) {
   const failure = '名前を保存できませんでした'
   try {

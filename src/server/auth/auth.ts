@@ -115,7 +115,7 @@ export function createAuth(dir: string, onLogout: (id: string) => void) {
     .use('*', async (c, next) => {
       const credentials = loadCredentials(dir)
       const current = credentials && (await session(c, credentials.secret))
-      if (!current) return c.json({ error: 'unauthorized' }, 401)
+      if (!current) return c.json({ error: '再ログインしてください' }, 401)
       c.env ??= {}
       c.env.session = current
       await next()

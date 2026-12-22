@@ -1,4 +1,4 @@
-import { now } from '../usage/usage-store'
+import { now } from '../now-store'
 import { formatClock, formatScheduledDay } from './clock'
 import { scheduledMessage } from './history-store'
 import { cancelScheduledMessage, cancellingSchedule } from './scheduled-store'

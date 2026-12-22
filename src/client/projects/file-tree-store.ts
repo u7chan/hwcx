@@ -195,15 +195,12 @@ export async function loadWorkspaceFiles() {
     const response = await api.conversation['workspace-tree'].$get({
       query: viewedWorkspaceQuery(),
     })
-    if (Number(response.status) === 401) error = '再ログインしてください'
-    else {
-      const data = await response.json()
-      if (viewedWorkspaceKey.peek() !== key) return
-      if ('files' in data) {
-        workspaceFiles.value = data.files
-        files = data.files
-      } else error = data.error
-    }
+    const data = await response.json()
+    if (viewedWorkspaceKey.peek() !== key) return
+    if ('files' in data) {
+      workspaceFiles.value = data.files
+      files = data.files
+    } else error = data.error
   } catch {
     error = 'ファイルの一覧を取得できません'
   }

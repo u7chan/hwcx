@@ -5,7 +5,7 @@ import { computed, signal } from 'hono/jsx/signal'
 import type { Message, listThreads } from '../../server/conversation/history'
 import { appSettings } from '../settings/app-settings-store'
 import { api } from '../api'
-import { now } from '../usage/usage-store'
+import { updateNow } from '../now-store'
 import { openUpdateStream } from '../update-stream'
 import { imageTypes } from '../../shared/attachments'
 import { isShellCommand } from '../../shared/shell-command'
@@ -100,27 +100,31 @@ const connectingSelectedAgent = computed(() => {
 export function updateClockAtCacheExpiry() {
   const expiresAt = cacheExpiresAt.value
   if (expiresAt === null) return
-  now.value = Date.now()
-  const timer = setTimeout(() => (now.value = Date.now()), expiresAt - Date.now())
+  updateNow()
+  const timer = setTimeout(updateNow, expiresAt - Date.now())
   return () => clearTimeout(timer)
+}
+
+function clearConversation() {
+  currentThread.value = undefined
+  working.value = false
+  blocked.value = false
+  stopped.value = false
+  contextUsage.value = null
+  cacheExpiresAt.value = null
+  modelInfo.value = null
+  queuedMessages.value = []
+  scheduledMessage.value = null
+  delegationReservation.value = null
 }
 
 export function watchHistory() {
   if (!selectedAgentId.value || conversationMode.value !== 'GUI' || connectingSelectedAgent.value)
     return
-  contextUsage.value = null
-  cacheExpiresAt.value = null
-  modelInfo.value = null
-  currentThread.value = undefined
-  working.value = false
+  clearConversation()
   compactingSinceMs.value = undefined
-  blocked.value = false
-  stopped.value = false
   starting.value = false
   historyState.value = null
-  queuedMessages.value = []
-  scheduledMessage.value = null
-  delegationReservation.value = null
   retryAtMs.value = null
   sendError.value = ''
   const path = '/api' + api.conversation.events.$path({ query: query() })
@@ -202,6 +206,10 @@ function hideArrivedSendingMessage(messages: Message[]) {
     sendingMessage.value = null
 }
 
+function updateIfChanged<T>(state: { value: T }, next: T) {
+  if (JSON.stringify(next) !== JSON.stringify(state.value)) state.value = next
+}
+
 function applyHistory(data: HistoryUpdate) {
   terminalWorkingSinceMs.value = 'messages' in data && data.working ? data.statusSinceMs : undefined
   compactingSinceMs.value = 'messages' in data ? data.compactingSinceMs : undefined
@@ -219,16 +227,7 @@ function applyHistory(data: HistoryUpdate) {
     return
   }
   if ('tuiNotice' in data) {
-    currentThread.value = undefined
-    working.value = false
-    blocked.value = false
-    stopped.value = false
-    contextUsage.value = null
-    cacheExpiresAt.value = null
-    modelInfo.value = null
-    queuedMessages.value = []
-    scheduledMessage.value = null
-    delegationReservation.value = null
+    clearConversation()
     historyState.value = data
     return
   }
@@ -237,19 +236,14 @@ function applyHistory(data: HistoryUpdate) {
   hideArrivedSendingMessage(messages)
   const sameThread = threadPrefix === currentThread.value
   const footerCovered = !info && sameThread
-  if (!footerCovered && JSON.stringify(info) !== JSON.stringify(modelInfo.value))
-    modelInfo.value = info
-  if (JSON.stringify(context ?? null) !== JSON.stringify(contextUsage.value))
-    contextUsage.value = context ?? null
+  if (!footerCovered) updateIfChanged(modelInfo, info)
+  updateIfChanged(contextUsage, context ?? null)
   currentThread.value = threadPrefix
   working.value = data.working
   blocked.value = data.blocked
   stopped.value = !!data.stopped
-  if (JSON.stringify(data.scheduled ?? null) !== JSON.stringify(scheduledMessage.value))
-    scheduledMessage.value = data.scheduled ?? null
-  const reservation = data.delegationReservation ?? null
-  if (JSON.stringify(reservation) !== JSON.stringify(delegationReservation.value))
-    delegationReservation.value = reservation
+  updateIfChanged(scheduledMessage, data.scheduled ?? null)
+  updateIfChanged(delegationReservation, data.delegationReservation ?? null)
   const queued = data.queued ?? []
   if (queued.length || queuedMessages.value.length)
     queuedMessages.value = queued.map((message) => toMessage(message, false, true))
@@ -321,13 +315,6 @@ export const canCompact = computed(
     !stopping.value,
 )
 
-async function readJson<R extends { status: number; json(): Promise<unknown> }>(
-  response: R,
-): Promise<Awaited<ReturnType<R['json']>> | { error: string }> {
-  if (Number(response.status) === 401) return { error: '再ログインしてください' }
-  return (await response.json()) as Awaited<ReturnType<R['json']>>
-}
-
 export const sendingNow = signal(false)
 const retryAtMs = signal<number | null>(null)
 export const canSendNow = computed(
@@ -374,7 +361,7 @@ export async function sendQueuedNow() {
       query: query(),
       json: { threadPrefix, timestampMs },
     })
-    const data = await readJson(response)
+    const data = await response.json()
     if (view !== refreshHistory) return
     if (Number(response.status) === 409 && 'error' in data)
       missedInterrupt.value = { timestampMs, text: data.error }
@@ -397,7 +384,7 @@ export async function stopMessage() {
   sendError.value = ''
   try {
     const response = await api.conversation.stop.$post({ query: query(), json: { threadPrefix } })
-    const data = await readJson(response)
+    const data = await response.json()
     const restoreError =
       'unsent' in data && data.unsent !== undefined
         ? await restoreDraft(agent.projectId, agent.id, { ...data, unsent: data.unsent })
@@ -418,7 +405,7 @@ export async function trustFolder() {
   if (trustingFolder.value) return
   trustingFolder.value = true
   try {
-    const data = await readJson(await api.conversation.trust.$post({ query: query() }))
+    const data = await (await api.conversation.trust.$post({ query: query() })).json()
     if ('error' in data) showMessage(data.error)
   } catch {
     showMessage('信頼できたか確認できません。TUIで確認してください')
@@ -494,7 +481,7 @@ export async function sendMessage(text: string, files: File[] = [], references: 
         autoInterrupt: appSettings.value.autoInterrupt && queued ? 'on' : 'off',
       },
     })
-    const data = await readJson(response)
+    const data = await response.json()
     if (view !== refreshHistory) return response.ok
     if ('error' in data) {
       sendError.value = data.error
