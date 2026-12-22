@@ -1,0 +1,43 @@
+.agent-dialog.rename-agent {
+  & .dialog-body {
+    gap: 6px;
+    padding-bottom: 6px;
+  }
+
+  & .agent-id {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 14px;
+
+    & > span {
+      color: var(--color-text-muted);
+    }
+
+    & > code {
+      margin-left: auto;
+      font-family: var(--font-mono);
+    }
+  }
+
+  & .copy-button {
+    flex: none;
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    margin-right: -12px;
+    padding: 0;
+    background: transparent;
+    color: var(--color-text-muted);
+
+    & svg {
+      width: 20px;
+      height: 20px;
+    }
+
+    &:active {
+      background: var(--color-active);
+    }
+  }
+}

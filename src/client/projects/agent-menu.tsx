@@ -1,4 +1,3 @@
-import { copyAgentId } from './messaging-store'
 import { showDialog } from '../dialog'
 import { ToggleSwitch } from '../toggle-switch'
 import { Spinner } from './status-icon'
@@ -19,7 +18,6 @@ import {
   loadAgentWorktreeBranch,
   moveAgent,
   projectsState,
-  renameAgent,
   restartAgent,
   restartingAgentIds,
   setAgentNotifications,
@@ -55,6 +53,13 @@ const moves: { destination: MoveDestination; label: string; icon: string }[] = [
   { destination: 'bottom', label: '一番下', icon: 'M5 20h14M12 4v11m-5-5 5 5 5-5' },
 ]
 
+type PrimaryAction = {
+  label: string
+  iconPath: string
+  disabled?: boolean
+  onSelect: () => void
+}
+
 export function AgentMenu({
   projectId,
   agentId,
@@ -63,6 +68,7 @@ export function AgentMenu({
   notificationsDisabled,
   busy,
   restartable,
+  primaryAction,
   first = true,
   last = true,
 }: {
@@ -73,6 +79,7 @@ export function AgentMenu({
   notificationsDisabled?: boolean
   busy: boolean
   restartable: boolean
+  primaryAction?: PrimaryAction
   first?: boolean
   last?: boolean
 }) {
@@ -98,9 +105,7 @@ export function AgentMenu({
   const [warning, setWarning] = useState('')
   const [saving, setSaving] = useState(false)
   const branchRequest = useRef(0)
-  const input = useRef<HTMLInputElement>(null)
   const menu = useRef<HTMLDivElement>(null)
-  const rename = useRef<HTMLDialogElement>(null)
   const close = useRef<HTMLDialogElement>(null)
   const addAgent = useRef<HTMLDialogElement>(null)
 
@@ -108,7 +113,6 @@ export function AgentMenu({
     menu.current?.hidePopover()
     setWarning('')
     setError('')
-    if (input.current) input.current.value = name
     showDialog(dialog)
   }
 
@@ -116,7 +120,9 @@ export function AgentMenu({
     <span class="dialog-group">
       <OptionsMenu
         triggerClass="agent-options"
-        menuHeight={244 + 44 * [movable, linked, notificationsOn.value].filter(Boolean).length}
+        menuHeight={
+          156 + 44 * [primaryAction, movable, linked, notificationsOn.value].filter(Boolean).length
+        }
         menuRef={menu}
         onOpen={() => setChoosingMove(false)}
       >
@@ -149,20 +155,19 @@ export function AgentMenu({
           </>
         ) : (
           <>
-            <button type="button" onClick={() => open(rename.current)}>
-              <StrokeIcon path="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z" />
-              名前を変更
-            </button>
-            <button
-              type="button"
-              onClick={async (event) => {
-                await copyAgentId(agentId, event.currentTarget as HTMLButtonElement)
-                menu.current?.hidePopover()
-              }}
-            >
-              <StrokeIcon path="M15 5V4Q15 3 14 3H4Q3 3 3 4V14Q3 15 4 15H5M8 10Q8 8 10 8H19Q21 8 21 10V19Q21 21 19 21H10Q8 21 8 19Z" />
-              エージェント ID をコピー
-            </button>
+            {primaryAction && (
+              <button
+                type="button"
+                disabled={primaryAction.disabled}
+                onClick={() => {
+                  menu.current?.hidePopover()
+                  primaryAction.onSelect()
+                }}
+              >
+                <StrokeIcon path={primaryAction.iconPath} />
+                {primaryAction.label}
+              </button>
+            )}
             <button
               type="button"
               onClick={() => {
@@ -264,33 +269,6 @@ export function AgentMenu({
           onClose={() => setAddingAgent(false)}
         />
       )}
-      <dialog class="agent-dialog" ref={rename}>
-        <form
-          onSubmit={async (event) => {
-            event.preventDefault()
-            if (!input.current || saving) return
-            const value = input.current.value.trim()
-            if (!value) return setError('名前を入力してください')
-            setSaving(true)
-            const message = await renameAgent(projectId, agentId, value)
-            setSaving(false)
-            setError(message)
-            if (!message) rename.current?.close()
-          }}
-        >
-          <strong>エージェント名を変更</strong>
-          <div class="dialog-body">
-            <input ref={input} maxLength={64} required disabled={saving} />
-          </div>
-          {error && <small role="alert">{error}</small>}
-          <footer>
-            <button type="button" disabled={saving} onClick={() => rename.current?.close()}>
-              キャンセル
-            </button>
-            <button disabled={saving}>{saving && <Spinner />}保存</button>
-          </footer>
-        </form>
-      </dialog>
       <dialog
         class="agent-dialog"
         ref={close}

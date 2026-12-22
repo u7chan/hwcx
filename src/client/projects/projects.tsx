@@ -1,3 +1,4 @@
+import { useRef } from 'hono/jsx'
 import { toggleDetails } from './toggle-details'
 import { gitStates } from './git-store'
 import { GitHubIcon } from './github-icon'
@@ -6,6 +7,7 @@ import { pressHeading, pressRow } from './drag-sort'
 import { StrokeIcon, systemPromptOutdatedIconPath } from './stroke-icon'
 import { computed } from 'hono/jsx/signal'
 import { AgentMenu } from './agent-menu'
+import { RenameAgentDialog, renameIconPath, showRenameAgentDialog } from './rename-agent'
 import { BranchIcon, BranchName, currentBranch } from './branch'
 import { Elapsed } from './elapsed'
 import { CachePie, cacheRemaining } from './cache-pie'
@@ -98,6 +100,7 @@ function AgentRow({
 }) {
   const href = agentHash(projectId, agent.id)
   const name = agentDisplayName(agent)
+  const renameDialog = useRef<HTMLDialogElement>(null)
   const {
     state: status,
     sinceMs,
@@ -164,9 +167,15 @@ function AgentRow({
         notificationsDisabled={agent.notificationsDisabled}
         busy={status === 'working'}
         restartable={!status || !unrestartableStatuses.has(status)}
+        primaryAction={{
+          label: '名前を変更',
+          iconPath: renameIconPath,
+          onSelect: () => showRenameAgentDialog(renameDialog.current, name),
+        }}
         first={first}
         last={last}
       />
+      <RenameAgentDialog dialogRef={renameDialog} projectId={projectId} agentId={agent.id} />
     </li>
   )
 }

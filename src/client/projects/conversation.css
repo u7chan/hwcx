@@ -38,13 +38,36 @@
     min-width: 0;
     margin: 0;
     font-size: 15px;
+  }
+
+  & .conversation-name {
+    max-width: 100%;
+    min-width: 44px;
+    height: 44px;
+    padding: 0 8px;
+    border: none;
+    border-radius: var(--radius-md);
+    background: transparent;
+    color: inherit;
+    font: inherit;
     font-weight: 600;
+    text-align: left;
     overflow: hidden;
     white-space: nowrap;
     text-overflow: ellipsis;
+    cursor: pointer;
+
+    &:active {
+      background: var(--color-active);
+    }
+
+    @media (hover: hover) and (pointer: fine) {
+      &:hover:not(:active) {
+        background: var(--color-hover);
+      }
+    }
   }
 
-  & .conversation-actions:not([hidden]),
   & .agent-controls,
   & .agent-controls > [role='group'] {
     display: flex;
@@ -69,7 +92,7 @@
     }
   }
 
-  & .conversation-actions button,
+  & .new-conversation-button,
   & .agent-options,
   & .mode-switch button {
     display: grid;

@@ -2,6 +2,7 @@ import { showToolCalls } from '../settings/display-store'
 import { Dialog, showDialog } from '../dialog'
 import { memo } from 'hono/jsx/dom'
 import { AgentMenu } from './agent-menu'
+import { RenameAgentDialog, showRenameAgentDialog } from './rename-agent'
 import { SelectionToolbar } from './selection-toolbar'
 import { FilePreview } from './file-preview'
 import { addDraftReference, draggedReference, setDraggedReference } from './references-store'
@@ -58,16 +59,10 @@ import {
 import { agentDisplayName } from './agent-status-store'
 import './conversation.css'
 
-const actions = [
-  {
-    command: '/new',
-    path: 'M11 4H6a3 3 0 0 0-3 3v11a3 3 0 0 0 3 3h11a3 3 0 0 0 3-3v-5 M17.5 3.5a2.12 2.12 0 0 1 3 3L12 15l-4 1 1-4z',
-  },
-  {
-    command: '/resume',
-    path: 'M3 4v5h5 M3.5 9a9 9 0 1 1 0 6 M12 7v5l3.5 2',
-  },
-]
+const newConversationIconPath =
+  'M11 4H6a3 3 0 0 0-3 3v11a3 3 0 0 0 3 3h11a3 3 0 0 0 3-3v-5 M17.5 3.5a2.12 2.12 0 0 1 3 3L12 15l-4 1 1-4z'
+
+const threadsIconPath = 'M3 4v5h5 M3.5 9a9 9 0 1 1 0 6 M12 7v5l3.5 2'
 
 const modeIconPaths = {
   GUI: 'M5 4h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H9l-6 4V6a2 2 0 0 1 2-2Z M8 9h8 M8 13h5',
@@ -353,6 +348,7 @@ function liveStatusLabel() {
 export function Conversation({ agent }: { agent: Agent & { projectId: string } }) {
   const [showThreads, setShowThreads] = useState(false)
   const dialog = useRef<HTMLDialogElement>(null)
+  const renameDialog = useRef<HTMLDialogElement>(null)
   const section = useRef<HTMLElement>(null)
   const lastLoading = useRef<string | null>(null)
   useKeepAboveSoftKeyboard(section)
@@ -364,6 +360,7 @@ export function Conversation({ agent }: { agent: Agent & { projectId: string } }
     void loadThreads()
     return true
   }
+  const name = agentDisplayName(agent)
   const mode = conversationMode.value
   const status = historyStatus.value
   const restarting = restartingAgentIds.value.has(agent.id)
@@ -374,6 +371,7 @@ export function Conversation({ agent }: { agent: Agent & { projectId: string } }
   const composerHidden =
     restarting || startingAgent || status === 'loading' || needsTui || stopped.value
   const busy = !!loading || !!sending.value || (compacting.value && !working.value)
+  const switchDisabled = busy || !canSwitchConversation.value
   const canStop = working.value || stopping.value
   const sendDisabled =
     sendingNow.value || busy || stopping.value || blocked.value || status !== 'ready'
@@ -383,19 +381,25 @@ export function Conversation({ agent }: { agent: Agent & { projectId: string } }
         <a class="back-to-projects" href="#">
           <StrokeIcon path="M20 12H4m7-7-7 7 7 7" />
         </a>
-        <h2>{agentDisplayName(agent)}</h2>
-        <div hidden={mode !== 'GUI'} class="conversation-actions" role="group">
-          {actions.map(({ command, path }) => (
-            <button
-              key={command}
-              type="button"
-              disabled={busy || !canSwitchConversation.value}
-              onClick={() => void submit(command)}
-            >
-              <StrokeIcon path={path} />
-            </button>
-          ))}
-        </div>
+        <h2>
+          <button
+            type="button"
+            class="conversation-name"
+            onClick={() => showRenameAgentDialog(renameDialog.current, name)}
+          >
+            {name}
+          </button>
+        </h2>
+        {mode === 'GUI' && (
+          <button
+            type="button"
+            class="new-conversation-button"
+            disabled={switchDisabled}
+            onClick={() => void submit('/new')}
+          >
+            <StrokeIcon path={newConversationIconPath} />
+          </button>
+        )}
         <div class="agent-controls">
           <div class="mode-switch" role="group">
             {(['GUI', 'TUI'] as const).map((option) => (
@@ -413,13 +417,24 @@ export function Conversation({ agent }: { agent: Agent & { projectId: string } }
             worktreeId={agent.worktreeId}
             projectId={agent.projectId}
             agentId={agent.id}
-            name={agentDisplayName(agent)}
+            name={name}
             notificationsDisabled={agent.notificationsDisabled}
             busy={canStop}
             restartable={mode === 'TUI' || !(busy || canStop || blocked.value)}
+            primaryAction={
+              mode === 'GUI'
+                ? {
+                    label: '会話履歴',
+                    iconPath: threadsIconPath,
+                    disabled: switchDisabled,
+                    onSelect: () => void submit('/resume'),
+                  }
+                : undefined
+            }
           />
         </div>
       </header>
+      <RenameAgentDialog dialogRef={renameDialog} projectId={agent.projectId} agentId={agent.id} />
       <Dialog
         dialogRef={dialog}
         title="会話履歴"
