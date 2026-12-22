@@ -1,5 +1,4 @@
 import { showToolCalls } from '../settings/display-store'
-import { Dialog, showDialog } from '../dialog'
 import { memo } from 'hono/jsx/dom'
 import { AgentMenu } from './agent-menu'
 import { RenameAgentDialog, showRenameAgentDialog } from './rename-agent'
@@ -7,7 +6,6 @@ import { SelectionToolbar } from './selection-toolbar'
 import { FilePreview } from './file-preview'
 import { addDraftReference, draggedReference, setDraggedReference } from './references-store'
 import { Composer } from './composer'
-import { ThreadList } from './thread-list'
 import { MessageItem, TurnNotice } from './message-item'
 import { ScheduledMessage } from './scheduled-message'
 import { ToolGroup, isGroupableToolCall, type KeyedMessage, type ToolRun } from './tool-group'
@@ -19,7 +17,7 @@ import { AttentionIcon, Spinner } from './status-icon'
 import type { Agent } from '../../shared/project'
 import { AgentPlace } from './agent-place'
 import { ProviderIcon } from './provider-icons'
-import { conversationMode, setConversationMode } from './navigation-store'
+import { conversationMode, openThreadList, setConversationMode } from './navigation-store'
 import {
   browsedWorktree,
   getSelectedAgent,
@@ -30,7 +28,6 @@ import {
 import {
   type HistoryMessage,
   currentThread,
-  loadThreads,
   historyState,
   historyStatus,
   queuedMessages,
@@ -346,8 +343,6 @@ function liveStatusLabel() {
 }
 
 export function Conversation({ agent }: { agent: Agent & { projectId: string } }) {
-  const [showThreads, setShowThreads] = useState(false)
-  const dialog = useRef<HTMLDialogElement>(null)
   const renameDialog = useRef<HTMLDialogElement>(null)
   const section = useRef<HTMLElement>(null)
   const lastLoading = useRef<string | null>(null)
@@ -355,9 +350,7 @@ export function Conversation({ agent }: { agent: Agent & { projectId: string } }
   function submit(text: string, files: File[] = [], references: string[] = []) {
     if (working.value || files.length || references.length || text.trim() !== '/resume')
       return sendMessage(text, files, references)
-    setShowThreads(true)
-    showDialog(dialog.current)
-    void loadThreads()
+    openThreadList()
     return true
   }
   const name = agentDisplayName(agent)
@@ -426,8 +419,7 @@ export function Conversation({ agent }: { agent: Agent & { projectId: string } }
                 ? {
                     label: '会話履歴',
                     iconPath: threadsIconPath,
-                    disabled: switchDisabled,
-                    onSelect: () => void submit('/resume'),
+                    onSelect: openThreadList,
                   }
                 : undefined
             }
@@ -435,14 +427,6 @@ export function Conversation({ agent }: { agent: Agent & { projectId: string } }
         </div>
       </header>
       <RenameAgentDialog dialogRef={renameDialog} projectId={agent.projectId} agentId={agent.id} />
-      <Dialog
-        dialogRef={dialog}
-        title="会話履歴"
-        closesOnOutsideTap
-        onClose={() => setShowThreads(false)}
-      >
-        {showThreads && <ThreadList close={() => dialog.current?.close()} />}
-      </Dialog>
       {!browsedWorktree.value && <FilePreview />}
       <div
         class="chat"

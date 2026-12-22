@@ -261,13 +261,32 @@ test('Codex reads a usage record spanning chunks behind large tool output', asyn
   }
 })
 
-test('Codex thread stats count started turns and the latest context', () => {
+test('Codex thread stats count started turns and the latest context and final answer', () => {
+  const reply = (phase: string, text: string) =>
+    JSON.stringify({
+      type: 'response_item',
+      payload: {
+        type: 'message',
+        role: 'assistant',
+        phase,
+        content: [{ type: 'output_text', text }],
+      },
+    })
   const started = JSON.stringify({ type: 'event_msg', payload: { type: 'task_started' } })
-  expect(codexThreadStats([started, usage(400), started, usage(700)].join('\n'))).toEqual({
+  const rows = [
+    started,
+    reply('final_answer', '**done**'),
+    usage(400),
+    started,
+    reply('commentary', 'checking'),
+    usage(700),
+  ]
+  expect(codexThreadStats(rows.join('\n'))).toEqual({
     turns: 2,
     contextTokens: 700,
+    lastReply: 'done',
   })
-  expect(codexThreadStats('')).toEqual({ turns: 0, contextTokens: null })
+  expect(codexThreadStats('')).toEqual({ turns: 0, contextTokens: null, lastReply: null })
 })
 
 test('Codex rejects a command only while it remains in the input', () => {

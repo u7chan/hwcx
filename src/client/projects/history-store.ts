@@ -10,7 +10,7 @@ import { openUpdateStream } from '../update-stream'
 import { imageTypes } from '../../shared/attachments'
 import { isShellCommand } from '../../shared/shell-command'
 import { isSlashCommand, plainTextHint } from '../../shared/slash-command'
-import { conversationMode } from './navigation-store'
+import { conversationMode, threadListOpen } from './navigation-store'
 import {
   getSelectedAgent,
   restartingAgentIds,
@@ -67,18 +67,27 @@ function query() {
   return { agentId: selectedAgentId.peek()! }
 }
 
-export async function loadThreads() {
-  const view = refreshHistory
-  threads.value = null
+let threadsAgentId: string | undefined
+let latestThreadsRequest = 0
+
+export function loadListedThreads() {
+  const agentId = selectedAgentId.value
+  if (agentId && threadListOpen.value) void loadThreads(agentId)
+}
+
+async function loadThreads(agentId: string) {
+  const request = ++latestThreadsRequest
+  if (agentId !== threadsAgentId || !Array.isArray(threads.peek())) threads.value = null
+  threadsAgentId = agentId
+  let result: typeof threads.value
   try {
-    const response = await api.conversation.threads.$get({ query: query() })
+    const response = await api.conversation.threads.$get({ query: { agentId } })
     const data = await response.json()
-    if (view !== refreshHistory) return
-    threads.value = 'threads' in data ? data.threads : data.error
+    result = 'threads' in data ? data.threads : data.error
   } catch {
-    if (view !== refreshHistory) return
-    threads.value = '履歴一覧を取得できません'
+    result = '履歴一覧を取得できません'
   }
+  if (request === latestThreadsRequest) threads.value = result
 }
 
 const connectingSelectedAgent = computed(() => {

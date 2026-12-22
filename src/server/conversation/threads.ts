@@ -9,6 +9,18 @@ export type ThreadSummary = {
   updatedAt: number
   turns: number
   contextTokens: number | null
+  lastReply: string | null
+}
+
+export function replyExcerpt(text = '') {
+  const plain = text
+    .replace(/^\s*```.*$/gm, '')
+    .replace(/^\s*(?:#{1,6}|[-*>]|\d+\.)\s+/gm, '')
+    .replace(/!?\[([^\]]*)\]\([^)]*\)/g, '$1')
+    .replace(/\*\*|`/g, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+  return plain.slice(0, 240) || null
 }
 
 export function threadTitle(text: string) {

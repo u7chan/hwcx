@@ -4,7 +4,7 @@ import type { Message } from '../conversation/history'
 import { contextUsage, type ContextUsage } from '../conversation/context'
 import { generatedImageUrl } from '../conversation/generated-images'
 import { uuidPattern as uuid } from '../uuid'
-import { maxThreads, threadTitle, type ThreadSummary } from '../conversation/threads'
+import { maxThreads, replyExcerpt, threadTitle, type ThreadSummary } from '../conversation/threads'
 import { completeRecords } from './records'
 import { mcpCallMessage } from './mcp-call'
 
@@ -118,7 +118,10 @@ export async function listAgyThreads(cwd: string) {
 export function agyThreadStats(content: string) {
   const { messages, contextTokens } = parseAgyHistory(content)
   const turns = messages.filter((message) => message.role === 'user').length
-  return { turns, contextTokens }
+  const lastReply = replyExcerpt(
+    messages.findLast((message) => message.role === 'assistant' && message.text)?.text,
+  )
+  return { turns, contextTokens, lastReply }
 }
 
 function agyCommandOutput(content: string) {

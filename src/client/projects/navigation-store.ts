@@ -1,7 +1,10 @@
-import { signal } from 'hono/jsx/signal'
+import { computed, signal } from 'hono/jsx/signal'
+import { chatHashOf, isThreadListHash, threadListHashOf } from './page-hash'
 import { movePage } from './page-transition'
 
 export const currentHash = signal(location.hash)
+export const chatHash = computed(() => chatHashOf(currentHash.value))
+export const threadListOpen = computed(() => isThreadListHash(currentHash.value))
 export const conversationMode = signal<'GUI' | 'TUI'>('GUI')
 export const confirmingLeave = signal(false)
 
@@ -56,6 +59,14 @@ export function backToOpener(parentHash: string) {
     backRequestedInApp = true
     history.back()
   } else navigate(parentHash, 'GUI')
+}
+
+export function openThreadList() {
+  openPage(threadListHashOf(chatHash.value))
+}
+
+export function leaveThreadList() {
+  backToOpener(chatHash.value)
 }
 
 export function finishLeaving() {

@@ -21,7 +21,7 @@ import { portsIconPath } from '../ports/ports'
 import './projects.css'
 import { agentHash, type Agent, type GitRepository, type Project } from '../../shared/project'
 import { agentDisplayName, agentStatuses } from './agent-status-store'
-import { currentHash } from './navigation-store'
+import { chatHash } from './navigation-store'
 import { projectsState, reorderAgents, reorderProjects } from './projects-store'
 
 const visibleStatuses = new Set(['working', 'blocked', 'confirm', 'stopped', 'done'])
@@ -125,7 +125,7 @@ function AgentRow({
         class="agent"
         href={href}
         draggable={false}
-        aria-current={computed(() => currentHash.value === href).value ? 'page' : undefined}
+        aria-current={computed(() => chatHash.value === href).value ? 'page' : undefined}
       >
         <ProviderIcon id={agent.provider} />
         <span class="agent-label">

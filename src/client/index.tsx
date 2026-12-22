@@ -12,11 +12,12 @@ import {
   switchFilePreviewWithWorkspace,
   refreshFileListAfterWork,
 } from './projects/file-preview-store'
-import { updateClockAtCacheExpiry, watchHistory } from './projects/history-store'
+import { loadListedThreads, updateClockAtCacheExpiry, watchHistory } from './projects/history-store'
 import { render } from 'hono/jsx/dom'
 import { Projects } from './projects/projects'
 import { AddProject } from './projects/add-project'
 import { Conversation } from './projects/conversation'
+import { ThreadListScreen } from './projects/thread-list'
 import { StrokeIcon } from './projects/stroke-icon'
 import { readStorage, writeStorage } from './storage'
 import { followVisibleArea } from './visible-area'
@@ -35,7 +36,7 @@ import { applyTitle } from './settings/title-store'
 import { loadCoreStatus } from './core/core-store'
 import { Usage, UsageDialog } from './usage/usage'
 import { watchUsage } from './usage/usage-store'
-import { currentHash } from './projects/navigation-store'
+import { chatHash, threadListOpen } from './projects/navigation-store'
 import { browsedWorktree, getSelectedAgent, loadProjects } from './projects/projects-store'
 import { FilePreview } from './projects/file-preview'
 import { loadModels } from './projects/models-store'
@@ -82,8 +83,10 @@ function App() {
       />
       {settingsPage.value ? (
         <SettingsScreen page={settingsPage.value} />
+      ) : agent && threadListOpen.value ? (
+        <ThreadListScreen key={chatHash.value} />
       ) : agent ? (
-        <Conversation key={currentHash.value} agent={agent} />
+        <Conversation key={chatHash.value} agent={agent} />
       ) : (
         <div class="empty-chat">
           <StrokeIcon
@@ -124,6 +127,7 @@ void checkSession().then((ok) => {
   effect(prepareSettingsPage)
   effect(watchDraftFiles)
   effect(watchHistory)
+  effect(loadListedThreads)
   effect(updateClockAtCacheExpiry)
   effect(watchGit)
   effect(switchFilePreviewWithWorkspace)

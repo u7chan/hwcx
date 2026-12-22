@@ -367,7 +367,7 @@ export function SettingsScreen({ page }: { page: SettingsPage }) {
   const Page = pages[page]
   useEffect(() => forgetSettingsPosition, [])
   return (
-    <main class="settings-screen">
+    <main class="page settings-screen">
       <Page key={page} />
       <LeaveDialog />
     </main>

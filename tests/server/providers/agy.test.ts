@@ -284,7 +284,7 @@ test('Antigravity attaches each generated image once to the reply that follows i
   expect(images([...transcript, request('next')])).toEqual([...cat, [url('dog_2.jpg')], undefined])
 })
 
-test('Antigravity thread stats count explicit user inputs and the latest input tokens', () => {
+test('Antigravity thread stats count explicit user inputs and the latest input tokens and reply', () => {
   const rows = [
     {
       type: 'USER_INPUT',
@@ -292,12 +292,19 @@ test('Antigravity thread stats count explicit user inputs and the latest input t
       content: '<USER_REQUEST>\nhi\n</USER_REQUEST>',
       created_at: '2026-01-01T00:00:00Z',
     },
-    { type: 'PLANNER_RESPONSE', source: 'MODEL', input_tokens: 10, cache_read_tokens: 90 },
+    {
+      type: 'PLANNER_RESPONSE',
+      source: 'MODEL',
+      content: '**done**',
+      input_tokens: 10,
+      cache_read_tokens: 90,
+    },
     { type: 'PLANNER_RESPONSE', source: 'MODEL', input_tokens: 20, cache_read_tokens: 180 },
   ]
   expect(agyThreadStats(rows.map((row) => JSON.stringify(row)).join('\n'))).toEqual({
     turns: 1,
     contextTokens: 200,
+    lastReply: 'done',
   })
 })
 

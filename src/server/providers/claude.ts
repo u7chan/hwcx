@@ -7,7 +7,7 @@ import { completeRecords, fileReaderCachedByMtime } from './records'
 import { untaggedSystemPrompt } from '../system-prompt/system-prompt'
 import { promptCacheTracker } from './claude-cache'
 import { uuidPattern as uuid } from '../uuid'
-import { maxThreads, threadTitle, type ThreadSummary } from '../conversation/threads'
+import { maxThreads, replyExcerpt, threadTitle, type ThreadSummary } from '../conversation/threads'
 import { mcpCallMessage } from './mcp-call'
 
 export const contextDir = homedir() + '/.local/share/hwcx/claude-context'
@@ -351,6 +351,7 @@ function summarizeThread(content: string, id: string, cwd: string): ThreadSummar
     updatedAt: (messages.at(-1)?.timestampMs ?? 0) / 1000,
     turns: userMessages.filter((message) => !message.sentMidTurn).length,
     contextTokens,
+    lastReply: replyExcerpt(messages.findLast((message) => message.role === 'assistant')?.text),
   }
 }
 

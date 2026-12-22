@@ -1,10 +1,20 @@
+import { chatHashOf, isThreadListHash } from './page-hash'
 import './page-transition.css'
 
 let latestTransition: ViewTransition | undefined
-let scrollTopBeforeSettings = 0
+let scrollTopBeforePages = 0
 
-function settingsDepth(hash: string) {
-  return hash.startsWith('#settings') ? hash.split('/').length : 0
+function isSettings(hash: string) {
+  return hash.startsWith('#settings')
+}
+
+function pageDepth(hash: string) {
+  if (isSettings(hash)) return 1 + hash.split('/').length
+  return isThreadListHash(hash) ? 1 : 0
+}
+
+function switchesChat(from: string, to: string) {
+  return !isSettings(from) && !isSettings(to) && chatHashOf(from) !== chatHashOf(to)
 }
 
 function signalsRendered() {
@@ -12,14 +22,14 @@ function signalsRendered() {
 }
 
 export function movePage(from: string, to: string, still: boolean, show: () => void) {
-  const fromDepth = settingsDepth(from)
-  const toDepth = settingsDepth(to)
-  if (fromDepth === toDepth) return show()
-  if (!fromDepth) scrollTopBeforeSettings = scrollY
+  const fromDepth = pageDepth(from)
+  const toDepth = pageDepth(to)
+  if (fromDepth === toDepth || switchesChat(from, to)) return show()
+  if (!fromDepth) scrollTopBeforePages = scrollY
   const render = async () => {
     show()
     await signalsRendered()
-    if (!toDepth) scrollTo(0, scrollTopBeforeSettings)
+    if (!toDepth) scrollTo(0, scrollTopBeforePages)
   }
   if (
     still ||

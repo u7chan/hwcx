@@ -1,7 +1,7 @@
 import { rmSync } from 'node:fs'
 import { afterEach, beforeEach, expect, test } from 'bun:test'
 import { createApi } from '../../../src/server/api'
-import { threadTitle } from '../../../src/server/conversation/threads'
+import { replyExcerpt, threadTitle } from '../../../src/server/conversation/threads'
 import { authorized, createSandbox, messageForm, submit } from '../../helpers'
 
 let dir: string
@@ -12,7 +12,16 @@ afterEach(() => rmSync(dir, { recursive: true, force: true }))
 
 test('only listed conversation threads can be resumed by authenticated clients', async () => {
   const id = crypto.randomUUID()
-  const threads = [{ id, title: 'first', updatedAt: 1700000000, turns: 3, contextTokens: 84000 }]
+  const threads = [
+    {
+      id,
+      title: 'first',
+      updatedAt: 1700000000,
+      turns: 3,
+      contextTokens: 84000,
+      lastReply: 'done',
+    },
+  ]
   const sent: string[] = []
   const app = createApi(dir, {
     send: async (text) => {
@@ -70,4 +79,13 @@ test('thread titles drop pasted content tags and attached files', () => {
   const references = '<referenced_files>\n- src/a.ts\n</referenced_files>'
   expect(threadTitle('直して\n\n' + references + '\n\n' + files)).toBe('直して')
   expect(threadTitle('<attached_files> の書き方')).toBe('<attached_files> の書き方')
+})
+
+test('reply excerpts drop Markdown syntax and line breaks', () => {
+  const reply =
+    '## 結果\n\n**直しました**（`a.ts`）。[PR](https://example.com/1) を確認\n\n- 1つ目\n1. 2つ目\n\n```ts\nconst a = 1\n```'
+  expect(replyExcerpt(reply)).toBe('結果 直しました（a.ts）。PR を確認 1つ目 2つ目 const a = 1')
+  expect(replyExcerpt('あ'.repeat(500))).toHaveLength(240)
+  expect(replyExcerpt('```\n```')).toBeNull()
+  expect(replyExcerpt()).toBeNull()
 })

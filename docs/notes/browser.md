@@ -26,10 +26,11 @@
 - `popstate` は、「戻る」だけでなく `#` のリンクを押したときにも発生する。会話の横に並べているときにそのたびに閉じると、エージェントを切り替えるたびに閉じてしまうため、全画面のときだけ閉じる（`src/client/projects/file-preview.tsx`）。
 - 画面端からのスワイプで戻ると、ブラウザ側で遷移アニメーションが付くことがある。二重に動かないよう、`hasUAVisualTransition` が `false` と分かる場合以外は、戻る操作で閉じるアニメーションを付けない（`src/client/projects/file-preview.tsx`）。
 
-## 設定画面
+## 設定・会話履歴の画面
 
 - 「戻る」やリンクで離れると、確認を出す前に URL だけが先に変わる。「編集に戻る」では、戻る操作なら履歴を積み直し、リンクなら1つ戻して、URL を画面に合わせる（`src/client/projects/navigation-store.ts`、`src/client/settings/settings-page-store.ts`）。
 - ログアウトすると再読み込みされるが、URL に設定画面が残っていると、ログイン直後に設定画面が開く。そのため、先に URL から外す（`src/client/auth/auth-store.ts`）。
 - 画面の切り替えは View Transitions で動かす。切り替え前の画面を撮ってから描き直すため、`currentHash` は `location.hash` より少し遅れて変わる。行き先の比較には `destinationHash` を使う（`src/client/projects/navigation-store.ts`、`src/client/projects/page-transition.ts`）。
 - 左上の矢印も内部では「戻る」を使うため、ブラウザが付けた動きかどうかを `hasUAVisualTransition` だけでは見分けられない。アプリから戻したときは印を付け、必ず動かす（`src/client/projects/navigation-store.ts`）。
-- Signal の変更は、その場ではなくマイクロタスクで画面に反映される（`flushSync` でも待てない）。設定から戻るときに一覧のスクロール位置を直すのは、反映を待ってからにする（`src/client/projects/page-transition.ts`）。
+- Signal の変更は、その場ではなくマイクロタスクで画面に反映される（`flushSync` でも待てない）。設定から戻るときにプロジェクト一覧のスクロール位置を直すのは、反映を待ってからにする（`src/client/projects/page-transition.ts`）。
+- メニューから画面を開くと、閉じる途中のメニューが切り替え前の画面として撮られ、一緒に動いてしまう。切り替え中は、閉じたポップオーバーの transition を切る（`src/client/projects/page-transition.css`）。

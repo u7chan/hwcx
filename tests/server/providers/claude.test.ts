@@ -430,8 +430,21 @@ test('Claude threads list the latest conversations and follow messages added lat
     expect(await listThreadsIn(dir, '/test-repo')).toEqual([])
 
     await add(0, startMs + 60_000)
+    const reply = {
+      type: 'assistant',
+      cwd: sandbox,
+      sessionId: ids[0],
+      message: { role: 'assistant', content: '**done**' },
+      timestamp: new Date(startMs + 61_000).toISOString(),
+    }
+    await appendFile(dir + '/' + ids[0] + '.jsonl', JSON.stringify(reply) + '\n')
     const [latest] = await listThreadsIn(dir, sandbox)
-    expect(latest).toMatchObject({ id: ids[0], turns: 2, updatedAt: startMs / 1000 + 60 })
+    expect(latest).toMatchObject({
+      id: ids[0],
+      turns: 2,
+      updatedAt: startMs / 1000 + 61,
+      lastReply: 'done',
+    })
   } finally {
     await rm(dir, { recursive: true })
   }

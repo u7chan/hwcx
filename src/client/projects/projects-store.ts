@@ -1,4 +1,4 @@
-import { currentHash, navigate } from './navigation-store'
+import { chatHash, currentHash, navigate } from './navigation-store'
 import { draftFiles, writeDraft, writeDraftReferences } from './drafts'
 import { showMessage } from '../dialog-store'
 import { computed, signal } from 'hono/jsx/signal'
@@ -31,7 +31,7 @@ export async function loadProjects() {
 }
 
 export function getSelectedAgent() {
-  const hash = currentHash.value
+  const hash = chatHash.value
   const state = projectsState.value
   if (!hash.startsWith('#chat/') || state.status !== 'ready') return
 
@@ -153,7 +153,7 @@ export async function closeAgent(
       writeDraftReferences(projectId, closedId, [])
       const hash = agentHash(projectId, closedId)
       void draftFiles(hash, []).catch(() => {})
-      if (currentHash.value === hash) navigate('', 'GUI')
+      if (chatHash.value === hash) navigate('', 'GUI')
     }
     const previous = projectsState.value
     await onClosed()

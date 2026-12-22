@@ -1,7 +1,7 @@
 import type { Message } from '../conversation/history'
 import { contextUsage } from '../conversation/context'
 import { generatedImageUrl } from '../conversation/generated-images'
-import { maxThreads, threadTitle } from '../conversation/threads'
+import { maxThreads, replyExcerpt, threadTitle } from '../conversation/threads'
 import { completeRecords, fileReaderCachedByMtime } from './records'
 import { homedir } from 'node:os'
 import { untaggedSystemPrompt } from '../system-prompt/system-prompt'
@@ -269,9 +269,22 @@ function readRollout(path?: string | null) {
 
 export function codexThreadStats(content: string) {
   let turns = 0
-  for (const row of completeRecords(content))
-    if (row.type === 'event_msg' && row.payload?.type === 'task_started') turns++
-  return { turns, contextTokens: codexContext(content)?.tokens ?? null }
+  let lastReply = ''
+  for (const { type, payload } of completeRecords(content)) {
+    if (type === 'event_msg' && payload?.type === 'task_started') turns++
+    if (
+      type === 'response_item' &&
+      payload?.type === 'message' &&
+      payload.role === 'assistant' &&
+      payload.phase === 'final_answer'
+    )
+      lastReply = payload.content.map((part: { text?: string }) => part.text ?? '').join('')
+  }
+  return {
+    turns,
+    contextTokens: codexContext(content)?.tokens ?? null,
+    lastReply: replyExcerpt(lastReply),
+  }
 }
 
 export function codexHistoryMessages(turns: Turn[], active: boolean) {

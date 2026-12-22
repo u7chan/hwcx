@@ -1,5 +1,6 @@
 import type { Child } from 'hono/jsx'
 import { useLayoutEffect, useRef } from 'hono/jsx'
+import { Page } from '../page'
 import { Spinner } from '../projects/status-icon'
 import { StrokeIcon, refreshIconPath } from '../projects/stroke-icon'
 import {
@@ -37,31 +38,19 @@ export function SettingsLayout({
   }, [])
 
   return (
-    <>
-      <header class="settings-header">
-        <button
-          type="button"
-          class="settings-header-button"
-          disabled={busy}
-          onClick={leaveSettingsPage}
-        >
-          <StrokeIcon path="m15 18-6-6 6-6" size={22} />
-        </button>
-        <h2>{title}</h2>
-        {action}
-      </header>
-      <div
-        class="settings-body"
-        ref={body}
-        onScroll={() => {
-          if (settingsPage.value === page) scrollTops.set(page, body.current?.scrollTop ?? 0)
-        }}
-      >
-        <div class="settings-content" data-page={page}>
-          {children}
-        </div>
-      </div>
-    </>
+    <Page
+      title={title}
+      action={action}
+      busy={busy}
+      bodyRef={body}
+      name={page}
+      onBack={leaveSettingsPage}
+      onScroll={() => {
+        if (settingsPage.value === page) scrollTops.set(page, body.current?.scrollTop ?? 0)
+      }}
+    >
+      {children}
+    </Page>
   )
 }
 
@@ -130,7 +119,7 @@ export function RefreshButton({
   return (
     <button
       type="button"
-      class="settings-header-button settings-header-action"
+      class="page-header-button page-header-action"
       disabled={disabled}
       onClick={onRefresh}
     >

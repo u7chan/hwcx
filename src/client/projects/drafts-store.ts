@@ -1,7 +1,7 @@
 import { signal } from 'hono/jsx/signal'
 import { api } from '../api'
 import { agentHash } from '../../shared/project'
-import { currentHash } from './navigation-store'
+import { chatHash } from './navigation-store'
 import {
   draftFiles,
   readDraft,
@@ -13,7 +13,7 @@ import {
 export const restoredFiles = signal<{ hash: string; files: File[]; error?: string } | null>(null)
 
 export function watchDraftFiles() {
-  const hash = currentHash.value
+  const hash = chatHash.value
   restoredFiles.value = null
   if (!hash.startsWith('#chat/')) return
   let active = true
@@ -32,7 +32,7 @@ export function watchDraftFiles() {
 }
 
 export async function saveDraftFiles(hash: string, files: File[]) {
-  if (currentHash.value === hash) restoredFiles.value = { hash, files }
+  if (chatHash.value === hash) restoredFiles.value = { hash, files }
   await draftFiles(hash, files)
 }
 

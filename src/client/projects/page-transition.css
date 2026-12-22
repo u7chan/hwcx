@@ -1,4 +1,8 @@
 @media (prefers-reduced-motion: no-preference) {
+  :root[data-page-move] [popover]:not(:popover-open) {
+    transition: none;
+  }
+
   :root[data-page-move] {
     &::view-transition-group(*),
     &::view-transition-old(*),
@@ -46,15 +50,15 @@
     :root[data-page-move] {
       --page-shift: 48px;
 
-      & .settings-body {
-        view-transition-name: settings-body;
+      & .page-body {
+        view-transition-name: page-body;
       }
 
-      &::view-transition-old(settings-body) {
+      &::view-transition-old(page-body) {
         animation-name: page-fade-out;
       }
 
-      &::view-transition-new(settings-body) {
+      &::view-transition-new(page-body) {
         animation-name: page-fade-in;
       }
     }

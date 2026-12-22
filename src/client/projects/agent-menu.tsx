@@ -56,7 +56,6 @@ const moves: { destination: MoveDestination; label: string; icon: string }[] = [
 type PrimaryAction = {
   label: string
   iconPath: string
-  disabled?: boolean
   onSelect: () => void
 }
 
@@ -158,7 +157,6 @@ export function AgentMenu({
             {primaryAction && (
               <button
                 type="button"
-                disabled={primaryAction.disabled}
                 onClick={() => {
                   menu.current?.hidePopover()
                   primaryAction.onSelect()
