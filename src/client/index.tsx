@@ -25,7 +25,7 @@ import { followVisibleArea } from './visible-area'
 import { Resizer } from './resizer'
 import { loadSelfRestartSettings } from './settings/self-restart-store'
 import { loadNotifications, reportViewedAgent } from './settings/notifications-store'
-import { loadLastChoices } from './settings/last-choices-store'
+import { loadLastChoices, watchLastChoices } from './settings/last-choices-store'
 import { loadDelegationPrompts } from './settings/delegation-prompts-store'
 import { loadSystemPrompt } from './settings/system-prompt-store'
 import { SettingsButton, SettingsScreen } from './settings/settings'
@@ -133,6 +133,7 @@ void checkSession(() => Promise.all([loadAppSettings(), loadLastChoices()])).the
   void loadSystemPrompt()
   void loadDelegationPrompts()
   void loadNotifications()
+  watchLastChoices()
   watchNow()
   watchUsage()
   effect(watchHostLoad)

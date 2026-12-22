@@ -65,6 +65,8 @@ test('last choices are saved one by one and an empty value removes one', async (
   expect(await save('sandbox:model:claude', 'opus')).toBe(200)
   expect(await save('sandbox:effort:codex:gpt-6[1m]', 'high')).toBe(200)
   expect(await save('sandbox:model:claude', '')).toBe(200)
+  expect(await save('delegation-timing', 'reserved')).toBe(200)
+  expect(await save('delegation-trigger', 'completed')).toBe(200)
   for (const [key, value] of [
     ['other', 'x'],
     ['missing:provider', 'codex'],
@@ -76,6 +78,8 @@ test('last choices are saved one by one and an empty value removes one', async (
   expect(await (await request('GET', '/last-choices')).json()).toEqual({
     'project-folder': '/tmp',
     'sandbox:effort:codex:gpt-6[1m]': 'high',
+    'delegation-timing': 'reserved',
+    'delegation-trigger': 'completed',
   })
 })
 

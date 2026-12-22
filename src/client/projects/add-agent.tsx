@@ -193,8 +193,14 @@ function AddAgentForm({
   const [message, setMessage] = useState('')
   const onGitHub =
     project.repository.kind === 'remote' && !!githubRepositoryUrl(project.repository.url)
-  const [reserving, setReserving] = useState(false)
-  const [trigger, setTrigger] = useState<DelegationTrigger>(onGitHub ? 'pullRequest' : 'completed')
+  const [reserving, setReserving] = useState(
+    () => readLastChoice('delegation-timing') === 'reserved',
+  )
+  const [preferredTrigger, setPreferredTrigger] = useState(() =>
+    readLastChoice('delegation-trigger'),
+  )
+  const trigger: DelegationTrigger =
+    onGitHub && preferredTrigger !== 'completed' ? 'pullRequest' : 'completed'
   const delegation =
     delegationSource && prompt
       ? {
@@ -280,6 +286,7 @@ function AddAgentForm({
                 disabled={saving}
                 onChange={(reserve) => {
                   setReserving(reserve)
+                  saveLastChoice('delegation-timing', reserve ? 'reserved' : 'immediate')
                   setError('')
                 }}
               />
@@ -297,7 +304,8 @@ function AddAgentForm({
                     ])}
                     disabled={saving}
                     onChange={(selected) => {
-                      setTrigger(selected)
+                      setPreferredTrigger(selected)
+                      if (onGitHub) saveLastChoice('delegation-trigger', selected)
                       setError('')
                     }}
                   />

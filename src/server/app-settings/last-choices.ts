@@ -4,7 +4,12 @@ import { readSettings, writeSettings } from '../settings'
 
 const choicesFile = (dir: string) => dir + '/last-choices.json'
 const maxChoiceLength = 4096
-const sharedKeys = ['delegation-prompt', 'project-folder']
+const sharedKeys = [
+  'delegation-prompt',
+  'delegation-timing',
+  'delegation-trigger',
+  'project-folder',
+]
 const provider = `(${Object.keys(providerLabels).join('|')})`
 const projectKeyPattern = new RegExp(
   `^(provider|worktree-mode|(model|permission|skills|remote-mcp):${provider}|effort:${provider}:.{0,200})$`,
