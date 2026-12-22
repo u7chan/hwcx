@@ -5,6 +5,7 @@ import { createLauncher } from './projects/launch'
 import { openTerminal } from './terminal/terminal'
 import { handleMcp } from './messaging/mcp'
 import { HistoryEvents } from './conversation/events'
+import { localAddress, serverPort } from './local-address'
 import { logo } from './logo'
 import { version as notoVersion } from '@fontsource-variable/noto-sans-jp/package.json'
 import { streamSSE } from 'hono/streaming'
@@ -164,14 +165,14 @@ export function createServer(dir: string, events = new HistoryEvents()) {
 
   return {
     hostname: '0.0.0.0',
-    port: 3000,
+    port: serverPort,
     maxRequestBodySize: maxAttachments * maxAttachmentBytes + 1024 * 1024,
     websocket: websocket(sockets),
     async fetch(req: Request, server: Bun.Server<SocketData>) {
       const path = new URL(req.url).pathname
       if (path.startsWith('/mcp/')) {
         const ip = server.requestIP(req)?.address
-        if (ip !== '127.0.0.1' || req.headers.get('host') !== '127.0.0.1:3000')
+        if (ip !== '127.0.0.1' || req.headers.get('host') !== localAddress)
           return new Response(null, { status: 403 })
         server.timeout(req, 130)
         return handleMcp(req, dir, messages)

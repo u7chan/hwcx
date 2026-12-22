@@ -1,6 +1,7 @@
 import { randomBytes } from 'node:crypto'
 import { rmSync } from 'node:fs'
 import { shortAgentId } from '../../shared/messaging'
+import { isGeneratedAgentId, terminalName } from './agent-id'
 import type { Agent, Provider } from '../../shared/project'
 import { registeredProject, registeredProjects } from './registry'
 import { removeAgentSession } from './sessions'
@@ -43,7 +44,7 @@ export function removeAgent(dir: string, id: string) {
     dir + '/agents.json',
     saved.filter((item) => item.id !== id),
   )
-  if (/^[a-f0-9]{24}$/.test(id)) {
+  if (isGeneratedAgentId(id)) {
     rmSync(dir + '/messaging/' + id, { recursive: true, force: true })
     if (agent.provider === 'agy')
       rmSync(dir + '/messaging/agy-' + id, { recursive: true, force: true })
@@ -142,6 +143,6 @@ export function findTarget(dir: string, id: string): Target | undefined {
     skillsDisabled: agent.skillsDisabled,
     remoteMcpServers: agent.remoteMcpServers,
     cwd: tree.path,
-    name: 'hwcx-' + id,
+    name: terminalName(id),
   }
 }

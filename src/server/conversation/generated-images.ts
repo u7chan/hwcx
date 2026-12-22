@@ -1,12 +1,11 @@
-import { homedir } from 'node:os'
 import { join } from 'node:path'
+import { agyHome, codexHome } from '../providers/cli-homes'
 import { uuidPattern } from '../uuid'
 
 const namePattern = /^[\w-]+\.(?:png|jpe?g|webp|gif)$/
-const codexHome = process.env.CODEX_HOME || homedir() + '/.codex'
 const folders = new Map([
   ['codex', codexHome + '/generated_images'],
-  ['agy', homedir() + '/.gemini/antigravity-cli/brain'],
+  ['agy', agyHome + '/brain'],
 ])
 
 export function generatedImageFile(cli: string, threadId: string, name: string) {

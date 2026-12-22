@@ -1,6 +1,8 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { isIP } from 'node:net'
 import { authDir } from '../auth/credentials'
+import { localAddress } from '../local-address'
+import { isGeneratedAgentId } from '../projects/agent-id'
 import { savedAgents, type Target } from '../projects/agents'
 import { readSettings, writeSettings } from '../settings'
 import {
@@ -72,7 +74,7 @@ export function messagingOptions(
   dir = authDir,
   env: Record<string, string | undefined> = process.env,
 ) {
-  if (!/^[a-f0-9]{24}$/.test(id)) return []
+  if (!isGeneratedAgentId(id)) return []
   const state = messagingDir(dir, id, cli)
   const workspace = state + '/plugin'
   const path = state + '/token.json'
@@ -83,7 +85,7 @@ export function messagingOptions(
     token = crypto.randomUUID()
     writeSettings(path, token)
   }
-  const url = 'http://127.0.0.1:3000/mcp/' + id + '/' + token
+  const url = 'http://' + localAddress + '/mcp/' + id + '/' + token
   const servers = [{ name: 'hwcx', url }, ...remoteMcpServers]
   if (cli === 'codex')
     return servers.flatMap(({ name, url }) => [
@@ -122,7 +124,7 @@ export function messagingOptions(
 }
 
 export function validCaller(dir: string, id: string, token: string) {
-  if (!/^[a-f0-9]{24}$/.test(id) || !token) return false
+  if (!isGeneratedAgentId(id) || !token) return false
   const agent = savedAgents(dir).find((agent) => agent.id === id)
   return (
     !!agent && readSettings(messagingDir(dir, id, agent.provider) + '/token.json', '') === token

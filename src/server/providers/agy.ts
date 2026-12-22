@@ -1,14 +1,12 @@
 import { appendFile, readdir, readlink } from 'node:fs/promises'
-import { homedir } from 'node:os'
 import type { Message } from '../conversation/history'
 import { contextUsage, type ContextUsage } from '../conversation/context'
 import { generatedImageUrl } from '../conversation/generated-images'
 import { uuidPattern as uuid } from '../uuid'
 import { maxThreads, replyExcerpt, threadTitle, type ThreadSummary } from '../conversation/threads'
+import { agyHome } from './cli-homes'
 import { completeRecords } from './records'
 import { mcpCallMessage } from './mcp-call'
-
-const root = homedir() + '/.gemini/antigravity-cli'
 
 function titleOptions(command: string, cwd?: string) {
   return [
@@ -62,7 +60,7 @@ export function agyContext(title: string, id: string) {
 
 async function openPresenceLockIds(pid: number) {
   const dir = '/proc/' + pid + '/fd'
-  const prefix = root + '/presence/'
+  const prefix = agyHome + '/presence/'
   const ids = new Set<string>()
   for (const fd of await readdir(dir)) {
     const path = await readlink(dir + '/' + fd).catch(() => '')
@@ -101,7 +99,7 @@ export function parseAgyThreads(content: string, cwd: string) {
 }
 
 async function workspaceThreads(cwd: string) {
-  const history = Bun.file(root + '/history.jsonl')
+  const history = Bun.file(agyHome + '/history.jsonl')
   return (await history.exists()) ? parseAgyThreads(await history.text(), cwd) : []
 }
 
@@ -306,7 +304,7 @@ export function insertByTime(messages: Message[], additions: Message[]) {
 function transcript(
   id: string,
   name: 'transcript.jsonl' | 'transcript_full.jsonl' = 'transcript.jsonl',
-  base = root,
+  base = agyHome,
 ) {
   if (!uuid.test(id)) throw new Error('Invalid session')
   return Bun.file(base + '/brain/' + id + '/.system_generated/logs/' + name)
@@ -320,7 +318,11 @@ async function readTranscript(id: string, base: string) {
   return ''
 }
 
-export async function readAgyHistory(id: string, context: ContextUsage | null = null, base = root) {
+export async function readAgyHistory(
+  id: string,
+  context: ContextUsage | null = null,
+  base = agyHome,
+) {
   const history = Bun.file(base + '/history.jsonl')
   const { messages, contextPending } = parseAgyHistory(await readTranscript(id, base), id)
   const commands = (await history.exists())

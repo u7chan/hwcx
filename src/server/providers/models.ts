@@ -1,8 +1,8 @@
-import { homedir } from 'node:os'
 import { promisify } from 'node:util'
 import { execFile } from 'node:child_process'
 import type { Catalog, Model, Provider } from '../../shared/project'
 import { isCommandMissing } from '../terminal/installation'
+import { agyHome, claudeHome, codexHome } from './cli-homes'
 
 const run = promisify(execFile)
 const levels = ['low', 'medium', 'high', 'xhigh', 'max']
@@ -139,9 +139,9 @@ const claudeInitializeRequest =
   }) + '\n'
 
 const configFiles = {
-  claude: (process.env.CLAUDE_CONFIG_DIR || homedir() + '/.claude') + '/settings.json',
-  codex: (process.env.CODEX_HOME || homedir() + '/.codex') + '/config.toml',
-  agy: homedir() + '/.gemini/antigravity-cli/settings.json',
+  claude: claudeHome + '/settings.json',
+  codex: codexHome + '/config.toml',
+  agy: agyHome + '/settings.json',
 }
 
 async function configuredModel(path: string, parse: (text: string) => unknown) {

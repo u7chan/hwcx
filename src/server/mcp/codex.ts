@@ -1,5 +1,6 @@
 import type { McpServer, McpSource, McpStatus, McpToggleRequest, McpTool } from '../../shared/mcp'
 import { withCodex } from '../providers/codex'
+import { nonEmptyString } from './non-empty-string'
 
 type RawCodexTool = {
   name?: unknown
@@ -53,10 +54,6 @@ type CodexRunner = <T>(
 
 const codexMcpTimeoutMs = 15000
 const bareTomlKey = /^[A-Za-z0-9_-]+$/
-
-function nonEmptyString(value: unknown) {
-  return typeof value === 'string' && value.trim() ? value.trim() : ''
-}
 
 function formatTomlKey(key: string) {
   return bareTomlKey.test(key) ? key : JSON.stringify(key)

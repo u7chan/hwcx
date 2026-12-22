@@ -1,7 +1,7 @@
 import { realpathSync, statSync } from 'node:fs'
 import { isAbsolute } from 'node:path'
 import { remoteName } from '../../shared/remote'
-import type { Worktree } from '../../shared/project'
+import { detachedHead, type Worktree } from '../../shared/project'
 
 export type DetailedWorktree = Worktree & {
   available: boolean
@@ -33,7 +33,7 @@ export function detailedWorktrees(path: string): DetailedWorktree[] {
       {
         id: index === 0 ? 'main' : worktreePath,
         path: worktreePath,
-        branch: branch?.slice('branch refs/heads/'.length) ?? 'detached HEAD',
+        branch: branch?.slice('branch refs/heads/'.length) ?? detachedHead,
         head,
         locked: fields.includes('locked') || fields.some((field) => field.startsWith('locked ')),
         available:
@@ -85,8 +85,8 @@ export function worktreeBase(path: string) {
   if (gitSync(path, 'rev-parse', '--verify', '--quiet', 'HEAD').success) return 'HEAD'
 }
 
-export function isClean(path: string) {
-  const status = Bun.spawnSync(
+export async function isClean(path: string) {
+  const status = Bun.spawn(
     [
       'git',
       '--no-optional-locks',
@@ -97,9 +97,31 @@ export function isClean(path: string) {
       '--untracked-files=normal',
       '--ignore-submodules=none',
     ],
-    { stderr: 'ignore' },
+    { stdin: 'ignore', stdout: 'pipe', stderr: 'ignore' },
   )
-  return status.success && !status.stdout.length
+  const [changes, exitCode] = await Promise.all([new Response(status.stdout).text(), status.exited])
+  return exitCode === 0 && !changes
+}
+
+export async function runNetworkGit(
+  cwd: string,
+  args: string[],
+  { protocols, timeoutMs }: { protocols: string; timeoutMs: number },
+) {
+  const git = Bun.spawn(['git', ...args], {
+    cwd,
+    stdin: 'ignore',
+    stdout: 'ignore',
+    stderr: 'ignore',
+    timeout: timeoutMs,
+    env: {
+      ...process.env,
+      GIT_ALLOW_PROTOCOL: protocols,
+      GIT_TERMINAL_PROMPT: '0',
+      GIT_SSH_COMMAND: 'ssh -o BatchMode=yes -o ConnectTimeout=10',
+    },
+  })
+  return (await git.exited) === 0
 }
 
 export function removeWorktree(root: string, path: string) {

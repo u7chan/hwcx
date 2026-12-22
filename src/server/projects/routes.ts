@@ -498,7 +498,7 @@ export function projectRoutes(
               },
               409,
             )
-          if (!isClean(agent.cwd))
+          if (!(await isClean(agent.cwd)))
             return c.json(
               {
                 error:

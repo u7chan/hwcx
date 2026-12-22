@@ -75,11 +75,17 @@ export class AgentMessages {
     return true
   }
 
-  private async sessionId(source: Target) {
-    const prefix = (await this.find(source))?.threadPrefix
-    if (prefix && source.cli === 'codex' && prefix.length < 36)
-      return this.resolveCodex(prefix, source.cwd)
-    return prefix
+  private async fullSessionId<Prefix extends string | null | undefined>(
+    { cli, cwd }: Target,
+    threadPrefix: Prefix,
+  ) {
+    return threadPrefix && cli === 'codex' && threadPrefix.length < 36
+      ? await this.resolveCodex(threadPrefix, cwd)
+      : threadPrefix
+  }
+
+  private async sessionId(agent: Target) {
+    return this.fullSessionId(agent, (await this.find(agent))?.threadPrefix)
   }
 
   private confirm(request: SendApproval, signal: AbortSignal) {
@@ -235,10 +241,7 @@ export class AgentMessages {
       (!recipient.threadPrefix && !providers[target.cli].sendsToUnknownConversation)
     )
       return 'unavailable'
-    const targetSession =
-      target.cli === 'codex' && recipient.threadPrefix && recipient.threadPrefix.length < 36
-        ? await this.resolveCodex(recipient.threadPrefix, target.cwd)
-        : recipient.threadPrefix
+    const targetSession = await this.fullSessionId(target, recipient.threadPrefix)
     if (protocol.kind === 'response') {
       if (
         targetSession !== protocol.targetSession ||

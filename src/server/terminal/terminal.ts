@@ -1,5 +1,6 @@
 import { launchedAgySystemPrompt, messagingOptions } from '../messaging/config'
 import type { Agent, AgentStatus, AgentStatuses, Provider } from '../../shared/project'
+import { agentIdOfTerminal, terminalName } from '../projects/agent-id'
 import type { Target } from '../projects/agents'
 import { resumableSavedSession, syncAgentSession } from '../projects/sessions'
 import { providers } from '../providers/providers'
@@ -44,7 +45,7 @@ export async function agentTerminals(): Promise<AgentTerminal[]> {
     terminals.map(async ({ name, address }) => {
       const info = await Bun.$`hc get --json ${address}`.quiet().json()
       return {
-        agentId: name.slice('hwcx-'.length),
+        agentId: agentIdOfTerminal(name),
         address,
         pid: info.pid,
         createdMs: info.created_ms,
@@ -103,7 +104,7 @@ export async function agentStatuses(agents: Agent[], dir?: string): Promise<Agen
         isStartingTerminal(id)
           ? { state: 'starting' }
           : await terminalStatus(
-              terminals.find((t) => t.name === 'hwcx-' + id),
+              terminals.find((t) => t.name === terminalName(id)),
               id,
               provider,
               dir,

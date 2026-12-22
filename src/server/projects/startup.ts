@@ -3,6 +3,7 @@ import { isHcInstalled } from '../terminal/installation'
 import { startAgyConversation } from '../terminal/messages'
 import { agentStatuses, listTerminals, openTerminal } from '../terminal/terminal'
 import type { HistoryEvents } from '../conversation/events'
+import { terminalName } from './agent-id'
 import { findTarget, savedAgents } from './agents'
 import { startFirstAgyConversation } from './launch'
 
@@ -62,7 +63,7 @@ export async function restoreAgentsOnStartup(
   const running = new Set(terminals.map((terminal) => terminal.name))
   for (const agent of agents) {
     if (!readAppSettings(dir).autoStartAgents) break
-    if (running.has('hwcx-' + agent.id)) continue
+    if (running.has(terminalName(agent.id))) continue
     const target = findTarget(dir, agent.id)
     if (!target) continue
     try {

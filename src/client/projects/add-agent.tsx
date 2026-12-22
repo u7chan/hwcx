@@ -7,7 +7,9 @@ import {
   permissionLabels,
   permissionModes,
   isPermissionMode,
+  isProvider,
   canDisableSkills,
+  detachedHead,
   type Agent,
   type PermissionMode,
   type Project,
@@ -51,7 +53,7 @@ const triggerHints: Record<DelegationTrigger, string> = {
 }
 
 function worktreeLabel({ branch, path }: Worktree) {
-  return branch === 'detached HEAD' ? branch + '（' + path.split('/').pop() + '）' : branch
+  return branch === detachedHead ? branch + '（' + path.split('/').pop() + '）' : branch
 }
 
 export function AddAgent({ project }: { project: Project }) {
@@ -145,7 +147,7 @@ function AddAgentForm({
   }
   const [provider, setProvider] = useState<Provider>(() => {
     const saved = read('provider')
-    return saved === 'claude' || saved === 'agy' ? saved : 'codex'
+    return isProvider(saved) ? saved : 'codex'
   })
   const [initial] = useState(() => savedChoices(provider))
   const [permissionMode, setPermissionMode] = useState<PermissionMode | undefined>(

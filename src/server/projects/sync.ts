@@ -1,6 +1,6 @@
-import { defaultBranchName } from '../../shared/project'
+import { defaultBranchName, detachedHead } from '../../shared/project'
 import { savedAgents } from './agents'
-import { gitSync, isClean } from './repositories'
+import { gitSync, isClean, runNetworkGit } from './repositories'
 import { registeredProject } from './registry'
 import type { BranchSync, Project, Worktree } from '../../shared/project'
 
@@ -26,21 +26,11 @@ async function fetchInTurn(root: string) {
   }
 }
 
-async function runGit(path: string, ...args: string[]) {
-  const proc = Bun.spawn(['git', '-c', 'core.hooksPath=/dev/null', ...args], {
-    cwd: path,
-    stdin: 'ignore',
-    stdout: 'ignore',
-    stderr: 'ignore',
-    timeout: 60000,
-    env: {
-      ...process.env,
-      GIT_ALLOW_PROTOCOL: 'https:ssh:file',
-      GIT_TERMINAL_PROMPT: '0',
-      GIT_SSH_COMMAND: 'ssh -o BatchMode=yes -o ConnectTimeout=10',
-    },
+function runGit(path: string, ...args: string[]) {
+  return runNetworkGit(path, ['-c', 'core.hooksPath=/dev/null', ...args], {
+    protocols: 'https:ssh:file',
+    timeoutMs: 60_000,
   })
-  return (await proc.exited) === 0
 }
 
 function branchStatus(path: string, trees: Worktree[], defaultBranch: string) {
@@ -81,12 +71,17 @@ function branchStatus(path: string, trees: Worktree[], defaultBranch: string) {
   }
 }
 
-function hasUncommittedMainChanges(project: Project, defaultBranch: string) {
+async function hasUncommittedMainChanges(project: Project, defaultBranch: string) {
   const main = project.worktrees[0]!
-  return main.branch !== defaultBranch && main.available && !isClean(main.path)
+  return main.branch !== defaultBranch && main.available && !(await isClean(main.path))
 }
 
-function switchRefusal(dir: string, project: Project, defaultBranch: string, branch?: string) {
+async function switchRefusal(
+  dir: string,
+  project: Project,
+  defaultBranch: string,
+  branch?: string,
+) {
   const main = project.worktrees[0]!
   if (!main.available || main.branch !== branch || branch === defaultBranch)
     return '作業先が変わりました。再読み込みしてください'
@@ -96,7 +91,7 @@ function switchRefusal(dir: string, project: Project, defaultBranch: string, bra
   if (agentsOnMain) return 'メインの作業先にエージェントがいるため切り替えられません'
   if (project.worktrees.some((tree) => tree.id !== 'main' && tree.branch === defaultBranch))
     return defaultBranch + ' は別の作業先で開いているため切り替えられません'
-  if (!isClean(main.path)) return '未コミットの変更があるため切り替えられません'
+  if (!(await isClean(main.path))) return '未コミットの変更があるため切り替えられません'
 }
 
 export async function syncProject(
@@ -115,14 +110,14 @@ export async function syncProject(
   running.add(root)
   try {
     if (action === 'switch') {
-      const refusal = switchRefusal(dir, project, defaultBranch, branch)
+      const refusal = await switchRefusal(dir, project, defaultBranch, branch)
       if (refusal) return { error: refusal }
       const switched = await runGit(root, 'switch', defaultBranch)
       project = registeredProject(dir, id)
       if (!project?.worktrees[0]) return { error: 'リポジトリが見つかりません' }
       if (!switched) return { error: 'ブランチを切り替えられませんでした' }
     }
-    const mainDirty = hasUncommittedMainChanges(project, defaultBranch)
+    const mainDirty = await hasUncommittedMainChanges(project, defaultBranch)
     const remotes = gitSync(root, 'remote')
     if (!remotes.success) throw new Error()
     if (!remotes.stdout.length)
@@ -135,7 +130,7 @@ export async function syncProject(
       }
     if (action === 'pull') {
       const tree = project.worktrees.find((item) => item.id === worktreeId)
-      if (!tree?.available || tree.branch !== branch || branch === 'detached HEAD')
+      if (!tree?.available || tree.branch !== branch || branch === detachedHead)
         return { error: '作業先が変わりました。再読み込みしてください' }
       if (!(await runGit(tree.path, 'pull', '--ff-only', '--no-rebase')))
         return {

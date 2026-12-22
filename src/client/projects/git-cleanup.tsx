@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'hono/jsx'
+import { detachedHead } from '../../shared/project'
 import { DialogFrame, showDialog } from '../dialog'
 import { BranchIcon, BranchName } from './branch'
 import { formatUpdatedDate } from './clock'
@@ -46,7 +47,7 @@ export function branchMergeStatus(branch: { merged: boolean; noCommits: boolean 
 
 function itemName({ branch, worktree }: CleanupItem) {
   if (branch) return branch.name
-  return worktree && worktree.branch !== 'detached HEAD' ? worktree.branch : 'ブランチなし'
+  return worktree && worktree.branch !== detachedHead ? worktree.branch : 'ブランチなし'
 }
 
 function itemStatuses({ branch, worktree }: CleanupItem) {

@@ -2,8 +2,8 @@ import type { Message } from '../conversation/history'
 import { contextUsage } from '../conversation/context'
 import { generatedImageUrl } from '../conversation/generated-images'
 import { maxThreads, replyExcerpt, threadTitle } from '../conversation/threads'
+import { codexHome } from './cli-homes'
 import { completeRecords, fileReaderCachedByMtime } from './records'
-import { homedir } from 'node:os'
 import { untaggedSystemPrompt } from '../system-prompt/system-prompt'
 import { mcpCallMessage } from './mcp-call'
 
@@ -182,20 +182,14 @@ type Call = <T>(method: string, params: object) => Promise<T>
 type CodexOptions = { cwd?: string; timeoutMs?: number }
 
 export async function withCodex<T>(read: (call: Call) => Promise<T>, options: CodexOptions = {}) {
-  const timeoutMs = options.timeoutMs ?? 15000
   const proc = Bun.spawn(['codex', 'app-server', '--stdio'], {
     ...(options.cwd ? { cwd: options.cwd } : {}),
     stdin: 'pipe',
     stdout: 'pipe',
     stderr: 'ignore',
-    timeout: timeoutMs,
+    timeout: options.timeoutMs ?? 15000,
     killSignal: 'SIGKILL',
   })
-  const timer = setTimeout(() => {
-    try {
-      proc.kill('SIGKILL')
-    } catch {}
-  }, timeoutMs)
   const reader = proc.stdout.pipeThrough(new TextDecoderStream()).getReader()
   let buffer = ''
   let id = 0
@@ -223,7 +217,6 @@ export async function withCodex<T>(read: (call: Call) => Promise<T>, options: Co
     proc.stdin.write('{"method":"initialized","params":{}}\n')
     return await read(call)
   } finally {
-    clearTimeout(timer)
     try {
       proc.stdin.end()
     } catch {}
@@ -421,7 +414,7 @@ export function parseCodexSystemPrompt(content: string) {
 }
 
 const readCodexSystemPrompt = fileReaderCachedByMtime(parseCodexSystemPrompt)
-const codexSessionsDir = (process.env.CODEX_HOME || homedir() + '/.codex') + '/sessions'
+const codexSessionsDir = codexHome + '/sessions'
 const knownRollouts = new Map<string, string>()
 
 async function findRollout(threadPrefix: string) {

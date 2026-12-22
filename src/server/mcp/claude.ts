@@ -1,7 +1,8 @@
 import { mkdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises'
-import { homedir } from 'node:os'
 import { dirname, join } from 'node:path'
 import type { McpServer, McpSource, McpStatus, McpToggleRequest, McpTool } from '../../shared/mcp'
+import { claudeHome } from '../providers/cli-homes'
+import { nonEmptyString } from './non-empty-string'
 
 const claudeMcpCommand = [
   'claude',
@@ -61,13 +62,7 @@ export type ClaudeMcpSettings = {
 const connectorNamePrefix = 'claude.ai '
 const pluginNamePrefix = 'plugin:'
 
-function defaultClaudeSettingsPath() {
-  return join(process.env.CLAUDE_CONFIG_DIR || join(homedir(), '.claude'), 'settings.json')
-}
-
-function nonEmptyString(value: unknown) {
-  return typeof value === 'string' && value.trim() ? value.trim() : ''
-}
+const defaultClaudeSettingsPath = claudeHome + '/settings.json'
 
 function isPlainObject(value: unknown): value is Record<string, unknown> {
   return !!value && typeof value === 'object' && !Array.isArray(value)
@@ -110,7 +105,7 @@ async function readClaudeSettingsFile(settingsPath: string): Promise<{
 }
 
 export async function readClaudeMcpSettings(
-  settingsPath = defaultClaudeSettingsPath(),
+  settingsPath = defaultClaudeSettingsPath,
 ): Promise<ClaudeMcpSettings> {
   const { settings } = await readClaudeSettingsFile(settingsPath)
   const connectorsEnabled = settings.disableClaudeAiConnectors !== true
@@ -129,7 +124,7 @@ export async function readClaudeMcpSettings(
 
 export async function writeClaudeMcpToggle(
   request: McpToggleRequest,
-  settingsPath = defaultClaudeSettingsPath(),
+  settingsPath = defaultClaudeSettingsPath,
 ): Promise<void> {
   if (request.target === 'server') {
     if (!nonEmptyString(request.id) || request.id.startsWith(pluginNamePrefix))

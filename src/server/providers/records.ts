@@ -9,7 +9,7 @@ export function* completeRecords(content: string) {
   }
 }
 
-export function fileReaderCachedByMtime<T>(parse: (content: string) => T) {
+export function fileReaderCachedByMtime<T>(parse: (content: string, path: string) => T) {
   const known = new Map<string, { mtimeMs: number; value: T }>()
   return async (path: string) => {
     const mtimeMs = await stat(path).then(
@@ -19,7 +19,7 @@ export function fileReaderCachedByMtime<T>(parse: (content: string) => T) {
     if (mtimeMs === undefined) return
     const cached = known.get(path)
     if (cached?.mtimeMs === mtimeMs) return cached.value
-    const value = parse(await Bun.file(path).text())
+    const value = parse(await Bun.file(path).text(), path)
     known.set(path, { mtimeMs, value })
     return value
   }

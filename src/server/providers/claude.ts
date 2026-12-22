@@ -1,8 +1,10 @@
 import { contextUsage } from '../conversation/context'
 import { homedir } from 'node:os'
 import { readdir, stat } from 'node:fs/promises'
+import { basename } from 'node:path'
 import type { Message } from '../conversation/history'
 import { unwrapPastedContent } from '../conversation/pasted-content'
+import { claudeHome } from './cli-homes'
 import { completeRecords, fileReaderCachedByMtime } from './records'
 import { untaggedSystemPrompt } from '../system-prompt/system-prompt'
 import { promptCacheTracker } from './claude-cache'
@@ -11,11 +13,11 @@ import { maxThreads, replyExcerpt, threadTitle, type ThreadSummary } from '../co
 import { mcpCallMessage } from './mcp-call'
 
 export const contextDir = homedir() + '/.local/share/hwcx/claude-context'
-const root = process.env.CLAUDE_CONFIG_DIR || homedir() + '/.claude'
-const projectDir = (cwd: string) => root + '/projects/' + cwd.replace(/[^a-zA-Z0-9]/g, '-')
+const projectDir = (cwd: string) => claudeHome + '/projects/' + cwd.replace(/[^a-zA-Z0-9]/g, '-')
+const transcriptPath = (id: string, cwd: string) => projectDir(cwd) + '/' + id + '.jsonl'
 
 export async function claudeSession(pid: number, cwd: string) {
-  const file = Bun.file(root + '/sessions/' + pid + '.json')
+  const file = Bun.file(claudeHome + '/sessions/' + pid + '.json')
   if (!(await file.exists())) return
   const data = await file.json()
   if (data.pid === pid && data.cwd === cwd && uuid.test(data.sessionId))
@@ -307,7 +309,7 @@ export async function claudeRejectedCommand(
   command: string,
   sinceMs: number,
 ) {
-  const file = Bun.file(projectDir(cwd) + '/' + id + '.jsonl')
+  const file = Bun.file(transcriptPath(id, cwd))
   return (await file.exists()) && hasUnknownClaudeCommand(await file.text(), command, sinceMs)
 }
 
@@ -333,9 +335,8 @@ export function claudeReturnedPrompt(screen: string, messages: Message[]) {
 }
 
 export async function readClaudeHistory(id: string, cwd: string) {
-  const directory = projectDir(cwd)
   if (!uuid.test(id)) throw new Error('Invalid session')
-  const file = Bun.file(directory + '/' + id + '.jsonl')
+  const file = Bun.file(transcriptPath(id, cwd))
   const history = parseClaudeHistory((await file.exists()) ? await file.text() : '', id, cwd)
   const usage = await Bun.file(contextDir + '/' + id + '.json')
     .json()
@@ -394,21 +395,14 @@ export async function listThreadsIn(directory: string, cwd: string) {
   return threads.sort((a, b) => b.updatedAt - a.updatedAt)
 }
 
-const knownCacheExpiries = new Map<string, { mtimeMs: number; expiresAt: number | null }>()
+const readCacheExpiry = fileReaderCachedByMtime((content, path) => {
+  const promptCache = promptCacheTracker(basename(path, '.jsonl'))
+  for (const row of completeRecords(content)) promptCache.read(row)
+  return promptCache.expiresAt
+})
 
 export async function claudeCacheExpiry(id: string, cwd: string) {
-  const path = projectDir(cwd) + '/' + id + '.jsonl'
-  const mtimeMs = await stat(path).then(
-    (file) => file.mtimeMs,
-    () => null,
-  )
-  if (mtimeMs === null) return null
-  const known = knownCacheExpiries.get(path)
-  if (known?.mtimeMs === mtimeMs) return known.expiresAt
-  const promptCache = promptCacheTracker(id)
-  for (const row of completeRecords(await Bun.file(path).text())) promptCache.read(row)
-  knownCacheExpiries.set(path, { mtimeMs, expiresAt: promptCache.expiresAt })
-  return promptCache.expiresAt
+  return (await readCacheExpiry(transcriptPath(id, cwd))) ?? null
 }
 
 export function parseClaudeSystemPrompt(content: string) {
@@ -428,7 +422,7 @@ export function parseClaudeSystemPrompt(content: string) {
 const readClaudeSystemPrompt = fileReaderCachedByMtime(parseClaudeSystemPrompt)
 
 export function claudeSystemPrompt(id: string, cwd: string) {
-  return readClaudeSystemPrompt(projectDir(cwd) + '/' + id + '.jsonl')
+  return readClaudeSystemPrompt(transcriptPath(id, cwd))
 }
 
 const titleTailBytes = 256 * 1024
@@ -455,7 +449,7 @@ export async function readClaudeTitle(path: string) {
 }
 
 export function claudeTitle(id: string, cwd: string) {
-  return readClaudeTitle(projectDir(cwd) + '/' + id + '.jsonl')
+  return readClaudeTitle(transcriptPath(id, cwd))
 }
 
 export function listClaudeThreads(cwd: string) {
