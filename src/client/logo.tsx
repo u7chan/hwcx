@@ -1,4 +1,5 @@
 import { hasWorkingAgent } from './projects/agent-status-store'
+import { appTitle } from './settings/title-store'
 import './logo.css'
 
 export function Logo() {
@@ -14,7 +15,7 @@ export function Logo() {
           <rect x="21.5" y="16" width="3" height="6" rx="1.5" />
         </g>
       </svg>
-      HWCX
+      <span>{appTitle.value}</span>
     </h1>
   )
 }

@@ -28,6 +28,7 @@ import { Settings } from './settings/settings'
 import { Ports } from './ports/ports'
 import { watchPorts } from './ports/ports-store'
 import { followSystemTheme } from './settings/theme-store'
+import { applyTitle } from './settings/title-store'
 import { loadCoreStatus } from './core/core-store'
 import { Usage, UsageDialog } from './usage/usage'
 import { watchUsage } from './usage/usage-store'
@@ -92,6 +93,7 @@ function App() {
 }
 
 followSystemTheme()
+applyTitle()
 
 render(
   <AuthGate>

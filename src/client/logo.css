@@ -3,11 +3,18 @@
   align-items: center;
   justify-content: center;
   gap: 0.3em;
+  min-width: 0;
 
   & svg {
     flex: none;
     width: 1.2em;
     height: 1.2em;
+  }
+
+  & span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 }
 

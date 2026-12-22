@@ -35,6 +35,7 @@ import { autoStartAgents, savingAutoStart, setAutoStartAgents } from './startup-
 import { SystemPromptForm, SystemPromptRow } from './system-prompt'
 import { startSystemPromptDraft } from './system-prompt-store'
 import { setTheme, theme, themes } from './theme-store'
+import { customTitle, defaultTitle, maxTitleLength, setCustomTitle } from './title-store'
 import './settings.css'
 
 const gearIconPath =
@@ -42,6 +43,8 @@ const gearIconPath =
 
 const themeIconPath =
   'M12 8a2.83 2.83 0 0 0 4 4 4 4 0 1 1-4-4M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41'
+
+const titleIconPath = 'M4 7V4h16v3M9 20h6M12 4v16'
 
 const usageIconPath = 'M12 14l4-4M3.34 19a10 10 0 1 1 17.32 0'
 
@@ -158,6 +161,19 @@ export function Settings() {
             </div>
             <ThreeChoices value={theme.value} options={themes} onChange={setTheme} />
           </div>
+          <label class="settings-group">
+            <span class="settings-label">
+              <StrokeIcon path={titleIconPath} size={18} />
+              <span>タイトル</span>
+            </span>
+            <input
+              value={customTitle.value}
+              maxLength={maxTitleLength}
+              placeholder={defaultTitle}
+              autoComplete="off"
+              onInput={(event) => setCustomTitle((event.target as HTMLInputElement).value)}
+            />
+          </label>
           <div class="settings-group">
             <div class="settings-label">
               <StrokeIcon path={usageIconPath} size={18} />
