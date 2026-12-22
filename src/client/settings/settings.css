@@ -272,11 +272,6 @@
   & > .danger {
     color: var(--color-danger);
   }
-
-  & > .mcp-error {
-    margin: 0;
-    border-radius: 0;
-  }
 }
 
 @container (width >= 560px) {
@@ -441,6 +436,16 @@
 .leave-dialog .discard {
   margin-right: auto;
   color: var(--color-danger);
+}
+
+.add-mcp label {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 6px;
+}
+
+.add-mcp .settings-note {
+  margin: 0;
 }
 
 .settings-loading {

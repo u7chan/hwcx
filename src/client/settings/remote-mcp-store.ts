@@ -84,18 +84,23 @@ export function editRemoteMcpDraft(changes: Partial<RemoteMcpServer>) {
 }
 
 export async function addRemoteMcp() {
-  if (savingRemoteMcp.value) return
+  if (savingRemoteMcp.value) return false
   savingRemoteMcp.value = true
   remoteMcpInvalidFields.value = []
   const server = {
     name: remoteMcpDraft.value.name.trim(),
     url: remoteMcpDraft.value.url.trim(),
   }
-  if (await requestServers(api['remote-mcp'].$post({ json: server }), '追加できませんでした')) {
+  const added = await requestServers(
+    api['remote-mcp'].$post({ json: server }),
+    '追加できませんでした',
+  )
+  if (added) {
     remoteMcpDraft.value = emptyDraft
     void checkRemoteMcp(server)
   }
   savingRemoteMcp.value = false
+  return added
 }
 
 export async function removeRemoteMcp(name: string) {

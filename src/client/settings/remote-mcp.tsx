@@ -1,9 +1,13 @@
 import type { RemoteMcpCheck, RemoteMcpFailure } from '../../shared/mcp'
+import { useRef, useState } from 'hono/jsx'
+import { DialogFrame, showDialog } from '../dialog'
+import { Spinner } from '../projects/status-icon'
 import { StrokeIcon, plusIconPath, trashIconPath } from '../projects/stroke-icon'
 import { McpError, ToolList } from './mcp'
 import {
   addRemoteMcp,
   checkRemoteMcp,
+  dismissRemoteMcpError,
   editRemoteMcpDraft,
   loadRemoteMcp,
   remoteMcpChecks,
@@ -16,7 +20,7 @@ import {
   selectedRemoteMcp,
   selectRemoteMcp,
 } from './remote-mcp-store'
-import { RefreshButton, SettingsGroup, SettingsLabel, SettingsLayout } from './settings-layout'
+import { RefreshButton, SettingsGroup, SettingsLayout } from './settings-layout'
 import { leaveSettingsPage, openSettingsPage } from './settings-page-store'
 
 const failures: Record<RemoteMcpFailure, { label: string; hint: string }> = {
@@ -61,57 +65,28 @@ function CheckResult({ check }: { check?: RemoteMcpCheck | 'checking' }) {
   )
 }
 
-export function RegisteredMcpPage() {
-  const servers = remoteMcpServers.value
-  const checks = remoteMcpChecks.value
+function AddMcpDialog({
+  dialogRef,
+  onClose,
+}: {
+  dialogRef: { current: HTMLDialogElement | null }
+  onClose: () => void
+}) {
   const draft = remoteMcpDraft.value
   const saving = savingRemoteMcp.value
   const invalidFields = remoteMcpInvalidFields.value
-
   return (
-    <SettingsLayout
-      page="registered-mcp"
-      title="HWCX に登録した MCP"
-      action={
-        <RefreshButton
-          loading={Object.values(checks).includes('checking')}
-          onRefresh={() => void loadRemoteMcp()}
-        />
-      }
-    >
-      {!!servers?.length && (
-        <SettingsGroup note="使うかどうかは、エージェントを追加するときに選びます">
-          {servers.map((server) => (
-            <button
-              key={server.name}
-              type="button"
-              class="settings-row"
-              onClick={() => {
-                selectRemoteMcp(server)
-                openSettingsPage('registered-mcp/detail')
-              }}
-            >
-              <span class="mcp-server-body">
-                <span class="mcp-server-name">{server.name}</span>
-                <span class="mcp-server-url">{server.url}</span>
-                <span class="mcp-server-meta">
-                  <CheckResult check={checks[server.name]} />
-                </span>
-              </span>
-              <StrokeIcon path="m9 18 6-6-6-6" size={16} />
-            </button>
-          ))}
-        </SettingsGroup>
-      )}
+    <DialogFrame dialogRef={dialogRef} className="add-mcp" preventCancel={saving} onClose={onClose}>
       <form
-        onSubmit={(event) => {
+        onSubmit={async (event) => {
           event.preventDefault()
-          void addRemoteMcp()
+          if (await addRemoteMcp()) dialogRef.current?.close()
         }}
       >
-        <SettingsGroup title="追加する" note="認証なしの Streamable HTTP だけに対応しています">
-          <label class="settings-row settings-field">
-            <SettingsLabel>名前</SettingsLabel>
+        <strong>MCP を追加</strong>
+        <div class="dialog-body">
+          <label>
+            名前
             <input
               value={draft.name}
               data-invalid={String(invalidFields.includes('name'))}
@@ -125,8 +100,8 @@ export function RegisteredMcpPage() {
               }
             />
           </label>
-          <label class="settings-row settings-field">
-            <SettingsLabel>URL</SettingsLabel>
+          <label>
+            URL
             <input
               value={draft.url}
               data-invalid={String(invalidFields.includes('url'))}
@@ -141,16 +116,81 @@ export function RegisteredMcpPage() {
               }
             />
           </label>
+          <small class="settings-note">認証なしの Streamable HTTP だけに対応しています</small>
           {remoteMcpError.value && <McpError>{remoteMcpError.value}</McpError>}
-          <button
-            class="settings-row settings-command"
-            disabled={saving || !draft.name.trim() || !draft.url.trim()}
-          >
-            <StrokeIcon path={plusIconPath} size={18} />
-            追加して確認
+        </div>
+        <footer>
+          <button type="button" disabled={saving} onClick={() => dialogRef.current?.close()}>
+            キャンセル
           </button>
-        </SettingsGroup>
+          <button disabled={saving || !draft.name.trim() || !draft.url.trim()}>
+            {saving && <Spinner />}追加して確認
+          </button>
+        </footer>
       </form>
+    </DialogFrame>
+  )
+}
+
+export function RegisteredMcpPage() {
+  const servers = remoteMcpServers.value
+  const checks = remoteMcpChecks.value
+  const dialog = useRef<HTMLDialogElement>(null)
+  const [adding, setAdding] = useState(false)
+
+  return (
+    <SettingsLayout
+      page="registered-mcp"
+      title="HWCX に登録した MCP"
+      action={
+        <RefreshButton
+          loading={Object.values(checks).includes('checking')}
+          onRefresh={() => void loadRemoteMcp()}
+        />
+      }
+    >
+      {!adding && remoteMcpError.value && <McpError>{remoteMcpError.value}</McpError>}
+      <SettingsGroup note="使うかどうかは、エージェントを追加するときに選びます">
+        {servers?.map((server) => (
+          <button
+            key={server.name}
+            type="button"
+            class="settings-row"
+            onClick={() => {
+              selectRemoteMcp(server)
+              openSettingsPage('registered-mcp/detail')
+            }}
+          >
+            <span class="mcp-server-body">
+              <span class="mcp-server-name">{server.name}</span>
+              <span class="mcp-server-url">{server.url}</span>
+              <span class="mcp-server-meta">
+                <CheckResult check={checks[server.name]} />
+              </span>
+            </span>
+            <StrokeIcon path="m9 18 6-6-6-6" size={16} />
+          </button>
+        ))}
+        <button
+          type="button"
+          class="settings-row settings-command"
+          onClick={() => {
+            dismissRemoteMcpError()
+            setAdding(true)
+            showDialog(dialog.current)
+          }}
+        >
+          <StrokeIcon path={plusIconPath} size={18} />
+          MCP を追加
+        </button>
+      </SettingsGroup>
+      <AddMcpDialog
+        dialogRef={dialog}
+        onClose={() => {
+          dismissRemoteMcpError()
+          setAdding(false)
+        }}
+      />
     </SettingsLayout>
   )
 }
