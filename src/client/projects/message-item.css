@@ -481,8 +481,7 @@
 }
 .agent-sender,
 .exchange-kind,
-.exchange-peer,
-.exchange-pair {
+.exchange-peer {
   display: flex;
   align-items: center;
   color: var(--accent);
@@ -495,9 +494,9 @@
 .agent-sender {
   height: 44px;
   padding-right: min(44%, 82px);
+  white-space: nowrap;
   & strong,
   & span {
-    white-space: nowrap;
     text-overflow: ellipsis;
     overflow: hidden;
   }
@@ -506,12 +505,8 @@
     color: var(--color-text-muted);
   }
 }
-.agent-message:has(.exchange-pair) .exchange-kind {
-  padding-right: 98px;
-  flex-wrap: wrap;
-}
 .exchange-kind {
-  min-height: 44px;
+  margin-bottom: 4px;
   gap: 10px;
   font-size: 13px;
   font-weight: 600;
@@ -529,8 +524,7 @@
   margin-top: 0;
   font-size: 14px;
 }
-.exchange-peer,
-.exchange-pair {
+.exchange-peer {
   position: absolute;
   top: 0;
   right: 6px;
@@ -548,14 +542,9 @@
     opacity: 0.65;
   }
 }
-.exchange-pair {
-  top: 44px;
-  font-family: inherit;
-}
 @media (hover: hover) and (pointer: fine) {
   .agent-message summary:hover .agent-sender strong,
-  a.exchange-peer:hover,
-  .exchange-pair:hover {
+  a.exchange-peer:hover {
     text-decoration: underline;
   }
 }

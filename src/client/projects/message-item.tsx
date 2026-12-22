@@ -141,28 +141,19 @@ const exchangeLabels = { request: '依頼', response: '応答', notify: '通知'
 function ExchangeCard({ message, exchange }: { message: HistoryMessage; exchange: Exchange }) {
   const { peer: id, direction, kind, paired } = exchange
   const text = message.content.value
-  const pairKind = kind === 'request' ? 'response' : 'request'
-  const pairLabel = kind === 'response' ? '依頼へ' : '応答へ'
   const awaitingResponse = kind === 'request' && direction === 'to' && !paired && !message.queued
   const state = projectsState.value
   const projects = state.status === 'ready' ? state.projects : []
   const project = projects.find((p) => p.agents.some((a) => a.id === id))
   const sender = project?.agents.find((a) => a.id === id)
   const short = shortAgentId(id)
-  function jump() {
-    const target = document.getElementById('exchange-' + pairKind + '-' + exchange.id)
-    if (!(target instanceof HTMLDetailsElement)) return
-    target.open = true
-    target.scrollIntoView({ block: 'center' })
-    target.querySelector('summary')?.focus({ preventScroll: true })
-  }
   return (
     <article
       class={'message agent-message' + (message.queued ? ' queued-message' : '')}
       data-direction={direction}
       data-awaiting-response={awaitingResponse || undefined}
     >
-      <details id={exchange.id ? 'exchange-' + kind + '-' + exchange.id : undefined}>
+      <details>
         <summary onClick={toggleDetails}>
           <span class="agent-sender">
             <StrokeIcon path="m9 6 6 6-6 6" size={16} />
@@ -194,15 +185,6 @@ function ExchangeCard({ message, exchange }: { message: HistoryMessage; exchange
         </a>
       ) : (
         <code class="exchange-peer">{short}</code>
-      )}
-      {paired && (
-        <button type="button" class="exchange-pair" onClick={jump}>
-          {pairLabel}
-          <StrokeIcon
-            path={kind === 'request' ? 'M12 4v16m-6-6 6 6 6-6' : 'M12 20V4m-6 6 6-6 6 6'}
-            size={14}
-          />
-        </button>
       )}
       <TurnNotice message={message} />
     </article>
