@@ -205,6 +205,21 @@
   }
 }
 
+.agent-dialog .toggle-switch {
+  box-sizing: border-box;
+  gap: 8px;
+  width: calc(100% + 16px);
+  margin-inline: -8px;
+  padding-inline: 8px;
+  background: transparent;
+  text-wrap: auto;
+  outline-offset: -2px;
+
+  &:enabled:active {
+    background: var(--color-active);
+  }
+}
+
 @keyframes agent-bounce {
   from {
     opacity: 0;

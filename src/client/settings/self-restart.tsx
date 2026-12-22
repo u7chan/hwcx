@@ -1,4 +1,3 @@
-import type { SelfRestartSettings } from '../../shared/self-restart'
 import { projectsState } from '../projects/projects-store'
 import { Spinner } from '../projects/status-icon'
 import {
@@ -11,10 +10,10 @@ import {
 import { SelectBox } from '../select-box'
 import { ToggleSwitch } from '../toggle-switch'
 import {
-  editSelfRestartDraft,
-  hasUnsavedSelfRestartDraft,
+  editSelfRestart,
+  hasUnsavedSelfRestart,
   restartNow,
-  saveSelfRestartDraft,
+  saveSelfRestart,
   savingSelfRestart,
   selfRestartDraft,
   selfRestartDraftError,
@@ -22,111 +21,79 @@ import {
   selfRestarting,
   selfRestartSettings,
 } from './self-restart-store'
+import { SaveButton, SettingsGroup, SettingsLabel, SettingsLayout } from './settings-layout'
+import { leaveSettingsPage, settingsPage } from './settings-page-store'
 
-function triggerLabel({ command, afterPull }: SelfRestartSettings) {
-  if (!command) return '未設定'
-  return afterPull ? 'プル後に自動' : '手動のみ'
-}
-
-export function SelfRestartRow({ onOpen }: { onOpen: () => void }) {
-  const settings = selfRestartSettings.value
-  const failed = !!selfRestartFailure.value
-  return (
-    <button type="button" class="settings-link" disabled={!settings} onClick={onOpen}>
-      <span class="settings-label">
-        <StrokeIcon path={refreshIconPath} size={18} />
-        <span>HWCX の再起動</span>
-      </span>
-      <span class="settings-link-note" data-failed={String(failed)}>
-        {failed ? '再起動に失敗' : settings && triggerLabel(settings)}
-      </span>
-      <StrokeIcon path="m9 18 6-6-6-6" size={16} />
-    </button>
-  )
-}
-
-function RestartNow({ onRestarted }: { onRestarted: () => void }) {
+export function SelfRestartFailure() {
   const failure = selfRestartFailure.value
-  const restarting = selfRestarting.value
+  if (!failure) return null
   return (
-    <div class="settings-group">
-      <button
-        type="button"
-        class="restart-now"
-        disabled={
-          restarting || hasUnsavedSelfRestartDraft.value || !selfRestartSettings.value?.command
-        }
-        onClick={async () => {
-          if (await restartNow()) onRestarted()
-        }}
-      >
-        {restarting ? <Spinner size={18} /> : <StrokeIcon path={refreshIconPath} size={18} />}
-        {restarting ? '再起動中' : '今すぐ再起動'}
-      </button>
-      {failure && (
-        <div class="self-restart-failure" role="alert">
-          {failure.message}
-          {failure.errorTail && <pre class="command-output">{failure.errorTail}</pre>}
-        </div>
-      )}
+    <div class="self-restart-failure" role="alert">
+      {failure.message}
+      {failure.errorTail && <pre class="command-output">{failure.errorTail}</pre>}
     </div>
   )
 }
 
-export function SelfRestartForm({
-  onBack,
-  onRestarted,
-}: {
-  onBack: () => void
-  onRestarted: () => void
-}) {
+export function RestartButton() {
+  const restarting = selfRestarting.value
+  return (
+    <button
+      type="button"
+      disabled={restarting || !selfRestartSettings.value?.command}
+      onClick={async () => {
+        if ((await restartNow()) && settingsPage.value === 'top') leaveSettingsPage()
+      }}
+    >
+      {restarting ? <Spinner size={18} /> : <StrokeIcon path={refreshIconPath} size={18} />}
+      {restarting ? '再起動中' : '再起動'}
+    </button>
+  )
+}
+
+export function SelfRestartPage() {
   const { command, projectId, afterPull } = selfRestartDraft.value
   const error = selfRestartDraftError.value
   const saving = savingSelfRestart.value
   const projects = projectsState.value.status === 'ready' ? projectsState.value.projects : []
 
   return (
-    <form
-      class="dialog-subpage"
-      onSubmit={async (event) => {
-        event.preventDefault()
-        if (!saving && (await saveSelfRestartDraft())) onBack()
-      }}
+    <SettingsLayout
+      page="restart"
+      title="再起動の設定"
+      busy={saving}
+      action={
+        <SaveButton
+          saving={saving}
+          unsaved={hasUnsavedSelfRestart.value}
+          onSave={saveSelfRestart}
+        />
+      }
     >
-      <strong>
-        <button type="button" class="dialog-back" disabled={saving} onClick={onBack}>
-          <StrokeIcon path="m15 18-6-6 6-6" />
-          HWCX の再起動
-        </button>
-      </strong>
-      <div class="dialog-body">
-        <label class="settings-group">
-          <span class="settings-label">
-            <StrokeIcon path={terminalIconPath} size={18} />
-            <span>コマンドの絶対パス</span>
-          </span>
+      {error && <small role="alert">{error}</small>}
+      <SettingsGroup>
+        <label class="settings-row settings-field">
+          <SettingsLabel icon={terminalIconPath}>コマンドの絶対パス</SettingsLabel>
           <input
             value={command}
             disabled={saving}
             autoCapitalize="none"
+            autoComplete="off"
             spellcheck={false}
             placeholder="/usr/local/bin/restart-hwcx"
             onInput={(event) =>
-              editSelfRestartDraft({ command: (event.target as HTMLInputElement).value })
+              editSelfRestart({ command: (event.target as HTMLInputElement).value })
             }
           />
         </label>
-        <label class="settings-group">
-          <span class="settings-label">
-            <StrokeIcon path={folderIconPath} size={18} />
-            <span>対象プロジェクト</span>
-          </span>
+        <label class="settings-row settings-field">
+          <SettingsLabel icon={folderIconPath}>対象プロジェクト</SettingsLabel>
           <SelectBox>
             <select
               value={projectId}
               disabled={saving}
               onChange={(event) =>
-                editSelfRestartDraft({ projectId: (event.target as HTMLSelectElement).value })
+                editSelfRestart({ projectId: (event.target as HTMLSelectElement).value })
               }
             >
               <option value="">選択してください</option>
@@ -139,24 +106,12 @@ export function SelfRestartForm({
           </SelectBox>
         </label>
         <ToggleSwitch
-          label={
-            <span class="settings-label">
-              <StrokeIcon path={pullIconPath} size={18} />
-              <span>プル成功後に実行</span>
-            </span>
-          }
+          label={<SettingsLabel icon={pullIconPath}>プル成功後に実行</SettingsLabel>}
           on={afterPull}
-          onChange={(on) => editSelfRestartDraft({ afterPull: on })}
+          disabled={saving}
+          onChange={(on) => editSelfRestart({ afterPull: on })}
         />
-        <RestartNow onRestarted={onRestarted} />
-      </div>
-      {error && <small role="alert">{error}</small>}
-      <footer>
-        <button disabled={saving}>
-          {saving && <Spinner />}
-          保存
-        </button>
-      </footer>
-    </form>
+      </SettingsGroup>
+    </SettingsLayout>
   )
 }

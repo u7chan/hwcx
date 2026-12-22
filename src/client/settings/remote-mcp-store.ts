@@ -7,6 +7,7 @@ const emptyDraft: RemoteMcpServer = { name: '', url: '' }
 export const remoteMcpServers = signal<RemoteMcpServer[] | null>(null)
 export const remoteMcpChecks = signal<Record<string, RemoteMcpCheck | 'checking'>>({})
 export const remoteMcpDraft = signal(emptyDraft)
+export const selectedRemoteMcp = signal<RemoteMcpServer | null>(null)
 export const remoteMcpError = signal('')
 export const remoteMcpInvalidFields = signal<(keyof RemoteMcpServer)[]>([])
 export const savingRemoteMcp = signal(false)
@@ -66,6 +67,10 @@ export function loadRemoteMcpServers() {
 export async function loadRemoteMcp() {
   if (!(await loadRemoteMcpServers())) return
   for (const server of remoteMcpServers.value ?? []) void checkRemoteMcp(server)
+}
+
+export function selectRemoteMcp(server: RemoteMcpServer) {
+  selectedRemoteMcp.value = server
 }
 
 export function dismissRemoteMcpError() {

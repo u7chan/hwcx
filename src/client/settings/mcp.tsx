@@ -1,24 +1,23 @@
+import type { Child } from 'hono/jsx'
 import type { McpErrorCode, McpServer, McpSource, McpStatus, McpTool } from '../../shared/mcp'
 import { providerLabels, type Provider } from '../../shared/project'
 import { ProviderIcon } from '../projects/provider-icons'
 import { Spinner } from '../projects/status-icon'
-import {
-  StrokeIcon,
-  refreshIconPath,
-  warningIconPath,
-  remoteIconPath,
-} from '../projects/stroke-icon'
+import { StrokeIcon, warningIconPath } from '../projects/stroke-icon'
 import { ToggleSwitch } from '../toggle-switch'
 import {
   mcpByProvider,
   mcpProvider,
   refreshMcp,
+  selectedMcpServer,
   selectMcpProvider,
+  selectMcpServer,
   toggleMcpConnectors,
   toggleMcpServer,
 } from './mcp-store'
+import { RefreshButton, SettingsGroup, SettingsLabel, SettingsLayout } from './settings-layout'
+import { openSettingsPage } from './settings-page-store'
 
-const mcpIconPath = 'M12 22v-5M9 8V2M15 8V2M18 8v5a4 4 0 0 1-4 4h-4a4 4 0 0 1-4-4V8Z'
 const connectorIconPath = 'M6 18a4.5 4.5 0 0 1-.8-8.9A7 7 0 0 1 18.5 10a4 4 0 0 1-.5 8Z'
 const providers = Object.keys(providerLabels) as Provider[]
 
@@ -57,28 +56,18 @@ function errorMessage(provider: Provider, error: McpErrorCode) {
   return 'MCP 一覧を取得できませんでした'
 }
 
-export function McpRow({ onOpen }: { onOpen: () => void }) {
+export function McpError({ children }: { children: Child }) {
   return (
-    <button type="button" class="settings-link" onClick={onOpen}>
-      <span class="settings-label">
-        <StrokeIcon path={mcpIconPath} size={18} />
-        <span>MCP</span>
-      </span>
-      <StrokeIcon path="m9 18 6-6-6-6" size={16} />
-    </button>
+    <div class="mcp-error" role="alert">
+      <StrokeIcon path={warningIconPath} size={18} />
+      <span>{children}</span>
+    </div>
   )
 }
 
-function RemoteMcpRow({ onOpen }: { onOpen: () => void }) {
-  return (
-    <button type="button" class="settings-link" onClick={onOpen}>
-      <span class="settings-label">
-        <StrokeIcon path={remoteIconPath} size={18} />
-        <span>HWCX に登録した MCP</span>
-      </span>
-      <StrokeIcon path="m9 18 6-6-6-6" size={16} />
-    </button>
-  )
+function openTools(server: McpServer) {
+  selectMcpServer(server)
+  openSettingsPage('cli-mcp/tools')
 }
 
 function ServerContent({
@@ -114,16 +103,14 @@ function ServerList({
   servers,
   pendingToggles,
   showSource = true,
-  onSelectServer,
 }: {
   provider: Provider
   servers: McpServer[]
   pendingToggles: ReadonlySet<string>
   showSource?: boolean
-  onSelectServer: (server: McpServer) => void
 }) {
   return (
-    <div class="mcp-list">
+    <>
       {servers.map((server, index) => {
         const key = `${server.source}:${server.toggleId ?? server.name}:${index}`
         if (server.toggleId !== undefined) {
@@ -132,15 +119,11 @@ function ServerList({
           return (
             <div
               key={key}
-              class="mcp-server mcp-server-toggleable"
+              class="settings-row mcp-server-toggleable"
               data-disabled={String(server.enabled === false)}
             >
               {server.tools !== undefined ? (
-                <button
-                  type="button"
-                  class="mcp-server-main-btn"
-                  onClick={() => onSelectServer(server)}
-                >
+                <button type="button" class="mcp-server-main-btn" onClick={() => openTools(server)}>
                   <ServerContent server={server} inlineTools showSource={showSource} />
                 </button>
               ) : (
@@ -161,7 +144,7 @@ function ServerList({
           )
         }
         return server.tools !== undefined ? (
-          <button key={key} type="button" class="mcp-server" onClick={() => onSelectServer(server)}>
+          <button key={key} type="button" class="settings-row" onClick={() => openTools(server)}>
             <ServerContent server={server} showSource={showSource} />
             <span class="mcp-server-tools">
               <span class="mcp-tool-count">{server.tools.length} ツール</span>
@@ -169,24 +152,16 @@ function ServerList({
             </span>
           </button>
         ) : (
-          <div key={key} class="mcp-server">
+          <div key={key} class="settings-row">
             <ServerContent server={server} showSource={showSource} />
           </div>
         )
       })}
-    </div>
+    </>
   )
 }
 
-export function McpSubpage({
-  onBack,
-  onOpenRemote,
-  onSelectServer,
-}: {
-  onBack: () => void
-  onOpenRemote: () => void
-  onSelectServer: (server: McpServer) => void
-}) {
+export function CliMcpPage() {
   const provider = mcpProvider.value
   const state = mcpByProvider.value[provider]
   const servers = state.servers
@@ -200,133 +175,95 @@ export function McpSubpage({
     servers && hasConnectorSection ? servers.filter((server) => server.source === 'connector') : []
 
   return (
-    <form method="dialog" class="dialog-subpage mcp-subpage">
-      <strong class="mcp-header">
-        <button type="button" class="dialog-back" onClick={onBack}>
-          <StrokeIcon path="m15 18-6-6 6-6" />
-          MCP
-        </button>
-        <button
-          type="button"
-          class="mcp-refresh"
+    <SettingsLayout
+      page="cli-mcp"
+      title="CLI の MCP"
+      action={
+        <RefreshButton
+          loading={state.loading}
           disabled={state.loading || state.pendingToggles.size > 0}
-          onClick={refreshMcp}
-        >
-          {state.loading ? <Spinner size={18} /> : <StrokeIcon path={refreshIconPath} size={18} />}
-        </button>
-      </strong>
-      <div class="mcp-remote-link">
-        <RemoteMcpRow onOpen={onOpenRemote} />
+          onRefresh={refreshMcp}
+        />
+      }
+    >
+      <div class="provider-options" role="group">
+        {providers.map((id) => (
+          <button
+            key={id}
+            type="button"
+            aria-pressed={provider === id ? 'true' : 'false'}
+            onClick={() => selectMcpProvider(id)}
+          >
+            <ProviderIcon id={id} />
+            {providerLabels[id]}
+          </button>
+        ))}
       </div>
-      <div class="mcp-providers">
-        <span class="settings-label">CLI 全体の設定</span>
-        <div class="provider-options" role="group">
-          {providers.map((id) => (
-            <button
-              key={id}
-              type="button"
-              aria-pressed={provider === id ? 'true' : 'false'}
-              onClick={() => selectMcpProvider(id)}
-            >
-              <ProviderIcon id={id} />
-              {providerLabels[id]}
-            </button>
-          ))}
+      {state.error && <McpError>{errorMessage(provider, state.error)}</McpError>}
+      {state.toggleError && <McpError>{state.toggleError}</McpError>}
+      {servers === null && state.loading && (
+        <div class="settings-loading" role="status">
+          <Spinner />
         </div>
-      </div>
-      <div class="dialog-body">
-        {state.error && (
-          <div class="mcp-error" role="alert">
-            <StrokeIcon path={warningIconPath} size={18} />
-            <span>{errorMessage(provider, state.error)}</span>
-          </div>
-        )}
-        {state.toggleError && (
-          <div class="mcp-error" role="alert">
-            <StrokeIcon path={warningIconPath} size={18} />
-            <span>{state.toggleError}</span>
-          </div>
-        )}
-        {servers === null ? (
-          state.loading && (
-            <div class="mcp-loading" role="status">
-              <Spinner />
-            </div>
-          )
-        ) : (
-          <>
+      )}
+      {servers && (
+        <SettingsGroup
+          note={
+            hasConnectorSection || servers.some((server) => server.toggleId !== undefined)
+              ? '切り替えはエージェントの再起動後に反映されます'
+              : undefined
+          }
+        >
+          <ServerList
+            provider={provider}
+            servers={coreServers}
+            pendingToggles={state.pendingToggles}
+          />
+          {hasConnectorSection && (
+            <ToggleSwitch
+              label={
+                <SettingsLabel icon={connectorIconPath}>
+                  {connectorSectionLabels[provider] ?? 'コネクタ'}
+                </SettingsLabel>
+              }
+              on={state.connectorsEnabled === true}
+              disabled={state.pendingToggles.size > 0 || state.loading}
+              onChange={(on) => void toggleMcpConnectors(provider, on)}
+            />
+          )}
+          {state.connectorsEnabled && (
             <ServerList
               provider={provider}
-              servers={coreServers}
+              servers={connectorServers}
               pendingToggles={state.pendingToggles}
-              onSelectServer={onSelectServer}
+              showSource={false}
             />
-            {hasConnectorSection && (
-              <div class="mcp-connectors">
-                <ToggleSwitch
-                  label={
-                    <span class="settings-label">
-                      <StrokeIcon path={connectorIconPath} size={18} />
-                      <span>{connectorSectionLabels[provider] ?? 'コネクタ'}</span>
-                    </span>
-                  }
-                  on={state.connectorsEnabled === true}
-                  disabled={state.pendingToggles.size > 0 || state.loading}
-                  onChange={(on) => void toggleMcpConnectors(provider, on)}
-                />
-                {state.connectorsEnabled && connectorServers.length > 0 && (
-                  <ServerList
-                    provider={provider}
-                    servers={connectorServers}
-                    pendingToggles={state.pendingToggles}
-                    showSource={false}
-                    onSelectServer={onSelectServer}
-                  />
-                )}
-              </div>
-            )}
-            {(hasConnectorSection || servers.some((server) => server.toggleId !== undefined)) && (
-              <small class="mcp-note">切り替えはエージェントの再起動後に反映されます</small>
-            )}
-          </>
-        )}
-      </div>
-      <footer>
-        <button>閉じる</button>
-      </footer>
-    </form>
+          )}
+        </SettingsGroup>
+      )}
+    </SettingsLayout>
   )
 }
 
 export function ToolList({ tools }: { tools: McpTool[] }) {
-  if (tools.length === 0) return <small class="mcp-empty">ツールはありません</small>
+  if (tools.length === 0) return <small class="settings-note">ツールはありません</small>
   return (
-    <ul class="mcp-tools">
+    <SettingsGroup>
       {tools.map((tool, index) => (
-        <li key={`${tool.name}:${index}`} class="mcp-tool">
+        <div key={`${tool.name}:${index}`} class="settings-row mcp-tool">
           <code class="mcp-tool-name">{tool.name}</code>
           {tool.description && <p class="mcp-tool-description">{tool.description}</p>}
-        </li>
+        </div>
       ))}
-    </ul>
+    </SettingsGroup>
   )
 }
 
-export function McpToolsSubpage({ server, onBack }: { server: McpServer; onBack: () => void }) {
+export function McpToolsPage() {
+  const server = selectedMcpServer.value
   return (
-    <form method="dialog" class="dialog-subpage mcp-subpage">
-      <strong class="mcp-header">
-        <button type="button" class="dialog-back" onClick={onBack}>
-          <StrokeIcon path="m15 18-6-6 6-6" />
-          <span class="mcp-back-title">{server.name}</span>
-        </button>
-      </strong>
-      <div class="dialog-body">
-        <ToolList tools={server.tools ?? []} />
-      </div>
-      <footer>
-        <button>閉じる</button>
-      </footer>
-    </form>
+    <SettingsLayout page="cli-mcp/tools" title={server?.name ?? ''}>
+      {server && <ToolList tools={server.tools ?? []} />}
+    </SettingsLayout>
   )
 }

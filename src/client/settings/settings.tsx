@@ -1,13 +1,22 @@
-import { useRef, useState } from 'hono/jsx'
-import type { McpServer, RemoteMcpServer } from '../../shared/mcp'
-import { DialogForm, DialogFrame, showDialog } from '../dialog'
+import type { Child } from 'hono/jsx'
+import { useEffect, useRef } from 'hono/jsx'
+import { DialogFrame, showDialog } from '../dialog'
 import { ModeSwitch } from '../mode-switch'
 import { ToggleSwitch } from '../toggle-switch'
 import { logout } from '../auth/auth-store'
 import { InfoHint } from '../projects/info-hint'
+import { confirmingLeave } from '../projects/navigation-store'
 import { agentIconPath } from '../projects/projects-store'
-import { slideMenu } from '../projects/slide-menu'
-import { StrokeIcon, bellIconPath, infoIconPath, terminalIconPath } from '../projects/stroke-icon'
+import {
+  StrokeIcon,
+  bellIconPath,
+  infoIconPath,
+  refreshIconPath,
+  remoteIconPath,
+  systemPromptIconPath,
+  terminalIconPath,
+} from '../projects/stroke-icon'
+import { pageRevision } from '../core/revision-store'
 import {
   autoInterrupt,
   setAutoInterrupt,
@@ -17,23 +26,35 @@ import {
   usageDisplay,
   type UsageDisplay,
 } from './display-store'
-import { McpRow, McpSubpage, McpToolsSubpage } from './mcp'
-import { openMcp } from './mcp-store'
-import { RemoteMcpDetailSubpage, RemoteMcpSubpage } from './remote-mcp'
-import { loadRemoteMcp } from './remote-mcp-store'
+import { CliMcpPage, McpToolsPage } from './mcp'
 import {
   canReceiveNotifications,
   notificationsOn,
   savingNotifications,
   setNotifications,
 } from './notifications-store'
-import { loadRuntime } from './runtime-store'
-import { RuntimeRow, RuntimeSubpage } from './runtime'
-import { SelfRestartForm, SelfRestartRow } from './self-restart'
-import { setSettingsOpen, startSelfRestartDraft } from './self-restart-store'
+import { RegisteredMcpDetailPage, RegisteredMcpPage } from './remote-mcp'
+import { RuntimePage } from './runtime'
+import { RestartButton, SelfRestartFailure, SelfRestartPage } from './self-restart'
+import { selfRestartFailure, selfRestartSettings } from './self-restart-store'
+import {
+  SettingsGroup,
+  SettingsLabel,
+  SettingsLayout,
+  SettingsLink,
+  forgetSettingsPosition,
+} from './settings-layout'
+import { discardAndLeave, saveAndLeave } from './settings-page-loader'
+import {
+  openSettings,
+  openSettingsPage,
+  settingsPage,
+  stayOnSettingsPage,
+  type SettingsPage,
+} from './settings-page-store'
 import { autoStartAgents, savingAutoStart, setAutoStartAgents } from './startup-store'
-import { SystemPromptForm, SystemPromptRow } from './system-prompt'
-import { startSystemPromptDraft } from './system-prompt-store'
+import { SystemPromptPage } from './system-prompt'
+import { systemPrompt } from './system-prompt-store'
 import { setTheme, theme, themes } from './theme-store'
 import { customTitle, defaultTitle, maxTitleLength, setCustomTitle } from './title-store'
 import './settings.css'
@@ -51,6 +72,11 @@ const usageIconPath = 'M12 14l4-4M3.34 19a10 10 0 1 1 17.32 0'
 const sendIconPath = 'M22 2 11 13M22 2 15 22 11 13 2 9Z'
 
 const logoutIconPath = 'M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9'
+
+const mcpIconPath = 'M12 22v-5M9 8V2M15 8V2M18 8v5a4 4 0 0 1-4 4h-4a4 4 0 0 1-4-4V8Z'
+
+const runtimeIconPath =
+  'M4 6a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v3H4ZM4 9v9a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9M8 14h.01M12 14h4'
 
 const usageDisplays: [UsageDisplay, string][] = [
   ['hidden', '非表示'],
@@ -83,25 +109,67 @@ function ThreeChoices<T extends string>({
   )
 }
 
+function ChoiceRow({
+  icon,
+  label,
+  hint,
+  children,
+}: {
+  icon: string
+  label: string
+  hint?: Child
+  children: Child
+}) {
+  return (
+    <div class="settings-row settings-choice">
+      <span class="settings-choice-label">
+        <SettingsLabel icon={icon}>{label}</SettingsLabel>
+        {hint}
+      </span>
+      {children}
+    </div>
+  )
+}
+
+function TitleRow() {
+  return (
+    <label class="settings-row settings-choice">
+      <SettingsLabel icon={titleIconPath}>タイトル</SettingsLabel>
+      <span class="title-input">
+        <input
+          value={customTitle.value}
+          maxLength={maxTitleLength}
+          placeholder={defaultTitle}
+          autoComplete="off"
+          onInput={(event) => setCustomTitle((event.target as HTMLInputElement).value)}
+        />
+        {customTitle.value && (
+          <button
+            type="button"
+            onPointerDown={(event) => event.preventDefault()}
+            onClick={() => setCustomTitle('')}
+          >
+            <StrokeIcon path="M6 6l12 12M18 6 6 18" size={18} />
+          </button>
+        )}
+      </span>
+    </label>
+  )
+}
+
 function NotificationsRow() {
   if (canReceiveNotifications)
     return (
       <ToggleSwitch
-        label={
-          <span class="settings-label">
-            <StrokeIcon path={bellIconPath} size={18} />
-            <span>この端末に通知</span>
-          </span>
-        }
+        label={<SettingsLabel icon={bellIconPath}>通知</SettingsLabel>}
         on={notificationsOn.value === true}
         disabled={notificationsOn.value === null || savingNotifications.value}
         onChange={(on) => void setNotifications(on)}
       />
     )
   return (
-    <div class="settings-label unavailable-notifications">
-      <StrokeIcon path={bellIconPath} size={18} />
-      <span>この端末に通知</span>
+    <div class="settings-row">
+      <SettingsLabel icon={bellIconPath}>通知</SettingsLabel>
       <InfoHint
         details={() => (
           <span>
@@ -113,224 +181,195 @@ function NotificationsRow() {
       >
         {() => <StrokeIcon path={infoIconPath} size={18} />}
       </InfoHint>
-      <span class="settings-link-note">使えません</span>
+      <span class="settings-row-note">使えません</span>
     </div>
   )
 }
 
-type SettingsPage =
-  | 'top'
-  | 'system-prompt'
-  | 'restart'
-  | 'mcp'
-  | 'tools'
-  | 'remote-mcp'
-  | 'remote-mcp-detail'
-  | 'runtime'
+function selfRestartNote() {
+  if (selfRestartFailure.value) return '再起動に失敗'
+  const settings = selfRestartSettings.value
+  if (!settings) return
+  if (!settings.command) return '未設定'
+  return settings.afterPull ? 'プル後に自動' : '手動のみ'
+}
 
-export function Settings() {
+function TopPage() {
+  const prompt = systemPrompt.value
+  return (
+    <SettingsLayout page="top" title="設定">
+      <SettingsGroup title="表示">
+        <TitleRow />
+        <ChoiceRow icon={themeIconPath} label="テーマ">
+          <ThreeChoices value={theme.value} options={themes} onChange={setTheme} />
+        </ChoiceRow>
+        <ChoiceRow icon={usageIconPath} label="利用枠">
+          <ThreeChoices
+            value={usageDisplay.value}
+            options={usageDisplays}
+            onChange={setUsageDisplay}
+          />
+        </ChoiceRow>
+        <ToggleSwitch
+          label={
+            <SettingsLabel icon={terminalIconPath}>実行したコマンドと MCP を表示</SettingsLabel>
+          }
+          on={showToolCalls.value}
+          onChange={setShowToolCalls}
+        />
+      </SettingsGroup>
+      <SettingsGroup title="エージェント">
+        <ChoiceRow
+          icon={sendIconPath}
+          label="作業中に送ったとき"
+          hint={
+            <InfoHint
+              details={() => (
+                <span>
+                  「中断して送る」を選んだとき
+                  <br />
+                  ・Claude Code / Antigravity: 作業を中断して送信
+                  <br />
+                  ・Codex: 中断せずそのまま受け取る
+                </span>
+              )}
+            >
+              {() => <StrokeIcon path={infoIconPath} size={18} />}
+            </InfoHint>
+          }
+        >
+          <ModeSwitch
+            value={autoInterrupt.value}
+            options={[
+              [false, '待つ'],
+              [true, '中断して送る'],
+            ]}
+            onChange={setAutoInterrupt}
+          />
+        </ChoiceRow>
+        <ToggleSwitch
+          label={<SettingsLabel icon={agentIconPath}>起動時に自動起動</SettingsLabel>}
+          on={autoStartAgents.value === true}
+          disabled={autoStartAgents.value === null || savingAutoStart.value}
+          onChange={(on) => void setAutoStartAgents(on)}
+        />
+        <SettingsLink
+          icon={systemPromptIconPath}
+          label="システムプロンプト"
+          note={prompt === null ? undefined : prompt ? '設定済み' : '未設定'}
+          onOpen={() => openSettingsPage('system-prompt')}
+        />
+        <SettingsLink
+          icon={mcpIconPath}
+          label="CLI の MCP"
+          onOpen={() => openSettingsPage('cli-mcp')}
+        />
+        <SettingsLink
+          icon={remoteIconPath}
+          label="HWCX に登録した MCP"
+          onOpen={() => openSettingsPage('registered-mcp')}
+        />
+      </SettingsGroup>
+      <SettingsGroup title="この端末">
+        <NotificationsRow />
+      </SettingsGroup>
+      <SettingsGroup title="サーバー">
+        <SettingsLink
+          icon={refreshIconPath}
+          label="再起動の設定"
+          note={selfRestartNote()}
+          failed={!!selfRestartFailure.value}
+          onOpen={() => openSettingsPage('restart')}
+        />
+        <SettingsLink
+          icon={runtimeIconPath}
+          label="実行環境"
+          note={`HWCX ${pageRevision}`}
+          onOpen={() => openSettingsPage('runtime')}
+        />
+      </SettingsGroup>
+      <SelfRestartFailure />
+      <div class="settings-commands">
+        <RestartButton />
+        <button type="button" class="danger" onClick={logout}>
+          <StrokeIcon path={logoutIconPath} size={18} />
+          ログアウト
+        </button>
+      </div>
+    </SettingsLayout>
+  )
+}
+
+function LeaveDialog() {
   const dialog = useRef<HTMLDialogElement>(null)
-  const [page, setPage] = useState<SettingsPage>('top')
-  const [selectedServer, setSelectedServer] = useState<McpServer | null>(null)
-  const [selectedRemote, setSelectedRemote] = useState<RemoteMcpServer | null>(null)
+  const confirming = confirmingLeave.value
+  useEffect(() => {
+    if (!dialog.current) return
+    dialog.current.returnValue = ''
+    if (confirming) showDialog(dialog.current)
+    else dialog.current.close()
+  }, [confirming])
 
+  return (
+    <DialogFrame
+      dialogRef={dialog}
+      onClose={() => {
+        if (!confirmingLeave.value) return
+        const choice = dialog.current?.returnValue
+        if (choice === 'save') void saveAndLeave()
+        else if (choice === 'discard') discardAndLeave()
+        else stayOnSettingsPage()
+      }}
+    >
+      <form method="dialog" class="leave-dialog">
+        <strong>変更を保存しますか？</strong>
+        <footer>
+          <button value="discard" class="discard">
+            破棄
+          </button>
+          <button value="stay">編集に戻る</button>
+          <button value="save" autofocus>
+            保存
+          </button>
+        </footer>
+      </form>
+    </DialogFrame>
+  )
+}
+
+export function SettingsButton() {
   return (
     <span class="dialog-group">
       <button
         type="button"
-        class="project-action"
-        onClick={() => {
-          setPage('top')
-          setSelectedServer(null)
-          setSettingsOpen(true)
-          showDialog(dialog.current)
-        }}
+        class="project-action settings-button"
+        aria-pressed={settingsPage.value ? 'true' : 'false'}
+        onClick={openSettings}
       >
         <StrokeIcon path={gearIconPath} size={22} />
       </button>
-      <DialogFrame
-        dialogRef={dialog}
-        className="settings-dialog"
-        closesOnOutsideTap={page !== 'restart' && page !== 'system-prompt'}
-        onClose={() => setSettingsOpen(false)}
-      >
-        <DialogForm title="設定" coveredBySubpage={page !== 'top'}>
-          <div class="settings-group">
-            <div class="settings-label">
-              <StrokeIcon path={themeIconPath} size={18} />
-              <span>テーマ</span>
-            </div>
-            <ThreeChoices value={theme.value} options={themes} onChange={setTheme} />
-          </div>
-          <label class="settings-group">
-            <span class="settings-label">
-              <StrokeIcon path={titleIconPath} size={18} />
-              <span>タイトル</span>
-            </span>
-            <span class="title-input">
-              <input
-                value={customTitle.value}
-                maxLength={maxTitleLength}
-                placeholder={defaultTitle}
-                autoComplete="off"
-                onInput={(event) => setCustomTitle((event.target as HTMLInputElement).value)}
-              />
-              {customTitle.value && (
-                <button
-                  type="button"
-                  onPointerDown={(event) => event.preventDefault()}
-                  onClick={() => setCustomTitle('')}
-                >
-                  <StrokeIcon path="M6 6l12 12M18 6 6 18" size={18} />
-                </button>
-              )}
-            </span>
-          </label>
-          <div class="settings-group">
-            <div class="settings-label">
-              <StrokeIcon path={usageIconPath} size={18} />
-              <span>利用枠</span>
-            </div>
-            <ThreeChoices
-              value={usageDisplay.value}
-              options={usageDisplays}
-              onChange={setUsageDisplay}
-            />
-          </div>
-          <div class="settings-group">
-            <div class="settings-label">
-              <StrokeIcon path={sendIconPath} size={18} />
-              <span>作業中に送ったとき</span>
-              <InfoHint
-                details={() => (
-                  <span>
-                    「中断して送る」を選んだとき
-                    <br />
-                    ・Claude Code / Antigravity: 作業を中断して送信
-                    <br />
-                    ・Codex: 中断せずそのまま受け取る
-                  </span>
-                )}
-              >
-                {() => <StrokeIcon path={infoIconPath} size={18} />}
-              </InfoHint>
-            </div>
-            <ModeSwitch
-              value={autoInterrupt.value}
-              options={[
-                [false, '待つ'],
-                [true, '中断して送る'],
-              ]}
-              onChange={setAutoInterrupt}
-            />
-          </div>
-          <NotificationsRow />
-          <ToggleSwitch
-            label={
-              <span class="settings-label">
-                <StrokeIcon path={terminalIconPath} size={18} />
-                <span>実行したコマンドと MCP を表示</span>
-              </span>
-            }
-            on={showToolCalls.value}
-            onChange={setShowToolCalls}
-          />
-          <ToggleSwitch
-            label={
-              <span class="settings-label">
-                <StrokeIcon path={agentIconPath} size={18} />
-                <span>起動時にエージェントを自動起動</span>
-              </span>
-            }
-            on={autoStartAgents.value === true}
-            disabled={autoStartAgents.value === null || savingAutoStart.value}
-            onChange={(on) => void setAutoStartAgents(on)}
-          />
-          <SystemPromptRow
-            onOpen={async () => {
-              await startSystemPromptDraft()
-              slideMenu(dialog.current!, 'submenu', () => setPage('system-prompt'))
-            }}
-          />
-          <McpRow
-            onOpen={() => {
-              openMcp()
-              slideMenu(dialog.current!, 'submenu', () => setPage('mcp'))
-            }}
-          />
-          <SelfRestartRow
-            onOpen={() => {
-              startSelfRestartDraft()
-              slideMenu(dialog.current!, 'submenu', () => setPage('restart'))
-            }}
-          />
-          <RuntimeRow
-            onOpen={() => {
-              void loadRuntime()
-              slideMenu(dialog.current!, 'submenu', () => setPage('runtime'))
-            }}
-          />
-          <button type="button" class="logout" onClick={logout}>
-            <StrokeIcon path={logoutIconPath} size={18} />
-            ログアウト
-          </button>
-        </DialogForm>
-        {page === 'system-prompt' && (
-          <SystemPromptForm
-            onBack={() => slideMenu(dialog.current!, 'parent', () => setPage('top'))}
-          />
-        )}
-        {page === 'restart' && (
-          <SelfRestartForm
-            onBack={() => slideMenu(dialog.current!, 'parent', () => setPage('top'))}
-            onRestarted={() => dialog.current?.close()}
-          />
-        )}
-        {page === 'runtime' && (
-          <RuntimeSubpage
-            onBack={() => slideMenu(dialog.current!, 'parent', () => setPage('top'))}
-          />
-        )}
-        {page === 'mcp' && (
-          <McpSubpage
-            key="mcp"
-            onBack={() => slideMenu(dialog.current!, 'parent', () => setPage('top'))}
-            onOpenRemote={() => {
-              void loadRemoteMcp()
-              slideMenu(dialog.current!, 'submenu', () => setPage('remote-mcp'))
-            }}
-            onSelectServer={(server) => {
-              setSelectedServer(server)
-              slideMenu(dialog.current!, 'submenu', () => setPage('tools'))
-            }}
-          />
-        )}
-        {page === 'tools' && selectedServer && (
-          <McpToolsSubpage
-            key="tools"
-            server={selectedServer}
-            onBack={() => slideMenu(dialog.current!, 'parent', () => setPage('mcp'))}
-          />
-        )}
-        {page === 'remote-mcp' && (
-          <RemoteMcpSubpage
-            key="remote-mcp"
-            onBack={() => slideMenu(dialog.current!, 'parent', () => setPage('mcp'))}
-            onClose={() => dialog.current?.close()}
-            onSelect={(server) => {
-              setSelectedRemote(server)
-              slideMenu(dialog.current!, 'submenu', () => setPage('remote-mcp-detail'))
-            }}
-          />
-        )}
-        {page === 'remote-mcp-detail' && selectedRemote && (
-          <RemoteMcpDetailSubpage
-            key="remote-mcp-detail"
-            server={selectedRemote}
-            onBack={() => slideMenu(dialog.current!, 'parent', () => setPage('remote-mcp'))}
-          />
-        )}
-      </DialogFrame>
     </span>
+  )
+}
+
+const pages: Record<SettingsPage, () => Child> = {
+  top: TopPage,
+  'system-prompt': SystemPromptPage,
+  'cli-mcp': CliMcpPage,
+  'cli-mcp/tools': McpToolsPage,
+  'registered-mcp': RegisteredMcpPage,
+  'registered-mcp/detail': RegisteredMcpDetailPage,
+  restart: SelfRestartPage,
+  runtime: RuntimePage,
+}
+
+export function SettingsScreen({ page }: { page: SettingsPage }) {
+  const Page = pages[page]
+  useEffect(() => forgetSettingsPosition, [])
+  return (
+    <main class="settings-screen">
+      <Page key={page} />
+      <LeaveDialog />
+    </main>
   )
 }

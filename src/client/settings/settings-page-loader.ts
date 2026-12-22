@@ -1,0 +1,85 @@
+import { untracked } from 'hono/jsx/signal'
+import { confirmLeaveWhen, finishLeaving } from '../projects/navigation-store'
+import { openMcp, selectedMcpServer } from './mcp-store'
+import { dismissRemoteMcpError, loadRemoteMcp, selectedRemoteMcp } from './remote-mcp-store'
+import { loadRuntime } from './runtime-store'
+import {
+  discardSelfRestartChanges,
+  hasUnsavedSelfRestart,
+  saveSelfRestart,
+} from './self-restart-store'
+import {
+  leaveSettingsPage,
+  parentPage,
+  settingsPage,
+  stayOnSettingsPage,
+  type SettingsPage,
+} from './settings-page-store'
+import {
+  discardSystemPromptChanges,
+  hasUnsavedSystemPrompt,
+  loadSystemPrompt,
+  saveSystemPrompt,
+} from './system-prompt-store'
+
+let shownPage: SettingsPage | null = null
+
+function leaveUnavailablePage() {
+  shownPage = null
+  leaveSettingsPage()
+}
+
+const prepare: Partial<Record<SettingsPage, () => void>> = {
+  'system-prompt': () => void loadSystemPrompt(),
+  'cli-mcp': openMcp,
+  'cli-mcp/tools': () => {
+    if (!selectedMcpServer.value) leaveUnavailablePage()
+  },
+  'registered-mcp': () => void loadRemoteMcp(),
+  'registered-mcp/detail': () => {
+    if (selectedRemoteMcp.value) dismissRemoteMcpError()
+    else leaveUnavailablePage()
+  },
+  runtime: () => void loadRuntime(),
+}
+
+const editors: Partial<
+  Record<
+    SettingsPage,
+    { hasUnsaved: { value: boolean }; discard: () => void; save: () => Promise<boolean> }
+  >
+> = {
+  'system-prompt': {
+    hasUnsaved: hasUnsavedSystemPrompt,
+    discard: discardSystemPromptChanges,
+    save: saveSystemPrompt,
+  },
+  restart: {
+    hasUnsaved: hasUnsavedSelfRestart,
+    discard: discardSelfRestartChanges,
+    save: saveSelfRestart,
+  },
+}
+
+export function prepareSettingsPage() {
+  const page = settingsPage.value
+  const returned = !!shownPage && parentPage(shownPage) === page
+  shownPage = page
+  if (page && !returned) untracked(() => prepare[page]?.())
+}
+
+function shownEditor() {
+  return settingsPage.value ? editors[settingsPage.value] : undefined
+}
+
+confirmLeaveWhen(() => !!shownEditor()?.hasUnsaved.value)
+
+export function discardAndLeave() {
+  shownEditor()?.discard()
+  finishLeaving()
+}
+
+export async function saveAndLeave() {
+  if (await shownEditor()?.save()) finishLeaving()
+  else stayOnSettingsPage()
+}

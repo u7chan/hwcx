@@ -1,8 +1,14 @@
-import { signal } from 'hono/jsx/signal'
+import { computed, signal } from 'hono/jsx/signal'
 import { api } from '../api'
 
 export const systemPrompt = signal<string | null>(null)
-export const systemPromptDraft = signal('')
+const editedSystemPrompt = signal<string | null>(null)
+export const systemPromptDraft = computed(
+  () => editedSystemPrompt.value ?? systemPrompt.value ?? '',
+)
+export const hasUnsavedSystemPrompt = computed(
+  () => systemPrompt.value !== null && systemPromptDraft.value !== systemPrompt.value,
+)
 export const systemPromptError = signal('')
 export const savingSystemPrompt = signal(false)
 
@@ -13,24 +19,27 @@ export async function loadSystemPrompt() {
   } catch {}
 }
 
-export async function startSystemPromptDraft() {
-  await loadSystemPrompt()
-  systemPromptDraft.value = systemPrompt.value ?? ''
+export function discardSystemPromptChanges() {
+  editedSystemPrompt.value = null
   systemPromptError.value = ''
 }
 
-export function editSystemPromptDraft(text: string) {
-  systemPromptDraft.value = text
+export function editSystemPrompt(text: string) {
+  editedSystemPrompt.value = text
   systemPromptError.value = ''
 }
 
-export async function saveSystemPromptDraft() {
+export async function saveSystemPrompt() {
+  if (savingSystemPrompt.value) return false
   savingSystemPrompt.value = true
   try {
     const response = await api['system-prompt'].$put({ json: { text: systemPromptDraft.value } })
     const result = await response.json()
     if ('error' in result) systemPromptError.value = result.error
-    else systemPrompt.value = result.text
+    else {
+      systemPrompt.value = result.text
+      discardSystemPromptChanges()
+    }
   } catch {
     systemPromptError.value = 'システムプロンプトを保存できませんでした'
   }

@@ -25,7 +25,9 @@ import { loadSelfRestartSettings } from './settings/self-restart-store'
 import { loadNotifications, reportViewedAgent } from './settings/notifications-store'
 import { loadStartupSettings } from './settings/startup-store'
 import { loadSystemPrompt } from './settings/system-prompt-store'
-import { Settings } from './settings/settings'
+import { SettingsButton, SettingsScreen } from './settings/settings'
+import { prepareSettingsPage } from './settings/settings-page-loader'
+import { settingsPage } from './settings/settings-page-store'
 import { Ports } from './ports/ports'
 import { watchPorts } from './ports/ports-store'
 import { followSystemTheme } from './settings/theme-store'
@@ -61,7 +63,7 @@ function App() {
           <Logo />
           <AddProject />
           <Ports />
-          <Settings />
+          <SettingsButton />
         </header>
         <Projects />
         <footer class="sidebar-usage">
@@ -78,7 +80,9 @@ function App() {
           writeStorage('sidebar-width', String(sidebarWidth))
         }}
       />
-      {agent ? (
+      {settingsPage.value ? (
+        <SettingsScreen page={settingsPage.value} />
+      ) : agent ? (
         <Conversation key={currentHash.value} agent={agent} />
       ) : (
         <div class="empty-chat">
@@ -117,6 +121,7 @@ void checkSession().then((ok) => {
   void loadSystemPrompt()
   void loadNotifications()
   watchUsage()
+  effect(prepareSettingsPage)
   effect(watchDraftFiles)
   effect(watchHistory)
   effect(updateClockAtCacheExpiry)

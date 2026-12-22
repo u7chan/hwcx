@@ -25,3 +25,8 @@
 - ファイル一覧からファイルを開いたときや、一覧経由のプレビューを閉じた状態から開き直したときは、一覧に戻れるよう履歴を2段積む。何段目かは `history.state.filePreview` に持ち、×ボタンではその段数だけまとめて戻す（`src/client/projects/file-preview.tsx`）。
 - `popstate` は、「戻る」だけでなく `#` のリンクを押したときにも発生する。会話の横に並べているときにそのたびに閉じると、エージェントを切り替えるたびに閉じてしまうため、全画面のときだけ閉じる（`src/client/projects/file-preview.tsx`）。
 - 画面端からのスワイプで戻ると、ブラウザ側で遷移アニメーションが付くことがある。二重に動かないよう、`hasUAVisualTransition` が `false` と分かる場合以外は、戻る操作で閉じるアニメーションを付けない（`src/client/projects/file-preview.tsx`）。
+
+## 設定画面
+
+- 「戻る」やリンクで離れると、確認を出す前に URL だけが先に変わる。「編集に戻る」では、戻る操作なら履歴を積み直し、リンクなら1つ戻して、URL を画面に合わせる（`src/client/projects/navigation-store.ts`、`src/client/settings/settings-page-store.ts`）。
+- ログアウトすると再読み込みされるが、URL に設定画面が残っていると、ログイン直後に設定画面が開く。そのため、先に URL から外す（`src/client/auth/auth-store.ts`）。

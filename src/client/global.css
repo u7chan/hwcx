@@ -157,7 +157,7 @@ pre code {
     background-color: var(--color-canvas);
   }
 
-  .workspace:has(.conversation) .sidebar,
+  .workspace:has(.conversation, .settings-screen) .sidebar,
   .resizer,
   .empty-chat {
     display: none;
@@ -196,7 +196,7 @@ pre code {
     position: relative;
     z-index: 4;
 
-    &:has(+ .conversation)::before {
+    &:has(+ :is(.conversation, .settings-screen))::before {
       content: '';
       display: block;
       height: 56px;

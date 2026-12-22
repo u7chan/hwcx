@@ -48,7 +48,10 @@ export async function submitPin(pin: string) {
 export async function logout() {
   try {
     const response = await api.auth.logout.$post()
-    if (response.ok) return location.reload()
+    if (response.ok) {
+      history.replaceState(null, '', location.pathname)
+      return location.reload()
+    }
   } catch {}
   showMessage('ログアウトできませんでした')
 }

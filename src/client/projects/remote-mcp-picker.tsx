@@ -13,14 +13,9 @@ export function RemoteMcpPickerRow({
 }) {
   const [firstName = 'なし', ...others] = selectedNames
   return (
-    <button
-      type="button"
-      class="settings-link remote-mcp-picker-row"
-      disabled={disabled}
-      onClick={onOpen}
-    >
-      <span class="settings-label">使う MCP</span>
-      <span class="settings-link-note">
+    <button type="button" class="remote-mcp-picker-row" disabled={disabled} onClick={onOpen}>
+      <span class="picker-label">使う MCP</span>
+      <span class="picker-selection">
         {others.length ? `${selectedNames.length}件選択` : firstName}
       </span>
       <StrokeIcon path="m9 18 6-6-6-6" size={16} />
@@ -38,15 +33,15 @@ export function RemoteMcpPickerSubpage({
   onBack: () => void
 }) {
   return (
-    <form class="dialog-subpage mcp-subpage remote-mcp-picker-subpage">
-      <strong class="mcp-header">
+    <form class="dialog-subpage remote-mcp-picker-subpage">
+      <strong>
         <button type="button" class="dialog-back" onClick={onBack}>
           <StrokeIcon path="m15 18-6-6 6-6" />
           使う MCP
         </button>
       </strong>
       <div class="dialog-body">
-        <small class="mcp-note">CLI 側で有効にした MCP は、ここで選ばなくても使えます</small>
+        <small>CLI 側で有効にした MCP は、ここで選ばなくても使えます</small>
         {remoteMcpServers.value?.map(({ name, url }) => (
           <ToggleSwitch
             key={name}

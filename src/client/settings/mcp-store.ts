@@ -23,6 +23,7 @@ function initialState(): ProviderMcpState {
 }
 
 export const mcpProvider = signal<Provider>('codex')
+export const selectedMcpServer = signal<McpServer | null>(null)
 export const mcpByProvider = signal<Record<Provider, ProviderMcpState>>({
   codex: initialState(),
   claude: initialState(),
@@ -181,6 +182,10 @@ export async function toggleMcpConnectors(provider: Provider, enabled: boolean) 
   } finally {
     setPendingToggle(provider, 'connectors', false)
   }
+}
+
+export function selectMcpServer(server: McpServer) {
+  selectedMcpServer.value = server
 }
 
 export function openMcp() {

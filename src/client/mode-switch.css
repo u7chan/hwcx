@@ -85,7 +85,7 @@
   }
 }
 
-.agent-dialog .project-modes {
+:is(.agent-dialog, .settings-screen) .project-modes {
   display: grid;
   grid-template-columns: 1fr 1fr;
   border-radius: 10px;
