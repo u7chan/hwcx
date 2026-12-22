@@ -166,13 +166,24 @@ export function Settings() {
               <StrokeIcon path={titleIconPath} size={18} />
               <span>タイトル</span>
             </span>
-            <input
-              value={customTitle.value}
-              maxLength={maxTitleLength}
-              placeholder={defaultTitle}
-              autoComplete="off"
-              onInput={(event) => setCustomTitle((event.target as HTMLInputElement).value)}
-            />
+            <span class="title-input">
+              <input
+                value={customTitle.value}
+                maxLength={maxTitleLength}
+                placeholder={defaultTitle}
+                autoComplete="off"
+                onInput={(event) => setCustomTitle((event.target as HTMLInputElement).value)}
+              />
+              {customTitle.value && (
+                <button
+                  type="button"
+                  onPointerDown={(event) => event.preventDefault()}
+                  onClick={() => setCustomTitle('')}
+                >
+                  <StrokeIcon path="M6 6l12 12M18 6 6 18" size={18} />
+                </button>
+              )}
+            </span>
           </label>
           <div class="settings-group">
             <div class="settings-label">
