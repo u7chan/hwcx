@@ -540,7 +540,8 @@ async function setupDelegation() {
   const dir = await createSandbox()
   const sent: string[] = []
   const started: string[] = []
-  const source = { thread: 'source' }
+  const instructed: string[] = []
+  const source = { thread: 'source', accepts: true }
   const recipient: { status?: string; thread?: string } = {}
   const messages = new AgentMessages(
     dir,
@@ -553,7 +554,12 @@ async function setupDelegation() {
       context: null,
       selection: undefined,
     }),
-    async (text) => {
+    async (text, _events, expected, { id }) => {
+      if (id === 'claude') {
+        if (!source.accepts || expected !== source.thread) return 'blocked'
+        instructed.push(text)
+        return 'sent'
+      }
       sent.push(text)
       return 'sent'
     },
@@ -569,6 +575,7 @@ async function setupDelegation() {
     text: '差分を確認',
     icon: 'search',
     acceptsMessage: true,
+    sourceInstruction: '回答が届いたら修正する',
   } as const
   const timings = { startupMs: 40, retryMs: 5, waitMs: 400, checkMs: 5 }
   return {
@@ -576,6 +583,7 @@ async function setupDelegation() {
     messages,
     sent,
     started,
+    instructed,
     source,
     recipient,
     delegate: (message?: string) => messages.delegate('claude', 'agy', prompt, message, timings),
@@ -583,7 +591,7 @@ async function setupDelegation() {
 }
 
 test('a delegated prompt is sent once the new agent has started', async () => {
-  const { messages, sent, recipient, delegate } = await setupDelegation()
+  const { messages, sent, instructed, recipient, delegate } = await setupDelegation()
   expect(await messages.hasConversation('claude')).toBe(true)
   expect(await messages.hasConversation('missing')).toBe(false)
   const delegated = delegate()
@@ -594,16 +602,30 @@ test('a delegated prompt is sent once the new agent has started', async () => {
   expect(sent[0]).toMatch(/^\[hwcx agent hwcx_claude request [a-f0-9-]{36}\]\n差分を確認\n/)
   expect(sent[0]).toContain('「レビュー」への回答')
   expect(sent[0]).not.toContain('追加メッセージ')
+  expect(sent[0]).not.toContain('回答が届いたら修正する')
+  expect(instructed).toHaveLength(1)
+  expect(instructed[0]).toMatch(/（hwcx_agy）に「レビュー」を送りました/)
+  expect(instructed[0]).toEndWith('回答が届いたら修正する')
+})
+
+test('a delegated prompt reports when the source could not be instructed', async () => {
+  const { sent, instructed, source, recipient, delegate } = await setupDelegation()
+  source.accepts = false
+  Object.assign(recipient, { status: 'idle', thread: 'recipient' })
+  expect(await delegate()).toBe('sentWithoutSourceInstruction')
+  expect(sent).toHaveLength(1)
+  expect(instructed).toEqual([])
 })
 
 test('a delegated prompt blocked by a trust prompt is sent once after the user confirms', async () => {
-  const { sent, started, recipient, delegate } = await setupDelegation()
+  const { sent, started, instructed, recipient, delegate } = await setupDelegation()
   recipient.status = 'blocked'
   expect(await delegate('互換性を重点的に')).toBe('waiting')
   await Bun.sleep(30)
-  expect(sent).toEqual([])
+  expect([...sent, ...instructed]).toEqual([])
   recipient.status = 'idle'
   await Bun.sleep(100)
+  expect(instructed).toHaveLength(1)
   expect(started).toEqual(['agy'])
   expect(sent).toHaveLength(1)
   expect(sent[0]).toEndWith('こちらを優先）\n\n互換性を重点的に')
@@ -625,5 +647,7 @@ test('a waiting prompt is dropped when either conversation is gone or the wait e
   await Bun.sleep(500)
   Object.assign(expired.recipient, confirm)
   await Bun.sleep(50)
-  expect([switched, closed, expired].flatMap(({ sent }) => sent)).toEqual([])
+  expect(
+    [switched, closed, expired].flatMap(({ sent, instructed }) => [...sent, ...instructed]),
+  ).toEqual([])
 })

@@ -5,6 +5,7 @@ import { api } from '../api'
 const emptyPrompt: DelegationPromptInput = {
   name: '',
   text: '',
+  sourceInstruction: '',
   icon: 'message',
   acceptsMessage: true,
 }
@@ -21,7 +22,9 @@ export const hasUnsavedDelegationPrompt = computed(() => {
   const draft = delegationPromptDraft.value
   return (
     !!opened &&
-    (['name', 'text', 'icon', 'acceptsMessage'] as const).some((key) => opened[key] !== draft[key])
+    (['name', 'text', 'sourceInstruction', 'icon', 'acceptsMessage'] as const).some(
+      (key) => opened[key] !== draft[key],
+    )
   )
 })
 
@@ -53,8 +56,9 @@ export function openDelegationPrompt(prompt: EditedPrompt = emptyPrompt) {
 }
 
 export function discardDelegationPromptChanges() {
-  const { name, text, icon, acceptsMessage } = openedDelegationPrompt.value ?? emptyPrompt
-  delegationPromptDraft.value = { name, text, icon, acceptsMessage }
+  const { name, text, sourceInstruction, icon, acceptsMessage } =
+    openedDelegationPrompt.value ?? emptyPrompt
+  delegationPromptDraft.value = { name, text, sourceInstruction, icon, acceptsMessage }
   delegationPromptsError.value = ''
 }
 

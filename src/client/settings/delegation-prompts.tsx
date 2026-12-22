@@ -3,6 +3,7 @@ import {
   delegationIcons,
   maxDelegationNameLength,
   maxDelegationTextLength,
+  maxSourceInstructionLength,
 } from '../../shared/delegation'
 import { DelegationIcon } from '../projects/delegation-icon'
 import { ToggleSwitch } from '../toggle-switch'
@@ -77,7 +78,7 @@ export function DelegationPromptsPage() {
 }
 
 export function DelegationPromptPage() {
-  const { name, text, icon, acceptsMessage } = delegationPromptDraft.value
+  const { name, text, sourceInstruction, icon, acceptsMessage } = delegationPromptDraft.value
   const id = openedDelegationPrompt.value?.id
   const saving = savingDelegationPrompt.value
   const error = delegationPromptsError.value
@@ -138,6 +139,21 @@ export function DelegationPromptPage() {
         <p class="settings-note">
           依頼先は今の会話の内容を知りません。必要な前提は本文に書いてください
         </p>
+        <label>
+          依頼元への指示（任意）
+          <textarea
+            value={sourceInstruction}
+            disabled={saving}
+            maxLength={maxSourceInstructionLength}
+            placeholder="例: 回答が届いたら、内容を確かめて要点を報告してください"
+            onInput={(event) =>
+              editDelegationPrompt({
+                sourceInstruction: (event.target as HTMLTextAreaElement).value,
+              })
+            }
+          />
+        </label>
+        <p class="settings-note">依頼と同時に、依頼元の会話へあなたの発言として送ります</p>
         <SettingsGroup note="依頼するときに、任意で一言を足せます">
           <ToggleSwitch
             label={<SettingsLabel>追加メッセージを許可</SettingsLabel>}

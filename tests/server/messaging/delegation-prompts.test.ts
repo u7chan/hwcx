@@ -6,6 +6,7 @@ import {
   connectionCheckPrompt,
   maxDelegationNameLength,
   maxDelegationTextLength,
+  maxSourceInstructionLength,
 } from '../../../src/shared/delegation'
 import { createSandbox, submit } from '../../helpers'
 
@@ -30,7 +31,7 @@ test('delegation prompts start with a review and keep additions, edits and remov
     (await response.json()).prompts.map(({ name }: { name: string }) => name)
   expect(await names(await call('GET'))).toEqual(['レビュー依頼'])
   const text = '一行目\r\n二行目'
-  const options = { icon: 'bug', acceptsMessage: false }
+  const options = { icon: 'bug', acceptsMessage: false, sourceInstruction: '' }
   for (const invalid of [
     { name: ' ', text },
     { name: '改\n行', text },
@@ -41,6 +42,8 @@ test('delegation prompts start with a review and keep additions, edits and remov
     { name: 'テスト' },
     { name: 'テスト', text, icon: 'signal' },
     { name: 'テスト', text, acceptsMessage: 'yes' },
+    { name: 'テスト', text, sourceInstruction: 1 },
+    { name: 'テスト', text, sourceInstruction: 'a'.repeat(maxSourceInstructionLength + 1) },
   ])
     expect((await call('POST', '', { ...options, ...invalid })).status).toBe(400)
   for (const name of ['レビュー依頼', connectionCheckPrompt.name])

@@ -228,7 +228,11 @@ export async function createAgent(
         ),
       }
     }
-    if (delegated !== 'sent') navigate(agentHash(projectId, agent.id), 'GUI')
+    if (delegated === 'sentWithoutSourceInstruction')
+      showMessage(
+        '依頼は送りましたが、依頼元への指示を送れませんでした。回答が届いたら、進め方をこの会話で伝えてください',
+      )
+    else if (delegated !== 'sent') navigate(agentHash(projectId, agent.id), 'GUI')
     if (delegated === 'waiting')
       showMessage(
         `まだ依頼を送れていません。フォルダーの信頼確認などを${delegationWaitMinutes}分以内に済ませると、自動で送ります`,

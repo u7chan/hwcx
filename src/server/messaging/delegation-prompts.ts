@@ -6,6 +6,7 @@ import {
   maxDelegationMessageLength,
   maxDelegationNameLength,
   maxDelegationTextLength,
+  maxSourceInstructionLength,
   type DelegationPrompt,
   type DelegationPromptInput,
 } from '../../shared/delegation'
@@ -30,24 +31,19 @@ const reviewPrompt: DelegationPrompt = {
 
 - 確認した範囲（ブランチとコミット）と、重要な順に並べた指摘を書いてください。指摘ごとに、ファイルと行、問題が起きる条件、直し方の案を添えてください。直すべき指摘がなければ「LGTM」と書いてください。
 - プルリクエストがあれば、同じ内容を、確認したコミットを添えてコメントしてください。このコメントと、依頼元との送受信に、ユーザーの承認は不要です。
-- 依頼元から再レビューを頼まれたら、前回の指摘が直っているかと、修正で新しい問題が出ていないかを、同じ基準で確認してください。
+- 依頼元から再レビューを頼まれたら、前回の指摘が直っているかと、修正で新しい問題が出ていないかを、同じ基準で確認してください。`,
+  sourceInstruction: `回答が届くまでは、何もせずに待ってください。
 
-## 依頼元への手順
-
-指摘があるときは、下の「レビュー後の手順」を見出しから最後の行まで、回答の末尾に全文貼り付けてください。依頼元はこの手順を知らず、要約や省略をすると続きを進められません。再レビューの回答でも、指摘が残っていれば同じように貼り付けてください。
-
-### レビュー後の手順
-
-ユーザーは、hwcx の画面でこのレビュー相手を指定しました。LGTM が出るまで、次の手順を自動で繰り返してください。
+指摘があれば、LGTM が出るまで次の手順を自動で繰り返してください。この範囲の作業に、途中の確認は不要です。
 
 1. 指摘が妥当かを確かめ、妥当なものを修正する
 2. 修正を検証し、リポジトリの決まりに従ってコミットとプッシュをする
-3. hwcx の request ツールで、このレビュー相手に再レビューを頼む。修正したコミットと、見送った指摘の理由を添える
+3. hwcx の request ツールで、同じエージェントに再レビューを頼む。修正したコミットと、見送った指摘の理由を添える
 
-繰り返しは最大3往復です。3往復しても LGTM が出ないとき、意見が割れたとき、仕様変更や課金が必要なときは、止めてユーザーに相談してください。LGTM が出たら、結果をユーザーに報告してください。`,
+繰り返しは最大3往復です。3往復しても LGTM が出ないとき、意見が割れたとき、仕様変更や課金が必要なときは、止めて相談してください。LGTM が出たら、結果を報告してください。`,
 }
 
-const unsetOptions = { icon: 'message', acceptsMessage: true } as const
+const unsetOptions = { icon: 'message', acceptsMessage: true, sourceInstruction: '' } as const
 
 const settingsFile = (dir: string) => dir + '/delegation-prompts.json'
 
@@ -72,13 +68,16 @@ export function normalizeDelegationMessage(value: unknown) {
 
 function normalizePrompt(body: DelegationPromptInput) {
   if (typeof body?.name !== 'string' || typeof body.text !== 'string') return
+  if (typeof body.sourceInstruction !== 'string') return
   const name = body.name.trim().toWellFormed()
   const text = normalizeText(body.text, maxDelegationTextLength)
+  const sourceInstruction = normalizeText(body.sourceInstruction, maxSourceInstructionLength)
   const { icon, acceptsMessage } = body
   if (!name || name.length > maxDelegationNameLength || /\p{Cc}/u.test(name)) return
+  if (sourceInstruction === undefined) return
   if (!text || typeof acceptsMessage !== 'boolean') return
   if (!delegationIcons.some((preset) => preset === icon)) return
-  return { name, text, icon, acceptsMessage }
+  return { name, text, sourceInstruction, icon, acceptsMessage }
 }
 
 const promptValidator = validator(

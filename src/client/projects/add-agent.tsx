@@ -231,6 +231,9 @@ function AddAgentForm({
           {waitingForPrompts && delegationPromptsError.value && (
             <small role="alert">{delegationPromptsError.value}</small>
           )}
+          {delegationSource && prompt?.sourceInstruction && (
+            <small>この会話にも、あなたの発言で指示を送ります</small>
+          )}
           {delegationSource && prompt?.acceptsMessage && (
             <label>
               追加メッセージ（任意）

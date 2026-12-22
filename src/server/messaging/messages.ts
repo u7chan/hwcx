@@ -104,6 +104,17 @@ export class AgentMessages {
     return !!agent && !!(await this.sessionId(agent))
   }
 
+  private async instructSource(source: Target, recipient: string, prompt: DelegationPrompt) {
+    const name = destinations(this.dir).find(({ id }) => id === recipient)?.name
+    const text = `「${name}」（${publicAgentId(recipient)}）に「${prompt.name}」を送りました。回答はこの会話に届きます。\n\n${prompt.sourceInstruction}`
+    const terminal = await this.find(source)
+    const sentAtMs = Date.now()
+    const result = await this.send(text, this.events, terminal?.threadPrefix, source)
+    if (result === 'queued') this.queues.add(source.id, text, sentAtMs)
+    this.events.changed()
+    return result === 'sent' || result === 'queued'
+  }
+
   async delegate(
     sender: string,
     recipient: string,
@@ -130,7 +141,11 @@ export class AgentMessages {
             id: crypto.randomUUID(),
           },
         )
-        if (result === 'sent' || result === 'queued') return 'sent'
+        if (result === 'sent' || result === 'queued') {
+          if (!prompt.sourceInstruction) return 'sent'
+          const instructed = await this.instructSource(source, recipient, prompt).catch(() => false)
+          return instructed ? 'sent' : 'sentWithoutSourceInstruction'
+        }
         if (result === 'blocked') return 'waiting'
         if (!startupResults.includes(result)) return 'failed'
         if (Date.now() >= deadlineMs) return 'waiting'
@@ -147,7 +162,10 @@ export class AgentMessages {
         if (!terminal?.status || terminal.status === 'blocked') continue
         if (!terminal.threadPrefix)
           await this.startConversation(target, terminal.address, this.events)
-        if ((await deliverOnceStarted()) !== 'waiting') return
+        const result = await deliverOnceStarted()
+        if (result === 'sentWithoutSourceInstruction')
+          console.error('delegation source instruction', sender)
+        if (result !== 'waiting') return
       }
     }
     const result = await deliverOnceStarted()
