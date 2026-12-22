@@ -2,16 +2,17 @@ import { githubRepositoryUrl } from '../../shared/remote'
 import { gitSync, originUrl, worktreeBase } from '../projects/repositories'
 import type { Message } from './history'
 
-export type PullRequest = { number: number; url: string; merged: boolean }
+export type PullRequest = { number: number; url: string; merged: boolean; headCommit: string }
 
 type GitHubPullRequest = {
   number: number
   state: 'OPEN' | 'MERGED' | 'CLOSED'
   isCrossRepository: boolean
+  headRefOid: string
 }
 
 const cacheMs = 60_000
-const jsonFields = ['--json', 'number,state,isCrossRepository']
+const jsonFields = ['--json', 'number,state,isCrossRepository,headRefOid']
 
 async function runGh(args: string[]): Promise<unknown> {
   const gh = Bun.spawn(['gh', ...args], {
@@ -68,10 +69,11 @@ export class PullRequests {
   ): Promise<PullRequest | null> {
     const repositoryUrl = githubRepositoryUrl(originUrl(cwd) ?? '')
     if (!repositoryUrl) return null
-    const shown = ({ number, state }: GitHubPullRequest) => ({
+    const shown = ({ number, state, headRefOid }: GitHubPullRequest) => ({
       number,
       url: `${repositoryUrl}/pull/${number}`,
       merged: state === 'MERGED',
+      headCommit: headRefOid,
     })
     for (const branch of pushedBranches(cwd)) {
       const list = (await this.query(

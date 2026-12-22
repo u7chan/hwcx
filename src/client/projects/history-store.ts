@@ -20,6 +20,7 @@ import {
 import { restoreDraft } from './drafts-store'
 import { showMessage } from '../dialog-store'
 import type { ScheduledMessage } from '../../shared/scheduled'
+import type { DelegationReservation } from '../../shared/delegation'
 
 export const contextUsage = signal<ContextUsage | null>(null)
 export const cacheExpiresAt = signal<number | null>(null)
@@ -57,6 +58,7 @@ export const historyStatus = computed(() => {
 
 export const queuedMessages = signal<HistoryMessage[]>([])
 export const scheduledMessage = signal<ScheduledMessage | null>(null)
+export const delegationReservation = signal<DelegationReservation | null>(null)
 
 export const currentThread = signal<string | undefined>(undefined)
 export const threads = signal<Awaited<ReturnType<typeof listThreads>> | string | null>(null)
@@ -118,6 +120,7 @@ export function watchHistory() {
   historyState.value = null
   queuedMessages.value = []
   scheduledMessage.value = null
+  delegationReservation.value = null
   retryAtMs.value = null
   sendError.value = ''
   const path = '/api' + api.conversation.events.$path({ query: query() })
@@ -225,6 +228,7 @@ function applyHistory(data: HistoryUpdate) {
     modelInfo.value = null
     queuedMessages.value = []
     scheduledMessage.value = null
+    delegationReservation.value = null
     historyState.value = data
     return
   }
@@ -243,6 +247,9 @@ function applyHistory(data: HistoryUpdate) {
   stopped.value = !!data.stopped
   if (JSON.stringify(data.scheduled ?? null) !== JSON.stringify(scheduledMessage.value))
     scheduledMessage.value = data.scheduled ?? null
+  const reservation = data.delegationReservation ?? null
+  if (JSON.stringify(reservation) !== JSON.stringify(delegationReservation.value))
+    delegationReservation.value = reservation
   const queued = data.queued ?? []
   if (queued.length || queuedMessages.value.length)
     queuedMessages.value = queued.map((message) => toMessage(message, false, true))

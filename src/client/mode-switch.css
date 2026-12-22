@@ -93,6 +93,10 @@
   padding: 3px;
 
   & button {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
     background: transparent;
     color: var(--color-text-muted);
 

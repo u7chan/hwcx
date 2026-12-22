@@ -136,6 +136,7 @@ export async function findTerminal(agent: Target) {
     return {
       address: current.address,
       ...(typeof info.status_ms === 'number' ? { statusSinceMs: Number(info.status_ms) } : {}),
+      ...(typeof info.turn === 'number' ? { completedTurns: Number(info.turn) } : {}),
       threadPrefix,
       starting: !threadPrefix && isStarting(info),
       selection: threadPrefix ? provider.modelFromTitle?.(info.title, threadPrefix) : undefined,

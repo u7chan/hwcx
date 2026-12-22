@@ -1,4 +1,3 @@
-import { startAgyConversation } from '../terminal/messages'
 import {
   agentWorktreeBranch,
   cleanupProject,
@@ -37,9 +36,7 @@ import {
   type NewAgent,
 } from '../../shared/project'
 import {
-  type Target,
   agentsSharingWorktree,
-  newAgentId,
   removableWorktreeRoot,
   removeAgent,
   reorderAgents,
@@ -50,10 +47,17 @@ import {
   findTarget,
   findWorktreeWorkspace,
 } from './agents'
-import { readAgentSession } from './sessions'
+import { startFirstAgyConversation, type Launch } from './launch'
 import type { AgentMessages } from '../messaging/messages'
 import { findDelegationPrompt, normalizeDelegationMessage } from '../messaging/delegation-prompts'
-import type { DelegationResult } from '../../shared/delegation'
+import type { DelegationReservations } from '../messaging/delegation-reservations'
+import { delegationTriggers } from '../../shared/delegation'
+
+const reservationErrors = {
+  exists: 'この会話にはすでに依頼の予約があります。取り消してからお試しください',
+  noConversation: '依頼元の会話が始まっていません。メッセージを送ってからお試しください',
+  notGitHub: 'GitHub のリポジトリではないため、PR を待つ予約はできません',
+}
 
 const nameError = '名前は1〜64文字で入力してください'
 
@@ -107,6 +111,8 @@ export function projectRoutes(
     getAgentStatuses,
     selfRestart,
     messages,
+    launch,
+    reservations,
   }: {
     open: typeof openTerminal
     close: typeof closeTerminal
@@ -114,16 +120,11 @@ export function projectRoutes(
     events: HistoryEvents
     getAgentStatuses: typeof agentStatuses
     selfRestart: SelfRestart
-    messages: Pick<AgentMessages, 'hasConversation' | 'delegate'>
+    messages: Pick<AgentMessages, 'hasConversation'>
+    launch: Launch
+    reservations: Pick<DelegationReservations, 'reserve'>
   },
 ) {
-  function startConversation(agent: Target, address: string) {
-    if (agent.cli !== 'agy' || readAgentSession(dir, agent.id)) return
-    void startAgyConversation(agent, address, events)
-      .catch((error) => console.error('startAgyConversation', agent.id, error))
-      .finally(() => events.changed())
-  }
-
   return new Hono<{ Bindings: AuthBindings }>()
     .get('/models', async (c) => c.json(await getCatalog()))
     .get(
@@ -272,7 +273,9 @@ export function projectRoutes(
           delegation !== undefined &&
           (typeof delegation?.sourceAgentId !== 'string' ||
             typeof delegation.promptId !== 'string' ||
-            normalizeDelegationMessage(delegation.message) === undefined)
+            normalizeDelegationMessage(delegation.message) === undefined ||
+            (delegation.trigger !== undefined &&
+              (!delegationTriggers.includes(delegation.trigger) || worktreeId === 'new')))
         )
           return c.json({ error: '依頼を選び直してください' }, 400)
         if (permissionMode !== undefined && !isPermissionMode(provider, permissionMode))
@@ -358,22 +361,31 @@ export function projectRoutes(
           !project.worktrees.some((tree) => tree.id === input.worktreeId && tree.available)
         )
           return c.json({ error: '作業先が見つかりません' }, 400)
-        const agent = {
+        const settings = {
           ...input,
           ...(remoteMcpServers.length ? { remoteMcpServers } : {}),
-          id: newAgentId(dir),
         }
-        writeSettings(dir + '/agents.json', [...savedAgents(dir), { ...agent, projectId }])
-        let delegated: DelegationResult | undefined = delegation && 'failed'
-        try {
-          const target = findTarget(dir, agent.id)!
-          const address = await open({ ...target, newWorktree })
-          startConversation(target, address)
-          if (delegation && prompt)
-            delegated = await messages.delegate(delegation.sourceAgentId, agent.id, prompt, message)
-        } catch (error) {
-          console.error(c.req.path, error)
+        const request = delegation &&
+          prompt && { sourceAgentId: delegation.sourceAgentId, prompt, message: message ?? '' }
+        if (request && delegation.trigger) {
+          try {
+            const result = await reservations.reserve(
+              projectId,
+              settings,
+              request,
+              delegation.trigger,
+            )
+            if (result === 'reserved') return c.json({ reserved: true as const }, 201)
+            return c.json({ error: reservationErrors[result] }, 409)
+          } catch (error) {
+            console.error(c.req.path, error)
+            return c.json({ error: '予約できませんでした。もう一度お試しください' }, 503)
+          }
         }
+        const { agent, delegated } = await launch(projectId, settings, {
+          newWorktree,
+          delegation: request,
+        })
         return c.json({ ...agent, delegated }, 201)
       },
     )
@@ -569,7 +581,7 @@ export function projectRoutes(
         const start = open(agent, undefined, dir)
         events.changed()
         const address = await start
-        startConversation(agent, address)
+        startFirstAgyConversation(dir, events, agent, address)
         return c.json({ ok: true }, 200)
       } catch (error) {
         console.error(c.req.path, error)

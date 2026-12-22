@@ -6,6 +6,8 @@ export const unlockIconPath =
 
 export const checkIconPath = 'M4 12 9 17 20 6'
 
+export const completedIconPath = 'M8 12l3 3 5-6M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z'
+
 export const plusIconPath = 'M12 5v14M5 12h14'
 
 export const warningIconPath = 'M12 3.5 2.5 20h19Z M12 10v4.5 M12 17.2v.1'

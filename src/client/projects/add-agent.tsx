@@ -14,7 +14,13 @@ import {
   type Provider,
   type Worktree,
 } from '../../shared/project'
-import { connectionCheckPrompt, maxDelegationMessageLength } from '../../shared/delegation'
+import {
+  connectionCheckPrompt,
+  delegationTriggers,
+  maxDelegationMessageLength,
+  type DelegationTrigger,
+} from '../../shared/delegation'
+import { githubRepositoryUrl } from '../../shared/remote'
 import { delegationPrompts, delegationPromptsError } from '../settings/delegation-prompts-store'
 import { currentBranch } from './branch'
 import { ProviderIcon } from './provider-icons'
@@ -30,11 +36,19 @@ import {
 } from '../settings/remote-mcp-store'
 import { readLastChoice, saveLastChoice } from '../settings/last-choices-store'
 import { DelegationPickerRow, DelegationPickerSubpage } from './delegation-picker'
+import { DelegationTriggerIcon, triggerLabels } from './delegation-trigger'
+import { working } from './history-store'
 import { RemoteMcpPickerRow, RemoteMcpPickerSubpage } from './remote-mcp-picker'
 import { slideMenu } from './slide-menu'
 import './add-agent.css'
 
 const withoutPrompt = 'none'
+
+const triggerHints: Record<DelegationTrigger, string> = {
+  pullRequest:
+    '作業が終わったとき、新しいコミットのある未マージの PR があれば送ります。なければ、次に作業が終わるまで待ちます',
+  completed: '作業が終わったら送ります。質問して止まったときも送ります',
+}
 
 function worktreeLabel({ branch, path }: Worktree) {
   return branch === 'detached HEAD' ? branch + '（' + path.split('/').pop() + '）' : branch
@@ -175,12 +189,17 @@ function AddAgentForm({
       : (prompts.find(({ id }) => id === savedPromptId) ?? prompts[0])
   const waitingForPrompts = !!delegationSource && !registeredPrompts && !!prompt
   const [message, setMessage] = useState('')
+  const onGitHub =
+    project.repository.kind === 'remote' && !!githubRepositoryUrl(project.repository.url)
+  const [reserving, setReserving] = useState(false)
+  const [trigger, setTrigger] = useState<DelegationTrigger>(onGitHub ? 'pullRequest' : 'completed')
   const delegation =
     delegationSource && prompt
       ? {
           sourceAgentId: delegationSource.id,
           promptId: prompt.id,
           message: prompt.acceptsMessage ? message : undefined,
+          trigger: reserving ? trigger : undefined,
         }
       : undefined
   const [name, setName] = useState('')
@@ -246,6 +265,48 @@ function AddAgentForm({
                 onInput={(event) => setMessage((event.target as HTMLTextAreaElement).value)}
               />
             </label>
+          )}
+          {delegation && (
+            <div class="delegation-timing">
+              送るタイミング
+              <ModeSwitch
+                value={reserving}
+                options={[
+                  [false, 'すぐ送る'],
+                  [true, '完了後に送る'],
+                ]}
+                disabled={saving}
+                onChange={(reserve) => {
+                  setReserving(reserve)
+                  setError('')
+                }}
+              />
+              {reserving && (
+                <>
+                  <ModeSwitch
+                    value={trigger}
+                    options={delegationTriggers.map((id) => [
+                      id,
+                      <>
+                        <DelegationTriggerIcon trigger={id} />
+                        {triggerLabels[id]}
+                      </>,
+                      id === 'pullRequest' && !onGitHub,
+                    ])}
+                    disabled={saving}
+                    onChange={(selected) => {
+                      setTrigger(selected)
+                      setError('')
+                    }}
+                  />
+                  <small>{triggerHints[trigger]}</small>
+                  {!working.value && (
+                    <small>今は作業していないため、次に頼む作業の完了を待ちます</small>
+                  )}
+                  {!onGitHub && <small>PR を待てるのは GitHub のリポジトリだけです</small>}
+                </>
+              )}
+            </div>
           )}
           <div class="provider-options" role="group">
             {(Object.keys(providers) as Provider[]).map((id) => (
@@ -466,7 +527,7 @@ function AddAgentForm({
           </button>
           <button disabled={saving || !available || waitingForModel || waitingForPrompts}>
             {saving && <Spinner />}
-            {delegation ? '作成して依頼' : '作成'}
+            {delegation ? (reserving ? '依頼を予約' : '作成して依頼') : '作成'}
           </button>
         </footer>
       </form>

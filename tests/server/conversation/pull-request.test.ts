@@ -46,6 +46,7 @@ const item = (number: number, state = 'OPEN', isCrossRepository = false) => ({
   number,
   state,
   isCrossRepository,
+  headRefOid: 'commit-' + number,
 })
 
 test('the pushed branch name is looked up before the local one, skipping closed and fork pull requests', async () => {
@@ -55,7 +56,12 @@ test('the pushed branch name is looked up before the local one, skipping closed 
     'feat/pushed': [item(9, 'OPEN', true), item(8, 'CLOSED'), item(7, 'MERGED')],
     local: [item(1)],
   })
-  expect(await find()).toEqual({ number: 7, url: repository + '/pull/7', merged: true })
+  expect(await find()).toEqual({
+    number: 7,
+    url: repository + '/pull/7',
+    merged: true,
+    headCommit: 'commit-7',
+  })
   expect(asked).toEqual(['feat/pushed'])
 })
 
@@ -66,7 +72,12 @@ test('the default branch is never looked up and the last mention in a reply is u
     reply(`https://github.com/example/acme-other/pull/3`),
     reply(`${repository}/pull/2`, 'user'),
   ])
-  expect(await find()).toEqual({ number: 5, url: repository + '/pull/5', merged: false })
+  expect(await find()).toEqual({
+    number: 5,
+    url: repository + '/pull/5',
+    merged: false,
+    headCommit: 'commit-5',
+  })
   expect(asked).toEqual(['5'])
   await git('switch', '-qc', 'topic')
   await git('config', 'branch.topic.merge', 'refs/heads/main')
@@ -101,7 +112,14 @@ test('GET /conversation/pull-request caches results until refreshed and reports 
   expect((await app.request(path)).status).toBe(401)
   const cookie = (await submit(app, 'register')).headers.get('set-cookie')!.split(';')[0]!
   const request = (query = '') => app.request(path + query, { headers: { cookie } })
-  const open = { pullRequest: { number: 3, url: repository + '/pull/3', merged: false } }
+  const open = {
+    pullRequest: {
+      number: 3,
+      url: repository + '/pull/3',
+      merged: false,
+      headCommit: 'commit-3',
+    },
+  }
   expect(await (await request()).json()).toEqual(open)
   branches.topic = [item(3, 'MERGED')]
   expect(await (await request()).json()).toEqual(open)

@@ -31,6 +31,19 @@ export async function loadProjects() {
   }
 }
 
+export async function loadProjectsForNewAgents(agentIds: string[]) {
+  const state = projectsState.peek()
+  if (state.status !== 'ready') return
+  const listedIds = state.projects.flatMap(({ agents }) => agents.map(({ id }) => id))
+  if (agentIds.every((id) => listedIds.includes(id))) return
+  try {
+    const response = await api.projects.$get()
+    if (response.ok) projectsState.value = { status: 'ready', projects: await response.json() }
+  } catch {
+    return
+  }
+}
+
 export function getSelectedAgent() {
   const hash = chatHash.value
   const state = projectsState.value
@@ -217,6 +230,7 @@ export async function createAgent(
     })
     const result = await response.json()
     if ('error' in result) return result.error
+    if ('reserved' in result) return ''
     const { delegated, ...agent } = result
     if (input.worktreeId === 'new') await loadProjects()
     const state = projectsState.value
@@ -224,7 +238,9 @@ export async function createAgent(
       projectsState.value = {
         status: 'ready',
         projects: state.projects.map((project) =>
-          project.id === projectId ? { ...project, agents: [...project.agents, agent] } : project,
+          project.id === projectId
+            ? { ...project, agents: [...project.agents.filter(({ id }) => id !== agent.id), agent] }
+            : project,
         ),
       }
     }

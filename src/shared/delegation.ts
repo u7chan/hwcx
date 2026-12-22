@@ -1,4 +1,25 @@
-export type Delegation = { sourceAgentId: string; promptId: string; message?: string }
+import type { Provider } from './project'
+
+export const delegationTriggers = ['pullRequest', 'completed'] as const
+
+export type DelegationTrigger = (typeof delegationTriggers)[number]
+
+export type Delegation = {
+  sourceAgentId: string
+  promptId: string
+  message?: string
+  trigger?: DelegationTrigger
+}
+
+export type DelegationReservation = {
+  promptName: string
+  icon: DelegationIconName
+  agentName: string
+  provider: Provider
+  trigger: DelegationTrigger
+  state: 'currentTurn' | 'nextTurn' | 'newPullRequest' | 'sending'
+  failure?: string
+}
 
 export type DelegationResult = 'sent' | 'sentWithoutSourceInstruction' | 'waiting' | 'failed'
 

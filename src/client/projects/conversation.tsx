@@ -8,6 +8,7 @@ import { addDraftReference, draggedReference, setDraggedReference } from './refe
 import { Composer } from './composer'
 import { MessageItem, TurnNotice } from './message-item'
 import { ScheduledMessage } from './scheduled-message'
+import { DelegationReservation } from './delegation-reservation'
 import { ToolGroup, isGroupableToolCall, type KeyedMessage, type ToolRun } from './tool-group'
 import { useEffect, useRef, useState } from 'hono/jsx'
 import { TerminalView } from './terminal'
@@ -31,6 +32,7 @@ import {
   historyStatus,
   queuedMessages,
   scheduledMessage,
+  delegationReservation,
   canSendNow,
   compacting,
   sendingNow,
@@ -129,6 +131,7 @@ function HistoryEnd({
   const text = last.content.value
   const queued = queuedMessages.value
   const scheduledAtMs = scheduledMessage.value?.dueAtMs
+  const delegationReserved = !!delegationReservation.value
   useEffect(() => {
     const scroller = end.current?.parentElement
     if (!scroller) return
@@ -147,8 +150,9 @@ function HistoryEnd({
     target?.scrollIntoView({ block: 'nearest' })
   }, [last, text])
   useEffect(() => {
-    if (queued.length || scheduledAtMs) end.current?.scrollIntoView({ block: 'nearest' })
-  }, [queued.length, scheduledAtMs])
+    if (queued.length || scheduledAtMs || delegationReserved)
+      end.current?.scrollIntoView({ block: 'nearest' })
+  }, [queued.length, scheduledAtMs, delegationReserved])
   return (
     <>
       <div ref={lastMessageEnd} />
@@ -171,6 +175,7 @@ function HistoryEnd({
         </button>
       )}
       <ScheduledMessage />
+      <DelegationReservation />
       <div ref={end} />
       <div class="jump-to-bottom">
         <button
@@ -251,6 +256,7 @@ const History = memo(function History({ agentId }: { agentId: string }) {
       <>
         <NewConversation />
         <ScheduledMessage />
+        <DelegationReservation />
       </>
     )
   const currentTurnStart = history.findLastIndex((message) => message.role === 'user')

@@ -1,7 +1,7 @@
 import { computed, effect, signal, untracked } from 'hono/jsx/signal'
 import { providerLabels, type Agent, type AgentStatuses } from '../../shared/project'
 import { openUpdateStream } from '../update-stream'
-import { selectedAgentId } from './projects-store'
+import { loadProjectsForNewAgents, selectedAgentId } from './projects-store'
 import { api } from '../api'
 import { startupModelName } from './models-store'
 
@@ -58,6 +58,7 @@ export function watchAgentStatuses() {
     '/api' + api.agents.statuses.$path(),
     (statuses) => {
       fetchedAgentStatuses.value = statuses
+      void loadProjectsForNewAgents(Object.keys(statuses))
     },
     () => {
       fetchedAgentStatuses.value = {}

@@ -27,6 +27,7 @@ import type { HistoryEvents } from './events'
 import { Compactions } from './compaction'
 import type { MessageQueues } from './queue'
 import type { ScheduledMessages } from './scheduled'
+import type { DelegationReservations } from '../messaging/delegation-reservations'
 import { maxScheduleAheadMs } from '../../shared/scheduled'
 import type { EnvEntry } from '../../shared/env-file'
 import { isShellCommand } from '../../shared/shell-command'
@@ -72,6 +73,7 @@ export function conversationRoutes(
     exchanges,
     queues,
     scheduled,
+    reservations,
     getHistory,
     send,
     getThreads,
@@ -84,6 +86,7 @@ export function conversationRoutes(
     exchanges: Exchanges
     queues: MessageQueues
     scheduled: ScheduledMessages
+    reservations: DelegationReservations
     events: HistoryEvents
     getHistory: typeof readConversation
     send: typeof sendMessage
@@ -197,6 +200,7 @@ export function conversationRoutes(
       ...history,
       compactingSinceMs: display.compactingSinceMs,
       scheduled: scheduled.view(agent.id),
+      delegationReservation: reservations.view(agent.id),
       ...exchanges.history(
         agent.id,
         history.sessionId ?? history.threadPrefix,
@@ -388,6 +392,12 @@ export function conversationRoutes(
       if (result === 'firing') return c.json({ error: '送信中のため取り消せません' }, 409)
       events.changed()
       return c.json({ text: result }, 200)
+    })
+    .delete('/conversation/delegation-reservation', selectAgent, (c) => {
+      const result = reservations.cancel(c.env.target!.id)
+      if (result === 'missing') return c.json({ error: '依頼の予約が見つかりません' }, 404)
+      if (result === 'sending') return c.json({ error: '送信中のため取り消せません' }, 409)
+      return c.json({ ok: true as const }, 200)
     })
     .post(
       '/conversation/send',

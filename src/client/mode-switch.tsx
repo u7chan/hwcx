@@ -1,6 +1,7 @@
+import type { Child } from 'hono/jsx'
 import './mode-switch.css'
 
-export type ModeOption<T> = [value: T, label: string, disabled?: boolean]
+export type ModeOption<T> = [value: T, label: Child, disabled?: boolean]
 
 export function ModeSwitch<T extends string | boolean>({
   look = 'project-modes',

@@ -1,0 +1,26 @@
+.delegation-reservation p {
+  display: grid;
+  gap: 4px;
+
+  & > * {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  & small {
+    color: var(--color-text-muted);
+  }
+
+  & svg {
+    flex: none;
+  }
+
+  & small svg {
+    width: 16px;
+    height: 16px;
+    margin-inline: 1px;
+  }
+}

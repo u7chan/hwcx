@@ -1,5 +1,6 @@
 import { AgentMessages } from './messaging/messages'
 import { delegationPromptRoutes } from './messaging/delegation-prompts'
+import { DelegationReservations } from './messaging/delegation-reservations'
 import { validator } from 'hono/validator'
 import type { McpToggleRequest } from '../shared/mcp'
 import { isProvider, providerLabels } from '../shared/project'
@@ -14,6 +15,7 @@ import { createMcp } from './mcp/mcp'
 import { remoteMcpRoutes } from './mcp/remote-routes'
 import { Notifier } from './notifications/notifier'
 import { notificationRoutes } from './notifications/routes'
+import { createLauncher } from './projects/launch'
 import { agentSelector, projectRoutes, workspaceSelector } from './projects/routes'
 import { appSettingsRoutes } from './app-settings/routes'
 import { sendQueuedNow, sendMessage, stopMessage, trustFolder } from './terminal/messages'
@@ -65,6 +67,7 @@ type Dependencies = {
   previews: PagePreviews
   pullRequests: PullRequests
   scheduled: ScheduledMessages
+  reservations: DelegationReservations
   notifier: Notifier
   env: Record<string, string | undefined>
   getAgentTerminals: typeof agentTerminals
@@ -121,6 +124,9 @@ export function createApi(dir: string, overrides: Partial<Dependencies> = {}) {
   } = overrides
   const messages = overrides.messages ?? new AgentMessages(dir, events)
   const scheduled = overrides.scheduled ?? new ScheduledMessages(dir, events, messages.queues, send)
+  const launch = createLauncher(dir, { open, events, messages })
+  const reservations =
+    overrides.reservations ?? new DelegationReservations(dir, events, launch, pullRequests)
   const notifier = overrides.notifier ?? new Notifier(dir, events, getAgentStatuses)
   const closing = new Set<string>()
   const selectAgent = agentSelector(dir, closing)
@@ -167,6 +173,8 @@ export function createApi(dir: string, overrides: Partial<Dependencies> = {}) {
         getAgentStatuses,
         selfRestart,
         messages,
+        launch,
+        reservations,
       }),
     )
     .route('/', appSettingsRoutes(dir))
@@ -182,6 +190,7 @@ export function createApi(dir: string, overrides: Partial<Dependencies> = {}) {
         events,
         queues: messages.queues,
         scheduled,
+        reservations,
         exchanges: messages.exchanges,
         getHistory,
         send,

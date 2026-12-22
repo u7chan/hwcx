@@ -40,6 +40,17 @@
   gap: 0;
 }
 
+.agent-dialog .delegation-timing {
+  & .mode-switch button {
+    padding-inline: 4px;
+    white-space: nowrap;
+  }
+
+  & small {
+    text-wrap: auto;
+  }
+}
+
 .agent-dialog .picker-row {
   box-sizing: border-box;
   display: flex;

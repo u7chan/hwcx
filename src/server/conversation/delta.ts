@@ -1,10 +1,16 @@
 import type { Message, readConversation } from './history'
 import type { ScheduledMessage } from '../../shared/scheduled'
+import type { DelegationReservation } from '../../shared/delegation'
 
 export type History = Exclude<
   Awaited<ReturnType<typeof readConversation>>,
   'stopped' | 'starting' | 'trust' | 'trustRepository' | null
-> & { queued?: Message[]; compactingSinceMs?: number; scheduled?: ScheduledMessage }
+> & {
+  queued?: Message[]
+  compactingSinceMs?: number
+  scheduled?: ScheduledMessage
+  delegationReservation?: DelegationReservation
+}
 
 export function historyDelta(previous: History | undefined, next: History) {
   const { messages, ...state } = next
