@@ -19,6 +19,7 @@ import { linkedFileResponse, zippedFolder } from './linked-files'
 import { withMentionedFiles } from './mentioned-files'
 import { commitDiff, commitHashPattern, commitSummary } from './commits'
 import { workspacePage, type PagePreviews } from './page-previews'
+import type { PullRequests } from './pull-request'
 import { workspaceFile } from './workspace-files'
 import { workspaceDiff, workspaceFiles } from './workspace-tree'
 import type { agentSelector, workspaceSelector } from '../projects/routes'
@@ -78,6 +79,7 @@ export function conversationRoutes(
     stop,
     trust,
     previews,
+    pullRequests,
   }: {
     exchanges: Exchanges
     queues: MessageQueues
@@ -90,6 +92,7 @@ export function conversationRoutes(
     stop: typeof stopMessage
     trust: typeof trustFolder
     previews: PagePreviews
+    pullRequests: PullRequests
   },
 ) {
   const temporaryFiles = new Map<string, Set<string>>()
@@ -212,6 +215,27 @@ export function conversationRoutes(
         return c.json({ error: '履歴一覧を取得できません' }, 503)
       }
     })
+    .get(
+      '/conversation/pull-request',
+      selectAgent,
+      validator('query', ({ refresh }: { refresh?: string }) => ({ refresh })),
+      async (c) => {
+        const agent = c.env.target!
+        async function readMessages() {
+          const history = await getHistory(agent, dir)
+          return history && typeof history === 'object' ? history.messages : []
+        }
+        try {
+          const refresh = c.req.valid('query').refresh === '1'
+          return c.json(
+            { pullRequest: await pullRequests.find(agent.cwd, readMessages, refresh) },
+            200,
+          )
+        } catch {
+          return c.json({ error: 'プルリクエストを取得できません' }, 503)
+        }
+      },
+    )
     .get('/conversation/events', selectAgent, (c) => {
       const { session, target } = c.env
       let previous: History | null = null

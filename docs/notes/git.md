@@ -9,3 +9,5 @@
 - マージ済みブランチの判定は、ローカルのデフォルトブランチに加えて `origin/<デフォルトブランチ>` も対象にする。ローカルが Pull 前のときやメインの作業先が別ブランチを開いているときは `git branch -d` が失敗するため、あらかじめ祖先判定でマージ済みを確認したブランチに限って `git branch -D` で削除する（`src/server/projects/cleanup.ts`）。
 - スカッシュマージしたブランチのコミットは `main` の履歴に入らず、祖先判定では未マージになる。そのため、ブランチの変更を1つにまとめたコミットを `git commit-tree` で作り、同じ内容の変更がマージ先にあるかを `git cherry` で調べる。日時と作成者を固定しないと、画面を開くたびに Git のオブジェクトが増える（`src/server/projects/cleanup.ts`）。
 - 作成元から一度もコミットしていないブランチも祖先判定ではマージ済みになるため、ブランチの reflog の最新の記録が `branch: Created from ...` のままなら「コミットなし」として区別する。作成後に `origin/main` が進んでも見分けられる。reflog が無効なときは区別せずマージ済みとして扱う（`src/server/projects/cleanup.ts`）。
+- `gh pr list --head` はブランチ名だけで絞り込み、フォークからの同名ブランチも返す。別人のプルリクエストを出さないよう、`isCrossRepository` のものは除く（`src/server/conversation/pull-request.ts`）。
+- エージェントは、ローカルと違う名前でブランチをプッシュすることがある。プルリクエストはプッシュ先の名前に属するため、上流のブランチ名を先に調べる。`origin/main` を上流にしたままのブランチもあるので、デフォルトブランチは候補から除く（`src/server/conversation/pull-request.ts`）。

@@ -6,6 +6,7 @@ import { createAuth, publicOrigin } from './auth/auth'
 import { HistoryEvents } from './conversation/events'
 import { listThreads, readConversation } from './conversation/history'
 import { PagePreviews } from './conversation/page-previews'
+import { PullRequests } from './conversation/pull-request'
 import { conversationRoutes } from './conversation/routes'
 import { ScheduledMessages } from './conversation/scheduled'
 import { createMcp } from './mcp/mcp'
@@ -56,6 +57,7 @@ type Dependencies = {
   usage: ReturnType<typeof createUsage>
   mcp: ReturnType<typeof createMcp>
   previews: PagePreviews
+  pullRequests: PullRequests
   scheduled: ScheduledMessages
   notifier: Notifier
   env: Record<string, string | undefined>
@@ -105,6 +107,7 @@ export function createApi(dir: string, overrides: Partial<Dependencies> = {}) {
     usage = createUsage(),
     mcp = createMcp(dir),
     previews = new PagePreviews(),
+    pullRequests = new PullRequests(),
     env = process.env,
     getAgentTerminals = agentTerminals,
   } = overrides
@@ -167,6 +170,7 @@ export function createApi(dir: string, overrides: Partial<Dependencies> = {}) {
         stop,
         trust,
         previews,
+        pullRequests,
       }),
     )
     .get('/usage', (c) => c.json(usage.list()))

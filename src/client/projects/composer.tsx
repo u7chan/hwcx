@@ -23,10 +23,13 @@ import { now } from '../usage/usage-store'
 import { CachePie, cacheRemaining } from './cache-pie'
 import { appendQuote, requestQuote, requestedQuote } from './quote-store'
 import { ProviderIcon } from './provider-icons'
+import { pullRequest } from './pull-request-store'
 import { claudeAliasName } from './models-store'
 import {
   StrokeIcon,
   clockIconPath,
+  mergedPullRequestIconPath,
+  pullRequestIconPath,
   remoteIconPath,
   skillsOffIconPath,
   systemPromptOutdatedIconPath,
@@ -217,6 +220,29 @@ function CacheTimer() {
   )
 }
 
+function PullRequestLink() {
+  const shown = pullRequest.value
+  if (!shown) return null
+  return (
+    <a
+      class="pull-request"
+      data-merged={String(shown.merged)}
+      href={shown.url}
+      target="_blank"
+      rel="noreferrer"
+    >
+      <span>
+        <StrokeIcon
+          size={14}
+          strokeWidth={2.2}
+          path={shown.merged ? mergedPullRequestIconPath : pullRequestIconPath}
+        />
+        #{shown.number}
+      </span>
+    </a>
+  )
+}
+
 function ScheduleIndicator() {
   const scheduled = scheduledMessage.value
   const dueAtMs = scheduled?.dueAtMs ?? (schedulingOn.value ? scheduleDueAtMs.value : null)
@@ -323,6 +349,7 @@ function ModelInfo({ agent }: { agent: Agent }) {
           <span class="model-name">{agentDisplayName(agent)}</span>
         </span>
       )}
+      <PullRequestLink />
       <CacheTimer />
       <ScheduleIndicator />
       <SystemPromptOutdatedMark agent={agent} />

@@ -1,0 +1,92 @@
+import { githubRepositoryUrl } from '../../shared/remote'
+import { gitSync, originUrl, worktreeBase } from '../projects/repositories'
+import type { Message } from './history'
+
+export type PullRequest = { number: number; url: string; merged: boolean }
+
+type GitHubPullRequest = {
+  number: number
+  state: 'OPEN' | 'MERGED' | 'CLOSED'
+  isCrossRepository: boolean
+}
+
+const cacheMs = 60_000
+const jsonFields = ['--json', 'number,state,isCrossRepository']
+
+async function runGh(args: string[]): Promise<unknown> {
+  const gh = Bun.spawn(['gh', ...args], {
+    stdin: 'ignore',
+    stderr: 'ignore',
+    timeout: 10_000,
+    env: { ...process.env, GH_PROMPT_DISABLED: '1' },
+  })
+  const output = await new Response(gh.stdout).text()
+  if ((await gh.exited) !== 0) throw new Error('gh failed')
+  return JSON.parse(output)
+}
+
+function pushedBranches(cwd: string) {
+  const branch = gitSync(cwd, 'symbolic-ref', '--quiet', '--short', 'HEAD').stdout.toString().trim()
+  if (!branch) return []
+  const upstream = gitSync(cwd, 'config', '--get', `branch.${branch}.merge`)
+    .stdout.toString()
+    .trim()
+    .replace(/^refs\/heads\//, '')
+  const defaultBranch = worktreeBase(cwd)?.replace(/^origin\//, '')
+  return [...new Set([upstream, branch])].filter((name) => name && name !== defaultBranch)
+}
+
+export function lastMentionedPullRequest(messages: Message[], repositoryUrl: string) {
+  const prefix = repositoryUrl.toLowerCase() + '/pull/'
+  for (const { role, text } of messages.toReversed()) {
+    if (role !== 'assistant') continue
+    const mentioned = Array.from(
+      text.matchAll(/https:\/\/github\.com\/[\w.-]+\/[\w.-]+\/pull\/([1-9]\d*)/gi),
+    ).findLast(([url]) => url.toLowerCase().startsWith(prefix))
+    if (mentioned) return Number(mentioned[1])
+  }
+}
+
+export class PullRequests {
+  private cache = new Map<string, { at: number; result: unknown }>()
+
+  constructor(private run = runGh) {}
+
+  private async query(args: string[], refresh: boolean) {
+    const key = args.join('\n')
+    const cached = this.cache.get(key)
+    if (!refresh && cached && Date.now() - cached.at < cacheMs) return cached.result
+    const result = await this.run([...args, ...jsonFields])
+    this.cache.set(key, { at: Date.now(), result })
+    return result
+  }
+
+  async find(
+    cwd: string,
+    readMessages: () => Promise<Message[]>,
+    refresh: boolean,
+  ): Promise<PullRequest | null> {
+    const repositoryUrl = githubRepositoryUrl(originUrl(cwd) ?? '')
+    if (!repositoryUrl) return null
+    const shown = ({ number, state }: GitHubPullRequest) => ({
+      number,
+      url: `${repositoryUrl}/pull/${number}`,
+      merged: state === 'MERGED',
+    })
+    for (const branch of pushedBranches(cwd)) {
+      const list = (await this.query(
+        ['pr', 'list', '--repo', repositoryUrl, '--head', branch, '--state', 'all'],
+        refresh,
+      )) as GitHubPullRequest[]
+      const found = list.find((item) => item.state !== 'CLOSED' && !item.isCrossRepository)
+      if (found) return shown(found)
+    }
+    const number = lastMentionedPullRequest(await readMessages(), repositoryUrl)
+    if (!number) return null
+    const mentioned = (await this.query(
+      ['pr', 'view', String(number), '--repo', repositoryUrl],
+      refresh,
+    )) as GitHubPullRequest
+    return mentioned.state === 'CLOSED' ? null : shown(mentioned)
+  }
+}

@@ -159,6 +159,7 @@ export function createServer(dir: string, events = new HistoryEvents()) {
       }
       if (path === '/api/projects/clone') server.timeout(req, 150)
       if (path === '/api/conversation/send') server.timeout(req, 75)
+      if (path === '/api/conversation/pull-request') server.timeout(req, 45)
       if (path === '/api/self-restart/failure') server.timeout(req, 0)
       if (path.startsWith('/api/mcp/')) server.timeout(req, 30)
       const env: AuthBindings = { disconnect }
