@@ -304,7 +304,9 @@ function codexTitleChanged(events: HistoryEvents, address: string, threadPrefix?
   })
 }
 
-async function readSendResult(proc: ReturnType<typeof connect>): Promise<SendResult> {
+export async function readSendResult(proc: {
+  stdout: ReadableStream<Uint8Array<ArrayBuffer>>
+}): Promise<SendResult> {
   let buffer = ''
   for await (const chunk of proc.stdout.pipeThrough(new TextDecoderStream())) {
     buffer += chunk
@@ -316,6 +318,7 @@ async function readSendResult(proc: ReturnType<typeof connect>): Promise<SendRes
       if (reply.result) return 'sent'
       if (reply.error?.data?.kind === 'blocked') return 'blocked'
       if (reply.error?.data?.kind === 'status_mismatch') return 'changed'
+      if (reply.error?.data?.hint?.startsWith('nothing was typed')) return 'unavailable'
       throw new Error('hc send failed')
     }
   }

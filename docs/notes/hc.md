@@ -1,6 +1,7 @@
 # hc（herdr-core）
 
 - `terminal.send` の送信条件に指定できるのは idle と working だけ。確認待ち（blocked）の端末への送信は、force を付けない限り hc が拒否する（`src/server/terminal/messages.ts`）。
+- 起動直後で画面の出力が落ち着かない端末への送信は、状態が idle でも、hc が約5秒待ってから `unavailable` で拒否する。入力前に拒否したことはエラーの `hint` が `nothing was typed` で始まることでしか分からず、ほかの失敗まで再試行すると二重に送るおそれがあるため、この場合だけを再試行の対象にする（`src/server/terminal/messages.ts`）。
 - 作業中の端末にも `terminal.send` で送れる。送った内容を待ち行列に入れるか、進行中のターンに渡すかは CLI が決める（`src/server/terminal/messages.ts`）。
 - スラッシュコマンドはモデルのターンを始めないため、hc の応答は5秒待たないと返らない。そこで `/clear` や `/resume` では、端末の会話が実際に切り替わったことで送信完了とみなす。返答が終わった直後（done）の端末では、hc の応答が切り替わりより先に返るため、切り替わるまで最長約5秒確かめる（`src/server/terminal/messages.ts`）。
 - `terminal.send` は、人が端末を操作すると、操作が約3秒止まるまで送信を待つ。xterm.js が出すフォーカス通知（`ESC[I`・`ESC[O`）も操作とみなされるため、TUI から GUI に戻った直後の送信が遅れる。そのため、この通知は端末に送らない（`src/client/projects/terminal.tsx`）。TUI の入力欄に書きかけの文があるときは最長60秒待ち、その文につなげて送る。

@@ -3,6 +3,7 @@ import { expect, test } from 'bun:test'
 import { HistoryEvents } from '../../../src/server/conversation/events'
 import type { Message } from '../../../src/server/conversation/history'
 import {
+  readSendResult,
   startAgyConversation,
   sendMessage,
   sendQueuedNow,
@@ -389,4 +390,23 @@ test('Antigravity starts its first conversation once the folder is trusted', asy
   expect(await agy.trust()).toBe(true)
   expect(agy.pressed).toEqual(['enter'])
   expect(agy.submitted).toEqual(['/new'])
+})
+
+test('only a send that hc refused before typing can be retried', async () => {
+  const resultOf = (error: object) => {
+    const lines = [
+      { jsonrpc: '2.0', id: 1, result: {} },
+      { jsonrpc: '2.0', id: 2, error },
+    ]
+    const output = lines.map((line) => JSON.stringify(line) + '\n').join('')
+    return readSendResult({ stdout: new Blob([output]).stream() })
+  }
+  const unavailable = { code: -32000, message: 'unavailable' }
+  const hint = 'nothing was typed; check hc read t1, then retry'
+  expect(await resultOf({ ...unavailable, data: { kind: 'unavailable', hint } })).toBe(
+    'unavailable',
+  )
+  await expect(resultOf({ ...unavailable, data: { kind: 'unavailable' } })).rejects.toThrow(
+    'hc send failed',
+  )
 })
