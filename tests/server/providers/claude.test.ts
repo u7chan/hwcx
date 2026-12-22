@@ -23,6 +23,34 @@ test('Claude rejects a command only when it was reported unknown after sending',
   expect(rejected(unknown('Unknown command: /other'))).toBe(false)
 })
 
+test('Claude history keeps messages recorded after the agent changes directory', () => {
+  const moved = sandbox + '/packages/app'
+  const content = [
+    { type: 'user', cwd: sandbox, message: { role: 'user', content: 'hello' } },
+    {
+      type: 'assistant',
+      cwd: moved,
+      message: { role: 'assistant', content: [{ type: 'text', text: 'moved' }] },
+    },
+    {
+      type: 'attachment',
+      cwd: moved,
+      attachment: {
+        type: 'queued_command',
+        commandMode: 'prompt',
+        origin: { kind: 'human' },
+        prompt: 'also this',
+      },
+    },
+  ]
+    .map((row) => JSON.stringify({ ...row, sessionId: 'active' }))
+    .join('\n')
+  const texts = (cwd: string) =>
+    parseClaudeHistory(content, 'active', cwd).messages.map((message) => message.text)
+  expect(texts(sandbox)).toEqual(['hello', 'moved', 'also this'])
+  expect(texts(moved)).toEqual([])
+})
+
 test('Claude history only includes visible text from the selected sandbox session', () => {
   const row = {
     cwd: sandbox,
@@ -33,7 +61,6 @@ test('Claude history only includes visible text from the selected sandbox sessio
   }
   const content = [
     row,
-    { ...row, cwd: '/other' },
     { ...row, sessionId: 'other' },
     { ...row, isMeta: true },
     { ...row, message: { role: 'user', content: [{ type: 'tool_result', content: 'hidden' }] } },

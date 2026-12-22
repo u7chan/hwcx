@@ -91,9 +91,8 @@ function readSystemRow(row: TranscriptRow, state: HistoryState) {
   }
 }
 
-function readAttachmentRow(row: TranscriptRow, cwd: string, messages: Message[]) {
+function readAttachmentRow(row: TranscriptRow, messages: Message[]) {
   if (
-    row.cwd !== cwd ||
     row.attachment?.type !== 'queued_command' ||
     row.attachment.commandMode !== 'prompt' ||
     row.attachment.origin?.kind !== 'human' ||
@@ -223,9 +222,9 @@ function readToolParts(body: unknown[], timestampMs: number | null, state: Histo
   }
 }
 
-function readMessageRow(row: TranscriptRow, cwd: string, state: HistoryState) {
+function readMessageRow(row: TranscriptRow, state: HistoryState) {
   const role = row.type
-  if (row.isMeta || row.isCompactSummary || row.cwd !== cwd || row.message?.role !== role) return
+  if (row.isMeta || row.isCompactSummary || row.message?.role !== role) return
   if (role === 'assistant') readAssistantMetadata(row.message, state)
   const body = row.message.content
   const timestampMs = Date.parse(row.timestamp) || null
@@ -258,12 +257,15 @@ export function parseClaudeHistory(content: string, id: string, cwd: string) {
     contextTokens: null,
   }
   const promptCache = promptCacheTracker(id)
+  let startedCwd: string | undefined
   for (const row of completeRecords(content)) {
     promptCache.read(row)
     if (row.sessionId !== id || row.isSidechain) continue
+    startedCwd ??= row.cwd
+    if (startedCwd && startedCwd !== cwd) continue
     if (row.type === 'system') readSystemRow(row, state)
-    else if (row.type === 'attachment') readAttachmentRow(row, cwd, state.messages)
-    else if (row.type === 'user' || row.type === 'assistant') readMessageRow(row, cwd, state)
+    else if (row.type === 'attachment') readAttachmentRow(row, state.messages)
+    else if (row.type === 'user' || row.type === 'assistant') readMessageRow(row, state)
   }
   return {
     messages: state.messages,
