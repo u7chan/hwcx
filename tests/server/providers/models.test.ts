@@ -5,7 +5,12 @@ import type { Provider } from '../../../src/shared/project'
 import { messagingOptions } from '../../../src/server/messaging/config'
 import { contextDir } from '../../../src/server/providers/claude'
 import { expect, test } from 'bun:test'
-import { agyModels, claudeModels, codexModels } from '../../../src/server/providers/models'
+import {
+  agyModels,
+  claudeModels,
+  codexModels,
+  createCatalog,
+} from '../../../src/server/providers/models'
 import {
   launchCommand,
   matchesCommand,
@@ -304,4 +309,27 @@ test('Antigravity trusts only the newly created worktree for its first launch', 
   expect(settings(await prepareCommand(agent)).trustedWorkspaces).toBeUndefined()
   expect(matchesCommand(agent, command)).toBe(true)
   expect(matchesCommand({ ...agent, cwd: '/tmp/other' }, command)).toBe(false)
+})
+
+test('a model list that failed to load is retried before the usual expiry', async () => {
+  const model = { id: 'm', name: 'M', efforts: [], isDefault: true }
+  let nowMs = 0
+  let loads = 0
+  let codexFails = true
+  const getCatalog = createCatalog(
+    async () => {
+      loads++
+      return { codex: codexFails ? undefined : [model], claude: [model], agy: [] }
+    },
+    () => nowMs,
+  )
+  expect(await getCatalog()).toEqual({ codex: [], claude: [model], agy: [] })
+  await getCatalog()
+  expect(loads).toBe(1)
+  codexFails = false
+  nowMs = 60_000
+  expect((await getCatalog()).codex).toEqual([model])
+  nowMs += 60_000
+  await getCatalog()
+  expect(loads).toBe(2)
 })

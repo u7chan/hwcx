@@ -6,6 +6,10 @@ export class NotInstalledError extends Error {
   }
 }
 
+export function isCommandMissing(error: unknown) {
+  return (error as NodeJS.ErrnoException | null)?.code === 'ENOENT'
+}
+
 export function isHcInstalled() {
   return !!Bun.which('hc', { PATH: process.env.PATH })
 }

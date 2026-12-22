@@ -1,10 +1,13 @@
 import { homedir } from 'node:os'
 import { promisify } from 'node:util'
 import { execFile } from 'node:child_process'
-import type { Catalog, Model } from '../../shared/project'
+import type { Catalog, Model, Provider } from '../../shared/project'
+import { isCommandMissing } from '../terminal/installation'
 
 const run = promisify(execFile)
 const levels = ['low', 'medium', 'high', 'xhigh', 'max']
+
+type DiscoveredCatalog = Record<Provider, Model[] | undefined>
 
 export function agyModels(output: string, configuredLabel?: string) {
   const models = new Map<string, Model>()
@@ -97,7 +100,11 @@ export function claudeModels(output: string, configuredModel?: string): Model[] 
   return []
 }
 
-async function discover(command: string[], parse: (output: string) => Model[], input?: string) {
+async function discover(
+  command: string[],
+  parse: (output: string) => Model[],
+  input?: string,
+): Promise<Model[] | undefined> {
   try {
     const process = run(command[0]!, command.slice(1), {
       timeout: 10000,
@@ -106,8 +113,8 @@ async function discover(command: string[], parse: (output: string) => Model[], i
     process.child.stdin?.end(input)
     const { stdout } = await process
     return parse(stdout)
-  } catch {
-    return []
+  } catch (error) {
+    return isCommandMissing(error) ? [] : undefined
   }
 }
 
@@ -146,7 +153,7 @@ async function configuredModel(path: string, parse: (text: string) => unknown) {
   }
 }
 
-async function loadCatalog(): Promise<Catalog> {
+async function discoverCatalog(): Promise<DiscoveredCatalog> {
   const [claudeModel, codexModel, agyModel] = await Promise.all([
     configuredModel(configFiles.claude, JSON.parse),
     configuredModel(configFiles.codex, Bun.TOML.parse),
@@ -164,12 +171,26 @@ async function loadCatalog(): Promise<Catalog> {
   return { codex, agy, claude }
 }
 
-let catalog: Promise<Catalog> | undefined
-let expires = 0
-export function getCatalog() {
-  if (!catalog || Date.now() >= expires) {
-    catalog = loadCatalog()
-    expires = Date.now() + 300000
+const catalogLifetimeMs = 5 * 60_000
+const failedCatalogLifetimeMs = 30_000
+
+export function createCatalog(discoverAll = discoverCatalog, now = Date.now) {
+  let catalog: Promise<Catalog> | undefined
+  let expiresAt = 0
+
+  async function load(): Promise<Catalog> {
+    const { codex, claude, agy } = await discoverAll()
+    if (!codex || !claude || !agy) expiresAt = now() + failedCatalogLifetimeMs
+    return { codex: codex ?? [], claude: claude ?? [], agy: agy ?? [] }
   }
-  return catalog
+
+  return () => {
+    if (!catalog || now() >= expiresAt) {
+      expiresAt = now() + catalogLifetimeMs
+      catalog = load()
+    }
+    return catalog
+  }
 }
+
+export const getCatalog = createCatalog()

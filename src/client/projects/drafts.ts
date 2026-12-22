@@ -18,14 +18,19 @@ export function writeDraftReferences(projectId: string, agentId: string, paths: 
 
 let database: Promise<IDBDatabase> | undefined
 
-export async function draftFiles(hash: string, files?: File[]): Promise<File[]> {
-  database ??= new Promise<IDBDatabase>((resolve, reject) => {
+function openDatabase() {
+  const opening = new Promise<IDBDatabase>((resolve, reject) => {
     const request = indexedDB.open('hwcx-drafts', 1)
     request.onupgradeneeded = () => request.result.createObjectStore('images')
     request.onsuccess = () => resolve(request.result)
     request.onerror = () => reject(request.error)
   })
-  const db = await database
+  opening.catch(() => (database = undefined))
+  return opening
+}
+
+export async function draftFiles(hash: string, files?: File[]): Promise<File[]> {
+  const db = await (database ??= openDatabase())
   return new Promise((resolve, reject) => {
     const tx = db.transaction('images', files ? 'readwrite' : 'readonly')
     const store = tx.objectStore('images')

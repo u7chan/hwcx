@@ -8,6 +8,7 @@ import type {
 } from '../../shared/mcp'
 import type { Provider } from '../../shared/project'
 import { tools as builtinTools } from '../messaging/mcp'
+import { isCommandMissing } from '../terminal/installation'
 import { readAgyMcp } from './agy'
 import { readClaudeMcp, writeClaudeMcpToggle } from './claude'
 import { readCodexMcp, writeCodexMcpToggle } from './codex'
@@ -45,10 +46,6 @@ export function builtinMcpServer(): McpServer {
     status: 'enabled',
     tools: builtinTools.map(({ name, description }) => ({ name, description })),
   }
-}
-
-function isNotInstalled(error: unknown) {
-  return (error as NodeJS.ErrnoException | null)?.code === 'ENOENT'
 }
 
 function sortExternalServers(servers: McpServer[]) {
@@ -109,7 +106,7 @@ export function createMcp(
       return {
         provider,
         servers: [builtin],
-        error: isNotInstalled(error) ? 'not-installed' : 'failed',
+        error: isCommandMissing(error) ? 'not-installed' : 'failed',
       }
     }
   }
@@ -152,7 +149,7 @@ export function createMcp(
           invalidate(provider)
           return { ok: true }
         } catch (error) {
-          return { ok: false, error: isNotInstalled(error) ? 'not-installed' : 'failed' }
+          return { ok: false, error: isCommandMissing(error) ? 'not-installed' : 'failed' }
         }
       },
     )

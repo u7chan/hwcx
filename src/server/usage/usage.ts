@@ -1,5 +1,6 @@
 import type { Provider } from '../../shared/project'
 import type { ProviderUsage, UsageWindows } from '../../shared/usage'
+import { isCommandMissing } from '../terminal/installation'
 import { readAgyUsage } from './agy'
 import { readClaudeUsage } from './claude'
 import { runCli, type RunCli } from './cli'
@@ -16,10 +17,6 @@ const cliReaders: Readers = {
 const displayOrder: Provider[] = ['claude', 'codex', 'agy']
 const autoIntervalMs = 15 * 60_000
 const manualIntervalMs = 60_000
-
-function isNotInstalled(error: unknown) {
-  return (error as NodeJS.ErrnoException).code === 'ENOENT'
-}
 
 async function readVersion(provider: Provider, run: RunCli) {
   const { exitCode, stdout } = await run(provider, '--version')
@@ -45,7 +42,7 @@ export function createUsage(readers = cliReaders, now = Date.now, run = runCli) 
         usages.set(provider, { provider, version, failed: false, ...windows, fetchedAt: now() })
       else usages.delete(provider)
     } catch (error) {
-      if (isNotInstalled(error)) usages.delete(provider)
+      if (isCommandMissing(error)) usages.delete(provider)
       else
         usages.set(provider, {
           provider,
