@@ -142,7 +142,7 @@ function CopyableFileName({ name }: { name: string }) {
   return (
     <button
       type="button"
-      class="file-name"
+      class="preview-file-name"
       data-copied={String(copied)}
       onClick={async (event) =>
         setCopied(await copyText(name, event.currentTarget as HTMLButtonElement))

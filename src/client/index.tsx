@@ -19,6 +19,7 @@ import { AddProject } from './projects/add-project'
 import { Conversation } from './projects/conversation'
 import { StrokeIcon } from './projects/stroke-icon'
 import { readStorage, writeStorage } from './storage'
+import { followVisibleArea } from './visible-area'
 import { Resizer } from './resizer'
 import { loadSelfRestartSettings } from './settings/self-restart-store'
 import { loadNotifications, reportViewedAgent } from './settings/notifications-store'
@@ -93,6 +94,7 @@ function App() {
 }
 
 followSystemTheme()
+followVisibleArea()
 applyTitle()
 
 render(

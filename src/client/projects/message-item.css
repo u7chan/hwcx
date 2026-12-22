@@ -42,10 +42,6 @@
         opacity 180ms,
         color 180ms;
     }
-
-    &[data-copied='true'] {
-      color: var(--color-success);
-    }
   }
 
   @media (hover: hover) and (pointer: fine) {

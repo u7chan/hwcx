@@ -46,9 +46,5 @@
     &:active {
       background: var(--color-active);
     }
-
-    &[data-copied='true'] svg {
-      color: var(--color-success);
-    }
   }
 }

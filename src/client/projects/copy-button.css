@@ -3,6 +3,9 @@
     width: 16px;
     height: 16px;
   }
+  &[data-copied='true'] svg {
+    color: var(--color-success);
+  }
   &[data-copied='true'] .copy-back {
     opacity: 0;
     transform: scale(0.4);

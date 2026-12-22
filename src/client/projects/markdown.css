@@ -73,10 +73,6 @@
         color: var(--color-link);
       }
     }
-
-    &[data-copied='true'] {
-      color: var(--color-success);
-    }
   }
 }
 
