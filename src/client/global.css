@@ -72,7 +72,7 @@ textarea {
 }
 
 @media (hover: none) {
-  :where(button, a, summary, [tabindex]):focus-visible {
+  :where(button, a, summary, dialog, [tabindex]):focus-visible {
     outline: none;
   }
 }
