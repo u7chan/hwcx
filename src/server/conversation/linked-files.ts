@@ -1,5 +1,6 @@
 import { basename, join } from 'node:path'
 import { maxTextPreviewBytes } from '../../shared/previews'
+import { privateHeaders } from './private-response'
 import { visibleWorkspaceFile, workspaceFile } from './workspace-files'
 import { isHidden, isTracked, withheldReason, workspaceFiles } from './workspace-tree'
 import { maxZipEntries, zipStream } from './zip'
@@ -38,9 +39,8 @@ function encodeFileName(name: string) {
 
 function downloadHeaders(disposition: 'inline' | 'attachment', name: string) {
   return {
+    ...privateHeaders,
     'Content-Disposition': `${disposition}; filename*=UTF-8''${encodeFileName(name)}`,
-    'Cache-Control': 'private, no-store',
-    'X-Content-Type-Options': 'nosniff',
   }
 }
 

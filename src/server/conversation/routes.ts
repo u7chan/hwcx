@@ -1,35 +1,29 @@
 import type { Exchanges } from '../messaging/exchanges'
 import { historyDelta, type History } from './delta'
-import { type Context, Hono } from 'hono'
+import { Hono } from 'hono'
 import type { AuthBindings } from '../auth/auth'
 import { validator } from 'hono/validator'
 import {
   attachmentFiles,
   storedFile,
   splitAttachments,
-  imageExtensionPattern,
   imageFile,
   messageAttachments,
   referencedPaths,
   withAttachments,
 } from './attachments'
-import { deleteEnvFile, EnvFileError, readEnvFile, readEnvValue, writeEnvFile } from './env-file'
 import { generatedImageFile } from './generated-images'
-import { linkedFileResponse, zippedFolder } from './linked-files'
 import { withMentionedFiles } from './mentioned-files'
-import { commitDiff, commitHashPattern, commitSummary } from './commits'
-import { workspacePage, type PagePreviews } from './page-previews'
+import { imageResponse, privateHeaders } from './private-response'
+import type { TemporaryFiles } from './workspace-routes'
 import type { PullRequests } from './pull-request'
-import { workspaceFile } from './workspace-files'
-import { workspaceDiff, workspaceFiles } from './workspace-tree'
-import type { agentSelector, workspaceSelector } from '../projects/routes'
+import type { agentSelector } from '../projects/routes'
 import type { HistoryEvents } from './events'
 import { Compactions } from './compaction'
 import type { MessageQueues } from './queue'
 import type { ScheduledMessages } from './scheduled'
 import type { DelegationReservations } from '../messaging/delegation-reservations'
 import { maxScheduleAheadMs } from '../../shared/scheduled'
-import type { EnvEntry } from '../../shared/env-file'
 import { isShellCommand } from '../../shared/shell-command'
 import { isSlashCommand, plainTextHint } from '../../shared/slash-command'
 import type { listThreads, readConversation } from './history'
@@ -40,34 +34,9 @@ import { uuidPattern } from '../uuid'
 import { providers } from '../providers/providers'
 import { providerLabels } from '../../shared/project'
 
-async function imageResponse(file: Bun.BunFile | null) {
-  if (!file || !(await file.exists())) return null
-  return new Response(file, {
-    headers: { 'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff' },
-  })
-}
-
-const envPathValidator = validator('query', ({ path }, c) =>
-  typeof path === 'string' && path
-    ? { path }
-    : c.json({ error: 'ファイルを指定してください' }, 400),
-)
-
-function isEnvChange(entry: unknown): entry is Required<Pick<EnvEntry, 'key' | 'value'>> {
-  const { key, value } = (entry ?? {}) as Record<string, unknown>
-  return typeof key === 'string' && typeof value === 'string' && !/[\r\n\0]/.test(value)
-}
-
-function envFailure(c: Context, error: unknown) {
-  if (error instanceof EnvFileError) return c.json({ error: error.message }, error.status)
-  console.error(c.req.path, error)
-  return c.json({ error: '.env を操作できません' }, 503)
-}
-
 export function conversationRoutes(
   dir: string,
   selectAgent: ReturnType<typeof agentSelector>,
-  selectWorkspace: ReturnType<typeof workspaceSelector>,
   {
     events,
     exchanges,
@@ -80,8 +49,8 @@ export function conversationRoutes(
     sendNow,
     stop,
     trust,
-    previews,
     pullRequests,
+    temporaryFiles,
   }: {
     exchanges: Exchanges
     queues: MessageQueues
@@ -94,11 +63,10 @@ export function conversationRoutes(
     sendNow: typeof sendQueuedNow
     stop: typeof stopMessage
     trust: typeof trustFolder
-    previews: PagePreviews
     pullRequests: PullRequests
+    temporaryFiles: TemporaryFiles
   },
 ) {
-  const temporaryFiles = new Map<string, Set<string>>()
   const compactions = new Compactions(() => events.changed())
 
   const interrupting = new Set<string>()
@@ -509,11 +477,7 @@ export function conversationRoutes(
       const file = storedFile(dir, batch, name)
       if (!file || !(await file.exists())) return c.notFound()
       return new Response(file, {
-        headers: {
-          'Content-Disposition': 'attachment',
-          'Cache-Control': 'private, no-store',
-          'X-Content-Type-Options': 'nosniff',
-        },
+        headers: { ...privateHeaders, 'Content-Disposition': 'attachment' },
       })
     })
     .get('/conversation/images/:batch/:name', async (c) => {
@@ -524,200 +488,6 @@ export function conversationRoutes(
       const { cli, threadId, name } = c.req.param()
       return (await imageResponse(generatedImageFile(cli, threadId, name))) ?? c.notFound()
     })
-    .get('/conversation/workspace-images', selectWorkspace, async (c) => {
-      const path = c.req.query('path') ?? ''
-      const image = await workspaceFile(
-        c.env.workspace!.cwd,
-        path,
-        imageExtensionPattern,
-        temporaryFiles.get(c.env.workspace!.agentId ?? ''),
-      )
-      return (await imageResponse(image && Bun.file(image.file))) ?? c.notFound()
-    })
-    .get('/conversation/workspace-tree', selectWorkspace, async (c) => {
-      try {
-        return c.json({ files: await workspaceFiles(c.env.workspace!.cwd) }, 200)
-      } catch (error) {
-        console.error(c.req.path, error)
-        return c.json({ error: 'ファイルの一覧を取得できません' }, 503)
-      }
-    })
-    .get(
-      '/conversation/workspace-diff',
-      selectWorkspace,
-      validator('query', ({ path }, c) =>
-        typeof path === 'string' && path
-          ? { path }
-          : c.json({ error: 'ファイルを指定してください' }, 400),
-      ),
-      async (c) => {
-        try {
-          const diff = await workspaceDiff(c.env.workspace!.cwd, c.req.valid('query').path)
-          if (diff === 'tooLarge')
-            return c.json({ error: '差分が1MBを超えるため表示できません' }, 413)
-          return c.body(diff, 200, {
-            'Content-Type': 'text/plain',
-            'Cache-Control': 'private, no-store',
-            'X-Content-Type-Options': 'nosniff',
-          })
-        } catch (error) {
-          console.error(c.req.path, error)
-          return c.json({ error: '差分を取得できません' }, 503)
-        }
-      },
-    )
-    .get(
-      '/conversation/commits',
-      selectWorkspace,
-      validator('query', ({ hash }, c) =>
-        typeof hash === 'string' && commitHashPattern.test(hash)
-          ? { hash }
-          : c.json({ error: 'コミットを指定してください' }, 400),
-      ),
-      async (c) => {
-        try {
-          const summary = await commitSummary(c.env.workspace!.cwd, c.req.valid('query').hash)
-          if (!summary) return c.json({ error: 'コミットが見つかりません' }, 404)
-          return c.json(summary, 200)
-        } catch (error) {
-          console.error(c.req.path, error)
-          return c.json({ error: 'コミットを読み込めません' }, 503)
-        }
-      },
-    )
-    .get(
-      '/conversation/commit-diff',
-      selectWorkspace,
-      validator('query', ({ hash, path }, c) =>
-        typeof hash === 'string' && commitHashPattern.test(hash) && typeof path === 'string' && path
-          ? { hash, path }
-          : c.json({ error: 'コミットとファイルを指定してください' }, 400),
-      ),
-      async (c) => {
-        try {
-          const { hash, path } = c.req.valid('query')
-          const diff = await commitDiff(c.env.workspace!.cwd, hash, path)
-          if (!diff) return c.json({ error: '差分が見つかりません' }, 404)
-          if (diff === 'tooLarge')
-            return c.json({ error: '差分が1MBを超えるため表示できません' }, 413)
-          return c.body(diff, 200, {
-            'Content-Type': 'text/plain',
-            'Cache-Control': 'private, no-store',
-            'X-Content-Type-Options': 'nosniff',
-          })
-        } catch (error) {
-          console.error(c.req.path, error)
-          return c.json({ error: '差分を取得できません' }, 503)
-        }
-      },
-    )
-    .get(
-      '/conversation/workspace-files',
-      selectWorkspace,
-      validator('query', ({ path }: { path?: string }) => ({ path: path ?? '' })),
-      async (c) =>
-        (await linkedFileResponse(
-          c.env.workspace!.cwd,
-          c.req.valid('query').path,
-          temporaryFiles.get(c.env.workspace!.agentId ?? ''),
-        )) ?? c.notFound(),
-    )
-    .get('/conversation/env-file', selectWorkspace, envPathValidator, async (c) => {
-      try {
-        return c.json(await readEnvFile(c.env.workspace!.cwd, c.req.valid('query').path), 200)
-      } catch (error) {
-        return envFailure(c, error)
-      }
-    })
-    .post(
-      '/conversation/env-file/value',
-      selectWorkspace,
-      envPathValidator,
-      validator('json', (body: { key: string }, c) =>
-        typeof body?.key === 'string'
-          ? { key: body.key }
-          : c.json({ error: 'キーを指定してください' }, 400),
-      ),
-      async (c) => {
-        try {
-          const { path } = c.req.valid('query')
-          const value = await readEnvValue(c.env.workspace!.cwd, path, c.req.valid('json').key)
-          return c.json({ value }, 200)
-        } catch (error) {
-          return envFailure(c, error)
-        }
-      },
-    )
-    .put(
-      '/conversation/env-file',
-      selectWorkspace,
-      envPathValidator,
-      validator('json', (body: { version: string | null; values: EnvEntry[] }, c) => {
-        const { version, values } = body ?? {}
-        if (
-          (version !== null && typeof version !== 'string') ||
-          !Array.isArray(values) ||
-          !values.every(isEnvChange)
-        )
-          return c.json({ error: 'キーと値を確認してください' }, 400)
-        return { version, values }
-      }),
-      async (c) => {
-        try {
-          const { path } = c.req.valid('query')
-          return c.json(await writeEnvFile(c.env.workspace!.cwd, path, c.req.valid('json')), 200)
-        } catch (error) {
-          return envFailure(c, error)
-        }
-      },
-    )
-    .delete('/conversation/env-file', selectWorkspace, envPathValidator, async (c) => {
-      try {
-        await deleteEnvFile(c.env.workspace!.cwd, c.req.valid('query').path)
-        return c.json({ ok: true }, 200)
-      } catch (error) {
-        return envFailure(c, error)
-      }
-    })
-    .get(
-      '/conversation/workspace-folders',
-      selectWorkspace,
-      validator('query', ({ path }, c) =>
-        typeof path === 'string' && /[^/]\/$/.test(path)
-          ? { path }
-          : c.json({ error: 'フォルダーを指定してください' }, 400),
-      ),
-      async (c) => {
-        try {
-          const zip = await zippedFolder(c.env.workspace!.cwd, c.req.valid('query').path)
-          if (zip === 'tooLarge')
-            return c.json({ error: 'フォルダーが1GBを超えるためダウンロードできません' }, 413)
-          return zip ?? c.notFound()
-        } catch (error) {
-          console.error(c.req.path, error)
-          return c.json({ error: 'フォルダーを取得できません' }, 503)
-        }
-      },
-    )
-    .post(
-      '/conversation/previews',
-      selectWorkspace,
-      validator('json', (body: { path: string }, c) =>
-        typeof body?.path === 'string'
-          ? { path: body.path }
-          : c.json({ error: 'ファイルを指定してください' }, 400),
-      ),
-      async (c) => {
-        const { session, workspace } = c.env
-        const page = await workspacePage(
-          workspace!.cwd,
-          c.req.valid('json').path,
-          temporaryFiles.get(workspace!.agentId ?? ''),
-        )
-        if (!page) return c.json({ error: 'ファイルが見つかりません' }, 404)
-        return c.json({ url: previews.open(session!, workspace!, page.path) }, 200)
-      },
-    )
     .get('/conversation/history', selectAgent, async (c) => {
       try {
         const agent = c.env.target!

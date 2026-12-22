@@ -2,16 +2,16 @@ import { AgentMessages } from './messaging/messages'
 import { delegationPromptRoutes } from './messaging/delegation-prompts'
 import { DelegationReservations } from './messaging/delegation-reservations'
 import { validator } from 'hono/validator'
-import type { McpToggleRequest } from '../shared/mcp'
-import { isProvider, providerLabels } from '../shared/project'
 import { createAuth, publicOrigin } from './auth/auth'
 import { HistoryEvents } from './conversation/events'
 import { listThreads, readConversation } from './conversation/history'
 import { PagePreviews } from './conversation/page-previews'
 import { PullRequests } from './conversation/pull-request'
 import { conversationRoutes } from './conversation/routes'
+import { workspaceRoutes, type TemporaryFiles } from './conversation/workspace-routes'
 import { ScheduledMessages } from './conversation/scheduled'
 import { createMcp } from './mcp/mcp'
+import { mcpRoutes } from './mcp/routes'
 import { remoteMcpRoutes } from './mcp/remote-routes'
 import { Notifier } from './notifications/notifier'
 import { notificationRoutes } from './notifications/routes'
@@ -30,16 +30,11 @@ import {
 import { createDockerCache } from './docker-cache/docker-cache'
 import { dockerCacheRoutes } from './docker-cache/routes'
 import { portRoutes } from './ports/routes'
+import { usageRoutes } from './usage/routes'
 import { createUsage } from './usage/usage'
-import {
-  availableEnvironment,
-  normalizeSystemPrompt,
-  readSystemPromptSettings,
-  writeSystemPromptSettings,
-} from './system-prompt/system-prompt'
+import { systemPromptRoutes } from './system-prompt/routes'
 import { selfRestartRoutes } from './self-restart/routes'
 import { createSelfRestart } from './self-restart/self-restart'
-import type { SystemPromptSettings } from '../shared/system-prompt'
 import { readRuntime } from './runtime/runtime'
 import { readHostLoad } from './host-load/host-load'
 
@@ -74,32 +69,6 @@ type Dependencies = {
   dockerCache: ReturnType<typeof createDockerCache>
 }
 
-function parseMcpToggleRequest(body: unknown): McpToggleRequest | null {
-  if (!body || typeof body !== 'object') return null
-  const record = body as Record<string, unknown>
-  if (typeof record.enabled !== 'boolean') return null
-  if (record.target === 'connectors') {
-    return { target: 'connectors', enabled: record.enabled }
-  }
-  if (
-    record.target === 'server' &&
-    (record.source === 'user' || record.source === 'connector') &&
-    typeof record.id === 'string' &&
-    record.id.length > 0 &&
-    record.id.length <= 200 &&
-    !/\p{Cc}/u.test(record.id) &&
-    !(record.source === 'connector' && record.id === '_default')
-  ) {
-    return {
-      target: 'server',
-      source: record.source,
-      id: record.id,
-      enabled: record.enabled,
-    }
-  }
-  return null
-}
-
 export function createApi(dir: string, overrides: Partial<Dependencies> = {}) {
   const {
     getStatus = readCoreStatus,
@@ -131,6 +100,7 @@ export function createApi(dir: string, overrides: Partial<Dependencies> = {}) {
   const closing = new Set<string>()
   const selectAgent = agentSelector(dir, closing)
   const selectWorkspace = workspaceSelector(dir, closing)
+  const temporaryFiles: TemporaryFiles = new Map()
   const onServer = env.HWCX_SERVER === '1'
   const selfRestart = createSelfRestart(dir, onServer)
   return createAuth(dir, (id) => {
@@ -186,7 +156,7 @@ export function createApi(dir: string, overrides: Partial<Dependencies> = {}) {
     .route('/', delegationPromptRoutes(dir))
     .route(
       '/',
-      conversationRoutes(dir, selectAgent, selectWorkspace, {
+      conversationRoutes(dir, selectAgent, {
         events,
         queues: messages.queues,
         scheduled,
@@ -198,74 +168,14 @@ export function createApi(dir: string, overrides: Partial<Dependencies> = {}) {
         sendNow,
         stop,
         trust,
-        previews,
         pullRequests,
+        temporaryFiles,
       }),
     )
-    .get('/usage', (c) => c.json(usage.list()))
-    .post(
-      '/usage/refresh',
-      validator('json', (body: { manual: boolean }) => ({ manual: body?.manual === true })),
-      async (c) => c.json(await usage.refresh(c.req.valid('json').manual)),
-    )
-    .get(
-      '/mcp/:provider',
-      validator('param', (param: { provider?: string }, c) =>
-        isProvider(param.provider)
-          ? { provider: param.provider }
-          : c.json({ error: 'プロバイダーを確認してください' }, 400),
-      ),
-      validator('query', (query: { refresh?: string }) => query),
-      async (c) => {
-        const { provider } = c.req.valid('param')
-        const rawRefresh = c.req.valid('query').refresh
-        const refresh = rawRefresh === '1' || rawRefresh === 'true'
-        return c.json(await mcp.get(provider, refresh), 200)
-      },
-    )
-    .put(
-      '/mcp/:provider',
-      validator('param', (param: { provider?: string }, c) =>
-        param.provider === 'codex' || param.provider === 'claude'
-          ? { provider: param.provider as 'codex' | 'claude' }
-          : c.json({ error: 'このプロバイダーの切り替えには未対応です' }, 400),
-      ),
-      validator('json', (body: McpToggleRequest, c) => {
-        const parsed = parseMcpToggleRequest(body)
-        return parsed ?? c.json({ error: '設定を確認してください' }, 400)
-      }),
-      async (c) => {
-        const { provider } = c.req.valid('param')
-        const result = await mcp.toggle(provider, c.req.valid('json'))
-        if (!result.ok) {
-          const message =
-            result.error === 'not-installed'
-              ? `${providerLabels[provider]} が未導入です`
-              : 'MCP の設定を変更できませんでした'
-          return c.json({ error: message }, result.error === 'not-installed' ? 503 : 500)
-        }
-        return c.json({ ok: true }, 200)
-      },
-    )
-    .get('/system-prompt', (c) =>
-      c.json({ ...readSystemPromptSettings(dir), environment: availableEnvironment(env) }),
-    )
-    .put(
-      '/system-prompt',
-      validator('json', (body: SystemPromptSettings, c) => {
-        const text = normalizeSystemPrompt(body?.text)
-        if (text === undefined) return c.json({ error: '本文を確認してください' }, 400)
-        if (typeof body.includeEnvironment !== 'boolean')
-          return c.json({ error: '設定を確認してください' }, 400)
-        return { text, includeEnvironment: body.includeEnvironment }
-      }),
-      (c) => {
-        const settings = c.req.valid('json')
-        writeSystemPromptSettings(dir, settings)
-        events.changed()
-        return c.json(settings, 200)
-      },
-    )
+    .route('/', workspaceRoutes(selectWorkspace, { previews, temporaryFiles }))
+    .route('/', usageRoutes(usage))
+    .route('/', mcpRoutes(mcp))
+    .route('/', systemPromptRoutes(dir, env, events))
     .get('/runtime', async (c) => c.json(await readRuntime()))
     .get('/host-load', (c) => c.json(readHostLoad()))
     .get('/core', async (c) => {
