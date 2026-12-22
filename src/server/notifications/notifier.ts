@@ -13,6 +13,7 @@ import {
 import type { Session } from '../auth/auth'
 import { runInBackground } from '../background'
 import type { HistoryEvents } from '../conversation/events'
+import type { Exchanges } from '../messaging/exchanges'
 import { projectList, savedAgents } from '../projects/agents'
 import { agentStatuses } from '../terminal/terminal'
 import {
@@ -56,6 +57,7 @@ export class Notifier {
   constructor(
     private dir: string,
     private events: HistoryEvents,
+    private exchanges: Pick<Exchanges, 'respondedSince'>,
     private getStatuses = agentStatuses,
     private send: (
       dir: string,
@@ -131,9 +133,17 @@ export class Notifier {
       const before = previous[agentId]
       if (!before) continue
       const text = announcement(before.state, state)
-      if (text)
+      if (text && !(state === 'done' && this.respondedDuringTurn(agentId, before)))
         runInBackground('notifications', this.announce(agentId, title ?? before.title, text))
     }
+  }
+
+  private respondedDuringTurn(agentId: string, { state, sinceMs }: AgentStatus) {
+    return (
+      state === 'working' &&
+      sinceMs !== undefined &&
+      this.exchanges.respondedSince(agentId, sinceMs)
+    )
   }
 
   private async announce(agentId: string, title: string | undefined, text: string) {

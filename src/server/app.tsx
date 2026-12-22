@@ -58,7 +58,7 @@ export function createServer(dir: string, events = new HistoryEvents()) {
   const launch = createLauncher(dir, { open: openTerminal, events, messages })
   const reservations = new DelegationReservations(dir, events, launch, pullRequests)
   reservations.watchWhilePending()
-  const notifier = new Notifier(dir, events)
+  const notifier = new Notifier(dir, events, messages.exchanges)
   notifier.watchWhileSubscribed()
   app.route(
     '/api',

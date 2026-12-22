@@ -7,3 +7,4 @@
 - Apple の配信サーバーは、署名に入れる連絡先が `https://localhost` などだと `BadJwtToken` で拒否する。`https://example.com` なら受け付けるため、利用者のメールアドレスやホスト名は入れない（`src/server/notifications/notifier.ts`）。
 - 購読の `endpoint` は、知っていれば送信先として使える値なので、送信に失敗してもログに出さない（`src/server/notifications/notifier.ts`）。
 - 入力待ちの間は `agentStatuses` が会話の題名を返さない。通知の見出しでエージェントを区別できるよう、直前の状態の題名を使う（`src/server/notifications/notifier.ts`）。
+- 依頼に回答したエージェントの完了は、回答を受け取った依頼元が動き出すため通知しない。回答せずに終わると依頼元が動かず、誰も気づけなくなるため、依頼を受けたことではなく、作業を始めてから回答を送ったことで判定する（`src/server/notifications/notifier.ts`）。

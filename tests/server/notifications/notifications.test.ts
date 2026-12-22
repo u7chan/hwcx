@@ -3,6 +3,7 @@ import { afterEach, beforeEach, expect, test } from 'bun:test'
 import { WebPushError } from 'web-push'
 import { createApi } from '../../../src/server/api'
 import { HistoryEvents } from '../../../src/server/conversation/events'
+import { Exchanges } from '../../../src/server/messaging/exchanges'
 import { Notifier } from '../../../src/server/notifications/notifier'
 import { activeSubscriptions } from '../../../src/server/notifications/subscriptions'
 import type { PushMessage, PushTarget } from '../../../src/shared/notifications'
@@ -43,9 +44,11 @@ function setup() {
   const events = new HistoryEvents(() => (watcher = startWatcher()))
   const sent: { device: string; message: PushMessage }[] = []
   let failure: unknown
+  const exchanges = new Exchanges(dir)
   const notifier = new Notifier(
     dir,
     events,
+    exchanges,
     async () => {
       checked.resolve()
       return statuses
@@ -80,6 +83,7 @@ function setup() {
   return {
     app,
     notifier,
+    exchanges,
     change,
     login,
     watcherCount: () => watchers,
@@ -115,6 +119,46 @@ test('a finished or waiting agent is announced once, and never for the state fou
       ({ message }) => [message.title, message.body],
     ),
   ).toEqual([['題名', 'sandbox 入力待ちです']])
+})
+
+test('an agent that answered a request during the turn finishes silently, and its requester is announced', async () => {
+  const { start, login, change, exchanges } = setup()
+  const finishedAgents = async (next: AgentStatuses) =>
+    (await change(next)).map(({ message }) => message.agentId)
+  const exchange = (kind: 'request' | 'response', timestampMs: number) => {
+    const [sender, recipient] = kind === 'request' ? ['codex', 'claude'] : ['claude', 'codex']
+    exchanges.reserve({
+      id: 'review',
+      kind,
+      sender,
+      recipient,
+      session: sender + '-session',
+      targetSession: recipient + '-session',
+      text: kind,
+    })
+    exchanges.complete('review', kind, timestampMs)
+  }
+  start({ codex: { state: 'done' }, claude: { state: 'working', sinceMs: 1000 } })
+  await login('phone', 'register')
+  exchange('request', 900)
+  expect(await finishedAgents({ claude: { state: 'done' } })).toEqual(['claude'])
+  await change({ codex: { state: 'done' }, claude: { state: 'working', sinceMs: 2000 } })
+  exchange('response', 2500)
+  expect(
+    await finishedAgents({
+      codex: { state: 'working', sinceMs: 2600 },
+      claude: { state: 'done' },
+    }),
+  ).toEqual([])
+  expect(
+    await finishedAgents({
+      codex: { state: 'done' },
+      claude: { state: 'working', sinceMs: 3000 },
+    }),
+  ).toEqual(['codex'])
+  expect(await finishedAgents({ claude: { state: 'done' } })).toEqual(['claude'])
+  await change({ claude: { state: 'working', sinceMs: 2000 } })
+  expect(await finishedAgents({ claude: { state: 'blocked' } })).toEqual(['claude'])
 })
 
 test('only a confirmation that follows a start counts as waiting', async () => {

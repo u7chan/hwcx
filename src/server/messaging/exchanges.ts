@@ -42,6 +42,12 @@ export class Exchanges {
     return !!this.db.query("SELECT 1 FROM deliveries WHERE id=? AND kind='response'").get(id)
   }
 
+  respondedSince(sender: string, sinceMs: number) {
+    return !!this.db
+      .query("SELECT 1 FROM deliveries WHERE sender=? AND kind='response' AND timestampMs>=?")
+      .get(sender, sinceMs)
+  }
+
   reserve(item: Omit<Delivery, 'timestampMs'>) {
     this.db.run('INSERT INTO deliveries VALUES (?,?,?,?,?,?,?,?)', [
       item.id,
