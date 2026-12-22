@@ -34,6 +34,33 @@ function mergeTargets(root: string, worktreeBase?: string, defaultBranch?: strin
   return gitSync(root, 'rev-parse', '--verify', '--quiet', 'HEAD').success ? ['HEAD'] : []
 }
 
+const squashIdentity = {
+  GIT_AUTHOR_NAME: 'hwcx',
+  GIT_AUTHOR_EMAIL: 'hwcx',
+  GIT_AUTHOR_DATE: '2000-01-01T00:00:00Z',
+  GIT_COMMITTER_NAME: 'hwcx',
+  GIT_COMMITTER_EMAIL: 'hwcx',
+  GIT_COMMITTER_DATE: '2000-01-01T00:00:00Z',
+}
+
+function squashedCommit(root: string, ref: string, base: string) {
+  const git = Bun.spawnSync(
+    ['git', '-C', root, 'commit-tree', ref + '^{tree}', '-p', base, '-m', 'squash'],
+    { stderr: 'ignore', env: { ...process.env, ...squashIdentity } },
+  )
+  return git.stdout.toString().trim()
+}
+
+function isSquashMerged(root: string, branch: string, targets: string[]) {
+  const ref = 'refs/heads/' + branch
+  return targets.some((target) => {
+    const base = gitSync(root, 'merge-base', target, ref).stdout.toString().trim()
+    if (!base || gitSync(root, 'diff', '--quiet', base, ref).success) return false
+    const squashed = squashedCommit(root, ref, base)
+    return !!squashed && gitSync(root, 'cherry', target, squashed).stdout.toString().startsWith('-')
+  })
+}
+
 function mergedBranchNames(root: string, targets: string[]) {
   const merged = new Set<string>()
   for (const target of targets) {
@@ -49,13 +76,18 @@ function mergedBranchNames(root: string, targets: string[]) {
       if (line) merged.add(line)
     }
   }
+  for (const { name } of localBranches(root)) {
+    if (!merged.has(name) && isSquashMerged(root, name, targets)) merged.add(name)
+  }
   return merged
 }
 
 function isBranchMerged(root: string, branch: string, targets: string[]) {
-  return targets.some(
-    (target) =>
-      gitSync(root, 'merge-base', '--is-ancestor', 'refs/heads/' + branch, target).success,
+  return (
+    targets.some(
+      (target) =>
+        gitSync(root, 'merge-base', '--is-ancestor', 'refs/heads/' + branch, target).success,
+    ) || isSquashMerged(root, branch, targets)
   )
 }
 

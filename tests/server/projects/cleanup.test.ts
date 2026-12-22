@@ -383,3 +383,58 @@ test('agent close can optionally delete merged or confirmed unmerged worktree br
     rmSync(dir, { recursive: true, force: true })
   }
 })
+
+test('squash-merged branches count as merged until they gain new commits', async () => {
+  const dir = mkdtempSync(tmpdir() + '/hwcx-cleanup-squash-')
+  try {
+    const root = dir + '/repo'
+    await Bun.$`git init -q -b main ${root}`
+    await commit(root, 'init', '2026-01-10T00:00:00Z')
+    const write = async (file: string, text: string) => {
+      await Bun.write(root + '/' + file, text)
+      await Bun.$`git -C ${root} add ${file}`
+      await commit(root, file, '2026-01-11T00:00:00Z')
+    }
+    for (const branch of ['squashed', 'squashed-then-changed']) {
+      await Bun.$`git -C ${root} checkout -qb ${branch} main`
+      await write(branch + '-a.txt', 'first\n')
+      await write(branch + '-b.txt', 'second\n')
+      await Bun.$`git -C ${root} checkout -q main`
+      await Bun.$`git -C ${root} merge -q --squash ${branch}`.quiet()
+      await commit(root, 'squash ' + branch, '2026-01-12T00:00:00Z')
+    }
+    await write('squashed-a.txt', 'changed on main later\n')
+    await Bun.$`git -C ${root} checkout -q squashed-then-changed`
+    await write('extra.txt', 'extra\n')
+    await Bun.$`git -C ${root} checkout -q main`
+
+    registerProject(dir, root)
+    const app = createApi(dir)
+    const project = registeredProjects(dir)[0]!
+    const cookie = (await submit(app, 'register')).headers.get('set-cookie')!.split(';')[0]!
+    const headers = { cookie, 'Content-Type': 'application/json' }
+    const path = `/projects/${project.id}/cleanup`
+    const info = (await (await app.request(path, { headers })).json()) as ProjectCleanupInfo
+    expect(Object.fromEntries(info.branches.map(({ name, merged }) => [name, merged]))).toEqual({
+      main: true,
+      squashed: true,
+      'squashed-then-changed': false,
+    })
+
+    const response = await app.request(path, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({
+        worktrees: [],
+        branches: ['squashed', 'squashed-then-changed'],
+        forceBranches: [],
+      }),
+    })
+    const result = (await response.json()) as CleanupResult
+    expect(result.deletedBranches).toEqual(['squashed'])
+    expect(await branchExists(root, 'squashed')).toBe(false)
+    expect(await branchExists(root, 'squashed-then-changed')).toBe(true)
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
