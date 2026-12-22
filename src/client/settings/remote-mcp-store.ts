@@ -8,6 +8,7 @@ export const remoteMcpServers = signal<RemoteMcpServer[] | null>(null)
 export const remoteMcpChecks = signal<Record<string, RemoteMcpCheck | 'checking'>>({})
 export const remoteMcpDraft = signal(emptyDraft)
 export const remoteMcpError = signal('')
+export const remoteMcpInvalidFields = signal<(keyof RemoteMcpServer)[]>([])
 export const savingRemoteMcp = signal(false)
 
 function isRegistered({ name, url }: RemoteMcpServer) {
@@ -22,11 +23,15 @@ async function requestServers(
     const response = await request
     if (response.status === 401) remoteMcpError.value = '再ログインしてください'
     else {
-      const data = (await response.json()) as { servers: RemoteMcpServer[] } | { error: string }
-      if ('error' in data) remoteMcpError.value = data.error
-      else {
+      const data = (await response.json()) as
+        | { servers: RemoteMcpServer[] }
+        | { error: string; invalidFields?: (keyof RemoteMcpServer)[] }
+      if ('error' in data) {
+        remoteMcpError.value = data.error
+        remoteMcpInvalidFields.value = data.invalidFields ?? []
+      } else {
         remoteMcpServers.value = data.servers
-        remoteMcpError.value = ''
+        dismissRemoteMcpError()
         return true
       }
     }
@@ -57,6 +62,7 @@ export async function loadRemoteMcp() {
 
 export function dismissRemoteMcpError() {
   remoteMcpError.value = ''
+  remoteMcpInvalidFields.value = []
 }
 
 export function editRemoteMcpDraft(changes: Partial<RemoteMcpServer>) {
@@ -67,6 +73,7 @@ export function editRemoteMcpDraft(changes: Partial<RemoteMcpServer>) {
 export async function addRemoteMcp() {
   if (savingRemoteMcp.value) return
   savingRemoteMcp.value = true
+  remoteMcpInvalidFields.value = []
   const server = {
     name: remoteMcpDraft.value.name.trim(),
     url: remoteMcpDraft.value.url.trim(),

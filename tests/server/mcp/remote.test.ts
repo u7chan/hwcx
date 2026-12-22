@@ -155,9 +155,17 @@ test('remote MCP routes require login, keep unreachable servers and reject unsaf
   ])
     expect((await send('POST', '/remote-mcp', body)).status).toBe(400)
 
+  const rejected = await send('POST', '/remote-mcp', { name: 'あ', url: 'a' })
+  expect(await rejected.json()).toEqual({
+    error: expect.stringMatching(/^名前は.+\nhttp/),
+    invalidFields: ['name', 'url'],
+  })
+
   const added = await send('POST', '/remote-mcp', { name: 'image', url, extra: true })
   expect(await added.json()).toEqual({ servers: [{ name: 'image', url }] })
-  expect((await send('POST', '/remote-mcp', { name: 'image', url })).status).toBe(409)
+  const duplicate = await send('POST', '/remote-mcp', { name: 'image', url })
+  expect(duplicate.status).toBe(409)
+  expect(await duplicate.json()).toMatchObject({ invalidFields: ['name'] })
   expect(await (await send('GET', '/remote-mcp')).json()).toEqual({
     servers: [{ name: 'image', url }],
   })

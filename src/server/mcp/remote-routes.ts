@@ -8,15 +8,25 @@ import { checkRemoteMcp } from './remote-check'
 const namePattern = /^[A-Za-z0-9_-]{1,40}$/
 const builtinName = 'hwcx'
 
-function invalidReason({ name, url }: RemoteMcpServer) {
+function nameError(name: unknown) {
   if (typeof name !== 'string' || !namePattern.test(name))
     return '名前は半角の英数字、ハイフン、アンダースコアを使い、40文字以内で入力してください'
   if (name === builtinName) return `${builtinName} は使えない名前です`
+}
+
+function urlError(url: unknown) {
   const parsed = typeof url === 'string' ? URL.parse(url) : null
   if (!parsed || !['http:', 'https:'].includes(parsed.protocol))
     return 'http:// か https:// で始まる URL を入力してください'
   if (parsed.username || parsed.password || parsed.search || parsed.hash)
     return '認証情報やパラメーターを含む URL は登録できません'
+}
+
+function rejection(errors: { [field in keyof RemoteMcpServer]?: string }) {
+  return {
+    error: Object.values(errors).filter(Boolean).join('\n'),
+    invalidFields: (['name', 'url'] as const).filter((field) => errors[field]),
+  }
 }
 
 export function remoteMcpRoutes(dir: string) {
@@ -28,14 +38,14 @@ export function remoteMcpRoutes(dir: string) {
     .post(
       '/remote-mcp',
       validator('json', (body: RemoteMcpServer, c) => {
-        const error = invalidReason(body ?? {})
-        return error ? c.json({ error }, 400) : { name: body.name, url: body.url }
+        const rejected = rejection({ name: nameError(body?.name), url: urlError(body?.url) })
+        return rejected.error ? c.json(rejected, 400) : { name: body.name, url: body.url }
       }),
       (c) => {
         const server = c.req.valid('json')
         const servers = readServers()
         if (servers.some(({ name }) => name === server.name))
-          return c.json({ error: '同じ名前の MCP が登録されています' }, 409)
+          return c.json(rejection({ name: '同じ名前の MCP が登録されています' }), 409)
         const next = [...servers, server]
         writeSettings(path, next)
         return c.json({ servers: next }, 200)

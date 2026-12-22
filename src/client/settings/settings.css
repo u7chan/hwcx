@@ -267,6 +267,7 @@
     font-size: 13px;
     line-height: 1.5;
     text-wrap: auto;
+    white-space: pre-line;
 
     & svg {
       flex: none;
@@ -288,6 +289,14 @@
     & svg {
       flex: none;
       margin-top: 1px;
+    }
+  }
+
+  & input[data-invalid='true'] {
+    border-color: var(--color-danger);
+
+    @media (prefers-reduced-motion: no-preference) {
+      animation: field-shake 320ms ease-in-out;
     }
   }
 

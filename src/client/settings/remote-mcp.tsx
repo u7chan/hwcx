@@ -11,6 +11,7 @@ import {
   remoteMcpChecks,
   remoteMcpDraft,
   remoteMcpError,
+  remoteMcpInvalidFields,
   remoteMcpServers,
   removeRemoteMcp,
   savingRemoteMcp,
@@ -90,6 +91,7 @@ export function RemoteMcpSubpage({
   const checks = remoteMcpChecks.value
   const draft = remoteMcpDraft.value
   const saving = savingRemoteMcp.value
+  const invalidFields = remoteMcpInvalidFields.value
   const checking = Object.values(checks).includes('checking')
 
   return (
@@ -146,11 +148,12 @@ export function RemoteMcpSubpage({
           <span class="settings-label">名前</span>
           <input
             value={draft.name}
+            data-invalid={String(invalidFields.includes('name'))}
             disabled={saving}
             autoCapitalize="none"
             autoComplete="off"
             spellcheck={false}
-            placeholder="image"
+            placeholder="例: image-generator"
             onInput={(event) =>
               editRemoteMcpDraft({ name: (event.target as HTMLInputElement).value })
             }
@@ -160,6 +163,7 @@ export function RemoteMcpSubpage({
           <span class="settings-label">URL</span>
           <input
             value={draft.url}
+            data-invalid={String(invalidFields.includes('url'))}
             disabled={saving}
             inputMode="url"
             autoCapitalize="none"

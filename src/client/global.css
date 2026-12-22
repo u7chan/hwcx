@@ -358,10 +358,10 @@ pre code {
 
 @media (prefers-reduced-motion: no-preference) {
   .pin-input[data-wrong='true'] {
-    animation: pin-shake 320ms ease-in-out;
+    animation: field-shake 320ms ease-in-out;
   }
 
-  @keyframes pin-shake {
+  @keyframes field-shake {
     20% {
       transform: translateX(-6px);
     }
