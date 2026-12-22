@@ -65,7 +65,10 @@ export function SelectionToolbar({ canQuote }: { canQuote: boolean }) {
     const closeOnEscape = (event: KeyboardEvent) => {
       if (event.key === 'Escape') close()
     }
-    const resized = new ResizeObserver(refresh)
+    const resized = new ResizeObserver(() => {
+      setState(closedToolbar)
+      refresh()
+    })
     resized.observe(messages)
     document.addEventListener('selectionchange', refresh)
     document.addEventListener('pointerdown', startDragging)

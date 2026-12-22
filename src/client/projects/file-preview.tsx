@@ -4,7 +4,7 @@ import { showMessage } from '../dialog-store'
 import { ModeSwitch } from '../mode-switch'
 import { ToggleSwitch } from '../toggle-switch'
 import { Resizer } from '../resizer'
-import { CopyButton } from './copy-button'
+import { CopyButton, copyText, useCopied } from './copy-button'
 import { deleteEnvFile, envEditor } from './env-file-store'
 import { EnvFileForm } from './env-file-form'
 import type { DiffLine } from './diff'
@@ -53,9 +53,15 @@ import { browsedWorktree } from './projects-store'
 import { addDraftReference } from './references-store'
 import { MiddleEllipsis } from './middle-ellipsis'
 import { OptionsMenu } from './options-menu'
-import { DownloadLink, PathActions } from './path-actions'
+import { PathActions } from './path-actions'
 import { Spinner } from './status-icon'
-import { StrokeIcon, downloadIconPath, fileIconPath, trashIconPath } from './stroke-icon'
+import {
+  StrokeIcon,
+  checkIconPath,
+  downloadIconPath,
+  fileIconPath,
+  trashIconPath,
+} from './stroke-icon'
 import { TextPreview, indentedExtensions, textLines } from './text-preview'
 import './file-preview.css'
 
@@ -131,11 +137,28 @@ function formatSize(bytes: number) {
   return `${(bytes / 1024 / 1024).toFixed(1)} MB`
 }
 
+function CopyableFileName({ name }: { name: string }) {
+  const [copied, setCopied] = useCopied()
+  return (
+    <button
+      type="button"
+      class="file-name"
+      data-copied={String(copied)}
+      onClick={async (event) =>
+        setCopied(await copyText(name, event.currentTarget as HTMLButtonElement))
+      }
+    >
+      <FilePath path={name} />
+      <StrokeIcon path={checkIconPath} size={18} strokeWidth={2.2} />
+    </button>
+  )
+}
+
 function PreviewTitle() {
   const path = filePreview.value?.path ?? ''
   return (
     <strong class="preview-title">
-      {path && <FilePath key={path} path={splitPath(path).name} />}
+      {path && <CopyableFileName key={path} name={splitPath(path).name} />}
     </strong>
   )
 }
@@ -384,6 +407,10 @@ function DeleteEnvFileItem({ path, close }: { path: string; close: () => void })
   )
 }
 
+function isReadable({ change, withheld }: PreviewFile) {
+  return change !== 'D' && !withheld
+}
+
 function PreviewMenu({
   preview,
   addToInput,
@@ -393,15 +420,13 @@ function PreviewMenu({
 }) {
   const menu = useRef<HTMLDivElement>(null)
   const close = () => menu.current?.hidePopover()
-  const deleted = preview.change === 'D'
-  const readable = !deleted && !preview.withheld
+  const readable = isReadable(preview)
   const loading = readable && !preview.url && preview.text === undefined && !preview.error
   return (
     <div class="preview-menu">
-      <OptionsMenu triggerClass="agent-options" menuHeight={338} menuRef={menu}>
+      <OptionsMenu triggerClass="agent-options" menuHeight={294} menuRef={menu}>
         {!diffShown.value && readable && <PreviewOptions path={preview.path} onChoose={close} />}
         <PathActions path={preview.path} addToInput={addToInput} close={close} />
-        {readable && <DownloadLink path={preview.path} close={close} />}
         {!preview.withheld && (
           <button
             type="button"
@@ -451,13 +476,16 @@ function PreviewBody({ split }: { split: boolean }) {
     )
   if (preview?.text !== undefined && (raw || preview.view === 'text'))
     return (
-      <TextPreview
-        anchor={preview.anchor}
-        text={preview.text}
-        path={preview.path}
-        raw={raw}
-        indentGuides={indentGuides.value}
-      />
+      <div class="copyable-text">
+        <CopyButton key={preview.path} text={preview.text} />
+        <TextPreview
+          anchor={preview.anchor}
+          text={preview.text}
+          path={preview.path}
+          raw={raw}
+          indentGuides={indentGuides.value}
+        />
+      </div>
     )
   if (!preview?.error) return <PreviewLoading />
   if (preview.size === undefined) return <Notice icon="failed" text={preview.error} />
@@ -660,7 +688,11 @@ export function FilePreview() {
               </button>
             )}
             {commit ? <CommitTitle commit={commit} /> : <PreviewTitle />}
-            {preview?.text !== undefined && !diffShown.value && <CopyButton text={preview.text} />}
+            {preview && isReadable(preview) && (
+              <a class="preview-download" href={fileUrl(preview.path)} download>
+                <StrokeIcon path={downloadIconPath} />
+              </a>
+            )}
             {preview && <PreviewMenu preview={preview} addToInput={addToInput} />}
             <button
               type="button"

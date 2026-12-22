@@ -32,6 +32,16 @@ export async function copyText(text: string, button: HTMLButtonElement) {
   }
 }
 
+export function useCopied() {
+  const [copied, setCopied] = useState(false)
+  useEffect(() => {
+    if (!copied) return
+    const timer = setTimeout(() => setCopied(false), 1600)
+    return () => clearTimeout(timer)
+  }, [copied])
+  return [copied, setCopied] as const
+}
+
 const copyPath = 'M8 10 Q8 8 10 8 L19 8 Q21 8 21 10 L21 19 Q21 21 19 21 L10 21 Q8 21 8 19 L8 10'
 const checkPath = 'M4 12 Q4 12 4 12 L9 17 Q9 17 9 17 L20 6 Q20 6 20 6 L9 17 Q9 17 9 17 L4 12'
 
@@ -44,7 +54,7 @@ export function CopyButton({
   label?: string
   tabIndex?: number
 }) {
-  const [copied, setCopied] = useState(false)
+  const [copied, setCopied] = useCopied()
   const animation = useRef<SVGAnimateElement>(null)
   const previousCopied = useRef(false)
   useLayoutEffect(() => {
@@ -53,11 +63,6 @@ export function CopyButton({
     if (matchMedia('(prefers-reduced-motion: no-preference)').matches) {
       animation.current?.beginElement()
     }
-  }, [copied])
-  useEffect(() => {
-    if (!copied) return
-    const timer = setTimeout(() => setCopied(false), 1600)
-    return () => clearTimeout(timer)
   }, [copied])
   return (
     <button

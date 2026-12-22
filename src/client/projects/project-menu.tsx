@@ -16,6 +16,7 @@ import { unregisterProject } from './projects-store'
 import { Spinner } from './status-icon'
 import {
   StrokeIcon,
+  checkIconPath,
   externalLinkIconPath,
   fetchIconPath,
   fileIconPath,
@@ -26,8 +27,6 @@ import {
 
 const copyIconPath =
   'M15 5V4a1 1 0 0 0-1-1H4a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h1M10 8h9a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-9a2 2 0 0 1-2-2v-9a2 2 0 0 1 2-2Z'
-
-const checkIconPath = 'M4 12 9 17 20 6'
 
 const branchIconPath =
   'M6 3v12M18 9a3 3 0 1 0 0-6 3 3 0 0 0 0 6ZM6 21a3 3 0 1 0 0-6 3 3 0 0 0 0 6ZM18 9a9 9 0 0 1-9 9'

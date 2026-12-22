@@ -4,6 +4,8 @@ export const externalLinkIconPath =
 export const unlockIconPath =
   'M7 11V7a5 5 0 0 1 10 0M6 11h12a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2Z'
 
+export const checkIconPath = 'M4 12 9 17 20 6'
+
 export const plusIconPath = 'M12 5v14M5 12h14'
 
 export const warningIconPath = 'M12 3.5 2.5 20h19Z M12 10v4.5 M12 17.2v.1'
