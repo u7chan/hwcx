@@ -12,6 +12,8 @@
 - PC のスクロールバーは会話の表示幅を狭めるが、会話の外にある処理中の行には影響しない。経過時間の右端がコマンドの所要時間とずれないよう、両方に `scrollbar-gutter: stable` を指定し、処理中の行にはこれを効かせるために `overflow: hidden` も付ける（`src/client/projects/conversation.css`）。
 - `.mpeg` は既定では `video/mpeg` として返り、`nosniff` も付くため、中身が MP3 でもブラウザによっては再生できない。そのため `audio/mpeg` で返す（`src/server/conversation/linked-files.ts`）。
 - `<audio>` は `src` が変わると再生が止まる。ほかの作業先のファイル一覧を開いている間は `fileUrl` の結果が変わるため、返信のプレーヤーは最初の URL を使い続ける（`src/client/projects/file-preview.tsx`）。
+- サブメニューは、押したときの表示を `popovertarget` に任せる。`onClick` で開くと、押した時点でブラウザが「外側を押した」とみなしてサブメニューを閉じ、開き直すためちらつく（`src/client/projects/options-menu.tsx`）。
+- サブメニューを横に出すのは、画面幅が 768px 以上のときだけにする。これより狭いと左右どちらにも入りきらないことがあり、カーソルの下に重なって別の項目を押してしまう（`src/client/projects/options-menu.tsx`）。
 
 ## xterm.js
 

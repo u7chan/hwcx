@@ -4,7 +4,7 @@ import { Spinner } from './status-icon'
 import { useRef, useState } from 'hono/jsx'
 import type { AgentWorktreeBranch } from '../../shared/project'
 import { branchMergeStatus } from './git-cleanup'
-import { OptionsMenu } from './options-menu'
+import { OptionsMenu, SlidSubmenu, Submenu } from './options-menu'
 import { slideAgent } from './slide-items'
 import { slideMenu } from './slide-menu'
 import { StrokeIcon, bellIconPath, trashIconPath } from './stroke-icon'
@@ -115,6 +115,24 @@ export function AgentMenu({
     showDialog(dialog)
   }
 
+  const moveItems = moves.map(({ destination, label, icon }) => (
+    <button
+      key={destination}
+      type="button"
+      disabled={destination === 'top' || destination === 'up' ? first : last}
+      onClick={() => {
+        menu.current!.hidePopover()
+        slideAgent(
+          menu.current!.closest('li')!,
+          () => void moveAgent(projectId, agentId, destination),
+        )
+      }}
+    >
+      <StrokeIcon path={icon} />
+      {label}
+    </button>
+  ))
+
   return (
     <span class="dialog-group">
       <OptionsMenu
@@ -126,32 +144,12 @@ export function AgentMenu({
         onOpen={() => setChoosingMove(false)}
       >
         {choosingMove ? (
-          <>
-            <button
-              type="button"
-              onClick={() => slideMenu(menu.current!, 'parent', () => setChoosingMove(false))}
-            >
-              <StrokeIcon path="m15 18-6-6 6-6" />
-              移動
-            </button>
-            {moves.map(({ destination, label, icon }) => (
-              <button
-                key={destination}
-                type="button"
-                disabled={destination === 'top' || destination === 'up' ? first : last}
-                onClick={() => {
-                  menu.current!.hidePopover()
-                  slideAgent(
-                    menu.current!.closest('li')!,
-                    () => void moveAgent(projectId, agentId, destination),
-                  )
-                }}
-              >
-                <StrokeIcon path={icon} />
-                {label}
-              </button>
-            ))}
-          </>
+          <SlidSubmenu
+            label="移動"
+            onBack={() => slideMenu(menu.current!, 'parent', () => setChoosingMove(false))}
+          >
+            {moveItems}
+          </SlidSubmenu>
         ) : (
           <>
             {primaryAction && (
@@ -191,16 +189,13 @@ export function AgentMenu({
               />
             )}
             {movable && (
-              <button
-                type="button"
-                onClick={() => slideMenu(menu.current!, 'submenu', () => setChoosingMove(true))}
+              <Submenu
+                icon={<StrokeIcon path="M7 20V4M3 8l4-4 4 4M17 4v16m-4-4 4 4 4-4" />}
+                label="移動"
+                onSlide={() => slideMenu(menu.current!, 'submenu', () => setChoosingMove(true))}
               >
-                <StrokeIcon path="M7 20V4M3 8l4-4 4 4M17 4v16m-4-4 4 4 4-4" />
-                移動
-                <span class="submenu-mark">
-                  <StrokeIcon path="m9 18 6-6-6-6" size={16} />
-                </span>
-              </button>
+                {moveItems}
+              </Submenu>
             )}
             <button
               type="button"

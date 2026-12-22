@@ -9,7 +9,7 @@ import { openWorktreeFiles } from './file-preview-store'
 import { openGitCleanup } from './git-cleanup-store'
 import { gitStates, updateGit } from './git-store'
 import { GitHubIcon } from './github-icon'
-import { OptionsMenu } from './options-menu'
+import { OptionsMenu, SlidSubmenu, Submenu } from './options-menu'
 import { ProviderIcon } from './provider-icons'
 import { slideMenu } from './slide-menu'
 import { unregisterProject } from './projects-store'
@@ -178,22 +178,11 @@ export function ProjectMenu({ project }: { project: Project }) {
     menu.current?.hidePopover()
     openWorktreeFiles({ projectId: project.id, worktreeId })
   }
-  return (
-    <OptionsMenu
-      triggerClass="project-action agent-options"
-      menuHeight={rows * 44 + 24}
-      menuRef={menu}
-      onOpen={() => {
-        setSubmenu(null)
-        if (!gitStates.value[project.id]) void updateGit(project.id, 'auto')
-      }}
-    >
-      {submenu === 'worktrees' ? (
+  const submenus = {
+    worktrees: {
+      label: 'ファイル',
+      items: (
         <>
-          <button type="button" onClick={backToParent}>
-            <StrokeIcon path="m15 18-6-6 6-6" />
-            ファイル
-          </button>
           {viewableTrees.map((tree) => (
             <button
               key={tree.id}
@@ -213,32 +202,12 @@ export function ProjectMenu({ project }: { project: Project }) {
             </button>
           ))}
         </>
-      ) : submenu === 'branches' ? (
+      ),
+    },
+    github: {
+      label: 'GitHub',
+      items: github && (
         <>
-          <button type="button" onClick={backToParent}>
-            <StrokeIcon path="m15 18-6-6 6-6" />
-            ブランチ
-          </button>
-          {hasRemote && <GitMenuItems project={project} />}
-          <SwitchMenuItem project={project} />
-          <button
-            type="button"
-            disabled={!project.worktrees.length}
-            onClick={() => {
-              menu.current?.hidePopover()
-              openGitCleanup(project)
-            }}
-          >
-            <StrokeIcon path={trashIconPath} />
-            ブランチを整理
-          </button>
-        </>
-      ) : submenu === 'github' && github ? (
-        <>
-          <button type="button" onClick={backToParent}>
-            <StrokeIcon path="m15 18-6-6 6-6" />
-            GitHub
-          </button>
           {githubPages.map((page) => (
             <a
               key={page.path}
@@ -261,50 +230,82 @@ export function ProjectMenu({ project }: { project: Project }) {
             </button>
           )}
         </>
+      ),
+    },
+    branches: {
+      label: 'ブランチ',
+      items: (
+        <>
+          {hasRemote && <GitMenuItems project={project} />}
+          <SwitchMenuItem project={project} />
+          <button
+            type="button"
+            disabled={!project.worktrees.length}
+            onClick={() => {
+              menu.current?.hidePopover()
+              openGitCleanup(project)
+            }}
+          >
+            <StrokeIcon path={trashIconPath} />
+            ブランチを整理
+          </button>
+        </>
+      ),
+    },
+  }
+  const slideTo = (name: keyof typeof submenus) =>
+    slideMenu(menu.current!, 'submenu', () => setSubmenu(name))
+  return (
+    <OptionsMenu
+      triggerClass="project-action agent-options"
+      menuHeight={rows * 44 + 24}
+      menuRef={menu}
+      onOpen={() => {
+        setSubmenu(null)
+        if (!gitStates.value[project.id]) void updateGit(project.id, 'auto')
+      }}
+    >
+      {submenu ? (
+        <SlidSubmenu label={submenus[submenu].label} onBack={backToParent}>
+          {submenus[submenu].items}
+        </SlidSubmenu>
       ) : (
         <>
-          <button
-            type="button"
-            disabled={!viewableTrees.length}
-            onClick={() =>
-              viewableTrees.length === 1
-                ? openFiles(viewableTrees[0]!.id)
-                : slideMenu(menu.current!, 'submenu', () => setSubmenu('worktrees'))
-            }
-          >
-            <StrokeIcon path={fileIconPath} />
-            ファイル
-            {viewableTrees.length > 1 && (
-              <span class="submenu-mark">
-                <StrokeIcon path="m9 18 6-6-6-6" size={16} />
-              </span>
-            )}
-          </button>
-          {github && (
+          {viewableTrees.length > 1 ? (
+            <Submenu
+              icon={<StrokeIcon path={fileIconPath} />}
+              label={submenus.worktrees.label}
+              onSlide={() => slideTo('worktrees')}
+            >
+              {submenus.worktrees.items}
+            </Submenu>
+          ) : (
             <button
               type="button"
-              onClick={() => slideMenu(menu.current!, 'submenu', () => setSubmenu('github'))}
+              disabled={!viewableTrees.length}
+              onClick={() => openFiles(viewableTrees[0]!.id)}
             >
-              <GitHubIcon />
-              GitHub
-              <span class="submenu-mark">
-                <StrokeIcon path="m9 18 6-6-6-6" size={16} />
-              </span>
+              <StrokeIcon path={fileIconPath} />
+              ファイル
             </button>
           )}
-          <button
-            type="button"
-            onClick={() => slideMenu(menu.current!, 'submenu', () => setSubmenu('branches'))}
+          {github && (
+            <Submenu
+              icon={<GitHubIcon />}
+              label={submenus.github.label}
+              onSlide={() => slideTo('github')}
+            >
+              {submenus.github.items}
+            </Submenu>
+          )}
+          <Submenu
+            icon={<StrokeIcon path={branchIconPath} />}
+            label={submenus.branches.label}
+            note={<BranchMenuNote projectId={project.id} />}
+            onSlide={() => slideTo('branches')}
           >
-            <StrokeIcon path={branchIconPath} />
-            ブランチ
-            <span class="submenu-mark">
-              <span class="menu-note">
-                <BranchMenuNote projectId={project.id} />
-              </span>
-              <StrokeIcon path="m9 18 6-6-6-6" size={16} />
-            </span>
-          </button>
+            {submenus.branches.items}
+          </Submenu>
           <button
             type="button"
             disabled={!projectPath}

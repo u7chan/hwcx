@@ -70,6 +70,10 @@
     }
   }
 
+  & button:has(+ .submenu:popover-open) {
+    background: var(--color-hover);
+  }
+
   & button:disabled {
     background: transparent;
     opacity: 0.5;
@@ -130,4 +134,30 @@
 .attach-menu {
   width: auto;
   transform-origin: 22px bottom;
+}
+
+.agent-menu.submenu {
+  position-area: right span-bottom;
+  position-try-fallbacks:
+    flip-inline,
+    flip-block,
+    flip-inline flip-block;
+  margin: -5px 8px;
+
+  @media (prefers-reduced-motion: no-preference) {
+    transition:
+      opacity 120ms,
+      display 120ms allow-discrete,
+      overlay 120ms allow-discrete;
+
+    &:not(:popover-open) {
+      transform: none;
+    }
+
+    @starting-style {
+      &:popover-open {
+        transform: none;
+      }
+    }
+  }
 }
