@@ -30,3 +30,6 @@
 
 - 「戻る」やリンクで離れると、確認を出す前に URL だけが先に変わる。「編集に戻る」では、戻る操作なら履歴を積み直し、リンクなら1つ戻して、URL を画面に合わせる（`src/client/projects/navigation-store.ts`、`src/client/settings/settings-page-store.ts`）。
 - ログアウトすると再読み込みされるが、URL に設定画面が残っていると、ログイン直後に設定画面が開く。そのため、先に URL から外す（`src/client/auth/auth-store.ts`）。
+- 画面の切り替えは View Transitions で動かす。切り替え前の画面を撮ってから描き直すため、`currentHash` は `location.hash` より少し遅れて変わる。行き先の比較には `destinationHash` を使う（`src/client/projects/navigation-store.ts`、`src/client/projects/page-transition.ts`）。
+- 左上の矢印も内部では「戻る」を使うため、ブラウザが付けた動きかどうかを `hasUAVisualTransition` だけでは見分けられない。アプリから戻したときは印を付け、必ず動かす（`src/client/projects/navigation-store.ts`）。
+- Signal の変更は、その場ではなくマイクロタスクで画面に反映される（`flushSync` でも待てない）。設定から戻るときに一覧のスクロール位置を直すのは、反映を待ってからにする（`src/client/projects/page-transition.ts`）。

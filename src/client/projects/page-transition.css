@@ -1,0 +1,93 @@
+@media (prefers-reduced-motion: no-preference) {
+  :root[data-page-move] {
+    &::view-transition-group(*),
+    &::view-transition-old(*),
+    &::view-transition-new(*) {
+      animation-duration: 320ms;
+      animation-timing-function: cubic-bezier(0.25, 0.8, 0.3, 1);
+    }
+  }
+
+  @media not all and (min-width: 768px) {
+    :root[data-page-move] {
+      &::view-transition-old(root),
+      &::view-transition-new(root) {
+        mix-blend-mode: normal;
+      }
+    }
+
+    :root[data-page-move='forward'] {
+      &::view-transition-old(root) {
+        animation-name: page-recede;
+      }
+
+      &::view-transition-new(root) {
+        animation-name: page-arrive;
+      }
+    }
+
+    :root[data-page-move='back'] {
+      &::view-transition-old(root) {
+        z-index: 1;
+        animation-name: page-arrive;
+        animation-direction: reverse;
+        animation-timing-function: cubic-bezier(0.7, 0, 0.75, 0.2);
+      }
+
+      &::view-transition-new(root) {
+        animation-name: page-recede;
+        animation-direction: reverse;
+        animation-timing-function: cubic-bezier(0.7, 0, 0.75, 0.2);
+      }
+    }
+  }
+
+  @media (min-width: 768px) {
+    :root[data-page-move] {
+      --page-shift: 48px;
+
+      & .settings-body {
+        view-transition-name: settings-body;
+      }
+
+      &::view-transition-old(settings-body) {
+        animation-name: page-fade-out;
+      }
+
+      &::view-transition-new(settings-body) {
+        animation-name: page-fade-in;
+      }
+    }
+
+    :root[data-page-move='back'] {
+      --page-shift: -48px;
+    }
+  }
+}
+
+@keyframes page-arrive {
+  from {
+    transform: translateX(100%);
+  }
+}
+
+@keyframes page-recede {
+  to {
+    transform: translateX(-25%);
+    opacity: 0.5;
+  }
+}
+
+@keyframes page-fade-in {
+  from {
+    transform: translateX(var(--page-shift));
+    opacity: 0;
+  }
+}
+
+@keyframes page-fade-out {
+  to {
+    transform: translateX(calc(-1 * var(--page-shift)));
+    opacity: 0;
+  }
+}

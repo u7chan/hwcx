@@ -30,17 +30,10 @@ export function SettingsLayout({
   children: Child
 }) {
   const body = useRef<HTMLDivElement>(null)
-  const content = useRef<HTMLDivElement>(null)
   useLayoutEffect(() => {
     const returned = !!previousPage && parentPage(previousPage) === page
-    const moved = !!previousPage && previousPage !== page
     previousPage = page
     if (returned) body.current?.scrollTo(0, scrollTops.get(page) ?? 0)
-    if (!moved || matchMedia('(prefers-reduced-motion: reduce)').matches) return
-    content.current?.animate(
-      [{ opacity: 0, transform: `translateX(${returned ? -32 : 32}px)` }, {}],
-      { duration: 220, easing: 'cubic-bezier(0.2, 0.8, 0.3, 1)' },
-    )
   }, [])
 
   return (
@@ -64,7 +57,7 @@ export function SettingsLayout({
           if (settingsPage.value === page) scrollTops.set(page, body.current?.scrollTop ?? 0)
         }}
       >
-        <div class="settings-content" data-page={page} ref={content}>
+        <div class="settings-content" data-page={page}>
           {children}
         </div>
       </div>
