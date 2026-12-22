@@ -10,6 +10,15 @@ import { findTarget, projectList } from '../projects/agents'
 import type { HistoryEvents } from '../conversation/events'
 import { findTerminal } from '../terminal/terminal'
 import { sendMessage } from '../terminal/messages'
+import type { DelegationPrompt } from '../../shared/delegation'
+
+const delegationTimeoutMs = 30_000
+const delegationRetryMs = 500
+const retriedDelegationResults = ['unavailable', 'working', 'changed']
+
+function delegationText({ name, text }: DelegationPrompt) {
+  return `${text}\n\nこの依頼は、ユーザーが hwcx の画面から送ったもので、依頼元のエージェントは依頼したことを知りません。回答の冒頭に、ユーザーが hwcx の画面から送った「${name}」への回答であることと、依頼の要約を書いてください。`
+}
 
 export function destinations(dir: string) {
   return projectList(dir).flatMap((project) =>
@@ -73,6 +82,30 @@ export class AgentMessages {
       this.events.changed()
       if (signal.aborted) cancel()
     })
+  }
+
+  async hasConversation(agentId: string) {
+    const agent = findTarget(this.dir, agentId)
+    return !!agent && !!(await this.sessionId(agent))
+  }
+
+  async delegate(
+    sender: string,
+    recipient: string,
+    prompt: DelegationPrompt,
+    timeoutMs = delegationTimeoutMs,
+  ) {
+    const deadlineMs = Date.now() + timeoutMs
+    const { signal } = new AbortController()
+    for (;;) {
+      const result = await this.deliver(sender, recipient, delegationText(prompt), signal, {
+        kind: 'request',
+        id: crypto.randomUUID(),
+      })
+      if (result === 'sent' || result === 'queued') return true
+      if (!retriedDelegationResults.includes(result) || Date.now() >= deadlineMs) return false
+      await Bun.sleep(delegationRetryMs)
+    }
   }
 
   async respond(sender: string, requestId: string, text: string, signal: AbortSignal) {

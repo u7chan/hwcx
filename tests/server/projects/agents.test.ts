@@ -2,7 +2,8 @@ import { rmSync } from 'node:fs'
 import { afterEach, beforeEach, expect, test } from 'bun:test'
 import { createApi } from '../../../src/server/api'
 import { writeRemoteMcp } from '../../../src/server/mcp/remote-registry'
-import { findTarget, type Target } from '../../../src/server/projects/agents'
+import { findTarget, savedAgents, type Target } from '../../../src/server/projects/agents'
+import { AgentMessages } from '../../../src/server/messaging/messages'
 import { HistoryEvents } from '../../../src/server/conversation/events'
 import { authorized, createSandbox, messageForm, submit } from '../../helpers'
 
@@ -213,6 +214,37 @@ test('an agent keeps the remote MCP servers chosen at creation after the registr
   writeRemoteMcp(dir, [])
   expect(findTarget(dir, chosen.id)?.remoteMcpServers).toEqual([demo])
   expect(findTarget(dir, unchosen.id)?.remoteMcpServers).toBeUndefined()
+})
+
+test('a new agent receives the chosen prompt from an agent in an active conversation', async () => {
+  const delegated: string[][] = []
+  const messages = new AgentMessages(dir, new HistoryEvents())
+  messages.hasConversation = async (id) => id !== 'agy'
+  messages.delegate = async (sender, recipient, prompt) => {
+    delegated.push([sender, recipient, prompt.id])
+    return delegated.length === 1
+  }
+  const app = createApi(dir, { messages, open: async () => 't1' })
+  const cookie = (await submit(app, 'register')).headers.get('set-cookie')!.split(';')[0]!
+  const post = (delegation?: object) =>
+    app.request('/projects/sandbox/agents', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', cookie },
+      body: JSON.stringify({ provider: 'codex', name: '開発', worktreeId: 'main', delegation }),
+    })
+  expect((await post({ sourceAgentId: 'claude', promptId: 'unknown' })).status).toBe(400)
+  expect((await post({ sourceAgentId: 'unknown', promptId: 'echo' })).status).toBe(400)
+  expect((await post({ sourceAgentId: 'agy', promptId: 'echo' })).status).toBe(409)
+  expect(savedAgents(dir)).toHaveLength(3)
+  const sent = await (await post({ sourceAgentId: 'claude', promptId: 'echo' })).json()
+  const unsent = await (await post({ sourceAgentId: 'claude', promptId: 'echo' })).json()
+  expect([sent.delegated, unsent.delegated]).toEqual([true, false])
+  expect(await (await post()).json()).not.toHaveProperty('delegated')
+  expect(delegated).toEqual([
+    ['claude', sent.id, 'echo'],
+    ['claude', unsent.id, 'echo'],
+  ])
+  expect(savedAgents(dir).at(-1)).not.toHaveProperty('delegation')
 })
 
 test('closing needs confirmation for active work, removes the agent across restarts', async () => {

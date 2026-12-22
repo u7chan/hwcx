@@ -535,3 +535,37 @@ test('Antigravity plugin rules always explain how to respond and follow the prev
   messagingOptions(agent, true, dir, {})
   expect(await Bun.file(rulesFile).text()).toBe(withoutPreview)
 })
+
+test('a delegated prompt waits for the new agent to start and gives up when it needs the user', async () => {
+  const dir = await createSandbox()
+  const sent: string[] = []
+  const statuses: (string | undefined)[] = [undefined, 'idle']
+  const messages = new AgentMessages(
+    dir,
+    new HistoryEvents(),
+    async (agent) => ({
+      threadPrefix: agent.id,
+      address: agent.id,
+      status: agent.id === 'claude' ? 'idle' : statuses.length > 1 ? statuses.shift() : statuses[0],
+      starting: false,
+      context: null,
+      selection: undefined,
+    }),
+    async (text) => {
+      sent.push(text)
+      return 'sent'
+    },
+  )
+  const prompt = { id: 'review', name: 'レビュー', text: '差分を確認' }
+  expect(await messages.hasConversation('claude')).toBe(true)
+  expect(await messages.hasConversation('missing')).toBe(false)
+  expect(await messages.delegate('claude', 'agy', prompt)).toBe(true)
+  expect(sent).toHaveLength(1)
+  expect(sent[0]).toMatch(/^\[hwcx agent hwcx_claude request [a-f0-9-]{36}\]\n差分を確認\n/)
+  expect(sent[0]).toContain('「レビュー」への回答')
+  statuses[0] = 'blocked'
+  expect(await messages.delegate('claude', 'agy', prompt)).toBe(false)
+  statuses[0] = undefined
+  expect(await messages.delegate('claude', 'agy', prompt, 0)).toBe(false)
+  expect(sent).toHaveLength(1)
+})

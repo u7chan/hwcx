@@ -9,9 +9,7 @@ import { slideAgent } from './slide-items'
 import { slideMenu } from './slide-menu'
 import { StrokeIcon, bellIconPath, trashIconPath } from './stroke-icon'
 import { ProviderIcon } from './provider-icons'
-import { AddAgentDialog } from './add-agent'
 import { agentDisplayName, agentStatuses } from './agent-status-store'
-import { loadRemoteMcpServers } from '../settings/remote-mcp-store'
 import { notificationsOn } from '../settings/notifications-store'
 import {
   closeAgent,
@@ -88,7 +86,6 @@ export function AgentMenu({
   const [loadingBranch, setLoadingBranch] = useState(false)
   const [deleteBranch, setDeleteBranch] = useState(false)
   const [choosingMove, setChoosingMove] = useState(false)
-  const [addingAgent, setAddingAgent] = useState(false)
   const linked = worktreeId !== 'main'
   const project =
     projectsState.value.status === 'ready'
@@ -106,7 +103,6 @@ export function AgentMenu({
   const branchRequest = useRef(0)
   const menu = useRef<HTMLDivElement>(null)
   const close = useRef<HTMLDialogElement>(null)
-  const addAgent = useRef<HTMLDialogElement>(null)
 
   function open(dialog: HTMLDialogElement | null) {
     menu.current?.hidePopover()
@@ -138,7 +134,7 @@ export function AgentMenu({
       <OptionsMenu
         triggerClass="agent-options"
         menuHeight={
-          156 + 44 * [primaryAction, movable, linked, notificationsOn.value].filter(Boolean).length
+          112 + 44 * [primaryAction, movable, linked, notificationsOn.value].filter(Boolean).length
         }
         menuRef={menu}
         onOpen={() => setChoosingMove(false)}
@@ -164,18 +160,6 @@ export function AgentMenu({
                 {primaryAction.label}
               </button>
             )}
-            <button
-              type="button"
-              onClick={() => {
-                menu.current?.hidePopover()
-                setAddingAgent(true)
-                void loadRemoteMcpServers()
-                showDialog(addAgent.current)
-              }}
-            >
-              <StrokeIcon path="M5 12h14M12 5v14" />
-              同じ作業先に追加
-            </button>
             {notificationsOn.value && (
               <ToggleSwitch
                 label={
@@ -253,15 +237,6 @@ export function AgentMenu({
           </>
         )}
       </OptionsMenu>
-      {project && (
-        <AddAgentDialog
-          dialogRef={addAgent}
-          project={project}
-          fixedWorktreeId={worktreeId}
-          open={addingAgent}
-          onClose={() => setAddingAgent(false)}
-        />
-      )}
       <dialog
         class="agent-dialog"
         ref={close}

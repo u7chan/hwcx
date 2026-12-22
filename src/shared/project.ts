@@ -1,3 +1,4 @@
+import type { Delegation } from './delegation'
 import type { SystemPromptOutdated } from './system-prompt'
 import type { RemoteMcpServer } from './mcp'
 
@@ -62,7 +63,10 @@ export type Agent = {
   worktreeId: Worktree['id']
 }
 
-export type NewAgent = Omit<Agent, 'id' | 'remoteMcpServers'> & { remoteMcpNames?: string[] }
+export type NewAgent = Omit<Agent, 'id' | 'remoteMcpServers'> & {
+  remoteMcpNames?: string[]
+  delegation?: Delegation
+}
 
 export function agentHash(projectId: string, agentId: string) {
   return `#chat/${encodeURIComponent(projectId)}/${encodeURIComponent(agentId)}`

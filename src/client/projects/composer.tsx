@@ -49,6 +49,10 @@ import {
 } from './scheduled-store'
 import { agentDisplayName, agentStatuses } from './agent-status-store'
 import { computed } from 'hono/jsx/signal'
+import { AddAgentDialog } from './add-agent'
+import { agentIconPath, projectsState } from './projects-store'
+import { showDialog } from '../dialog'
+import { loadRemoteMcpServers } from '../settings/remote-mcp-store'
 import './composer.css'
 
 function ContextMeter() {
@@ -453,6 +457,11 @@ type Props = {
 }
 
 export function Composer(props: Props) {
+  const delegationDialog = useRef<HTMLDialogElement>(null)
+  const [delegating, setDelegating] = useState(false)
+  const projects = projectsState.value
+  const project =
+    projects.status === 'ready' && projects.projects.find(({ id }) => id === props.agent.projectId)
   const draft = restoredFiles.value
   const hash = agentHash(props.agent.projectId, props.agent.id)
   if (draft?.hash !== hash) return null
@@ -464,7 +473,21 @@ export function Composer(props: Props) {
         hash={hash}
         files={draft.files}
         error={draft.error}
+        openDelegation={() => {
+          setDelegating(true)
+          void loadRemoteMcpServers()
+          showDialog(delegationDialog.current)
+        }}
       />
+      {project && (
+        <AddAgentDialog
+          dialogRef={delegationDialog}
+          project={project}
+          delegationSource={props.agent}
+          open={delegating}
+          onClose={() => setDelegating(false)}
+        />
+      )}
       {!props.hidden && <ModelInfo key={hash} agent={props.agent} />}
     </>
   )
@@ -481,7 +504,8 @@ function MessageForm({
   hash,
   files,
   error,
-}: Props & { hash: string; files: File[]; error?: string }) {
+  openDelegation,
+}: Props & { hash: string; files: File[]; error?: string; openDelegation: () => void }) {
   const input = useRef<HTMLTextAreaElement>(null)
   const fileInput = useRef<HTMLInputElement>(null)
   const attachMenu = useRef<HTMLDivElement>(null)
@@ -678,6 +702,16 @@ function MessageForm({
         >
           <StrokeIcon path={paperclipPath} size={20} />
           ファイルをアップロード
+        </button>
+        <button
+          type="button"
+          onClick={() => {
+            attachMenu.current?.hidePopover()
+            openDelegation()
+          }}
+        >
+          <StrokeIcon path={agentIconPath} size={20} />
+          エージェントに依頼
         </button>
         <ToggleSwitch
           label={

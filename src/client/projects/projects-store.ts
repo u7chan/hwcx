@@ -9,6 +9,7 @@ import {
   type Project,
   type Provider,
 } from '../../shared/project'
+import type { Delegation } from '../../shared/delegation'
 import { api } from '../api'
 
 type ProjectsState =
@@ -206,6 +207,7 @@ export async function createAgent(
     name: string
     provider: Provider
     worktreeId: string
+    delegation: Delegation | undefined
   },
 ) {
   try {
@@ -213,8 +215,9 @@ export async function createAgent(
       param: { projectId },
       json: input,
     })
-    const agent = await response.json()
-    if ('error' in agent) return agent.error
+    const result = await response.json()
+    if ('error' in result) return result.error
+    const { delegated, ...agent } = result
     if (input.worktreeId === 'new') await loadProjects()
     const state = projectsState.value
     if (input.worktreeId !== 'new' && state.status === 'ready') {
@@ -225,10 +228,14 @@ export async function createAgent(
         ),
       }
     }
-    navigate(agentHash(projectId, agent.id), 'GUI')
+    if (!delegated) navigate(agentHash(projectId, agent.id), 'GUI')
+    if (delegated === false)
+      showMessage('エージェントは追加しましたが、依頼の送信を確認できませんでした')
     return ''
   } catch {
-    return 'エージェントを作成できませんでした'
+    return input.delegation
+      ? '結果を確認できませんでした。エージェント一覧と会話を確認してください'
+      : 'エージェントを作成できませんでした'
   }
 }
 

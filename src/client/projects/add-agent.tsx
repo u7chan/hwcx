@@ -8,11 +8,13 @@ import {
   permissionModes,
   isPermissionMode,
   canDisableSkills,
+  type Agent,
   type PermissionMode,
   type Project,
   type Provider,
   type Worktree,
 } from '../../shared/project'
+import { delegationPrompts } from '../../shared/delegation'
 import { currentBranch } from './branch'
 import { ProviderIcon } from './provider-icons'
 import { createAgent } from './projects-store'
@@ -29,6 +31,8 @@ import { readStorage, writeStorage } from '../storage'
 import { RemoteMcpPickerRow, RemoteMcpPickerSubpage } from './remote-mcp-picker'
 import { slideMenu } from './slide-menu'
 import './add-agent.css'
+
+const withoutPrompt = 'none'
 
 function worktreeLabel({ branch, path }: Worktree) {
   return branch === 'detached HEAD' ? branch + '（' + path.split('/').pop() + '）' : branch
@@ -63,13 +67,13 @@ export function AddAgent({ project }: { project: Project }) {
 export function AddAgentDialog({
   dialogRef,
   project,
-  fixedWorktreeId,
+  delegationSource,
   open,
   onClose,
 }: {
   dialogRef: RefObject<HTMLDialogElement | null>
   project: Project
-  fixedWorktreeId?: string
+  delegationSource?: Agent
   open: boolean
   onClose: () => void
 }) {
@@ -86,7 +90,7 @@ export function AddAgentDialog({
       {open && (
         <AddAgentForm
           project={project}
-          fixedWorktreeId={fixedWorktreeId}
+          delegationSource={delegationSource}
           saving={saving}
           setSaving={setSaving}
           dialogRef={dialogRef}
@@ -98,17 +102,18 @@ export function AddAgentDialog({
 
 function AddAgentForm({
   project,
-  fixedWorktreeId,
+  delegationSource,
   saving,
   setSaving,
   dialogRef,
 }: {
   project: Project
-  fixedWorktreeId?: string
+  delegationSource?: Agent
   saving: boolean
   setSaving: (saving: boolean) => void
   dialogRef: RefObject<HTMLDialogElement | null>
 }) {
+  const fixedWorktreeId = delegationSource?.worktreeId
   const read = (key: string) => readStorage(project.id + ':' + key)
   const save = (key: string, value: string) => writeStorage(project.id + ':' + key, value)
   function savedChoices(id: Provider) {
@@ -159,6 +164,15 @@ function AddAgentForm({
     ? registeredMcpNames.filter((name) => remoteMcpChoice.includes(name))
     : registeredMcpNames
   const waitingForModel = !!modelId && catalog.value === undefined
+  const [promptId, setPromptId] = useState(() => {
+    const saved = readStorage('delegation-prompt')
+    if (saved === withoutPrompt || delegationPrompts.some(({ id }) => id === saved)) return saved
+    return delegationPrompts[0]?.id ?? withoutPrompt
+  })
+  const delegation =
+    delegationSource && promptId !== withoutPrompt
+      ? { sourceAgentId: delegationSource.id, promptId }
+      : undefined
   const [name, setName] = useState('')
   const [error, setError] = useState('')
   const [preferNewTree, setPreferNewTree] = useState(read('worktree-mode') !== 'existing')
@@ -185,6 +199,7 @@ function AddAgentForm({
             effort,
             remoteMcpNames: remoteMcpOn ? remoteMcpNames : [],
             worktreeId: newTree ? 'new' : (tree.current?.value ?? available.id),
+            delegation,
           })
           setSaving(false)
           setError(message)
@@ -193,6 +208,29 @@ function AddAgentForm({
       >
         <strong>{project.name} にエージェントを追加</strong>
         <div class="dialog-body">
+          {delegationSource && (
+            <label>
+              依頼
+              <SelectBox>
+                <select
+                  disabled={saving}
+                  value={promptId}
+                  onChange={(event) => {
+                    const { value } = event.target as HTMLSelectElement
+                    writeStorage('delegation-prompt', value)
+                    setPromptId(value)
+                  }}
+                >
+                  <option value={withoutPrompt}>依頼なし</option>
+                  {delegationPrompts.map(({ id, name }) => (
+                    <option key={id} value={id}>
+                      {name}
+                    </option>
+                  ))}
+                </select>
+              </SelectBox>
+            </label>
+          )}
           <div class="provider-options" role="group">
             {(Object.keys(providers) as Provider[]).map((id) => (
               <button
@@ -411,7 +449,8 @@ function AddAgentForm({
             キャンセル
           </button>
           <button disabled={saving || !available || waitingForModel}>
-            {saving && <Spinner />}作成
+            {saving && <Spinner />}
+            {delegation ? '作成して依頼' : '作成'}
           </button>
         </footer>
       </form>

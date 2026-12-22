@@ -150,7 +150,15 @@ export function createApi(dir: string, overrides: Partial<Dependencies> = {}) {
     })
     .route(
       '/',
-      projectRoutes(dir, closing, { open, close, restart, events, getAgentStatuses, selfRestart }),
+      projectRoutes(dir, closing, {
+        open,
+        close,
+        restart,
+        events,
+        getAgentStatuses,
+        selfRestart,
+        messages,
+      }),
     )
     .route('/', selfRestartRoutes(selfRestart))
     .route('/', notificationRoutes(dir, notifier))

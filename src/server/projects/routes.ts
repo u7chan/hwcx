@@ -50,6 +50,8 @@ import {
   findWorktreeWorkspace,
 } from './agents'
 import { readAgentSession } from './sessions'
+import type { AgentMessages } from '../messaging/messages'
+import { delegationPrompts } from '../../shared/delegation'
 
 const nameError = '名前は1〜64文字で入力してください'
 
@@ -102,6 +104,7 @@ export function projectRoutes(
     events,
     getAgentStatuses,
     selfRestart,
+    messages,
   }: {
     open: typeof openTerminal
     close: typeof closeTerminal
@@ -109,6 +112,7 @@ export function projectRoutes(
     events: HistoryEvents
     getAgentStatuses: typeof agentStatuses
     selfRestart: SelfRestart
+    messages: Pick<AgentMessages, 'hasConversation' | 'delegate'>
   },
 ) {
   function startConversation(agent: Target, address: string) {
@@ -256,10 +260,17 @@ export function projectRoutes(
         if (!name) return c.json({ error: nameError }, 400)
         if (!Object.hasOwn(providers, body.provider))
           return c.json({ error: 'プロバイダーを選択してください' }, 400)
-        const { provider, model, effort, worktreeId, permissionMode, skillsDisabled } = body
+        const { provider, model, effort, worktreeId, permissionMode, skillsDisabled, delegation } =
+          body
         const remoteMcpNames = body.remoteMcpNames ?? []
         if (!Array.isArray(remoteMcpNames))
           return c.json({ error: 'MCP を選び直してください' }, 400)
+        if (
+          delegation !== undefined &&
+          (typeof delegation?.sourceAgentId !== 'string' ||
+            !delegationPrompts.some(({ id }) => id === delegation.promptId))
+        )
+          return c.json({ error: '依頼を選び直してください' }, 400)
         if (permissionMode !== undefined && !isPermissionMode(provider, permissionMode))
           return c.json({ error: '権限モードを選び直してください' }, 400)
         if (
@@ -286,13 +297,14 @@ export function projectRoutes(
           permissionMode,
           skillsDisabled,
           remoteMcpNames,
+          delegation,
         }
       }),
       async (c) => {
         const projectId = c.req.param('projectId')
         const project = projectList(dir).find((item) => item.id === projectId)
         if (!project) return c.json({ error: 'プロジェクトが見つかりません' }, 404)
-        const { remoteMcpNames, ...input } = c.req.valid('json')
+        const { remoteMcpNames, delegation, ...input } = c.req.valid('json')
         const remoteMcpServers = readRemoteMcp(dir).filter(({ name }) =>
           remoteMcpNames.includes(name),
         )
@@ -301,6 +313,16 @@ export function projectRoutes(
             { error: '選んだ MCP の登録が変わっています。開き直してからお試しください' },
             400,
           )
+        if (delegation) {
+          const { sourceAgentId } = delegation
+          if (!project.agents.some(({ id }) => id === sourceAgentId))
+            return c.json({ error: '依頼元のエージェントが見つかりません' }, 400)
+          if (!(await messages.hasConversation(sourceAgentId).catch(() => false)))
+            return c.json(
+              { error: '依頼元の会話が始まっていません。メッセージを送ってからお試しください' },
+              409,
+            )
+        }
         const newWorktree = input.worktreeId === 'new'
         if (newWorktree) {
           const root = project.worktrees[0]
@@ -326,14 +348,19 @@ export function projectRoutes(
           id: newAgentId(dir),
         }
         writeSettings(dir + '/agents.json', [...savedAgents(dir), { ...agent, projectId }])
+        let delegated = delegation ? false : undefined
         try {
           const target = findTarget(dir, agent.id)!
           const address = await open({ ...target, newWorktree })
           startConversation(target, address)
+          if (delegation) {
+            const prompt = delegationPrompts.find(({ id }) => id === delegation.promptId)!
+            delegated = await messages.delegate(delegation.sourceAgentId, agent.id, prompt)
+          }
         } catch (error) {
           console.error(c.req.path, error)
         }
-        return c.json(agent, 201)
+        return c.json({ ...agent, delegated }, 201)
       },
     )
     .put('/projects/:projectId/agents/order', orderValidator, (c) => {
