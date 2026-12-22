@@ -472,6 +472,7 @@ test('MCP initialize always explains how to respond and adds preview instruction
   ]) {
     const { instructions } = await init(env)
     expect(instructions).toContain('hwcx respond tool')
+    expect(instructions).not.toContain('call_mcp_tool')
     expect(instructions).not.toContain('dev server')
   }
 
@@ -514,6 +515,7 @@ test('Antigravity plugin rules always explain how to respond and follow the prev
   const rulesFile = workspace + '/.agents/plugins/hwcx/rules/AGENTS.md'
   const withoutPreview = await Bun.file(rulesFile).text()
   expect(withoutPreview).toContain('hwcx respond tool')
+  expect(withoutPreview).toContain('call_mcp_tool with ServerName "hwcx_hwcx", ToolName "respond"')
   expect(withoutPreview).not.toContain('dev server')
 
   messagingOptions(agent, true, dir, {

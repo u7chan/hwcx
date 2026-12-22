@@ -42,6 +42,9 @@ export function agentInstructions(env: Record<string, string | undefined> = proc
   return [respondInstructions, devServerPreviewInstructions(env)].filter(Boolean).join('\n\n')
 }
 
+const agyLazyToolInstructions =
+  'The hwcx tools are lazy MCP tools, so they are available even when they are missing from your tool declarations. Call respond through call_mcp_tool with ServerName "hwcx_hwcx", ToolName "respond" and Arguments {"requestId": REQUEST_ID, "text": RESULT}.'
+
 export function messagingDir(dir: string, id: string, cli: Target['cli']) {
   return dir + '/messaging/' + (cli === 'agy' ? 'agy-' : '') + id
 }
@@ -96,7 +99,11 @@ export function messagingOptions(
     })
     const rulesDir = plugin + '/rules'
     mkdirSync(rulesDir, { recursive: true, mode: 0o700 })
-    writeFileSync(rulesDir + '/AGENTS.md', agentInstructions(env) + '\n', { mode: 0o600 })
+    writeFileSync(
+      rulesDir + '/AGENTS.md',
+      agyLazyToolInstructions + '\n\n' + agentInstructions(env) + '\n',
+      { mode: 0o600 },
+    )
   }
   return ['--add-dir', workspace]
 }
