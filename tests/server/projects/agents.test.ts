@@ -135,6 +135,9 @@ test('created agents persist and route requests to distinct terminals in the sel
     { provider: 'claude', permissionMode: 'plan' },
     { provider: 'agy', permissionMode: 'plan' },
     { permissionMode: 'unknown' },
+    { permissionMode: 'auto' },
+    { provider: 'claude', permissionMode: 'edits' },
+    { provider: 'agy', permissionMode: 'auto' },
     { provider: 'agy', skillsDisabled: true },
     { skillsDisabled: 'yes' },
   ])

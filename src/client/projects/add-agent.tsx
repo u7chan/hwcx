@@ -136,9 +136,10 @@ function AddAgentForm({
   const save = (key: string, value: string) => saveLastChoice(project.id + ':' + key, value)
   function savedChoices(id: Provider) {
     const mode = read('permission:' + id)
+    const [defaultMode] = permissionModes[id]
     const savedModelId = read('model:' + id)
     return {
-      permissionMode: isPermissionMode(id, mode) ? mode : undefined,
+      permissionMode: isPermissionMode(id, mode) && mode !== 'bypass' ? mode : defaultMode,
       skillsOn: read('skills:' + id) !== 'off',
       modelId: savedModelId,
       level: read('effort:' + id + ':' + savedModelId),
@@ -150,9 +151,7 @@ function AddAgentForm({
     return isProvider(saved) ? saved : 'codex'
   })
   const [initial] = useState(() => savedChoices(provider))
-  const [permissionMode, setPermissionMode] = useState<PermissionMode | undefined>(
-    initial.permissionMode,
-  )
+  const [permissionMode, setPermissionMode] = useState<PermissionMode>(initial.permissionMode)
   const [skillsOn, setSkillsOn] = useState(initial.skillsOn)
   const [modelId, setModelId] = useState(initial.modelId)
   const [level, setLevel] = useState(initial.level)
@@ -464,14 +463,14 @@ function AddAgentForm({
             <SelectBox>
               <select
                 disabled={saving}
-                value={permissionMode ?? ''}
+                value={permissionMode}
                 onChange={(e) => {
                   const mode = (e.target as HTMLSelectElement).value
+                  if (!isPermissionMode(provider, mode)) return
                   save('permission:' + provider, mode)
-                  setPermissionMode(isPermissionMode(provider, mode) ? mode : undefined)
+                  setPermissionMode(mode)
                 }}
               >
-                <option value="">CLI の設定を使う</option>
                 {permissionModes[provider].map((mode) => (
                   <option key={mode} value={mode}>
                     {permissionLabels[mode]}

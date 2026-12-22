@@ -12,3 +12,4 @@
 - シェルコマンドは `/bin/bash -lc '…'` のようにログインシェルでラップされた形で記録される。`commandActions` は分割のされ方が一定しないため使わず、`-lc` に渡された引数のクォートを外して表示する（`src/server/providers/codex.ts`）。
 - 生成した画像は `~/.codex/generated_images/<会話の ID>/` に保存され、パスは返信の本文ではなく `imageGeneration` の `savedPath` に入る。画像は同じターンの次の返信に付け、返信がまだなければ画像だけを表示する（`src/server/providers/codex.ts`）。
 - 保存先を受け取り損ねると、同じターンで画像を作り直すことがある。使われなかった画像も `imageGeneration` に残り、記録からは見分けられない。そのため返信に画像のパスがあれば、生成した画像の代わりにそのパスの画像だけを表示する。ファイル名のみの記述や相対パスは、ソースコードの話題でも出てくるため、画像を生成した返信に限って対象とする（`src/server/conversation/mentioned-files.ts`）。
+- 「自動」（`--approve-for-me`）は、AppArmor が非特権ユーザー名前空間を制限する環境ではサンドボックスを起動できない。通常のコマンドまで審査に回って止まりやすいため、エージェント追加時の選択肢に出さない（`src/shared/project.ts`）。
