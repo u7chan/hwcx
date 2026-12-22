@@ -259,7 +259,7 @@ export function projectRoutes(
         const { provider, model, effort, worktreeId, permissionMode, skillsDisabled } = body
         const remoteMcpNames = body.remoteMcpNames ?? []
         if (!Array.isArray(remoteMcpNames))
-          return c.json({ error: 'リモート MCP を選び直してください' }, 400)
+          return c.json({ error: 'MCP を選び直してください' }, 400)
         if (permissionMode !== undefined && !isPermissionMode(provider, permissionMode))
           return c.json({ error: '権限モードを選び直してください' }, 400)
         if (
@@ -298,7 +298,7 @@ export function projectRoutes(
         )
         if (remoteMcpServers.length !== remoteMcpNames.length)
           return c.json(
-            { error: '選んだリモート MCP の登録が変わっています。開き直してからお試しください' },
+            { error: '選んだ MCP の登録が変わっています。開き直してからお試しください' },
             400,
           )
         const newWorktree = input.worktreeId === 'new'

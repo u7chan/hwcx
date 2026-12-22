@@ -26,6 +26,8 @@ import {
   remoteMcpServers,
 } from '../settings/remote-mcp-store'
 import { readStorage, writeStorage } from '../storage'
+import { RemoteMcpPickerRow, RemoteMcpPickerSubpage } from './remote-mcp-picker'
+import { slideMenu } from './slide-menu'
 import './add-agent.css'
 
 function worktreeLabel({ branch, path }: Worktree) {
@@ -87,7 +89,7 @@ export function AddAgentDialog({
           fixedWorktreeId={fixedWorktreeId}
           saving={saving}
           setSaving={setSaving}
-          close={() => dialogRef.current?.close()}
+          dialogRef={dialogRef}
         />
       )}
     </dialog>
@@ -99,13 +101,13 @@ function AddAgentForm({
   fixedWorktreeId,
   saving,
   setSaving,
-  close,
+  dialogRef,
 }: {
   project: Project
   fixedWorktreeId?: string
   saving: boolean
   setSaving: (saving: boolean) => void
-  close: () => void
+  dialogRef: RefObject<HTMLDialogElement | null>
 }) {
   const read = (key: string) => readStorage(project.id + ':' + key)
   const save = (key: string, value: string) => writeStorage(project.id + ':' + key, value)
@@ -117,6 +119,7 @@ function AddAgentForm({
       skillsOn: read('skills:' + id) !== 'off',
       modelId: savedModelId,
       level: read('effort:' + id + ':' + savedModelId),
+      remoteMcpChoice: read('remote-mcp:' + id) ? read('remote-mcp:' + id).split(',') : undefined,
     }
   }
   const [provider, setProvider] = useState<Provider>(() => {
@@ -146,8 +149,15 @@ function AddAgentForm({
     setSkillsOn(choices.skillsOn)
     setModelId(choices.modelId)
     setLevel(choices.level)
+    setRemoteMcpChoice(choices.remoteMcpChoice)
   }
-  const [remoteMcpNames, setRemoteMcpNames] = useState<string[]>([])
+  const [remoteMcpOn, setRemoteMcpOn] = useState(false)
+  const [choosingRemoteMcp, setChoosingRemoteMcp] = useState(false)
+  const [remoteMcpChoice, setRemoteMcpChoice] = useState(initial.remoteMcpChoice)
+  const registeredMcpNames = remoteMcpServers.value?.map(({ name }) => name) ?? []
+  const remoteMcpNames = remoteMcpChoice
+    ? registeredMcpNames.filter((name) => remoteMcpChoice.includes(name))
+    : registeredMcpNames
   const waitingForModel = !!modelId && catalog.value === undefined
   const [name, setName] = useState('')
   const [error, setError] = useState('')
@@ -159,252 +169,264 @@ function AddAgentForm({
   )
   const tree = useRef<HTMLSelectElement>(null)
   return (
-    <form
-      onSubmit={async (event) => {
-        event.preventDefault()
-        if (waitingForModel || saving || !available) return
-        setSaving(true)
-        const message = await createAgent(project.id, {
-          name: name.trim() || providers[provider],
-          provider,
-          permissionMode,
-          skillsDisabled: canDisableSkills(provider) && !skillsOn,
-          model: model?.id,
-          effort,
-          remoteMcpNames,
-          worktreeId: newTree ? 'new' : (tree.current?.value ?? available.id),
-        })
-        setSaving(false)
-        setError(message)
-        if (!message) close()
-      }}
-    >
-      <strong>{project.name} にエージェントを追加</strong>
-      <div class="dialog-body">
-        <div class="provider-options" role="group">
-          {(Object.keys(providers) as Provider[]).map((id) => (
-            <button
-              key={id}
-              type="button"
-              aria-pressed={provider === id ? 'true' : 'false'}
-              disabled={saving}
-              onClick={() => {
-                save('provider', id)
-                selectProvider(id)
-              }}
-            >
-              <ProviderIcon id={id} />
-              {providers[id]}
-            </button>
-          ))}
-        </div>
-        {!available ? (
-          <small>利用できる作業先がありません</small>
-        ) : !fixedWorktreeId && (canCreateTree || project.worktrees.length > 1) ? (
-          <div class="worktree-picker">
-            作業先
-            {canCreateTree && (
-              <ModeSwitch
-                value={newTree}
-                options={[
-                  [true, '新しく作る'],
-                  [false, '既存を使う'],
-                ]}
+    <>
+      <form
+        data-covered={String(choosingRemoteMcp)}
+        onSubmit={async (event) => {
+          event.preventDefault()
+          if (waitingForModel || saving || !available) return
+          setSaving(true)
+          const message = await createAgent(project.id, {
+            name: name.trim() || providers[provider],
+            provider,
+            permissionMode,
+            skillsDisabled: canDisableSkills(provider) && !skillsOn,
+            model: model?.id,
+            effort,
+            remoteMcpNames: remoteMcpOn ? remoteMcpNames : [],
+            worktreeId: newTree ? 'new' : (tree.current?.value ?? available.id),
+          })
+          setSaving(false)
+          setError(message)
+          if (!message) dialogRef.current?.close()
+        }}
+      >
+        <strong>{project.name} にエージェントを追加</strong>
+        <div class="dialog-body">
+          <div class="provider-options" role="group">
+            {(Object.keys(providers) as Provider[]).map((id) => (
+              <button
+                key={id}
+                type="button"
+                aria-pressed={provider === id ? 'true' : 'false'}
                 disabled={saving}
-                onChange={(createTree) => {
-                  setPreferNewTree(createTree)
-                  save('worktree-mode', createTree ? 'new' : 'existing')
-                  setError('')
+                onClick={() => {
+                  save('provider', id)
+                  selectProvider(id)
                 }}
-              />
-            )}
-            <SelectBox hidden={newTree}>
-              <select ref={tree} disabled={saving}>
-                {project.worktrees.map((t) => (
-                  <option key={t.id} value={t.id} disabled={!t.available}>
-                    {worktreeLabel(t)}
-                    {!t.available && '（利用不可）'}
-                  </option>
-                ))}
-              </select>
-            </SelectBox>
-            {newTree ? (
-              <small>{project.worktreeBase} からワークツリーを自動作成</small>
-            ) : (
-              !canCreateTree && <small>新しいワークツリーは初回コミット後に作れます</small>
-            )}
+              >
+                <ProviderIcon id={id} />
+                {providers[id]}
+              </button>
+            ))}
           </div>
-        ) : (
-          <div class="worktree-picker">
-            <div class="fixed-worktree">
-              <span>作業先</span>
-              <strong>
-                {worktreeLabel({
-                  ...available,
-                  branch: currentBranch(project.id, available.id, available.branch),
-                })}
-              </strong>
+          {!available ? (
+            <small>利用できる作業先がありません</small>
+          ) : !fixedWorktreeId && (canCreateTree || project.worktrees.length > 1) ? (
+            <div class="worktree-picker">
+              作業先
+              {canCreateTree && (
+                <ModeSwitch
+                  value={newTree}
+                  options={[
+                    [true, '新しく作る'],
+                    [false, '既存を使う'],
+                  ]}
+                  disabled={saving}
+                  onChange={(createTree) => {
+                    setPreferNewTree(createTree)
+                    save('worktree-mode', createTree ? 'new' : 'existing')
+                    setError('')
+                  }}
+                />
+              )}
+              <SelectBox hidden={newTree}>
+                <select ref={tree} disabled={saving}>
+                  {project.worktrees.map((t) => (
+                    <option key={t.id} value={t.id} disabled={!t.available}>
+                      {worktreeLabel(t)}
+                      {!t.available && '（利用不可）'}
+                    </option>
+                  ))}
+                </select>
+              </SelectBox>
+              {newTree ? (
+                <small>{project.worktreeBase} からワークツリーを自動作成</small>
+              ) : (
+                !canCreateTree && <small>新しいワークツリーは初回コミット後に作れます</small>
+              )}
             </div>
-            {!canCreateTree && <small>新しいワークツリーは初回コミット後に作れます</small>}
-          </div>
-        )}
-        {models?.length ? (
+          ) : (
+            <div class="worktree-picker">
+              <div class="fixed-worktree">
+                <span>作業先</span>
+                <strong>
+                  {worktreeLabel({
+                    ...available,
+                    branch: currentBranch(project.id, available.id, available.branch),
+                  })}
+                </strong>
+              </div>
+              {!canCreateTree && <small>新しいワークツリーは初回コミット後に作れます</small>}
+            </div>
+          )}
+          {models?.length ? (
+            <label>
+              モデル
+              <SelectBox>
+                <select
+                  disabled={saving}
+                  value={model?.id ?? ''}
+                  onChange={(e) => {
+                    const value = (e.target as HTMLSelectElement).value
+                    save('model:' + provider, value)
+                    selectModel(provider, value)
+                  }}
+                >
+                  <option value="">CLI の設定を使う</option>
+                  {models.map((m) => (
+                    <option key={m.id} value={m.id}>
+                      {m.name}
+                    </option>
+                  ))}
+                </select>
+              </SelectBox>
+            </label>
+          ) : catalog.value === undefined ? (
+            <small>
+              <Spinner />
+            </small>
+          ) : (
+            <>
+              <small>モデル一覧を取得できないため、CLI の設定を使います</small>
+              {catalog.value === null && (
+                <button type="button" onClick={loadModels}>
+                  モデルを再取得
+                </button>
+              )}
+            </>
+          )}
+          {effort && (
+            <div class="effort-control">
+              <div>
+                エフォート <strong key={effort}>{effort}</strong>
+              </div>
+              {efforts.length > 1 && (
+                <div class="effort-slider">
+                  <div class="effort-track" aria-hidden="true">
+                    <div
+                      data-max={index === efforts.length - 1 ? 'true' : 'false'}
+                      style={{ width: (index * 100) / (efforts.length - 1) + '%' }}
+                    >
+                      {effort !== 'none' && effort !== 'minimal' && effort !== 'low' && (
+                        <span class="effort-stars" data-effort={effort} />
+                      )}
+                    </div>
+                    {efforts.map((e, i) => (
+                      <i key={e} style={{ left: (i * 100) / (efforts.length - 1) + '%' }} />
+                    ))}
+                  </div>
+                  <input
+                    type="range"
+                    aria-valuetext={effort}
+                    min={0}
+                    max={efforts.length - 1}
+                    step={1}
+                    value={index}
+                    disabled={saving}
+                    onInput={(e) => {
+                      const value = efforts[(e.target as HTMLInputElement).valueAsNumber]!
+                      setLevel(value)
+                      save('effort:' + provider + ':' + modelId, value)
+                    }}
+                  />
+                </div>
+              )}
+            </div>
+          )}
           <label>
-            モデル
+            権限モード
             <SelectBox>
               <select
                 disabled={saving}
-                value={model?.id ?? ''}
+                value={permissionMode ?? ''}
                 onChange={(e) => {
-                  const value = (e.target as HTMLSelectElement).value
-                  save('model:' + provider, value)
-                  selectModel(provider, value)
+                  const mode = (e.target as HTMLSelectElement).value
+                  save('permission:' + provider, mode)
+                  setPermissionMode(isPermissionMode(provider, mode) ? mode : undefined)
                 }}
               >
                 <option value="">CLI の設定を使う</option>
-                {models.map((m) => (
-                  <option key={m.id} value={m.id}>
-                    {m.name}
+                {permissionModes[provider].map((mode) => (
+                  <option key={mode} value={mode}>
+                    {permissionLabels[mode]}
                   </option>
                 ))}
               </select>
             </SelectBox>
+            {permissionMode === 'bypass' && (
+              <small class="permission-warning">
+                {provider === 'codex'
+                  ? 'サンドボックスと確認を無効にします'
+                  : 'ツールの使用確認を省略します'}
+              </small>
+            )}
           </label>
-        ) : catalog.value === undefined ? (
-          <small>
-            <Spinner />
-          </small>
-        ) : (
-          <>
-            <small>モデル一覧を取得できないため、CLI の設定を使います</small>
-            {catalog.value === null && (
-              <button type="button" onClick={loadModels}>
-                モデルを再取得
-              </button>
-            )}
-          </>
-        )}
-        {effort && (
-          <div class="effort-control">
-            <div>
-              エフォート <strong key={effort}>{effort}</strong>
-            </div>
-            {efforts.length > 1 && (
-              <div class="effort-slider">
-                <div class="effort-track" aria-hidden="true">
-                  <div
-                    data-max={index === efforts.length - 1 ? 'true' : 'false'}
-                    style={{ width: (index * 100) / (efforts.length - 1) + '%' }}
-                  >
-                    {effort !== 'none' && effort !== 'minimal' && effort !== 'low' && (
-                      <span class="effort-stars" data-effort={effort} />
-                    )}
-                  </div>
-                  {efforts.map((e, i) => (
-                    <i key={e} style={{ left: (i * 100) / (efforts.length - 1) + '%' }} />
-                  ))}
-                </div>
-                <input
-                  type="range"
-                  aria-valuetext={effort}
-                  min={0}
-                  max={efforts.length - 1}
-                  step={1}
-                  value={index}
-                  disabled={saving}
-                  onInput={(e) => {
-                    const value = efforts[(e.target as HTMLInputElement).valueAsNumber]!
-                    setLevel(value)
-                    save('effort:' + provider + ':' + modelId, value)
-                  }}
-                />
-              </div>
-            )}
-          </div>
-        )}
-        <label>
-          権限モード
-          <SelectBox>
-            <select
+          {canDisableSkills(provider) && (
+            <ToggleSwitch
+              label="スキル"
+              on={skillsOn}
               disabled={saving}
-              value={permissionMode ?? ''}
-              onChange={(e) => {
-                const mode = (e.target as HTMLSelectElement).value
-                save('permission:' + provider, mode)
-                setPermissionMode(isPermissionMode(provider, mode) ? mode : undefined)
+              onChange={(on) => {
+                save('skills:' + provider, on ? 'on' : 'off')
+                setSkillsOn(on)
               }}
-            >
-              <option value="">CLI の設定を使う</option>
-              {permissionModes[provider].map((mode) => (
-                <option key={mode} value={mode}>
-                  {permissionLabels[mode]}
-                </option>
-              ))}
-            </select>
-          </SelectBox>
-          {permissionMode === 'bypass' && (
-            <small class="permission-warning">
-              {provider === 'codex'
-                ? 'サンドボックスと確認を無効にします'
-                : 'ツールの使用確認を省略します'}
-            </small>
+            />
           )}
-        </label>
-        {canDisableSkills(provider) && (
-          <ToggleSwitch
-            label="スキル"
-            on={skillsOn}
-            disabled={saving}
-            onChange={(on) => {
-              save('skills:' + provider, on ? 'on' : 'off')
-              setSkillsOn(on)
-            }}
-          />
-        )}
-        {remoteMcpError.value ? (
-          <small>{remoteMcpError.value}</small>
-        ) : (
-          !!remoteMcpServers.value?.length && (
-            <div class="remote-mcp-picker">
-              リモート MCP
-              {remoteMcpServers.value.map(({ name }) => (
+          {remoteMcpError.value ? (
+            <small>{remoteMcpError.value}</small>
+          ) : (
+            !!remoteMcpServers.value?.length && (
+              <div class="remote-mcp-picker">
                 <ToggleSwitch
-                  key={name}
-                  label={<span>{name}</span>}
-                  on={remoteMcpNames.includes(name)}
+                  label="HWCX に登録した MCP"
+                  on={remoteMcpOn}
                   disabled={saving}
-                  onChange={(on) =>
-                    setRemoteMcpNames(
-                      on
-                        ? [...remoteMcpNames, name]
-                        : remoteMcpNames.filter((selected) => selected !== name),
-                    )
-                  }
+                  onChange={setRemoteMcpOn}
                 />
-              ))}
-            </div>
-          )
-        )}
-        <label>
-          エージェント名
-          <input
-            maxLength={64}
-            placeholder="未入力の場合はモデル名を使用"
-            value={name}
-            disabled={saving}
-            onInput={(event) => setName((event.target as HTMLInputElement).value)}
-          />
-        </label>
-      </div>
-      {error && <small role="alert">{error}</small>}
-      <footer>
-        <button type="button" disabled={saving} onClick={close}>
-          キャンセル
-        </button>
-        <button disabled={saving || !available || waitingForModel}>
-          {saving && <Spinner />}作成
-        </button>
-      </footer>
-    </form>
+                {remoteMcpOn && (
+                  <RemoteMcpPickerRow
+                    selectedNames={remoteMcpNames}
+                    disabled={saving}
+                    onOpen={() =>
+                      slideMenu(dialogRef.current!, 'submenu', () => setChoosingRemoteMcp(true))
+                    }
+                  />
+                )}
+              </div>
+            )
+          )}
+          <label>
+            エージェント名
+            <input
+              maxLength={64}
+              placeholder="未入力の場合はモデル名を使用"
+              value={name}
+              disabled={saving}
+              onInput={(event) => setName((event.target as HTMLInputElement).value)}
+            />
+          </label>
+        </div>
+        {error && <small role="alert">{error}</small>}
+        <footer>
+          <button type="button" disabled={saving} onClick={() => dialogRef.current?.close()}>
+            キャンセル
+          </button>
+          <button disabled={saving || !available || waitingForModel}>
+            {saving && <Spinner />}作成
+          </button>
+        </footer>
+      </form>
+      {choosingRemoteMcp && (
+        <RemoteMcpPickerSubpage
+          selectedNames={remoteMcpNames}
+          onChange={(names) => {
+            save('remote-mcp:' + provider, names.join(','))
+            setRemoteMcpChoice(names)
+          }}
+          onBack={() => slideMenu(dialogRef.current!, 'parent', () => setChoosingRemoteMcp(false))}
+        />
+      )}
+    </>
   )
 }

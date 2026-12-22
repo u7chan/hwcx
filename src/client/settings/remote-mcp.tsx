@@ -96,7 +96,7 @@ export function RemoteMcpSubpage({
       <strong class="mcp-header">
         <button type="button" class="dialog-back" onClick={onBack}>
           <StrokeIcon path="m15 18-6-6 6-6" />
-          リモート MCP
+          HWCX に登録した MCP
         </button>
         <button
           type="button"

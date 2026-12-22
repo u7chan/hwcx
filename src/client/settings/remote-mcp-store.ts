@@ -57,7 +57,10 @@ export async function checkRemoteMcp(server: RemoteMcpServer) {
 
 export function loadRemoteMcpServers() {
   dismissRemoteMcpError()
-  return requestServers(api['remote-mcp'].$get(), 'リモート MCP の一覧を取得できませんでした')
+  return requestServers(
+    api['remote-mcp'].$get(),
+    'HWCX に登録した MCP の一覧を取得できませんでした',
+  )
 }
 
 export async function loadRemoteMcp() {

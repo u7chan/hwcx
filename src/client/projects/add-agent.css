@@ -35,12 +35,26 @@
   }
 }
 
-.remote-mcp-picker {
+.agent-dialog .remote-mcp-picker {
+  grid-template-columns: minmax(0, 1fr);
   gap: 0;
+}
 
-  & .toggle-switch > span:first-child {
+.agent-dialog .remote-mcp-picker-subpage .dialog-body {
+  grid-auto-rows: max-content;
+}
+
+.agent-dialog .settings-link.remote-mcp-picker-row {
+  & .settings-label {
+    flex: 1 0 auto;
+  }
+
+  & .settings-link-note {
+    flex: 0 1 auto;
     min-width: 0;
-    overflow-wrap: anywhere;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 }
 

@@ -306,7 +306,7 @@ function ModelInfo({ agent }: { agent: Agent }) {
           <InfoHint
             details={() => (
               <span>
-                リモート MCP
+                HWCX に登録した MCP
                 {agent.remoteMcpServers!.map(({ name }) => (
                   <span key={name} class="remote-mcp-name">
                     {name}

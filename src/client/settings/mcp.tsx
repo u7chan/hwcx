@@ -74,9 +74,8 @@ function RemoteMcpRow({ onOpen }: { onOpen: () => void }) {
     <button type="button" class="settings-link" onClick={onOpen}>
       <span class="settings-label">
         <StrokeIcon path={remoteIconPath} size={18} />
-        <span>リモート MCP</span>
+        <span>HWCX に登録した MCP</span>
       </span>
-      <span class="settings-link-note">エージェントごとに選択</span>
       <StrokeIcon path="m9 18 6-6-6-6" size={16} />
     </button>
   )
