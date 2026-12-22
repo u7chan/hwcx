@@ -52,6 +52,7 @@ import { computed } from 'hono/jsx/signal'
 import { AddAgentDialog } from './add-agent'
 import { agentIconPath, projectsState } from './projects-store'
 import { showDialog } from '../dialog'
+import { loadDelegationPrompts } from '../settings/delegation-prompts-store'
 import { loadRemoteMcpServers } from '../settings/remote-mcp-store'
 import './composer.css'
 
@@ -476,6 +477,7 @@ export function Composer(props: Props) {
         openDelegation={() => {
           setDelegating(true)
           void loadRemoteMcpServers()
+          void loadDelegationPrompts()
           showDialog(delegationDialog.current)
         }}
       />

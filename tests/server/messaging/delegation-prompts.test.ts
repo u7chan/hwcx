@@ -1,0 +1,58 @@
+import { rmSync } from 'node:fs'
+import { afterEach, beforeEach, expect, test } from 'bun:test'
+import { createApi } from '../../../src/server/api'
+import { findDelegationPrompt } from '../../../src/server/messaging/delegation-prompts'
+import {
+  connectionCheckPrompt,
+  maxDelegationNameLength,
+  maxDelegationTextLength,
+} from '../../../src/shared/delegation'
+import { createSandbox, submit } from '../../helpers'
+
+let dir: string
+beforeEach(async () => {
+  dir = await createSandbox()
+})
+afterEach(() => rmSync(dir, { recursive: true, force: true }))
+
+test('delegation prompts start with a review and keep additions, edits and removals', async () => {
+  const app = createApi(dir)
+  const headers = { 'Content-Type': 'application/json', cookie: '' }
+  const call = (method: string, path = '', body?: object) =>
+    app.request('/delegation-prompts' + path, {
+      method,
+      headers,
+      body: body && JSON.stringify(body),
+    })
+  expect((await call('GET')).status).toBe(401)
+  headers.cookie = (await submit(app, 'register')).headers.get('set-cookie')!.split(';')[0]!
+  const names = async (response: Response) =>
+    (await response.json()).prompts.map(({ name }: { name: string }) => name)
+  expect(await names(await call('GET'))).toEqual(['レビュー依頼'])
+  const text = '一行目\r\n二行目'
+  for (const invalid of [
+    { name: ' ', text },
+    { name: '改\n行', text },
+    { name: 'a'.repeat(maxDelegationNameLength + 1), text },
+    { name: 'テスト', text: ' ' },
+    { name: 'テスト', text: '\u0007' },
+    { name: 'テスト', text: 'a'.repeat(maxDelegationTextLength + 1) },
+    { name: 'テスト' },
+  ])
+    expect((await call('POST', '', invalid)).status).toBe(400)
+  for (const name of ['レビュー依頼', connectionCheckPrompt.name])
+    expect((await call('POST', '', { name, text })).status).toBe(409)
+  const added = (await (await call('POST', '', { name: ' テスト ', text })).json()).prompts[1]
+  expect(added).toMatchObject({ name: 'テスト', text: '一行目\n二行目' })
+  expect(findDelegationPrompt(dir, added.id)).toEqual(added)
+  const path = '/' + added.id
+  expect((await call('PUT', path, { name: 'レビュー依頼', text })).status).toBe(409)
+  expect((await call('PUT', path, { name: 'テスト', text: '更新' })).status).toBe(200)
+  expect(findDelegationPrompt(dir, added.id)?.text).toBe('更新')
+  expect(await names(await call('DELETE', '/review'))).toEqual(['テスト'])
+  expect(await names(await call('DELETE', path))).toEqual([])
+  expect(await names(await call('GET'))).toEqual([])
+  expect((await call('PUT', path, { name: 'テスト', text })).status).toBe(404)
+  await call('DELETE', '/' + connectionCheckPrompt.id)
+  expect(findDelegationPrompt(dir, connectionCheckPrompt.id)).toEqual(connectionCheckPrompt)
+})

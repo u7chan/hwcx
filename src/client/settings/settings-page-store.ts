@@ -10,6 +10,8 @@ import {
 const topHash = '#settings'
 const subpages = [
   'system-prompt',
+  'delegation-prompts',
+  'delegation-prompts/edit',
   'cli-mcp',
   'cli-mcp/tools',
   'registered-mcp',

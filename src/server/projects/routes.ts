@@ -51,7 +51,8 @@ import {
 } from './agents'
 import { readAgentSession } from './sessions'
 import type { AgentMessages } from '../messaging/messages'
-import { delegationPrompts, type DelegationResult } from '../../shared/delegation'
+import { findDelegationPrompt } from '../messaging/delegation-prompts'
+import type { DelegationResult } from '../../shared/delegation'
 
 const nameError = '名前は1〜64文字で入力してください'
 
@@ -267,8 +268,7 @@ export function projectRoutes(
           return c.json({ error: 'MCP を選び直してください' }, 400)
         if (
           delegation !== undefined &&
-          (typeof delegation?.sourceAgentId !== 'string' ||
-            !delegationPrompts.some(({ id }) => id === delegation.promptId))
+          (typeof delegation?.sourceAgentId !== 'string' || typeof delegation.promptId !== 'string')
         )
           return c.json({ error: '依頼を選び直してください' }, 400)
         if (permissionMode !== undefined && !isPermissionMode(provider, permissionMode))
@@ -313,8 +313,14 @@ export function projectRoutes(
             { error: '選んだ MCP の登録が変わっています。開き直してからお試しください' },
             400,
           )
+        const prompt = delegation && findDelegationPrompt(dir, delegation.promptId)
         if (delegation) {
           const { sourceAgentId } = delegation
+          if (!prompt)
+            return c.json(
+              { error: '選んだ依頼が見つかりません。開き直してからお試しください' },
+              400,
+            )
           if (!project.agents.some(({ id }) => id === sourceAgentId))
             return c.json({ error: '依頼元のエージェントが見つかりません' }, 400)
           if (!(await messages.hasConversation(sourceAgentId).catch(() => false)))
@@ -353,10 +359,8 @@ export function projectRoutes(
           const target = findTarget(dir, agent.id)!
           const address = await open({ ...target, newWorktree })
           startConversation(target, address)
-          if (delegation) {
-            const prompt = delegationPrompts.find(({ id }) => id === delegation.promptId)!
+          if (delegation && prompt)
             delegated = await messages.delegate(delegation.sourceAgentId, agent.id, prompt)
-          }
         } catch (error) {
           console.error(c.req.path, error)
         }

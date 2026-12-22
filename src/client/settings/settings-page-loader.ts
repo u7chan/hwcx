@@ -1,5 +1,12 @@
 import { untracked } from 'hono/jsx/signal'
 import { confirmLeaveWhen, finishLeaving } from '../projects/navigation-store'
+import {
+  discardDelegationPromptChanges,
+  hasUnsavedDelegationPrompt,
+  loadDelegationPrompts,
+  openedDelegationPrompt,
+  saveDelegationPrompt,
+} from './delegation-prompts-store'
 import { openMcp, selectedMcpServer } from './mcp-store'
 import { dismissRemoteMcpError, loadRemoteMcp, selectedRemoteMcp } from './remote-mcp-store'
 import { loadRuntime } from './runtime-store'
@@ -31,6 +38,10 @@ function leaveUnavailablePage() {
 
 const prepare: Partial<Record<SettingsPage, () => void>> = {
   'system-prompt': () => void loadSystemPrompt(),
+  'delegation-prompts': () => void loadDelegationPrompts(),
+  'delegation-prompts/edit': () => {
+    if (!openedDelegationPrompt.value) leaveUnavailablePage()
+  },
   'cli-mcp': openMcp,
   'cli-mcp/tools': () => {
     if (!selectedMcpServer.value) leaveUnavailablePage()
@@ -53,6 +64,11 @@ const editors: Partial<
     hasUnsaved: hasUnsavedSystemPrompt,
     discard: discardSystemPromptChanges,
     save: saveSystemPrompt,
+  },
+  'delegation-prompts/edit': {
+    hasUnsaved: hasUnsavedDelegationPrompt,
+    discard: discardDelegationPromptChanges,
+    save: saveDelegationPrompt,
   },
   restart: {
     hasUnsaved: hasUnsavedSelfRestart,

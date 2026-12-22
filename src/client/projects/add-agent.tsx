@@ -14,7 +14,8 @@ import {
   type Provider,
   type Worktree,
 } from '../../shared/project'
-import { delegationPrompts } from '../../shared/delegation'
+import { connectionCheckPrompt } from '../../shared/delegation'
+import { delegationPrompts, delegationPromptsError } from '../settings/delegation-prompts-store'
 import { currentBranch } from './branch'
 import { ProviderIcon } from './provider-icons'
 import { createAgent } from './projects-store'
@@ -164,11 +165,14 @@ function AddAgentForm({
     ? registeredMcpNames.filter((name) => remoteMcpChoice.includes(name))
     : registeredMcpNames
   const waitingForModel = !!modelId && catalog.value === undefined
-  const [promptId, setPromptId] = useState(() => {
-    const saved = readStorage('delegation-prompt')
-    if (saved === withoutPrompt || delegationPrompts.some(({ id }) => id === saved)) return saved
-    return delegationPrompts[0]?.id ?? withoutPrompt
-  })
+  const registeredPrompts = delegationPrompts.value
+  const prompts = [...(registeredPrompts ?? []), connectionCheckPrompt]
+  const [savedPromptId, setSavedPromptId] = useState(() => readStorage('delegation-prompt'))
+  const promptId =
+    savedPromptId === withoutPrompt || prompts.some(({ id }) => id === savedPromptId)
+      ? savedPromptId
+      : prompts[0]!.id
+  const waitingForPrompts = !!delegationSource && !registeredPrompts && promptId !== withoutPrompt
   const delegation =
     delegationSource && promptId !== withoutPrompt
       ? { sourceAgentId: delegationSource.id, promptId }
@@ -188,7 +192,7 @@ function AddAgentForm({
         data-covered={String(choosingRemoteMcp)}
         onSubmit={async (event) => {
           event.preventDefault()
-          if (waitingForModel || saving || !available) return
+          if (waitingForModel || waitingForPrompts || saving || !available) return
           setSaving(true)
           const message = await createAgent(project.id, {
             name: name.trim() || providers[provider],
@@ -218,17 +222,20 @@ function AddAgentForm({
                   onChange={(event) => {
                     const { value } = event.target as HTMLSelectElement
                     writeStorage('delegation-prompt', value)
-                    setPromptId(value)
+                    setSavedPromptId(value)
                   }}
                 >
                   <option value={withoutPrompt}>依頼なし</option>
-                  {delegationPrompts.map(({ id, name }) => (
+                  {prompts.map(({ id, name }) => (
                     <option key={id} value={id}>
                       {name}
                     </option>
                   ))}
                 </select>
               </SelectBox>
+              {waitingForPrompts && delegationPromptsError.value && (
+                <small role="alert">{delegationPromptsError.value}</small>
+              )}
             </label>
           )}
           <div class="provider-options" role="group">
@@ -448,7 +455,7 @@ function AddAgentForm({
           <button type="button" disabled={saving} onClick={() => dialogRef.current?.close()}>
             キャンセル
           </button>
-          <button disabled={saving || !available || waitingForModel}>
+          <button disabled={saving || !available || waitingForModel || waitingForPrompts}>
             {saving && <Spinner />}
             {delegation ? '作成して依頼' : '作成'}
           </button>

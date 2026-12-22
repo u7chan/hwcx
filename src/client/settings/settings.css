@@ -89,7 +89,7 @@
   }
 }
 
-.page-content[data-page='system-prompt'] {
+.page-content:is([data-page='system-prompt'], [data-page='delegation-prompts/edit']) {
   align-content: stretch;
 }
 
@@ -406,6 +406,73 @@
     padding-left: 1.4em;
     color: var(--color-text-muted);
     font-size: 13px;
+  }
+}
+
+.prompt-summary {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  gap: 2px;
+  font-size: 15px;
+
+  & > * {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  & small {
+    color: var(--color-text-muted);
+    font-size: 13px;
+  }
+}
+
+.prompt-editor {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  font-size: 14px;
+
+  & label {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 6px;
+
+    &:has(textarea) {
+      flex: 1;
+      grid-template-rows: auto minmax(220px, 1fr);
+    }
+  }
+
+  & textarea {
+    padding: 14px;
+    border-radius: 12px;
+    line-height: 1.6;
+    resize: none;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+  }
+
+  & .prompt-remove {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    border: 1px solid var(--color-divider);
+    border-radius: 12px;
+    background: var(--color-surface);
+    color: var(--color-danger);
+
+    &:enabled:active {
+      background: var(--color-active);
+    }
+
+    @media (hover: hover) and (pointer: fine) {
+      &:enabled:hover {
+        background: var(--color-hover);
+      }
+    }
   }
 }
 

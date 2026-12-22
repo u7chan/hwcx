@@ -1,0 +1,145 @@
+import {
+  connectionCheckPrompt,
+  maxDelegationNameLength,
+  maxDelegationTextLength,
+} from '../../shared/delegation'
+import { showMessage } from '../dialog-store'
+import { StrokeIcon, plusIconPath, trashIconPath } from '../projects/stroke-icon'
+import {
+  delegationPromptDraft,
+  delegationPrompts,
+  delegationPromptsError,
+  editDelegationPrompt,
+  hasUnsavedDelegationPrompt,
+  openDelegationPrompt,
+  openedDelegationPrompt,
+  removeDelegationPrompt,
+  saveDelegationPrompt,
+  savingDelegationPrompt,
+} from './delegation-prompts-store'
+import { McpError } from './mcp'
+import { SaveButton, SettingsGroup, SettingsLayout } from './settings-layout'
+import { leaveSettingsPage, openSettingsPage } from './settings-page-store'
+
+function PromptSummary({ name, text }: { name: string; text: string }) {
+  return (
+    <span class="prompt-summary">
+      <span>{name}</span>
+      <small>{text}</small>
+    </span>
+  )
+}
+
+export function DelegationPromptsPage() {
+  const error = delegationPromptsError.value
+  return (
+    <SettingsLayout page="delegation-prompts" title="エージェントへの依頼">
+      {error && <McpError>{error}</McpError>}
+      <SettingsGroup note="会話画面の「＋」にある「エージェントに依頼」で選べます">
+        {delegationPrompts.value?.map((prompt) => (
+          <button
+            key={prompt.id}
+            type="button"
+            class="settings-row"
+            onClick={() => {
+              openDelegationPrompt(prompt)
+              openSettingsPage('delegation-prompts/edit')
+            }}
+          >
+            <PromptSummary name={prompt.name} text={prompt.text} />
+            <StrokeIcon path="m9 18 6-6-6-6" size={16} />
+          </button>
+        ))}
+        <div class="settings-row">
+          <PromptSummary name={connectionCheckPrompt.name} text="依頼と回答が届くかを確かめる" />
+          <span class="settings-row-note">編集不可</span>
+        </div>
+        <button
+          type="button"
+          class="settings-row settings-command"
+          disabled={!delegationPrompts.value}
+          onClick={() => {
+            openDelegationPrompt()
+            openSettingsPage('delegation-prompts/edit')
+          }}
+        >
+          <StrokeIcon path={plusIconPath} size={18} />
+          依頼を追加
+        </button>
+      </SettingsGroup>
+    </SettingsLayout>
+  )
+}
+
+export function DelegationPromptPage() {
+  const { name, text } = delegationPromptDraft.value
+  const id = openedDelegationPrompt.value?.id
+  const saving = savingDelegationPrompt.value
+  const error = delegationPromptsError.value
+  const filled = !!name.trim() && !!text.trim()
+  return (
+    <SettingsLayout
+      page="delegation-prompts/edit"
+      title={id ? '依頼を編集' : '依頼を追加'}
+      busy={saving}
+      action={
+        <SaveButton
+          saving={saving}
+          unsaved={hasUnsavedDelegationPrompt.value && filled}
+          onSave={saveDelegationPrompt}
+        />
+      }
+    >
+      <div class="prompt-editor">
+        {error && <McpError>{error}</McpError>}
+        <label>
+          名前
+          <input
+            value={name}
+            disabled={saving}
+            maxLength={maxDelegationNameLength}
+            autoComplete="off"
+            placeholder="例: テストの追加"
+            onInput={(event) =>
+              editDelegationPrompt({ name: (event.target as HTMLInputElement).value })
+            }
+          />
+        </label>
+        <label>
+          本文
+          <textarea
+            value={text}
+            disabled={saving}
+            maxLength={maxDelegationTextLength}
+            placeholder="例: この作業先の変更に足りないテストを追加してください"
+            onInput={(event) =>
+              editDelegationPrompt({ text: (event.target as HTMLTextAreaElement).value })
+            }
+          />
+        </label>
+        <p class="settings-note">
+          依頼先は今の会話の内容を知りません。必要な前提は本文に書いてください
+        </p>
+        {id && (
+          <button
+            type="button"
+            class="prompt-remove"
+            disabled={saving}
+            onClick={() =>
+              showMessage(`「${openedDelegationPrompt.value?.name}」を削除しますか？`, {
+                description: '本文は元に戻せません',
+                label: '削除',
+                onConfirm: async () => {
+                  if (await removeDelegationPrompt(id)) leaveSettingsPage()
+                },
+              })
+            }
+          >
+            <StrokeIcon path={trashIconPath} size={18} />
+            依頼を削除
+          </button>
+        )}
+      </div>
+    </SettingsLayout>
+  )
+}

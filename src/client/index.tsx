@@ -25,6 +25,7 @@ import { Resizer } from './resizer'
 import { loadSelfRestartSettings } from './settings/self-restart-store'
 import { loadNotifications, reportViewedAgent } from './settings/notifications-store'
 import { loadStartupSettings } from './settings/startup-store'
+import { loadDelegationPrompts } from './settings/delegation-prompts-store'
 import { loadSystemPrompt } from './settings/system-prompt-store'
 import { SettingsButton, SettingsScreen } from './settings/settings'
 import { prepareSettingsPage } from './settings/settings-page-loader'
@@ -122,6 +123,7 @@ void checkSession().then((ok) => {
   void loadSelfRestartSettings()
   void loadStartupSettings()
   void loadSystemPrompt()
+  void loadDelegationPrompts()
   void loadNotifications()
   watchUsage()
   effect(prepareSettingsPage)

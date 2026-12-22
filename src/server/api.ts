@@ -1,4 +1,5 @@
 import { AgentMessages } from './messaging/messages'
+import { delegationPromptRoutes } from './messaging/delegation-prompts'
 import { validator } from 'hono/validator'
 import type { McpToggleRequest } from '../shared/mcp'
 import { isProvider, providerLabels } from '../shared/project'
@@ -164,6 +165,7 @@ export function createApi(dir: string, overrides: Partial<Dependencies> = {}) {
     .route('/', notificationRoutes(dir, notifier))
     .route('/', portRoutes(dir, env, getAgentTerminals))
     .route('/', remoteMcpRoutes(dir))
+    .route('/', delegationPromptRoutes(dir))
     .route(
       '/',
       conversationRoutes(dir, selectAgent, selectWorkspace, {

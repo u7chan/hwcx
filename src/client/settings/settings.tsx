@@ -26,6 +26,7 @@ import {
   usageDisplay,
   type UsageDisplay,
 } from './display-store'
+import { DelegationPromptPage, DelegationPromptsPage } from './delegation-prompts'
 import { CliMcpPage, McpToolsPage } from './mcp'
 import {
   canReceiveNotifications,
@@ -74,6 +75,9 @@ const sendIconPath = 'M22 2 11 13M22 2 15 22 11 13 2 9Z'
 const logoutIconPath = 'M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9'
 
 const mcpIconPath = 'M12 22v-5M9 8V2M15 8V2M18 8v5a4 4 0 0 1-4 4h-4a4 4 0 0 1-4-4V8Z'
+
+const delegationIconPath =
+  'M9 3h6v4H9ZM9 5H6a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V6a1 1 0 0 0-1-1h-3M9 12h6M9 16h4'
 
 const runtimeIconPath =
   'M4 6a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v3H4ZM4 9v9a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9M8 14h.01M12 14h4'
@@ -260,6 +264,11 @@ function TopPage() {
           onOpen={() => openSettingsPage('system-prompt')}
         />
         <SettingsLink
+          icon={delegationIconPath}
+          label="エージェントへの依頼"
+          onOpen={() => openSettingsPage('delegation-prompts')}
+        />
+        <SettingsLink
           icon={mcpIconPath}
           label="CLI の MCP"
           onOpen={() => openSettingsPage('cli-mcp')}
@@ -355,6 +364,8 @@ export function SettingsButton() {
 const pages: Record<SettingsPage, () => Child> = {
   top: TopPage,
   'system-prompt': SystemPromptPage,
+  'delegation-prompts': DelegationPromptsPage,
+  'delegation-prompts/edit': DelegationPromptPage,
   'cli-mcp': CliMcpPage,
   'cli-mcp/tools': McpToolsPage,
   'registered-mcp': RegisteredMcpPage,
