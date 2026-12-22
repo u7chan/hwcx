@@ -25,7 +25,11 @@ const delegationTimings = {
 const startupResults = ['unavailable', 'working', 'changed']
 
 function delegationText({ name, text }: DelegationPrompt, message: string) {
-  const request = `${text}\n\nこの依頼は、ユーザーが hwcx の画面から送ったもので、依頼元のエージェントは依頼したことを知りません。回答の冒頭に、ユーザーが hwcx の画面から送った「${name}」への回答であることと、依頼の要約を書いてください。`
+  const request = `${text}
+
+## 回答の送り方
+
+この依頼は、ユーザーが hwcx の画面から送ったもので、依頼元のエージェントは依頼したことを知りません。作業が終わったら、必ず hwcx の respond ツールで回答を送ってください。通常の返答だけでは依頼元に届きません。回答の冒頭に、ユーザーが hwcx の画面から送った「${name}」への回答であることと、依頼の要約を書いてください。`
   if (!message) return request
   return `${request}\n\n## ユーザーからの追加メッセージ（ここまでの内容と食い違うときは、こちらを優先）\n\n${message}`
 }

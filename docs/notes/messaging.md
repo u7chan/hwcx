@@ -5,7 +5,7 @@
 - 送信元は、ユーザー発言の冒頭に付く `[hwcx agent <24桁のID> <種類> <UUID>]` で見分ける。この印は表示の区別にだけ使い、送信の認証や許可の判断には使わない。旧形式の `[hwcx agent <24桁のID>]` も、返信不要の通知として読む。
 - 送信側の CLI の履歴には、送った本文が残らないことがある。そのため、送受信の記録は状態ディレクトリの `exchanges.sqlite` に残し、返信先もここから求める。
 - 依頼への返信方法と、開発サーバーのプレビューの決まり（ポートと URL）は、Claude Code と Codex には MCP の `initialize` 応答の `instructions` で渡る。Antigravity（1.6.1）は `instructions` をシステムプロンプトに入れないため、`--add-dir` で渡しているプラグインの下に `rules/AGENTS.md` を書き出して読ませる。どちらも CLI の起動引数を変えないため、既存の端末との照合に影響しない（`src/server/messaging/config.ts`、`src/server/messaging/mcp.ts`）。
-- CLI はツールの説明を必要になるまで読み込まないことがある。返信方法を `respond` の説明だけに書くと、受け手が通常の返答で終えてしまい、依頼元に届かない。
+- CLI はツールの説明を必要になるまで読み込まないことがある。返信方法を `respond` の説明だけに書くと、受け手が通常の返答で終えてしまい、依頼元に届かない。`instructions` に書いても、依頼が長いと軽いモデルは見落とすため、画面から送る依頼では本文の末尾にも書く（`src/server/messaging/messages.ts`）。
 - Antigravity（1.6.1）は MCP のツールを遅延ロードの名前一覧でだけ示すため、受け手が「`respond` は読み込まれていない」と判断して返信をやめることがある。プラグイン名とサーバー名をつないだ `hwcx_hwcx` を `call_mcp_tool` で呼ぶ方法を、Antigravity 用のルールにだけ書く（`src/server/messaging/config.ts`）。
 - 画面から送った依頼は、依頼元の CLI の会話には残らない。何への回答かを本文に書かせないと、依頼元のモデルは身に覚えのない応答として扱う（`src/server/messaging/messages.ts`）。
 - Antigravity は、TUI で信頼確認を済ませても会話 ID がないままになる。GUI の「信頼する」と違って `/new` を送る処理が動かないため、待っている依頼の側から会話を始める（`src/server/messaging/messages.ts`）。
