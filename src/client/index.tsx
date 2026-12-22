@@ -23,6 +23,7 @@ import { Resizer } from './resizer'
 import { loadSelfRestartSettings } from './settings/self-restart-store'
 import { loadNotifications, reportViewedAgent } from './settings/notifications-store'
 import { loadStartupSettings } from './settings/startup-store'
+import { loadSystemPrompt } from './settings/system-prompt-store'
 import { Settings } from './settings/settings'
 import { Ports } from './ports/ports'
 import { watchPorts } from './ports/ports-store'
@@ -108,6 +109,7 @@ void checkSession().then((ok) => {
   void loadCoreStatus()
   void loadSelfRestartSettings()
   void loadStartupSettings()
+  void loadSystemPrompt()
   void loadNotifications()
   watchUsage()
   effect(watchDraftFiles)

@@ -1,3 +1,4 @@
+import type { SystemPromptOutdated } from './system-prompt'
 import type { RemoteMcpServer } from './mcp'
 
 export type GitRepository =
@@ -72,6 +73,7 @@ export type AgentStatus = {
   sinceMs?: number
   cacheExpiresAt?: number
   title?: string
+  systemPromptOutdated?: SystemPromptOutdated
 }
 export type AgentStatuses = Record<string, AgentStatus>
 

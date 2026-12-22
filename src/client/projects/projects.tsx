@@ -3,7 +3,7 @@ import { gitStates } from './git-store'
 import { GitHubIcon } from './github-icon'
 import { ProjectMenu } from './project-menu'
 import { pressHeading, pressRow } from './drag-sort'
-import { StrokeIcon } from './stroke-icon'
+import { StrokeIcon, systemPromptOutdatedIconPath } from './stroke-icon'
 import { computed } from 'hono/jsx/signal'
 import { AgentMenu } from './agent-menu'
 import { BranchIcon, BranchName, currentBranch } from './branch'
@@ -102,6 +102,7 @@ function AgentRow({
     state: status,
     sinceMs,
     cacheExpiresAt,
+    systemPromptOutdated,
   } = computed(() => agentStatuses.value[agent.id]).value ?? {}
   const ports = computed(() => [
     ...new Set(
@@ -130,6 +131,11 @@ function AgentRow({
             <AgentBranch projectId={projectId} treeId={agent.worktreeId} branch={branch} />
           )}
         </span>
+        {systemPromptOutdated && (
+          <span class="agent-prompt-outdated">
+            <StrokeIcon path={systemPromptOutdatedIconPath} size={14} strokeWidth={2} />
+          </span>
+        )}
         {ports.length > 0 && (
           <span class="agent-ports">
             <StrokeIcon path={portsIconPath} size={12} />

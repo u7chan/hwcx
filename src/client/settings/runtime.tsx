@@ -25,7 +25,7 @@ export function RuntimeSubpage({ onBack }: { onBack: () => void }) {
   const sections = info ? runtimeSections(info) : null
   return (
     <form method="dialog" class="dialog-subpage runtime-subpage">
-      <strong class="runtime-header">
+      <strong class="copyable-header">
         <button type="button" class="dialog-back" onClick={onBack}>
           <StrokeIcon path="m15 18-6-6 6-6" />
           実行環境

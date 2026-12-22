@@ -32,6 +32,8 @@ import { RuntimeRow, RuntimeSubpage } from './runtime'
 import { SelfRestartForm, SelfRestartRow } from './self-restart'
 import { setSettingsOpen, startSelfRestartDraft } from './self-restart-store'
 import { autoStartAgents, savingAutoStart, setAutoStartAgents } from './startup-store'
+import { SystemPromptForm, SystemPromptRow } from './system-prompt'
+import { startSystemPromptDraft } from './system-prompt-store'
 import { setTheme, theme, themes } from './theme-store'
 import './settings.css'
 
@@ -114,7 +116,14 @@ function NotificationsRow() {
 }
 
 type SettingsPage =
-  'top' | 'restart' | 'mcp' | 'tools' | 'remote-mcp' | 'remote-mcp-detail' | 'runtime'
+  | 'top'
+  | 'system-prompt'
+  | 'restart'
+  | 'mcp'
+  | 'tools'
+  | 'remote-mcp'
+  | 'remote-mcp-detail'
+  | 'runtime'
 
 export function Settings() {
   const dialog = useRef<HTMLDialogElement>(null)
@@ -138,7 +147,7 @@ export function Settings() {
       </button>
       <DialogFrame
         dialogRef={dialog}
-        closesOnOutsideTap={page !== 'restart'}
+        closesOnOutsideTap={page !== 'restart' && page !== 'system-prompt'}
         onClose={() => setSettingsOpen(false)}
       >
         <DialogForm title="設定" coveredBySubpage={page !== 'top'}>
@@ -209,6 +218,12 @@ export function Settings() {
             disabled={autoStartAgents.value === null || savingAutoStart.value}
             onChange={(on) => void setAutoStartAgents(on)}
           />
+          <SystemPromptRow
+            onOpen={async () => {
+              await startSystemPromptDraft()
+              slideMenu(dialog.current!, 'submenu', () => setPage('system-prompt'))
+            }}
+          />
           <McpRow
             onOpen={() => {
               openMcp()
@@ -232,6 +247,11 @@ export function Settings() {
             ログアウト
           </button>
         </DialogForm>
+        {page === 'system-prompt' && (
+          <SystemPromptForm
+            onBack={() => slideMenu(dialog.current!, 'parent', () => setPage('top'))}
+          />
+        )}
         {page === 'restart' && (
           <SelfRestartForm
             onBack={() => slideMenu(dialog.current!, 'parent', () => setPage('top'))}

@@ -29,6 +29,7 @@ import {
   clockIconPath,
   remoteIconPath,
   skillsOffIconPath,
+  systemPromptOutdatedIconPath,
   unlockIconPath,
 } from './stroke-icon'
 import { ComposerUsage } from '../usage/usage'
@@ -43,7 +44,8 @@ import {
   setScheduleTime,
   setSchedulingOn,
 } from './scheduled-store'
-import { agentDisplayName } from './agent-status-store'
+import { agentDisplayName, agentStatuses } from './agent-status-store'
+import { computed } from 'hono/jsx/signal'
 import './composer.css'
 
 function ContextMeter() {
@@ -273,6 +275,26 @@ function modelMetaLines(provider: Agent['provider'], info: { id: string; effort?
   return fields.join('\n')
 }
 
+function SystemPromptOutdatedMark({ agentId }: { agentId: string }) {
+  const outdated = computed(() => agentStatuses.value[agentId]?.systemPromptOutdated).value
+  if (!outdated) return null
+  return (
+    <span class="system-prompt-outdated">
+      <InfoHint
+        details={() => (
+          <span>
+            システムプロンプトが古いままです。
+            {outdated === 'terminal' ? '再起動してから、' : ''}
+            新しい会話を始めるか、圧縮すると反映されます
+          </span>
+        )}
+      >
+        {() => <StrokeIcon size={16} path={systemPromptOutdatedIconPath} />}
+      </InfoHint>
+    </span>
+  )
+}
+
 function ModelInfo({ agent }: { agent: Agent }) {
   const info = modelInfo.value
   const forcedBypass = agent.provider === 'agy' && agent.permissionMode === 'bypass'
@@ -301,6 +323,7 @@ function ModelInfo({ agent }: { agent: Agent }) {
       )}
       <CacheTimer />
       <ScheduleIndicator />
+      <SystemPromptOutdatedMark agentId={agent.id} />
       {agent.remoteMcpServers && (
         <span class="remote-mcp-selected">
           <InfoHint

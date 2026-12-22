@@ -427,7 +427,7 @@
     color: var(--color-danger);
   }
 
-  & :is(.remote-mcp-selected, .skills-off) {
+  & :is(.system-prompt-outdated, .remote-mcp-selected, .skills-off) {
     margin-left: auto;
 
     & .model-panel {
@@ -436,8 +436,13 @@
     }
   }
 
+  & .system-prompt-outdated ~ :is(.remote-mcp-selected, .skills-off),
   & .remote-mcp-selected + .skills-off {
     margin-left: 0;
+  }
+
+  & .system-prompt-outdated {
+    color: var(--color-warning);
   }
 
   & .remote-mcp-name {
@@ -446,7 +451,7 @@
     overflow-wrap: anywhere;
   }
 
-  & :is(.remote-mcp-selected, .skills-off, .permission-mode) {
+  & :is(.system-prompt-outdated, .remote-mcp-selected, .skills-off, .permission-mode) {
     flex: none;
 
     & .model-panel {

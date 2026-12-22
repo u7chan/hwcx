@@ -25,6 +25,12 @@ import {
 } from './terminal/terminal'
 import { portRoutes } from './ports/routes'
 import { createUsage } from './usage/usage'
+import { refreshAgyRules } from './messaging/config'
+import {
+  normalizeSystemPrompt,
+  readSystemPrompt,
+  writeSystemPrompt,
+} from './system-prompt/system-prompt'
 import { selfRestartRoutes } from './self-restart/routes'
 import { createSelfRestart } from './self-restart/self-restart'
 import { readRuntime } from './runtime/runtime'
@@ -218,6 +224,22 @@ export function createApi(dir: string, overrides: Partial<Dependencies> = {}) {
         return { autoStartAgents: body.autoStartAgents }
       }),
       (c) => c.json(writeStartupSettings(dir, c.req.valid('json')), 200),
+    )
+    .get('/system-prompt', (c) => c.json({ text: readSystemPrompt(dir) }))
+    .put(
+      '/system-prompt',
+      validator('json', (body: { text: string }, c) => {
+        const text = normalizeSystemPrompt(body?.text)
+        if (text === undefined) return c.json({ error: '本文を確認してください' }, 400)
+        return { text }
+      }),
+      (c) => {
+        const { text } = c.req.valid('json')
+        writeSystemPrompt(dir, text)
+        refreshAgyRules(dir, env)
+        events.changed()
+        return c.json({ text }, 200)
+      },
     )
     .get('/runtime', async (c) => c.json(await readRuntime()))
     .get('/core', async (c) => {

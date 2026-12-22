@@ -2,7 +2,9 @@ import type { Message } from '../conversation/history'
 import { contextUsage } from '../conversation/context'
 import { generatedImageUrl } from '../conversation/generated-images'
 import { maxThreads, threadTitle } from '../conversation/threads'
-import { completeRecords } from './records'
+import { completeRecords, fileReaderCachedByMtime } from './records'
+import { homedir } from 'node:os'
+import { untaggedSystemPrompt } from '../system-prompt/system-prompt'
 import { mcpCallMessage } from './mcp-call'
 
 type Page<T> = { data: T[]; nextCursor: string | null }
@@ -383,6 +385,49 @@ export async function readCodexContextFromTail(path?: string | null) {
     return null
   }
 }
+
+type DeveloperMessage = { role?: string; type?: string; content?: { text?: string }[] }
+
+export function parseCodexSystemPrompt(content: string) {
+  let prompt: string | undefined
+  function read(message: DeveloperMessage) {
+    if (message.type !== 'message' || message.role !== 'developer') return
+    for (const { text = '' } of message.content ?? [])
+      prompt = untaggedSystemPrompt(text) ?? prompt ?? ''
+  }
+  for (const line of content.split('\n')) {
+    if (!line.includes('"developer"')) continue
+    for (const { type, payload } of completeRecords(line)) {
+      if (type === 'response_item') read(payload)
+      if (type !== 'compacted' || !payload.replacement_history) continue
+      prompt = undefined
+      payload.replacement_history.forEach(read)
+    }
+  }
+  return prompt
+}
+
+const readCodexSystemPrompt = fileReaderCachedByMtime(parseCodexSystemPrompt)
+const codexSessionsDir = (process.env.CODEX_HOME || homedir() + '/.codex') + '/sessions'
+const knownRollouts = new Map<string, string>()
+
+async function findRollout(threadPrefix: string) {
+  const known = knownRollouts.get(threadPrefix)
+  if (known) return known
+  for await (const path of new Bun.Glob(`*/*/*/rollout-*-${threadPrefix}*.jsonl`).scan({
+    cwd: codexSessionsDir,
+    absolute: true,
+  })) {
+    knownRollouts.set(threadPrefix, path)
+    return path
+  }
+}
+
+export async function codexSystemPrompt(threadPrefix: string) {
+  const path = await findRollout(threadPrefix)
+  return path ? readCodexSystemPrompt(path) : undefined
+}
+
 export function threadPrefixFromTitle(title: string) {
   return /^([0-9a-f-]{18,36})(?:\.\.\.)?$/.exec(title)?.[1]
 }

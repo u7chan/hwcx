@@ -3,7 +3,8 @@ import { homedir } from 'node:os'
 import { readdir, stat } from 'node:fs/promises'
 import type { Message } from '../conversation/history'
 import { unwrapPastedContent } from '../conversation/pasted-content'
-import { completeRecords } from './records'
+import { completeRecords, fileReaderCachedByMtime } from './records'
+import { untaggedSystemPrompt } from '../system-prompt/system-prompt'
 import { promptCacheTracker } from './claude-cache'
 import { uuidPattern as uuid } from '../uuid'
 import { maxThreads, threadTitle, type ThreadSummary } from '../conversation/threads'
@@ -401,6 +402,26 @@ export async function claudeCacheExpiry(id: string, cwd: string) {
   for (const row of completeRecords(await Bun.file(path).text())) promptCache.read(row)
   knownCacheExpiries.set(path, { mtimeMs, expiresAt: promptCache.expiresAt })
   return promptCache.expiresAt
+}
+
+export function parseClaudeSystemPrompt(content: string) {
+  let prompt: string | undefined
+  for (const line of content.split('\n')) {
+    if (!line.includes('"prompt_snapshot"') && !line.includes('"compact_boundary"')) continue
+    for (const row of completeRecords(line)) {
+      if (row.isSidechain) continue
+      if (row.subtype === 'compact_boundary') prompt = undefined
+      else if (row.attachment?.type === 'prompt_snapshot')
+        prompt = untaggedSystemPrompt([row.attachment.systemPrompt].flat().join('\n')) ?? ''
+    }
+  }
+  return prompt
+}
+
+const readClaudeSystemPrompt = fileReaderCachedByMtime(parseClaudeSystemPrompt)
+
+export function claudeSystemPrompt(id: string, cwd: string) {
+  return readClaudeSystemPrompt(projectDir(cwd) + '/' + id + '.jsonl')
 }
 
 const titleTailBytes = 256 * 1024

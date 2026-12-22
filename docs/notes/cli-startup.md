@@ -15,3 +15,12 @@
 - スキルを無効にする起動引数は、Claude Code が `--disallowedTools Skill`、Codex が `-c skills.include_instructions=false`。どちらも固定の引数のため、起動済みの端末との照合にそのまま使える。Claude Code の `--disable-slash-commands` もスキル一覧を消せるが、TUI の `/clear`・`/resume` まで動かなくなるため使わない。`--disallowedTools Skill` は `Skill` ツールと一覧をモデルから外すだけで、人が打つ `/スキル名` は動く。Codex の設定は `### Available skills` の一覧を渡さないだけで、`$スキル名` を明示すれば動く。グローバル・プロジェクト・`.system`・プラグイン由来のスキルがすべて対象になる。Antigravity（1.6.1）は起動オプションや `--settings` でスキルを外せず、`.agents/skills.json` の `exclude` はワークツリー内のファイルを書き換える必要があるため対象外とする（`src/server/providers/commands.ts`）。
 - グローバルのスキルだけを外す方法は、3つの CLI とも読み込み先を差し替えられず、スキルの走査と個別の指定が必要になるため採らない（#14）。
 - スキルをオフにしても、スキルのファイルはディスクに残り、頼まれればモデルは探して読む。ファイルまで隠す方法（Claude Code の `Read` の拒否、mount namespace や bwrap で覆う、root で分ける）は、Bash で回避できるか、この環境の制約で動かないか、hwcx に sudo が必要になるため採らない。どの方法でも、sudo や docker の権限を持つエージェントには外せる。
+
+## システムプロンプト
+
+- 本文は、Claude Code に `--append-system-prompt=`、Codex に `-c developer_instructions=` で渡す。設定を変えても起動済みの端末を見失わないよう、照合ではこの引数を除いて比べる（`src/server/system-prompt/system-prompt.ts`、`src/server/providers/commands.ts`）。
+- 再開した会話では、Claude Code も Codex も、新しい引数を渡しても圧縮までは最初の本文を使い続ける。そのため、古いかどうかは起動引数だけでなく会話の記録で判定する（`src/server/terminal/terminal.ts`）。
+- 使われた本文は、Claude Code では `prompt_snapshot` の `attachment` 行に、Codex では developer の発言と `compacted` の `replacement_history` に残る。前後の文と区別するため、本文を `<hwcx-system-prompt>` で囲んで渡す。目印を変えると、それまでの会話がすべて古いと判定される（`src/server/providers/claude.ts`、`src/server/providers/codex.ts`）。
+- Claude Code の圧縮直後は、次の発言まで `prompt_snapshot` が書かれない。次に使われるのは起動引数の本文なので、圧縮より前の記録は使わない（`src/server/providers/claude.ts`）。
+- Antigravity（1.6.1）には相当する引数がないため、プラグインの `rules/AGENTS.md` に書く。起動中もルールを読み直すので、保存時に書き直せば次の発言から反映される（`src/server/messaging/config.ts`）。
+- Antigravity（1.6.1）は、ルールのファイルを約 24,000 バイトで切り捨てる。hwcx の指示と合わせても日本語の全文が収まるよう、本文の上限を 7,000 字にしている（`src/shared/system-prompt.ts`）。

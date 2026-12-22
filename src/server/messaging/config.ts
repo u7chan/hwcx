@@ -1,8 +1,9 @@
-import { mkdirSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, writeFileSync } from 'node:fs'
 import { isIP } from 'node:net'
 import { authDir } from '../auth/credentials'
 import { savedAgents, type Target } from '../projects/agents'
 import { readSettings, writeSettings } from '../settings'
+import { readSystemPrompt, taggedSystemPrompt } from '../system-prompt/system-prompt'
 
 export function previewUrlTemplates(env: Record<string, string | undefined> = process.env) {
   return (env.HWCX_PREVIEW_URLS ?? '')
@@ -53,6 +54,27 @@ export function legacyPluginDir(id: string) {
   return authDir + '/messaging/' + id
 }
 
+const agyPluginDir = (state: string) => state + '/plugin/.agents/plugins/hwcx'
+
+function writeAgyRules(plugin: string, dir: string, env: Record<string, string | undefined>) {
+  const rules = [
+    agyLazyToolInstructions,
+    agentInstructions(env),
+    taggedSystemPrompt(readSystemPrompt(dir)),
+  ]
+  writeFileSync(plugin + '/rules/AGENTS.md', rules.filter(Boolean).join('\n\n') + '\n', {
+    mode: 0o600,
+  })
+}
+
+export function refreshAgyRules(dir: string, env: Record<string, string | undefined>) {
+  for (const { id, provider } of savedAgents(dir)) {
+    if (provider !== 'agy') continue
+    const plugin = agyPluginDir(messagingDir(dir, id, provider))
+    if (existsSync(plugin + '/rules')) writeAgyRules(plugin, dir, env)
+  }
+}
+
 export function messagingOptions(
   { id, cli, remoteMcpServers = [] }: Target,
   create = false,
@@ -84,7 +106,7 @@ export function messagingOptions(
     return ['--mcp-config', JSON.stringify({ mcpServers })]
   }
   if (create) {
-    const plugin = workspace + '/.agents/plugins/hwcx'
+    const plugin = agyPluginDir(state)
     mkdirSync(plugin, { recursive: true, mode: 0o700 })
     writeSettings(plugin + '/plugin.json', {
       name: 'hwcx',
@@ -97,13 +119,8 @@ export function messagingOptions(
         ...Object.fromEntries(remoteMcpServers.map(({ name, url }) => [name, { serverUrl: url }])),
       },
     })
-    const rulesDir = plugin + '/rules'
-    mkdirSync(rulesDir, { recursive: true, mode: 0o700 })
-    writeFileSync(
-      rulesDir + '/AGENTS.md',
-      agyLazyToolInstructions + '\n\n' + agentInstructions(env) + '\n',
-      { mode: 0o600 },
-    )
+    mkdirSync(plugin + '/rules', { recursive: true, mode: 0o700 })
+    writeAgyRules(plugin, dir, env)
   }
   return ['--add-dir', workspace]
 }

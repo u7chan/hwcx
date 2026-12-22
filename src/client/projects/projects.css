@@ -351,6 +351,12 @@
   }
 }
 
+.agent-prompt-outdated {
+  flex: none;
+  display: flex;
+  color: var(--color-warning);
+}
+
 .agent-ports {
   flex: none;
   display: flex;

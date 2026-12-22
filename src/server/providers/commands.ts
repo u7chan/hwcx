@@ -6,6 +6,7 @@ import { mkdir } from 'node:fs/promises'
 import { agyTitleOptions, legacyAgyTitleOptions } from './agy'
 import { contextDir } from './claude'
 import { uuidPattern } from '../uuid'
+import { splitSystemPromptArgs, systemPromptArgs } from '../system-prompt/system-prompt'
 
 const pluginDirAsLaunchedFromSrcServer = dirname(import.meta.dir) + '/../../claude-mod'
 const claudeOptions = [
@@ -89,18 +90,21 @@ export async function prepareCommand(
   agent: Target,
   resumedThread?: string,
   messaging: string[] = [],
+  systemPrompt = '',
 ) {
   if (agent.cli === 'claude') await mkdir(contextDir, { recursive: true, mode: 0o700 })
   return [
     ...launchCommand(agent),
     ...options(agent),
     ...messaging,
+    ...systemPromptArgs(agent.cli, systemPrompt),
     ...(resumedThread && agent.cli === 'codex' ? codexResumeOptions : []),
     ...(resumedThread ? [resumeFlags[agent.cli], resumedThread] : []),
   ]
 }
 
-export function matchesCommand(agent: Target, args: string[]) {
+export function matchesCommand(agent: Target, launchedArgs: string[]) {
+  const args = splitSystemPromptArgs(launchedArgs).otherArgs
   const expected = launchCommand(agent)
   if (agent.cli === 'agy' && args[expected.length + 1] === legacyAgyTitleOptions[1])
     expected.push(...legacyAgyTitleOptions)

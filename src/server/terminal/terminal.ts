@@ -4,6 +4,11 @@ import type { Target } from '../projects/agents'
 import { resumableSavedSession, syncAgentSession } from '../projects/sessions'
 import { providers } from '../providers/providers'
 import { matchesCommand, prepareCommand } from '../providers/commands'
+import {
+  readSystemPrompt,
+  splitSystemPromptArgs,
+  systemPromptOutdated,
+} from '../system-prompt/system-prompt'
 import { isHcInstalled, requireCli, requireHc } from './installation'
 
 export const startupMs = 5000
@@ -67,12 +72,21 @@ async function terminalStatus(
     if (dir && session) await syncAgentSession(dir, id, provider, info.cwd, session)
     const title = session ? await providers[provider].title?.(session, info.cwd) : null
     const titled = title ? { title } : {}
-    if (state === 'working') return { state, ...since, ...titled }
+    const outdated =
+      session && providers[provider].recordedSystemPrompt
+        ? systemPromptOutdated(
+            readSystemPrompt(dir),
+            splitSystemPromptArgs(info.argv).launchedPrompt,
+            await providers[provider].recordedSystemPrompt(session, info.cwd),
+          )
+        : undefined
+    const prompt = outdated ? { systemPromptOutdated: outdated } : {}
+    if (state === 'working') return { state, ...since, ...titled, ...prompt }
     if (!session && state !== 'done') return { state: isStarting(info) ? 'starting' : 'confirm' }
     const cacheExpiresAt = session
       ? await providers[provider].cacheExpiry?.(session, info.cwd)
       : null
-    return { state, ...since, ...titled, ...(cacheExpiresAt ? { cacheExpiresAt } : {}) }
+    return { state, ...since, ...titled, ...prompt, ...(cacheExpiresAt ? { cacheExpiresAt } : {}) }
   } catch {}
   return { state }
 }
@@ -139,7 +153,12 @@ async function findOrStart(agent: Target, resumedThread?: string | null, dir?: s
         ? await resumableSavedSession(dir, agent)
         : undefined
       : (resumedThread ?? undefined)
-  const command = await prepareCommand(agent, thread, messagingOptions(agent, true))
+  const command = await prepareCommand(
+    agent,
+    thread,
+    messagingOptions(agent, true),
+    readSystemPrompt(dir),
+  )
   const result =
     await Bun.$`hc run --json --bg --no-parent --name ${name} --label app=hwcx --cwd ${cwd} -- ${command}`
       .quiet()

@@ -5,7 +5,7 @@
 - [ブラウザと画面](browser.md) — ブラウザ、端末の表示、全画面のファイルプレビュー
 - [Hono と Prism](frontend-libraries.md) — hono/jsx/dom の描画と Prism の色分け
 - [hc（herdr-core）](hc.md) — 端末への送信、状態、プロセスの特定
-- [CLI の起動](cli-startup.md) — 再開する会話、信頼確認、スキルの無効化
+- [CLI の起動](cli-startup.md) — 再開する会話、信頼確認、スキルの無効化、システムプロンプト
 - [Codex](codex.md) — Codex の記録の形と app-server
 - [Claude Code](claude-code.md) — Claude Code の記録の形、モデル、キャッシュ
 - [Antigravity（agy）](antigravity.md) — Antigravity の transcript、ロック、中断

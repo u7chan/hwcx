@@ -16,10 +16,12 @@ import {
   claudeTitle,
   claudeReturnedPrompt,
   claudeSession,
+  claudeSystemPrompt,
   listClaudeThreads,
   readClaudeHistory,
 } from './claude'
 import {
+  codexSystemPrompt,
   listCodexThreads,
   readCodexHistory,
   resumableCodexThread,
@@ -56,6 +58,7 @@ type Definition = {
   context?(title: string, threadPrefix: string): ContextUsage | null
   cacheExpiry?(threadPrefix: string, cwd: string): Promise<number | null>
   title?(threadPrefix: string, cwd: string): Promise<string | null>
+  recordedSystemPrompt?(threadPrefix: string, cwd: string): Promise<string | undefined>
   listThreads(cwd: string): Promise<ThreadSummary[]>
   readHistory(
     threadPrefix: string,
@@ -80,6 +83,7 @@ export const providers: Record<Provider, Definition> = {
     listThreads: listCodexThreads,
     readHistory: readCodexHistory,
     resumableThread: resumableCodexThread,
+    recordedSystemPrompt: codexSystemPrompt,
   },
   claude: {
     statusApp: 'claude-code',
@@ -98,6 +102,7 @@ export const providers: Record<Provider, Definition> = {
     session: (info, cwd) => claudeSession(info.pid, cwd),
     cacheExpiry: claudeCacheExpiry,
     title: claudeTitle,
+    recordedSystemPrompt: claudeSystemPrompt,
     listThreads: listClaudeThreads,
     readHistory: readClaudeHistory,
     resumableThread: async (id, cwd) =>

@@ -58,6 +58,12 @@ export const folderIconPath =
 export const skillsOffIconPath =
   'M12 3l1.9 5.8a2 2 0 0 0 1.3 1.3L21 12l-5.8 1.9a2 2 0 0 0-1.3 1.3L12 21l-1.9-5.8a2 2 0 0 0-1.3-1.3L3 12l5.8-1.9a2 2 0 0 0 1.3-1.3Z M3 3l18 18'
 
+export const systemPromptIconPath =
+  'M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z M14 2v4a2 2 0 0 0 2 2h4 M8 12l2.5 2.5L8 17 M13 17h3'
+
+export const systemPromptOutdatedIconPath =
+  'M16 22h2a2 2 0 0 0 2-2V7l-5-5H6a2 2 0 0 0-2 2v3 M14 2v4a2 2 0 0 0 2 2h4 M14 16a6 6 0 1 1-12 0 6 6 0 0 1 12 0Z M9.5 17.5 8 16.2V13.5'
+
 export const infoIconPath = 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18ZM12 11v5M12 8h.01'
 
 export const trustIconPath =
