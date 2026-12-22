@@ -39,9 +39,9 @@ export const permissionLabels = {
 export type PermissionMode = Exclude<keyof typeof permissionLabels, 'custom'>
 
 export const permissionModes = {
-  codex: ['ask', 'auto', 'read-only', 'bypass'],
-  claude: ['ask', 'edits', 'auto', 'bypass'],
-  agy: ['edits', 'auto', 'bypass'],
+  codex: ['bypass', 'ask', 'read-only'],
+  claude: ['auto', 'ask', 'bypass'],
+  agy: ['bypass', 'edits'],
 } as const satisfies Record<Provider, readonly PermissionMode[]>
 
 export function isPermissionMode(provider: Provider, mode: unknown): mode is PermissionMode {

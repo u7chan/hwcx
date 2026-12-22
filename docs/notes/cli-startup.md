@@ -9,6 +9,7 @@
 - フォルダーの信頼確認が出ている間、Claude Code と Antigravity の状態は blocked になるが、Codex の状態は空のままで、hc のイベントも出ない。そのため5秒後に状態を読み直し、会話が見つからなければ TUI での確認を案内する（`src/server/conversation/events.ts`）。
 - Codex と Claude Code は、信頼済みリポジトリから作ったワークツリーでは信頼確認を出さない。Antigravity はワークツリーごとに確認するため、HWCX でワークツリーを作った直後の起動に限り、`--settings` の `trustedWorkspaces` に作成先だけを渡す。設定ファイルには保存されない（`src/server/terminal/messages.ts`）。
 - 未信頼のフォルダーで起動すると、3つの CLI はどれも会話 ID がないまま信頼確認を表示する。Claude Code だけは初期選択が `No, exit` のため、GUI の「信頼する」では承認の項目が選ばれたことを画面で確かめてから Enter を送る。確認の文言は信頼後も画面の履歴に残るため、画面の末尾20行だけで判定する。Claude Code の文言は `folder` と `repository` の2通りあり、`repository` のときはワークツリーで起動しても元のリポジトリ全体が信頼されるため、GUI には元のリポジトリのパスを出す。Antigravity は信頼後も会話 ID がないままなので、idle になってから `/new` を送る（`src/server/terminal/trust.ts`、`src/server/terminal/messages.ts`）。
+- 権限モードの起動引数には、エージェント追加時に選べないモードも残す。そのモードで保存済みのエージェントが、起動も起動済みの端末との照合もできなくなるため（`src/server/providers/commands.ts`）。
 
 ## スキルの無効化
 

@@ -19,7 +19,8 @@ const codexResumeOptions = ['-c', 'check_for_update_on_startup=false']
 const resumeFlags = { codex: 'resume', agy: '--conversation', claude: '--resume' }
 
 const permissionArgs: {
-  [P in Provider]: Record<(typeof permissionModes)[P][number], string[]> & { plan?: string[] }
+  [P in Provider]: Record<(typeof permissionModes)[P][number], string[]> &
+    Partial<Record<PermissionMode, string[]>>
 } = {
   codex: {
     ask: ['--sandbox', 'workspace-write', '--ask-for-approval', 'on-request'],

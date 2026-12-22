@@ -247,6 +247,11 @@ test('permission flags are provider-specific and retained when resuming', async 
     '--mode',
     'accept-edits',
   ])
+  expect(launchCommand({ ...target, cli: 'agy', permissionMode: 'auto' })).toEqual([
+    'agy',
+    '--mode',
+    'auto',
+  ])
 })
 
 test('disabled skills add a fixed flag that is retained when resuming', async () => {

@@ -36,7 +36,12 @@ import {
   remoteMcpError,
   remoteMcpServers,
 } from '../settings/remote-mcp-store'
-import { readLastChoice, saveLastChoice } from '../settings/last-choices-store'
+import {
+  lastChoicesLoaded,
+  readLastChoice,
+  saveLastChoice,
+  unsavedChoices,
+} from '../settings/last-choices-store'
 import { DelegationPickerRow, DelegationPickerSubpage } from './delegation-picker'
 import { DelegationTriggerIcon, triggerLabels } from './delegation-trigger'
 import { blocked, working } from './history-store'
@@ -136,9 +141,11 @@ function AddAgentForm({
   const save = (key: string, value: string) => saveLastChoice(project.id + ':' + key, value)
   function savedChoices(id: Provider) {
     const mode = read('permission:' + id)
+    const [firstMode, secondMode] = permissionModes[id]
+    const defaultMode = firstMode === 'bypass' && !lastChoicesLoaded.value ? secondMode : firstMode
     const savedModelId = read('model:' + id)
     return {
-      permissionMode: isPermissionMode(id, mode) ? mode : undefined,
+      permissionMode: isPermissionMode(id, mode) && mode !== 'bypass' ? mode : defaultMode,
       skillsOn: read('skills:' + id) !== 'off',
       modelId: savedModelId,
       level: read('effort:' + id + ':' + savedModelId),
@@ -150,9 +157,8 @@ function AddAgentForm({
     return isProvider(saved) ? saved : 'codex'
   })
   const [initial] = useState(() => savedChoices(provider))
-  const [permissionMode, setPermissionMode] = useState<PermissionMode | undefined>(
-    initial.permissionMode,
-  )
+  const [permissionMode, setPermissionMode] = useState<PermissionMode>(initial.permissionMode)
+  const permissionUnsaved = project.id + ':permission:' + provider in unsavedChoices.value
   const [skillsOn, setSkillsOn] = useState(initial.skillsOn)
   const [modelId, setModelId] = useState(initial.modelId)
   const [level, setLevel] = useState(initial.level)
@@ -464,14 +470,14 @@ function AddAgentForm({
             <SelectBox>
               <select
                 disabled={saving}
-                value={permissionMode ?? ''}
+                value={permissionMode}
                 onChange={(e) => {
                   const mode = (e.target as HTMLSelectElement).value
+                  if (!isPermissionMode(provider, mode)) return
                   save('permission:' + provider, mode)
-                  setPermissionMode(isPermissionMode(provider, mode) ? mode : undefined)
+                  setPermissionMode(mode)
                 }}
               >
-                <option value="">CLI の設定を使う</option>
                 {permissionModes[provider].map((mode) => (
                   <option key={mode} value={mode}>
                     {permissionLabels[mode]}
@@ -485,6 +491,11 @@ function AddAgentForm({
                   ? 'サンドボックスと確認を無効にします'
                   : 'ツールの使用確認を省略します'}
               </small>
+            )}
+            {permissionUnsaved ? (
+              <small>権限モードの選択を保存できませんでした</small>
+            ) : (
+              !lastChoicesLoaded.value && <small>前回の選択を読み込めませんでした</small>
             )}
           </label>
           <ToggleSwitch
