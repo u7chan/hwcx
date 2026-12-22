@@ -8,6 +8,7 @@
 - モーダルで開いた `<dialog>` の中では、フォーカスできない要素をクリックすると、`<dialog>` 自体にフォーカスが移る。`InfoHint` はフォーカスが外へ移ると閉じるため、パネルに `tabindex="-1"` を付け、クリックしたときにパネル自身がフォーカスを受けるようにする（`src/client/projects/info-hint.tsx`）。
 - iPhone（Safari・Chrome とも WebKit）では、`provider: claude` のように「英字 + `:`」で始まる文字列をコピーすると URL としても扱われ、貼り付け先によっては空白や改行が `%20`・`%0A` にエスケープされる。そのため、モデル情報のポップアップでコピーする文字列は `provider = claude` のように `=` でつなぐ（`src/client/projects/composer.tsx`）。
 - xterm.js は文字を canvas に描くため、スマホの長押しでは端末の文字を選択できない。そのため、表示中の画面の文字を `<pre>` に書き出して重ね、ブラウザ標準の選択でコピーできるようにする。端末側で折り返された行は改行せずにつなぐ（`src/client/projects/terminal.tsx`）。
+- PC のスクロールバーは会話の表示幅を狭めるが、会話の外にある処理中の行には影響しない。経過時間の右端がコマンドの所要時間とずれないよう、両方に `scrollbar-gutter: stable` を指定し、処理中の行にはこれを効かせるために `overflow: hidden` も付ける（`src/client/projects/conversation.css`）。
 
 ## xterm.js
 

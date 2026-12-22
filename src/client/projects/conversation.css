@@ -194,6 +194,7 @@
   flex: 1;
   padding-inline: var(--message-gutter);
   overflow-y: auto;
+  scrollbar-gutter: stable;
   overscroll-behavior: contain;
 
   &:has(> .empty-history) {
@@ -391,6 +392,16 @@
   padding: var(--space-md);
   color: var(--color-text-subtle);
   font-size: 0.875rem;
+
+  &:has(> .elapsed) {
+    padding-right: calc(var(--space-lg) + 1px);
+    overflow: hidden;
+    scrollbar-gutter: stable;
+  }
+
+  & > .elapsed {
+    font-size: 12px;
+  }
 }
 
 .chat > .stopped-status {
