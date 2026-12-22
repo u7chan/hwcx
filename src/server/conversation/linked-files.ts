@@ -44,7 +44,8 @@ function downloadHeaders(disposition: 'inline' | 'attachment', name: string) {
 async function readableFile(cwd: string, path: string, temporaryPaths?: ReadonlySet<string>) {
   const found = await workspaceFile(cwd, path, anyExtension, temporaryPaths)
   if (!found) return null
-  const withheld = isHidden(found.path) && withheldReason(found.path)
+  const linkable = !isHidden(found.path) && linkedExtensions.test(found.path)
+  const withheld = !linkable && withheldReason(found.path)
   return withheld && !isTracked(cwd, found.path) ? null : found
 }
 

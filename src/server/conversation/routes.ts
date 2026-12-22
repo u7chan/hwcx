@@ -1,6 +1,6 @@
 import type { Exchanges } from '../messaging/exchanges'
 import { historyDelta, type History } from './delta'
-import { Hono } from 'hono'
+import { type Context, Hono } from 'hono'
 import type { AuthBindings } from '../auth/auth'
 import { validator } from 'hono/validator'
 import {
@@ -13,6 +13,7 @@ import {
   referencedPaths,
   withAttachments,
 } from './attachments'
+import { deleteEnvFile, EnvFileError, readEnvFile, readEnvValue, writeEnvFile } from './env-file'
 import { generatedImageFile } from './generated-images'
 import { linkedFileResponse, zippedFolder } from './linked-files'
 import { withMentionedFiles } from './mentioned-files'
@@ -26,6 +27,7 @@ import { Compactions } from './compaction'
 import type { MessageQueues } from './queue'
 import type { ScheduledMessages } from './scheduled'
 import { maxScheduleAheadMs } from '../../shared/scheduled'
+import type { EnvEntry } from '../../shared/env-file'
 import { isShellCommand } from '../../shared/shell-command'
 import { isSlashCommand, plainTextHint } from '../../shared/slash-command'
 import type { listThreads, readConversation } from './history'
@@ -41,6 +43,23 @@ async function imageResponse(file: Bun.BunFile | null) {
   return new Response(file, {
     headers: { 'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff' },
   })
+}
+
+const envPathValidator = validator('query', ({ path }, c) =>
+  typeof path === 'string' && path
+    ? { path }
+    : c.json({ error: 'ファイルを指定してください' }, 400),
+)
+
+function isEnvChange(entry: unknown): entry is Required<Pick<EnvEntry, 'key' | 'value'>> {
+  const { key, value } = (entry ?? {}) as Record<string, unknown>
+  return typeof key === 'string' && typeof value === 'string' && !/[\r\n\0]/.test(value)
+}
+
+function envFailure(c: Context, error: unknown) {
+  if (error instanceof EnvFileError) return c.json({ error: error.message }, error.status)
+  console.error(c.req.path, error)
+  return c.json({ error: '.env を操作できません' }, 503)
 }
 
 export function conversationRoutes(
@@ -569,6 +588,63 @@ export function conversationRoutes(
           temporaryFiles.get(c.env.workspace!.agentId ?? ''),
         )) ?? c.notFound(),
     )
+    .get('/conversation/env-file', selectWorkspace, envPathValidator, async (c) => {
+      try {
+        return c.json(await readEnvFile(c.env.workspace!.cwd, c.req.valid('query').path), 200)
+      } catch (error) {
+        return envFailure(c, error)
+      }
+    })
+    .post(
+      '/conversation/env-file/value',
+      selectWorkspace,
+      envPathValidator,
+      validator('json', (body: { key: string }, c) =>
+        typeof body?.key === 'string'
+          ? { key: body.key }
+          : c.json({ error: 'キーを指定してください' }, 400),
+      ),
+      async (c) => {
+        try {
+          const { path } = c.req.valid('query')
+          const value = await readEnvValue(c.env.workspace!.cwd, path, c.req.valid('json').key)
+          return c.json({ value }, 200)
+        } catch (error) {
+          return envFailure(c, error)
+        }
+      },
+    )
+    .put(
+      '/conversation/env-file',
+      selectWorkspace,
+      envPathValidator,
+      validator('json', (body: { version: string | null; values: EnvEntry[] }, c) => {
+        const { version, values } = body ?? {}
+        if (
+          (version !== null && typeof version !== 'string') ||
+          !Array.isArray(values) ||
+          !values.every(isEnvChange)
+        )
+          return c.json({ error: 'キーと値を確認してください' }, 400)
+        return { version, values }
+      }),
+      async (c) => {
+        try {
+          const { path } = c.req.valid('query')
+          return c.json(await writeEnvFile(c.env.workspace!.cwd, path, c.req.valid('json')), 200)
+        } catch (error) {
+          return envFailure(c, error)
+        }
+      },
+    )
+    .delete('/conversation/env-file', selectWorkspace, envPathValidator, async (c) => {
+      try {
+        await deleteEnvFile(c.env.workspace!.cwd, c.req.valid('query').path)
+        return c.json({ ok: true }, 200)
+      } catch (error) {
+        return envFailure(c, error)
+      }
+    })
     .get(
       '/conversation/workspace-folders',
       selectWorkspace,

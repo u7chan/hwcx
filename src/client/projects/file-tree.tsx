@@ -16,6 +16,7 @@ import { DownloadLink, PathActions } from './path-actions'
 import { setDraggedReference } from './references-store'
 import {
   type Folder,
+  type TreeFile,
   changedFiles,
   changedFolders,
   changedFolderStates,
@@ -36,7 +37,7 @@ import {
   withheldText,
 } from './file-tree-store'
 import { Spinner } from './status-icon'
-import { StrokeIcon, lockIconPath } from './stroke-icon'
+import { StrokeIcon, lockIconPath, plusIconPath } from './stroke-icon'
 import './file-tree.css'
 
 type OpenFile = (file: PreviewFile, showsDiff: boolean) => void
@@ -122,6 +123,23 @@ function FileRow({
         {content}
       </button>
     </RowLine>
+  )
+}
+
+function MissingEnvRow({ path, depth, open }: { path: string; depth: number; open: OpenFile }) {
+  return (
+    <div class="row-line">
+      <button
+        type="button"
+        class="tree-row missing-env"
+        style={{ '--depth': String(depth) }}
+        aria-current={filePreview.value?.path === path ? 'true' : undefined}
+        onClick={() => open({ path, view: 'text', withheld: 'credential' }, false)}
+      >
+        <StrokeIcon path={plusIconPath} size={18} strokeWidth={2} />
+        <span class="file-name">.env を作成</span>
+      </button>
+    </div>
   )
 }
 
@@ -220,9 +238,13 @@ function Rows({
           <FolderRows key={folder.path + '/'} folder={folder} depth={depth} open={open} />
         ),
       )}
-      {files.map((file) => (
-        <FileRow key={file.path} file={file} depth={depth} open={open} />
-      ))}
+      {files.map((file: TreeFile) =>
+        file.missing ? (
+          <MissingEnvRow key={file.path + '+'} path={file.path} depth={depth} open={open} />
+        ) : (
+          <FileRow key={file.path} file={file} depth={depth} open={open} />
+        ),
+      )}
     </>
   )
 }

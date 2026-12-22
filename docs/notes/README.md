@@ -13,7 +13,7 @@
 - [エージェント間通信](messaging.md) — MCP での送受信とプレビューの決まり
 - [MCP サーバー一覧の取得](mcp.md) — 3つの CLI の MCP 一覧と有効・無効の切り替え、リモート MCP の疎通確認
 - [利用枠](usage.md) — 利用枠の取得
-- [認証と HTML プレビュー](security.md) — ログインの Cookie、Origin の確認、sandbox
+- [認証と HTML プレビュー](security.md) — ログインの Cookie、Origin の確認、sandbox、`.env` の編集
 - [通知](notifications.md) — Web Push の購読、送信、Service Worker
 - [Git](git.md) — Git の操作と状態の取得
 - [自己再起動](self-restart.md) — 画面からの再起動

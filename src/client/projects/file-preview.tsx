@@ -1,9 +1,12 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'hono/jsx'
 import type { LinkedFile } from '../../server/conversation/linked-files'
+import { showMessage } from '../dialog-store'
 import { ModeSwitch } from '../mode-switch'
 import { ToggleSwitch } from '../toggle-switch'
 import { Resizer } from '../resizer'
 import { CopyButton } from './copy-button'
+import { deleteEnvFile, envEditor } from './env-file-store'
+import { EnvFileForm } from './env-file-form'
 import type { DiffLine } from './diff'
 import { DiffPreview, type FileJump } from './diff-preview'
 import { LineCounts } from './line-counts'
@@ -15,6 +18,7 @@ import {
   type CommitFileStats,
   type CommitPreviewState,
   diffShown,
+  editsEnvFile,
   fileDiff,
   hasDiff,
   hasRawView,
@@ -52,7 +56,7 @@ import { MiddleEllipsis } from './middle-ellipsis'
 import { OptionsMenu } from './options-menu'
 import { DownloadLink, PathActions } from './path-actions'
 import { Spinner } from './status-icon'
-import { StrokeIcon, downloadIconPath, fileIconPath } from './stroke-icon'
+import { StrokeIcon, downloadIconPath, fileIconPath, trashIconPath } from './stroke-icon'
 import { TextPreview, indentedExtensions, textLines } from './text-preview'
 import './file-preview.css'
 
@@ -345,6 +349,30 @@ function PreviewLoading() {
   )
 }
 
+function DeleteEnvFileItem({ path, close }: { path: string; close: () => void }) {
+  if (envEditor.value?.path !== path || !envEditor.value.version) return null
+  return (
+    <button
+      type="button"
+      class="danger"
+      onClick={() => {
+        close()
+        showMessage(`${splitPath(path).name} を削除しますか？`, {
+          description:
+            'ワークツリーは残ります。起動中のサーバーは、止めるまで読み込んだ値を使い続けます',
+          label: '削除',
+          onConfirm: async () => {
+            if ((await deleteEnvFile(path)) && filePreview.peek()?.path === path) backToFileList()
+          },
+        })
+      }}
+    >
+      <StrokeIcon path={trashIconPath} />
+      削除
+    </button>
+  )
+}
+
 function PreviewMenu({
   preview,
   addToInput,
@@ -376,6 +404,7 @@ function PreviewMenu({
             再読み込み
           </button>
         )}
+        {editsEnvFile(preview) && <DeleteEnvFileItem path={preview.path} close={close} />}
         <PreviewDetails preview={preview} />
       </OptionsMenu>
     </div>
@@ -386,6 +415,7 @@ function PreviewBody({ split }: { split: boolean }) {
   const preview = filePreview.value
   const raw = rawPreview.value
   if (diffShown.value) return <DiffBody split={split} />
+  if (preview && editsEnvFile(preview)) return <EnvFileForm />
   if (preview?.withheld) return <Notice icon="withheld" text={withheldText(preview)} />
   if (preview?.view === 'image' && preview.url)
     return (

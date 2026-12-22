@@ -2,11 +2,13 @@ import { signal } from 'hono/jsx/signal'
 import type { CommitFile } from '../../server/conversation/commits'
 import type { LinkedFile } from '../../server/conversation/linked-files'
 import type { WorkspaceFile } from '../../server/conversation/workspace-tree'
+import { isEnvPath } from '../../shared/env-file'
 import { maxTextPreviewBytes } from '../../shared/previews'
 import { api } from '../api'
 import { readStorage, writeStorage } from '../storage'
 import { decodeText } from './decode-text'
 import { type DiffLine, highlightDiff, parseDiff } from './diff'
+import { loadEnvFile } from './env-file-store'
 import {
   fileTreeState,
   loadWorkspaceFiles,
@@ -85,6 +87,10 @@ export function filePreviewKind(path: string): PreviewFile['view'] {
   return /\.(?:png|jpe?g|webp|gif)$/i.test(path) ? 'image' : 'text'
 }
 
+export function editsEnvFile({ path, withheld }: PreviewFile) {
+  return withheld === 'credential' && isEnvPath(path)
+}
+
 type RememberedPreview = {
   file: PreviewFile
   raw: boolean
@@ -124,6 +130,7 @@ async function reopenListPreview({ file, raw, diff }: RememberedPreview) {
   const current = filePreview.peek()
   if (!current || current.path !== file.path) return
   const latest = files.find((item) => !item.folder && item.path === file.path)
+  if (!latest && editsEnvFile(current)) return
   if (current.change === latest?.change && current.withheld === latest?.withheld) return
   const updated = {
     ...previewFileOf(current),
@@ -337,6 +344,7 @@ export async function loadFilePreview({ path, view, change, withheld, anchor }: 
   commitPreview.value = null
   filePreview.value = opening
   if (hasDiff(opening)) void loadDiff(path)
+  if (editsEnvFile(opening)) void loadEnvFile(path)
   if (change === 'D' || withheld) return
   let result: Omit<FilePreviewState, keyof PreviewFile>
   try {

@@ -1,13 +1,16 @@
 import { computed, signal } from 'hono/jsx/signal'
 import type { WorkspaceFile } from '../../server/conversation/workspace-tree'
+import { envExampleNames } from '../../shared/env-file'
 import { api } from '../api'
 import { viewedWorkspaceKey, viewedWorkspaceQuery } from './projects-store'
+
+export type TreeFile = WorkspaceFile & { missing?: boolean }
 
 export type Folder = {
   name: string
   path: string
   folders: Folder[]
-  files: WorkspaceFile[]
+  files: TreeFile[]
   changed: boolean
   withheld?: WorkspaceFile
 }
@@ -50,6 +53,13 @@ function mergeSingleFolders(folder: Folder): Folder {
   }
 }
 
+function lacksEnvFile({ path, folders, files }: Folder) {
+  if (path.split('/').some((name) => name.startsWith('.'))) return false
+  const names = files.map((file) => splitPath(file.path).name)
+  const expected = !path || envExampleNames.some((name) => names.includes(name))
+  return expected && !names.includes('.env') && !folders.some(({ name }) => name === '.env')
+}
+
 function folderTree(files: WorkspaceFile[]) {
   const root: Folder = { name: '', path: '', folders: [], files: [], changed: false }
   const folders = new Map([['', root]])
@@ -79,6 +89,9 @@ function folderTree(files: WorkspaceFile[]) {
     for (let path = folder; path; path = splitPath(path.slice(0, -1)).folder)
       folderAt(path.slice(0, -1)).changed = true
   }
+  for (const folder of folders.values())
+    if (lacksEnvFile(folder))
+      folder.files.push({ path: folder.path ? `${folder.path}/.env` : '.env', missing: true })
   return {
     folders: root.folders.toSorted(byName).map(mergeSingleFolders),
     files: root.files.toSorted(byName),

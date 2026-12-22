@@ -221,6 +221,15 @@
   }
 }
 
+.tree-row.missing-env {
+  color: var(--color-link);
+  font-weight: 600;
+
+  & svg {
+    color: inherit;
+  }
+}
+
 .withheld-reason {
   display: flex;
   align-items: center;
