@@ -362,17 +362,15 @@ function AddAgentForm({
               </small>
             )}
           </label>
-          {canDisableSkills(provider) && (
-            <ToggleSwitch
-              label="スキル"
-              on={skillsOn}
-              disabled={saving}
-              onChange={(on) => {
-                save('skills:' + provider, on ? 'on' : 'off')
-                setSkillsOn(on)
-              }}
-            />
-          )}
+          <ToggleSwitch
+            label="スキル"
+            on={skillsOn}
+            disabled={saving || !canDisableSkills(provider)}
+            onChange={(on) => {
+              save('skills:' + provider, on ? 'on' : 'off')
+              setSkillsOn(on)
+            }}
+          />
           {remoteMcpError.value ? (
             <small>{remoteMcpError.value}</small>
           ) : (
