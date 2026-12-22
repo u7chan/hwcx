@@ -392,13 +392,11 @@
   --accent: light-dark(#08685d,#81e1cd);
   position: relative;
   border-radius: 12px;
-  border: 1px solid light-dark(#b5dcd6, #285752);
-  background: light-dark(#f0faf7, #102b2d);
+  border: 1px solid var(--color-divider);
+  background: light-dark(#f3f5f8, #172033);
   padding: 0 14px;
   &[data-direction='to'] {
     --accent: light-dark(#6740a5,#ceafff);
-    background: light-dark(#f7f3ff, #251f39);
-    border-color: light-dark(#d9c9f4, #51406e);
   }
   & summary {
     list-style: none;
@@ -480,7 +478,7 @@
 .exchange-peer {
   display: flex;
   align-items: center;
-  color: var(--accent);
+  color: var(--color-text-muted);
   gap: 6px;
   font-size: 14px;
   & svg {
@@ -488,6 +486,7 @@
   }
 }
 .agent-sender {
+  color: var(--accent);
   height: 44px;
   padding-right: min(44%, 82px);
   white-space: nowrap;
@@ -495,6 +494,9 @@
   & span {
     text-overflow: ellipsis;
     overflow: hidden;
+  }
+  & strong {
+    color: var(--color-text);
   }
   & span {
     font-size: 12px;
