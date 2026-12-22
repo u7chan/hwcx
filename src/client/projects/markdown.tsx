@@ -188,11 +188,16 @@ export function Markdown({
     const line = lines[i++]
     if (!line.trim()) continue
     const style = reveal ? revealDelay(lineStarts[i - 1], text.length) : undefined
-    if (line.startsWith('```')) {
-      const language = languageNamed(/^```\s*([^\s{:,]*)/.exec(line)![1])
+    const fence = /^(\s*)```\s*([^\s{:,]*)/.exec(line)
+    if (fence) {
+      const language = languageNamed(fence[2])
+      const fenceIndent = new RegExp(`^\\s{0,${fence[1].length}}`)
       const start = i
       while (i < lines.length && lines[i].trim() !== '```') i++
-      const codeText = lines.slice(start, i).join('\n')
+      const codeText = lines
+        .slice(start, i)
+        .map((codeLine) => codeLine.replace(fenceIndent, ''))
+        .join('\n')
       blocks.push(
         <div class="code-block" style={style}>
           <pre data-language={language}>

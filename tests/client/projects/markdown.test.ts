@@ -65,6 +65,17 @@ test('indented list items render as lists', () => {
   expect(html).toContain('<ul><li>項目 B</li></ul>')
 })
 
+test('code fences indented inside list items render as code blocks without the indent', () => {
+  const html = String(
+    Markdown({
+      text: '1. 実行\n2. 登録\n   ```\n   if x; then\n     **run**\n\n  fi\n   ```\n3. 確認',
+    }),
+  )
+  expect(html).toContain('<li>登録</li></ol><div class="code-block">')
+  expect(html).toContain('<code>if x; then\n  **run**\n\nfi</code>')
+  expect(html).toContain('<ol start="3"><li>確認</li></ol>')
+})
+
 test('sub tags render as subscript outside code', () => {
   const html = String(
     Markdown({
