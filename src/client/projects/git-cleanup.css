@@ -32,11 +32,6 @@
     min-height: 0;
   }
 
-  & .project-modes button {
-    padding-inline: 4px;
-    font-size: 14px;
-  }
-
   & footer button:disabled {
     opacity: 0.5;
     cursor: default;
@@ -301,6 +296,13 @@
       & + li {
         border-top: 1px solid var(--color-divider);
       }
+    }
+
+    & .cleanup-confirm-statuses {
+      display: grid;
+      justify-items: end;
+      gap: 4px;
+      flex: none;
     }
 
     & .cleanup-confirm-name {

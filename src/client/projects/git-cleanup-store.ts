@@ -1,18 +1,24 @@
 import { signal } from 'hono/jsx/signal'
 import {
-  isRemovableCleanupBranch,
   isRemovableCleanupWorktree,
+  type CleanupBranch,
   type CleanupFailure,
+  type CleanupWorktree,
   type Project,
   type ProjectCleanupInfo,
 } from '../../shared/project'
 import { api } from '../api'
 import { projectsState } from './projects-store'
 
-export type CleanupTab = 'worktrees' | 'branches'
+export type CleanupItem = {
+  key: string
+  branch?: CleanupBranch
+  worktree?: CleanupWorktree
+  removable: boolean
+  updatedAt?: number
+}
 
 export type CleanupSummary = {
-  kind: CleanupTab
   deleted: number
   failures: CleanupFailure[]
 }
@@ -22,10 +28,8 @@ export type GitCleanupState = {
   projectName: string
   status: 'loading' | 'ready' | 'error'
   error: string
-  tab: CleanupTab
-  info?: ProjectCleanupInfo
-  selectedWorktrees: ReadonlySet<string>
-  selectedBranches: ReadonlySet<string>
+  items?: CleanupItem[]
+  selectedKeys: ReadonlySet<string>
   deleting: boolean
   confirming: boolean
   summary?: CleanupSummary
@@ -34,6 +38,44 @@ export type GitCleanupState = {
 export const gitCleanupState = signal<GitCleanupState | null>(null)
 
 let requestSequence = 0
+
+function displayRank({ branch, worktree, removable }: CleanupItem) {
+  if (!branch) return 4
+  if (branch.isDefault || worktree?.isMain) return 3
+  if (!removable) return 2
+  return branch.merged ? 0 : 1
+}
+
+function cleanupItems({ worktrees, branches }: ProjectCleanupInfo): CleanupItem[] {
+  const checkedOut = worktrees.map((worktree) => {
+    const branch = branches.find((item) => item.name === worktree.branch)
+    return {
+      key: worktree.path,
+      branch,
+      worktree,
+      removable: isRemovableCleanupWorktree(worktree) && !branch?.isDefault,
+      updatedAt: worktree.updatedAt,
+    }
+  })
+  const branchOnly = branches
+    .filter((branch) => !branch.checkedOut)
+    .map((branch) => ({
+      key: branch.name,
+      branch,
+      removable: !branch.isDefault,
+      updatedAt: branch.updatedAt,
+    }))
+  return [...checkedOut, ...branchOnly].toSorted(
+    (a, b) => displayRank(a) - displayRank(b) || (a.updatedAt ?? 0) - (b.updatedAt ?? 0),
+  )
+}
+
+function rootFailures(failures: CleanupFailure[]) {
+  const failedWorktrees = new Set(
+    failures.filter((item) => item.kind === 'worktree').map((item) => item.label),
+  )
+  return failures.filter((item) => item.kind === 'worktree' || !failedWorktrees.has(item.target))
+}
 
 function updateState(update: (state: GitCleanupState) => GitCleanupState) {
   const current = gitCleanupState.value
@@ -49,13 +91,13 @@ async function fetchCleanup(projectId: string, sequence: number) {
       updateState((state) => ({ ...state, status: 'error', error: data.error }))
       return
     }
-    updateState((state) => ({ ...state, status: 'ready', error: '', info: data }))
+    updateState((state) => ({ ...state, status: 'ready', error: '', items: cleanupItems(data) }))
   } catch {
     if (sequence !== requestSequence) return
     updateState((state) => ({
       ...state,
       status: 'error',
-      error: 'ワークツリーとブランチを取得できませんでした',
+      error: 'ブランチを取得できませんでした',
     }))
   }
 }
@@ -67,9 +109,7 @@ export function openGitCleanup(project: Project) {
     projectName: project.name,
     status: 'loading',
     error: '',
-    tab: 'worktrees',
-    selectedWorktrees: new Set(),
-    selectedBranches: new Set(),
+    selectedKeys: new Set(),
     deleting: false,
     confirming: false,
   }
@@ -89,34 +129,17 @@ export function closeGitCleanup() {
   gitCleanupState.value = null
 }
 
-export function setCleanupTab(tab: CleanupTab) {
-  updateState((state) => ({ ...state, tab, error: '', summary: undefined }))
-}
-
-export function toggleCleanupWorktree(path: string) {
+export function toggleCleanupItem(key: string) {
   updateState((state) => {
-    const next = new Set(state.selectedWorktrees)
-    if (next.has(path)) next.delete(path)
-    else next.add(path)
-    return { ...state, selectedWorktrees: next, summary: undefined }
+    const next = new Set(state.selectedKeys)
+    if (next.has(key)) next.delete(key)
+    else next.add(key)
+    return { ...state, selectedKeys: next, summary: undefined }
   })
 }
 
-export function toggleCleanupBranch(name: string) {
-  updateState((state) => {
-    const next = new Set(state.selectedBranches)
-    if (next.has(name)) next.delete(name)
-    else next.add(name)
-    return { ...state, selectedBranches: next, summary: undefined }
-  })
-}
-
-export function selectCleanupWorktrees(paths: string[]) {
-  updateState((state) => ({ ...state, selectedWorktrees: new Set(paths), summary: undefined }))
-}
-
-export function selectCleanupBranches(names: string[]) {
-  updateState((state) => ({ ...state, selectedBranches: new Set(names), summary: undefined }))
+export function selectCleanupItems(keys: string[]) {
+  updateState((state) => ({ ...state, selectedKeys: new Set(keys), summary: undefined }))
 }
 
 export function setCleanupConfirming(confirming: boolean) {
@@ -125,15 +148,14 @@ export function setCleanupConfirming(confirming: boolean) {
 
 export async function deleteSelectedCleanupItems() {
   const state = gitCleanupState.value
-  if (!state || state.status !== 'ready' || !state.info || state.deleting) return false
-  const kind = state.tab
-  const worktrees = kind === 'worktrees' ? [...state.selectedWorktrees] : []
-  const branches = kind === 'branches' ? [...state.selectedBranches] : []
-  const unmerged = new Set(
-    state.info.branches.filter((branch) => !branch.merged).map((branch) => branch.name),
+  if (!state || state.status !== 'ready' || !state.items || state.deleting) return false
+  const selected = state.items.filter((item) => state.selectedKeys.has(item.key))
+  if (!selected.length) return false
+  const worktrees = selected.flatMap(({ worktree }) => (worktree ? [worktree.path] : []))
+  const branches = selected.flatMap(({ branch }) => (branch ? [branch.name] : []))
+  const forceBranches = selected.flatMap(({ branch }) =>
+    branch && !branch.merged ? [branch.name] : [],
   )
-  const forceBranches = branches.filter((name) => unmerged.has(name))
-  if (!worktrees.length && !branches.length) return false
 
   const sequence = ++requestSequence
   updateState((current) => ({ ...current, deleting: true, error: '' }))
@@ -149,31 +171,19 @@ export async function deleteSelectedCleanupItems() {
       return false
     }
     projectsState.value = { status: 'ready', projects: data.projects }
-    const removableWorktreePaths = new Set(
-      data.cleanup.worktrees.filter(isRemovableCleanupWorktree).map((tree) => tree.path),
-    )
-    const removableBranchNames = new Set(
-      data.cleanup.branches.filter(isRemovableCleanupBranch).map((branch) => branch.name),
-    )
-    const deleted =
-      kind === 'worktrees' ? data.deletedWorktrees.length : data.deletedBranches.length
+    const deleted = selected.filter(({ branch, worktree }) =>
+      branch
+        ? data.deletedBranches.includes(branch.name)
+        : worktree && data.deletedWorktrees.includes(worktree.path),
+    ).length
     updateState((current) => ({
       ...current,
       status: 'ready',
-      info: data.cleanup,
+      items: cleanupItems(data.cleanup),
       deleting: false,
       error: '',
-      selectedWorktrees: new Set(
-        [...current.selectedWorktrees].filter(
-          (path) => removableWorktreePaths.has(path) && !data.deletedWorktrees.includes(path),
-        ),
-      ),
-      selectedBranches: new Set(
-        [...current.selectedBranches].filter(
-          (name) => removableBranchNames.has(name) && !data.deletedBranches.includes(name),
-        ),
-      ),
-      summary: { kind, deleted, failures: data.failures },
+      selectedKeys: new Set(),
+      summary: { deleted, failures: rootFailures(data.failures) },
     }))
     return true
   } catch {

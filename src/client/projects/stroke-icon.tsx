@@ -8,6 +8,9 @@ export const warningIconPath = 'M12 3.5 2.5 20h19Z M12 10v4.5 M12 17.2v.1'
 
 export const switchIconPath = 'M7 4 3 8l4 4M3 8h14M17 20l4-4-4-4M21 16H7'
 
+export const trashIconPath =
+  'M3 6h18M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6M10 11v6M14 11v6'
+
 export const downloadIconPath = 'M12 4v11m-5-5 5 5 5-5 M5 20h14'
 
 export const lockIconPath =

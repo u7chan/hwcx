@@ -158,7 +158,3 @@ export type AgentWorktreeBranch = {
 export function isRemovableCleanupWorktree(tree: CleanupWorktree) {
   return !tree.isMain && !tree.inUse && !tree.locked && (!tree.available || !tree.dirty)
 }
-
-export function isRemovableCleanupBranch(branch: CleanupBranch) {
-  return !branch.isDefault && !branch.checkedOut
-}

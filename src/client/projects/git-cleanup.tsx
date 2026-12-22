@@ -1,12 +1,5 @@
 import { useEffect, useRef } from 'hono/jsx'
-import {
-  isRemovableCleanupBranch,
-  isRemovableCleanupWorktree,
-  type CleanupBranch,
-  type CleanupWorktree,
-} from '../../shared/project'
 import { DialogFrame, showDialog } from '../dialog'
-import { ModeSwitch } from '../mode-switch'
 import { BranchIcon, BranchName } from './branch'
 import { formatUpdatedDate } from './clock'
 import {
@@ -14,13 +7,10 @@ import {
   deleteSelectedCleanupItems,
   gitCleanupState,
   reloadGitCleanup,
-  selectCleanupBranches,
-  selectCleanupWorktrees,
+  selectCleanupItems,
   setCleanupConfirming,
-  setCleanupTab,
-  toggleCleanupBranch,
-  toggleCleanupWorktree,
-  type CleanupTab,
+  toggleCleanupItem,
+  type CleanupItem,
 } from './git-cleanup-store'
 import { slideMenu } from './slide-menu'
 import { Spinner } from './status-icon'
@@ -48,25 +38,48 @@ function folderName(path: string) {
   return path.split('/').filter(Boolean).at(-1) ?? path
 }
 
-function worktreeStatus(tree: CleanupWorktree) {
-  if (tree.isMain) return { label: 'メイン', tone: 'neutral' }
-  if (tree.inUse) return { label: '使用中', tone: 'active' }
-  if (tree.locked) return { label: 'ロック中', tone: 'warning' }
-  if (!tree.available) return { label: 'フォルダーなし', tone: 'warning' }
-  if (tree.dirty) return { label: '未コミットあり', tone: 'dirty' }
-  return { label: '未使用', tone: 'clean' }
-}
-
 export function branchMergeStatus(branch: { merged: boolean; noCommits: boolean }) {
   if (branch.noCommits) return { label: 'コミットなし', tone: 'neutral' }
   if (branch.merged) return { label: 'マージ済み', tone: 'merged' }
   return { label: '未マージ', tone: 'unmerged' }
 }
 
-function branchStatus(branch: CleanupBranch) {
-  if (branch.isDefault) return { label: 'デフォルト', tone: 'neutral' }
-  if (branch.checkedOut) return { label: 'チェックアウト中', tone: 'active' }
-  return branchMergeStatus(branch)
+function itemName({ branch, worktree }: CleanupItem) {
+  if (branch) return branch.name
+  return worktree && worktree.branch !== 'detached HEAD' ? worktree.branch : 'ブランチなし'
+}
+
+function itemStatuses({ branch, worktree }: CleanupItem) {
+  if (branch?.isDefault) return [{ label: 'デフォルト', tone: 'neutral' }]
+  if (worktree?.isMain) return [{ label: 'メイン', tone: 'neutral' }]
+  if (worktree?.inUse) return [{ label: '使用中', tone: 'active' }]
+  if (worktree?.locked) return [{ label: 'ロック中', tone: 'warning' }]
+  if (worktree?.available && worktree.dirty) return [{ label: '未コミットあり', tone: 'dirty' }]
+  return [
+    ...(worktree && !worktree.available ? [{ label: 'フォルダーなし', tone: 'warning' }] : []),
+    branch ? branchMergeStatus(branch) : { label: '未使用', tone: 'clean' },
+  ]
+}
+
+function ItemStatuses({ item }: { item: CleanupItem }) {
+  return (
+    <>
+      {itemStatuses(item).map((status) => (
+        <span key={status.label} class="cleanup-badge" data-tone={status.tone}>
+          {status.label}
+        </span>
+      ))}
+    </>
+  )
+}
+
+function WorktreeFolder({ path }: { path: string }) {
+  return (
+    <span class="cleanup-folder">
+      <FolderIcon />
+      <code>{folderName(path)}</code>
+    </span>
+  )
 }
 
 export function GitCleanupDialog() {
@@ -78,33 +91,21 @@ export function GitCleanupDialog() {
     if (projectId && dialog.current && !dialog.current.open) showDialog(dialog.current)
   }, [projectId])
 
-  const info = state?.info
-  const tab: CleanupTab = state?.tab ?? 'worktrees'
+  const items = state?.items
   const confirming = !!state?.confirming
   const deleting = !!state?.deleting
 
-  const removableWorktrees = info?.worktrees.filter(isRemovableCleanupWorktree) ?? []
-  const removableBranches = info?.branches.filter(isRemovableCleanupBranch) ?? []
-  const mergedRemovableBranches = removableBranches.filter((branch) => branch.merged)
-
-  const selectedWorktreeItems =
-    info?.worktrees.filter((tree) => state?.selectedWorktrees.has(tree.path)) ?? []
-  const selectedBranchItems =
-    info?.branches.filter((branch) => state?.selectedBranches.has(branch.name)) ?? []
-  const selectedCount =
-    tab === 'worktrees' ? selectedWorktreeItems.length : selectedBranchItems.length
-  const selectedUnmergedCount = selectedBranchItems.filter((branch) => !branch.merged).length
-
-  const allWorktreesSelected =
-    removableWorktrees.length > 0 &&
-    removableWorktrees.every((tree) => state?.selectedWorktrees.has(tree.path))
-  const allBranchesSelected =
-    removableBranches.length > 0 &&
-    removableBranches.every((branch) => state?.selectedBranches.has(branch.name))
-  const mergedBranchesSelected =
-    mergedRemovableBranches.length > 0 &&
-    selectedBranchItems.length === mergedRemovableBranches.length &&
-    mergedRemovableBranches.every((branch) => state?.selectedBranches.has(branch.name))
+  const removableCount = items?.filter((item) => item.removable).length ?? 0
+  const mergedKeys =
+    items?.filter((item) => item.removable && item.branch?.merged).map((item) => item.key) ?? []
+  const selectedItems = items?.filter((item) => state?.selectedKeys.has(item.key)) ?? []
+  const selectedUnmergedCount = selectedItems.filter(
+    ({ branch }) => branch && !branch.merged,
+  ).length
+  const onlyMergedSelected =
+    mergedKeys.length > 0 &&
+    selectedItems.length === mergedKeys.length &&
+    selectedItems.every((item) => item.branch?.merged)
 
   return (
     <DialogFrame
@@ -117,18 +118,9 @@ export function GitCleanupDialog() {
       <form method="dialog" data-covered={String(confirming)}>
         <strong>
           <span>{state?.projectName ?? ''}</span>
-          <small>ワークツリーとブランチ</small>
+          <small>ブランチを整理</small>
         </strong>
         <div class="dialog-body">
-          <ModeSwitch
-            value={tab}
-            disabled={deleting}
-            options={[
-              ['worktrees', info ? `ワークツリー ${info.worktrees.length}` : 'ワークツリー'],
-              ['branches', info ? `ブランチ ${info.branches.length}` : 'ブランチ'],
-            ]}
-            onChange={setCleanupTab}
-          />
           {state?.summary && (
             <div
               class="cleanup-banner"
@@ -137,7 +129,7 @@ export function GitCleanupDialog() {
             >
               <span>
                 {state.summary.failures.length === 0
-                  ? `${state.summary.deleted}件の${state.summary.kind === 'worktrees' ? 'ワークツリー' : 'ブランチ'}を削除しました`
+                  ? `${state.summary.deleted}件を削除しました`
                   : state.summary.deleted > 0
                     ? `${state.summary.deleted}件を削除しました（${state.summary.failures.length}件失敗）`
                     : `${state.summary.failures.length}件の削除に失敗しました`}
@@ -167,173 +159,57 @@ export function GitCleanupDialog() {
               </button>
             </div>
           )}
-          {state?.status === 'ready' && info && tab === 'worktrees' && (
+          {state?.status === 'ready' && items && (
             <>
               <div class="cleanup-toolbar">
                 <button
                   type="button"
-                  disabled={removableWorktrees.length === 0}
-                  onClick={() =>
-                    selectCleanupWorktrees(
-                      allWorktreesSelected ? [] : removableWorktrees.map((tree) => tree.path),
-                    )
-                  }
+                  disabled={mergedKeys.length === 0}
+                  onClick={() => selectCleanupItems(onlyMergedSelected ? [] : mergedKeys)}
                 >
-                  {allWorktreesSelected
-                    ? '選択を解除'
-                    : `削除可能を選択 (${removableWorktrees.length})`}
+                  {onlyMergedSelected ? '選択を解除' : `マージ済みを選択 (${mergedKeys.length})`}
                 </button>
                 <small>
-                  {selectedWorktreeItems.length > 0
-                    ? `${selectedWorktreeItems.length}件選択中`
-                    : `削除可能 ${removableWorktrees.length}件`}
+                  {selectedItems.length > 0
+                    ? `${selectedItems.length}件選択中`
+                    : `削除可能 ${removableCount}件`}
                 </small>
               </div>
               <div class="cleanup-list">
-                {info.worktrees.length === 0 ? (
-                  <small class="cleanup-empty">ワークツリーはありません</small>
-                ) : (
-                  info.worktrees.map((tree) => {
-                    const removable = isRemovableCleanupWorktree(tree)
-                    const selected = state.selectedWorktrees.has(tree.path)
-                    const status = worktreeStatus(tree)
-                    return (
-                      <button
-                        key={tree.path}
-                        type="button"
-                        class="cleanup-item"
-                        disabled={!removable}
-                        aria-pressed={removable ? (selected ? 'true' : 'false') : undefined}
-                        onClick={() => toggleCleanupWorktree(tree.path)}
-                      >
-                        <span
-                          class="cleanup-check"
-                          data-checked={String(selected)}
-                          data-disabled={String(!removable)}
-                        >
-                          {selected && (
-                            <StrokeIcon path={checkIconPath} size={14} strokeWidth={2.4} />
-                          )}
-                        </span>
-                        <span class="cleanup-item-body">
-                          <span class="cleanup-item-main">
-                            <BranchIcon worktreeId={tree.id} />
-                            <BranchName branch={tree.branch} />
-                          </span>
-                          <span class="cleanup-item-meta">
-                            <span class="cleanup-folder">
-                              <FolderIcon />
-                              <code>{folderName(tree.path)}</code>
-                            </span>
-                            <span class="cleanup-date">{formatUpdatedDate(tree.updatedAt)}</span>
-                            <span class="cleanup-badge" data-tone={status.tone}>
-                              {status.label}
-                            </span>
-                          </span>
-                        </span>
-                      </button>
-                    )
-                  })
-                )}
-              </div>
-            </>
-          )}
-          {state?.status === 'ready' && info && tab === 'branches' && (
-            <>
-              <div class="cleanup-toolbar">
-                {mergedRemovableBranches.length === removableBranches.length ? (
-                  <button
-                    type="button"
-                    disabled={removableBranches.length === 0}
-                    onClick={() =>
-                      selectCleanupBranches(
-                        allBranchesSelected ? [] : removableBranches.map((branch) => branch.name),
-                      )
-                    }
-                  >
-                    {allBranchesSelected
-                      ? '選択を解除'
-                      : `マージ済みを選択 (${mergedRemovableBranches.length})`}
-                  </button>
-                ) : (
-                  <>
-                    {mergedRemovableBranches.length > 0 && (
-                      <button
-                        type="button"
-                        onClick={() =>
-                          selectCleanupBranches(
-                            mergedBranchesSelected
-                              ? []
-                              : mergedRemovableBranches.map((branch) => branch.name),
-                          )
-                        }
-                      >
-                        {mergedBranchesSelected
-                          ? '選択を解除'
-                          : `マージ済み (${mergedRemovableBranches.length})`}
-                      </button>
-                    )}
+                {items.map((item) => {
+                  const selected = state.selectedKeys.has(item.key)
+                  return (
                     <button
+                      key={item.key}
                       type="button"
-                      disabled={removableBranches.length === 0}
-                      onClick={() =>
-                        selectCleanupBranches(
-                          allBranchesSelected ? [] : removableBranches.map((branch) => branch.name),
-                        )
-                      }
+                      class="cleanup-item"
+                      disabled={!item.removable}
+                      aria-pressed={item.removable ? (selected ? 'true' : 'false') : undefined}
+                      onClick={() => toggleCleanupItem(item.key)}
                     >
-                      {allBranchesSelected ? '選択を解除' : 'すべて選択'}
-                    </button>
-                  </>
-                )}
-                <small>
-                  {selectedBranchItems.length > 0
-                    ? `${selectedBranchItems.length}件選択中`
-                    : `削除可能 ${removableBranches.length}件`}
-                </small>
-              </div>
-              <div class="cleanup-list">
-                {info.branches.length === 0 ? (
-                  <small class="cleanup-empty">ブランチはありません</small>
-                ) : (
-                  info.branches.map((branch) => {
-                    const removable = isRemovableCleanupBranch(branch)
-                    const selected = state.selectedBranches.has(branch.name)
-                    const status = branchStatus(branch)
-                    return (
-                      <button
-                        key={branch.name}
-                        type="button"
-                        class="cleanup-item"
-                        disabled={!removable}
-                        aria-pressed={removable ? (selected ? 'true' : 'false') : undefined}
-                        onClick={() => toggleCleanupBranch(branch.name)}
+                      <span
+                        class="cleanup-check"
+                        data-checked={String(selected)}
+                        data-disabled={String(!item.removable)}
                       >
-                        <span
-                          class="cleanup-check"
-                          data-checked={String(selected)}
-                          data-disabled={String(!removable)}
-                        >
-                          {selected && (
-                            <StrokeIcon path={checkIconPath} size={14} strokeWidth={2.4} />
-                          )}
+                        {selected && (
+                          <StrokeIcon path={checkIconPath} size={14} strokeWidth={2.4} />
+                        )}
+                      </span>
+                      <span class="cleanup-item-body">
+                        <span class="cleanup-item-main">
+                          <BranchIcon worktreeId={item.worktree?.id ?? 'main'} />
+                          <BranchName branch={itemName(item)} />
                         </span>
-                        <span class="cleanup-item-body">
-                          <span class="cleanup-item-main">
-                            <BranchIcon worktreeId="main" />
-                            <BranchName branch={branch.name} />
-                          </span>
-                          <span class="cleanup-item-meta">
-                            <span class="cleanup-date">{formatUpdatedDate(branch.updatedAt)}</span>
-                            <span class="cleanup-badge" data-tone={status.tone}>
-                              {status.label}
-                            </span>
-                          </span>
+                        <span class="cleanup-item-meta">
+                          {item.worktree && <WorktreeFolder path={item.worktree.path} />}
+                          <span class="cleanup-date">{formatUpdatedDate(item.updatedAt)}</span>
+                          <ItemStatuses item={item} />
                         </span>
-                      </button>
-                    )
-                  })
-                )}
+                      </span>
+                    </button>
+                  )
+                })}
               </div>
             </>
           )}
@@ -345,14 +221,14 @@ export function GitCleanupDialog() {
           <button
             type="button"
             class="danger"
-            disabled={selectedCount === 0 || state?.status !== 'ready'}
+            disabled={selectedItems.length === 0 || state?.status !== 'ready'}
             onClick={() => slideMenu(dialog.current!, 'submenu', () => setCleanupConfirming(true))}
           >
-            {selectedCount > 0 ? `${selectedCount}件を削除` : '削除'}
+            {selectedItems.length > 0 ? `${selectedItems.length}件を削除` : '削除'}
           </button>
         </footer>
       </form>
-      {confirming && info && (
+      {confirming && items && (
         <form
           class="dialog-subpage"
           onSubmit={async (event) => {
@@ -377,15 +253,14 @@ export function GitCleanupDialog() {
             </button>
           </strong>
           <div class="dialog-body">
-            <span>
-              {tab === 'worktrees'
-                ? `次の${selectedWorktreeItems.length}件のワークツリーを削除しますか？`
-                : `次の${selectedBranchItems.length}件のブランチを削除しますか？`}
-            </span>
-            {tab === 'worktrees' && (
-              <small class="cleanup-confirm-note">Git 管理外のファイルも削除されます</small>
+            <span>次の{selectedItems.length}件を削除しますか？</span>
+            {selectedItems.some((item) => item.worktree) && (
+              <small class="cleanup-confirm-note">
+                フォルダー名のあるものは、ワークツリーも一緒に削除されます。Git
+                管理外のファイルも消えます
+              </small>
             )}
-            {tab === 'branches' && selectedUnmergedCount > 0 && (
+            {selectedUnmergedCount > 0 && (
               <div class="cleanup-warning" role="alert">
                 <StrokeIcon path={warningIconPath} size={18} />
                 <span>
@@ -395,30 +270,21 @@ export function GitCleanupDialog() {
               </div>
             )}
             <ul class="cleanup-confirm-list">
-              {tab === 'worktrees'
-                ? selectedWorktreeItems.map((tree) => (
-                    <li key={tree.path}>
-                      <span class="cleanup-confirm-name">
-                        <code>{tree.branch}</code>
-                        <small>{folderName(tree.path)}</small>
-                      </span>
-                      {!tree.available && (
-                        <span class="cleanup-badge" data-tone="warning">
-                          フォルダーなし
-                        </span>
-                      )}
-                    </li>
-                  ))
-                : selectedBranchItems.map((branch) => (
-                    <li key={branch.name}>
-                      <span class="cleanup-confirm-name">
-                        <code>{branch.name}</code>
-                      </span>
-                      <span class="cleanup-badge" data-tone={branchMergeStatus(branch).tone}>
-                        {branchMergeStatus(branch).label}
-                      </span>
-                    </li>
-                  ))}
+              {selectedItems.map((item) => (
+                <li key={item.key}>
+                  <span class="cleanup-confirm-name">
+                    <code>{itemName(item)}</code>
+                    {item.worktree && (
+                      <small>
+                        <WorktreeFolder path={item.worktree.path} />
+                      </small>
+                    )}
+                  </span>
+                  <span class="cleanup-confirm-statuses">
+                    <ItemStatuses item={item} />
+                  </span>
+                </li>
+              ))}
             </ul>
           </div>
           {state?.error && <small role="alert">{state.error}</small>}

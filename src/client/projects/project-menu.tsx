@@ -21,6 +21,7 @@ import {
   fileIconPath,
   pullIconPath,
   switchIconPath,
+  trashIconPath,
 } from './stroke-icon'
 
 const copyIconPath =
@@ -28,7 +29,7 @@ const copyIconPath =
 
 const checkIconPath = 'M4 12 9 17 20 6'
 
-const branchCleanupIconPath =
+const branchIconPath =
   'M6 3v12M18 9a3 3 0 1 0 0-6 3 3 0 0 0 0 6ZM6 21a3 3 0 1 0 0-6 3 3 0 0 0 0 6ZM18 9a9 9 0 0 1-9 9'
 
 const githubPages = [
@@ -140,18 +141,27 @@ function SwitchMenuItem({ project }: { project: Project }) {
   )
 }
 
+function BranchMenuNote({ projectId }: { projectId: string }) {
+  const state = gitStates.value[projectId]
+  if (state?.busy) return <Spinner />
+  if (state?.error || state?.defaultSync?.gone) return <span class="git-behind">!</span>
+  const behind = state?.defaultSync?.behind
+  return behind ? <span class="git-behind">↓{behind}</span> : null
+}
+
 export function ProjectMenu({ project }: { project: Project }) {
   const { repository } = project
   const [removing, setRemoving] = useState(false)
   const [copied, setCopied] = useState(false)
-  const [submenu, setSubmenu] = useState<'github' | 'worktrees' | null>(null)
+  const [submenu, setSubmenu] = useState<'github' | 'worktrees' | 'branches' | null>(null)
   const menu = useRef<HTMLDivElement>(null)
   const projectPath = repository.kind === 'local' ? repository.path : project.worktrees[0]?.path
   const github = repository.kind === 'remote' ? githubRepositoryUrl(repository.url) : undefined
   const hasRemote = gitStates.value[project.id]?.hasRemote !== false
   const viewableTrees = project.worktrees.filter((tree) => tree.available)
   const rows = Math.max(
-    5 + (github ? 1 : 0) + (hasRemote ? 2 : 0),
+    4 + (github ? 1 : 0),
+    3 + (hasRemote ? 2 : 0),
     viewableTrees.length + 1,
     github ? githubPages.length + 2 : 0,
   )
@@ -203,6 +213,26 @@ export function ProjectMenu({ project }: { project: Project }) {
               </span>
             </button>
           ))}
+        </>
+      ) : submenu === 'branches' ? (
+        <>
+          <button type="button" onClick={backToParent}>
+            <StrokeIcon path="m15 18-6-6 6-6" />
+            ブランチ
+          </button>
+          {hasRemote && <GitMenuItems project={project} />}
+          <SwitchMenuItem project={project} />
+          <button
+            type="button"
+            disabled={!project.worktrees.length}
+            onClick={() => {
+              menu.current?.hidePopover()
+              openGitCleanup(project)
+            }}
+          >
+            <StrokeIcon path={trashIconPath} />
+            ブランチを整理
+          </button>
         </>
       ) : submenu === 'github' && github ? (
         <>
@@ -263,18 +293,18 @@ export function ProjectMenu({ project }: { project: Project }) {
               </span>
             </button>
           )}
-          {hasRemote && <GitMenuItems project={project} />}
-          <SwitchMenuItem project={project} />
           <button
             type="button"
-            disabled={!project.worktrees.length}
-            onClick={() => {
-              menu.current?.hidePopover()
-              openGitCleanup(project)
-            }}
+            onClick={() => slideMenu(menu.current!, 'submenu', () => setSubmenu('branches'))}
           >
-            <StrokeIcon path={branchCleanupIconPath} />
-            ワークツリーとブランチ
+            <StrokeIcon path={branchIconPath} />
+            ブランチ
+            <span class="submenu-mark">
+              <span class="menu-note">
+                <BranchMenuNote projectId={project.id} />
+              </span>
+              <StrokeIcon path="m9 18 6-6-6-6" size={16} />
+            </span>
           </button>
           <button
             type="button"

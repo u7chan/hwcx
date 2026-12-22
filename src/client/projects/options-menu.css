@@ -109,6 +109,11 @@
     font-size: 12px;
   }
 
+  & .submenu-mark {
+    align-items: center;
+    gap: 6px;
+  }
+
   & .toggle-track {
     margin-left: auto;
   }

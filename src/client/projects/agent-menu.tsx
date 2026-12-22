@@ -8,7 +8,7 @@ import { branchMergeStatus } from './git-cleanup'
 import { OptionsMenu } from './options-menu'
 import { slideAgent } from './slide-items'
 import { slideMenu } from './slide-menu'
-import { StrokeIcon, bellIconPath } from './stroke-icon'
+import { StrokeIcon, bellIconPath, trashIconPath } from './stroke-icon'
 import { ProviderIcon } from './provider-icons'
 import { AddAgentDialog } from './add-agent'
 import { agentDisplayName, agentStatuses } from './agent-status-store'
@@ -248,7 +248,7 @@ export function AgentMenu({
                   })
                 }}
               >
-                <StrokeIcon path="M3 6h18M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6M10 11v6M14 11v6" />
+                <StrokeIcon path={trashIconPath} />
                 ワークツリーを削除
               </button>
             )}
