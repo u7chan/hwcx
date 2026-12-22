@@ -239,6 +239,8 @@
   }
 
   & .mcp-providers {
+    display: grid;
+    gap: 8px;
     flex: none;
     padding: 0 var(--dialog-padding) 12px;
 

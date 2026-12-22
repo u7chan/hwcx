@@ -76,6 +76,7 @@ function RemoteMcpRow({ onOpen }: { onOpen: () => void }) {
         <StrokeIcon path={remoteIconPath} size={18} />
         <span>リモート MCP</span>
       </span>
+      <span class="settings-link-note">エージェントごとに選択</span>
       <StrokeIcon path="m9 18 6-6-6-6" size={16} />
     </button>
   )
@@ -219,6 +220,7 @@ export function McpSubpage({
         <RemoteMcpRow onOpen={onOpenRemote} />
       </div>
       <div class="mcp-providers">
+        <span class="settings-label">CLI 全体の設定</span>
         <div class="provider-options" role="group">
           {providers.map((id) => (
             <button
