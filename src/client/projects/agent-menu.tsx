@@ -10,6 +10,7 @@ import { slideAgent } from './slide-items'
 import { slideMenu } from './slide-menu'
 import { StrokeIcon, bellIconPath } from './stroke-icon'
 import { ProviderIcon } from './provider-icons'
+import { AddAgentDialog } from './add-agent'
 import { agentDisplayName, agentStatuses } from './agent-status-store'
 import { notificationsOn } from '../settings/notifications-store'
 import {
@@ -80,13 +81,13 @@ export function AgentMenu({
   const [loadingBranch, setLoadingBranch] = useState(false)
   const [deleteBranch, setDeleteBranch] = useState(false)
   const [choosingMove, setChoosingMove] = useState(false)
+  const [addingAgent, setAddingAgent] = useState(false)
   const linked = worktreeId !== 'main'
-  const worktreeAgents =
-    linked && projectsState.value.status === 'ready'
-      ? (projectsState.value.projects
-          .find((project) => project.id === projectId)
-          ?.agents.filter((agent) => agent.worktreeId === worktreeId) ?? [])
-      : []
+  const project =
+    projectsState.value.status === 'ready'
+      ? projectsState.value.projects.find((item) => item.id === projectId)
+      : undefined
+  const worktreeAgents = project?.agents.filter((agent) => agent.worktreeId === worktreeId) ?? []
   const sharingAgentIds = worktreeAgents.map((agent) => agent.id).filter((id) => id !== agentId)
   const closingShared = deleting && sharingAgentIds.length > 0
   const closingBusy =
@@ -100,6 +101,7 @@ export function AgentMenu({
   const menu = useRef<HTMLDivElement>(null)
   const rename = useRef<HTMLDialogElement>(null)
   const close = useRef<HTMLDialogElement>(null)
+  const addAgent = useRef<HTMLDialogElement>(null)
 
   function open(dialog: HTMLDialogElement | null) {
     menu.current?.hidePopover()
@@ -113,7 +115,7 @@ export function AgentMenu({
     <span class="dialog-group">
       <OptionsMenu
         triggerClass="agent-options"
-        menuHeight={200 + 44 * [movable, linked, notificationsOn.value].filter(Boolean).length}
+        menuHeight={244 + 44 * [movable, linked, notificationsOn.value].filter(Boolean).length}
         menuRef={menu}
         onOpen={() => setChoosingMove(false)}
       >
@@ -159,6 +161,17 @@ export function AgentMenu({
             >
               <StrokeIcon path="M15 5V4Q15 3 14 3H4Q3 3 3 4V14Q3 15 4 15H5M8 10Q8 8 10 8H19Q21 8 21 10V19Q21 21 19 21H10Q8 21 8 19Z" />
               エージェント ID をコピー
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                menu.current?.hidePopover()
+                setAddingAgent(true)
+                showDialog(addAgent.current)
+              }}
+            >
+              <StrokeIcon path="M5 12h14M12 5v14" />
+              同じ作業先に追加
             </button>
             {notificationsOn.value && (
               <ToggleSwitch
@@ -240,6 +253,15 @@ export function AgentMenu({
           </>
         )}
       </OptionsMenu>
+      {project && (
+        <AddAgentDialog
+          dialogRef={addAgent}
+          project={project}
+          fixedWorktreeId={worktreeId}
+          open={addingAgent}
+          onClose={() => setAddingAgent(false)}
+        />
+      )}
       <dialog class="agent-dialog" ref={rename}>
         <form
           onSubmit={async (event) => {

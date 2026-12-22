@@ -35,8 +35,20 @@
   }
 }
 
-.fixed-worktree strong {
-  float: right;
+.fixed-worktree {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+
+  & span {
+    flex: none;
+  }
+
+  & strong {
+    min-width: 0;
+    overflow-wrap: anywhere;
+    text-align: right;
+  }
 }
 
 .effort-control {
