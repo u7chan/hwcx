@@ -210,7 +210,7 @@ export function AgentMenu({
               }}
             >
               <StrokeIcon path="M21 12a9 9 0 1 1-9-9c2.5 0 4.9 1 6.7 2.7L21 8M21 3v5h-5" />
-              再起動
+              エージェントを再起動
             </button>
             <button
               type="button"
