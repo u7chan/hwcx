@@ -1,3 +1,23 @@
+.agent-dialog.settings-dialog {
+  top: calc(var(--visible-top, 0px) + 16px);
+  bottom: auto;
+  margin-block: 0;
+  translate: none;
+
+  & form[data-covered='true'] {
+    position: absolute;
+    inset: 0;
+  }
+
+  & .dialog-subpage {
+    position: static;
+  }
+
+  & .system-prompt-subpage {
+    height: min(720px, calc(var(--visible-height, 100dvh) - 34px));
+  }
+}
+
 .settings-group {
   display: grid;
   gap: var(--space-sm);

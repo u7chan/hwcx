@@ -150,6 +150,7 @@ export function Settings() {
       </button>
       <DialogFrame
         dialogRef={dialog}
+        className="settings-dialog"
         closesOnOutsideTap={page !== 'restart' && page !== 'system-prompt'}
         onClose={() => setSettingsOpen(false)}
       >
