@@ -5,7 +5,7 @@ import type { LinkedFile } from './linked-files'
 import { requireCli } from '../terminal/installation'
 import { findTerminal, isStartingTerminal } from '../terminal/terminal'
 import { parseModelInfo, readModelSources } from '../providers/model-info'
-import { showsTrustPrompt } from '../terminal/trust'
+import { asksRepositoryTrust, showsTrustPrompt } from '../terminal/trust'
 import { providers } from '../providers/providers'
 import { uuidPattern } from '../uuid'
 
@@ -89,7 +89,10 @@ export async function readConversation(agent: Target, dir?: string) {
   if (!terminal.threadPrefix) {
     if (terminal.starting) return 'starting' as const
     const screen = await Bun.$`hc read ${terminal.address}`.quiet().nothrow()
-    return screen.exitCode === 0 && showsTrustPrompt(cli, screen.text()) ? ('trust' as const) : null
+    if (screen.exitCode !== 0 || !showsTrustPrompt(cli, screen.text())) return null
+    return asksRepositoryTrust(cli, screen.text())
+      ? ('trustRepository' as const)
+      : ('trust' as const)
   }
   const { threadPrefix } = terminal
   const active = terminal.status === 'working' || terminal.status === 'blocked'

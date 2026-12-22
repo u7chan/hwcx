@@ -1,5 +1,9 @@
 import { expect, test } from 'bun:test'
-import { selectsTrust, showsTrustPrompt } from '../../../src/server/terminal/trust'
+import {
+  asksRepositoryTrust,
+  selectsTrust,
+  showsTrustPrompt,
+} from '../../../src/server/terminal/trust'
 
 const claudeAsking = (selected: 'no' | 'yes') =>
   [
@@ -16,6 +20,11 @@ const claudeAsking = (selected: 'no' | 'yes') =>
     ' enter to confirm · esc to cancel',
     '',
   ].join('\n')
+
+const claudeAskingRepository = (selected: 'no' | 'yes') =>
+  claudeAsking(selected)
+    .replaceAll('this folder', 'this repository')
+    .replace('/workspace/repo', '/workspace/repo\n Opened from /home/user/workspace/repo-worktree')
 
 const codexAsking = [
   '  Folder access',
@@ -53,6 +62,16 @@ test('each CLI shows its folder trust prompt with the trusting choice selected o
   expect(selectsTrust('codex', codexAsking)).toBe(true)
   expect(showsTrustPrompt('agy', agyAsking)).toBe(true)
   expect(selectsTrust('agy', agyAsking)).toBe(true)
+})
+
+test('Claude Code asks to trust the whole repository when it starts in a worktree', () => {
+  expect(showsTrustPrompt('claude', claudeAskingRepository('no'))).toBe(true)
+  expect(selectsTrust('claude', claudeAskingRepository('no'))).toBe(false)
+  expect(selectsTrust('claude', claudeAskingRepository('yes'))).toBe(true)
+  expect(asksRepositoryTrust('claude', claudeAskingRepository('no'))).toBe(true)
+  expect(asksRepositoryTrust('claude', claudeAsking('no'))).toBe(false)
+  expect(asksRepositoryTrust('codex', codexAsking)).toBe(false)
+  expect(asksRepositoryTrust('agy', agyAsking)).toBe(false)
 })
 
 test('a trust prompt left in the history above the screen is not taken as asking', () => {

@@ -85,8 +85,8 @@ export const providers: Record<Provider, Definition> = {
     statusApp: 'claude-code',
     tuiNotice: `TUIで${providerLabels.claude}を開き、確認を済ませてください`,
     trustPrompt: {
-      question: /^ *Trust this folder\? *$/m,
-      accept: /^ *❯ Yes, I trust this folder *$/m,
+      question: /^ *Trust this (?:folder|(?<repository>repository))\? *$/m,
+      accept: /^ *❯ Yes, I trust this (?:folder|repository) *$/m,
     },
     newConversationCommand: '/clear',
     allowsSlashCommandsFromGui: true,

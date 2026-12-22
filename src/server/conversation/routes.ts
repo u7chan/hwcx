@@ -31,6 +31,7 @@ import { isSlashCommand, plainTextHint } from '../../shared/slash-command'
 import type { listThreads, readConversation } from './history'
 import type { sendQueuedNow, sendMessage, stopMessage, trustFolder } from '../terminal/messages'
 import { NotInstalledError } from '../terminal/installation'
+import { repositoryRoot } from '../projects/repositories'
 import { uuidPattern } from '../uuid'
 import { providers } from '../providers/providers'
 import { providerLabels } from '../../shared/project'
@@ -138,6 +139,13 @@ export function conversationRoutes(
         stopped: false,
         switchable: false,
         trustFolder: agent.cwd,
+      }
+    if (history === 'trustRepository')
+      return {
+        tuiNotice: `このリポジトリを信頼するか${providerLabels[agent.cli]}が確認しています`,
+        stopped: false,
+        switchable: false,
+        trustFolder: repositoryRoot(agent.cwd) ?? agent.cwd,
       }
     if (history === 'starting') {
       events.recheckAfterStartup()

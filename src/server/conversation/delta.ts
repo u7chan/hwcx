@@ -3,7 +3,7 @@ import type { ScheduledMessage } from '../../shared/scheduled'
 
 export type History = Exclude<
   Awaited<ReturnType<typeof readConversation>>,
-  'stopped' | 'starting' | 'trust' | null
+  'stopped' | 'starting' | 'trust' | 'trustRepository' | null
 > & { queued?: Message[]; compactingSinceMs?: number; scheduled?: ScheduledMessage }
 
 export function historyDelta(previous: History | undefined, next: History) {

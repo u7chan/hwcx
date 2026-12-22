@@ -121,6 +121,33 @@ test('a folder trust prompt is shown with the folder to trust', async () => {
   })
 })
 
+test('a repository trust prompt from a worktree is shown with the main repository', async () => {
+  const root = dir + '/sandbox'
+  const linked = dir + '/linked'
+  await Bun.$`git -C ${root} -c user.name=test -c user.email=test@example.com commit -q --allow-empty -m init`
+  await Bun.$`git -C ${root} worktree add -q -b feat/test ${linked}`
+  await Bun.write(
+    dir + '/agents.json',
+    JSON.stringify([
+      {
+        id: 'claude',
+        projectId: 'sandbox',
+        provider: 'claude',
+        name: 'claude',
+        worktreeId: linked,
+      },
+    ]),
+  )
+  const app = createApi(dir, { getHistory: async () => 'trustRepository' as const })
+  const response = await authorized(app, '/conversation/history?agentId=claude')
+  expect(await response.json()).toEqual({
+    tuiNotice: 'このリポジトリを信頼するかClaude Codeが確認しています',
+    stopped: false,
+    switchable: false,
+    trustFolder: root,
+  })
+})
+
 test('conversation history hides Codex errors', async () => {
   const app = createApi(dir, {
     getHistory: async () => {
