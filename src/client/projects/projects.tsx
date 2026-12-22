@@ -223,14 +223,13 @@ function ActiveList({ projects }: { projects: Project[] }) {
         {active.map((project) => {
           const { id, name, repository, agents, worktrees } = project
           const branchOf = (treeId: string) => worktrees.find((tree) => tree.id === treeId)?.branch
-          const treeIds = new Set(agents.map((agent) => agent.worktreeId))
-          const [treeId = ''] = treeIds
-          const sharedBranch = treeIds.size === 1 ? branchOf(treeId) : undefined
+          const allOnMain = agents.every((agent) => agent.worktreeId === 'main')
+          const headingBranch = allOnMain ? branchOf('main') : undefined
           const git = gitStates.value[id]
           const showsProjectCount =
             !!git?.error ||
-            !sharedBranch ||
-            currentBranch(id, treeId, sharedBranch) !== git?.defaultBranch
+            !headingBranch ||
+            currentBranch(id, 'main', headingBranch) !== git?.defaultBranch
           return (
             <section key={id} class="active-band" data-drag-id={id}>
               <div class="active-heading">
@@ -241,8 +240,8 @@ function ActiveList({ projects }: { projects: Project[] }) {
                 >
                   <RepositoryIcon repository={repository} />
                   <span class="active-project-name">{name}</span>
-                  {sharedBranch && (
-                    <AgentBranch projectId={id} treeId={treeId} branch={sharedBranch} />
+                  {headingBranch && (
+                    <AgentBranch projectId={id} treeId="main" branch={headingBranch} />
                   )}
                   {showsProjectCount && (
                     <span class="active-git-count">
@@ -261,7 +260,7 @@ function ActiveList({ projects }: { projects: Project[] }) {
                       key={agent.id}
                       agent={agent}
                       projectId={id}
-                      branch={sharedBranch ? undefined : branchOf(agent.worktreeId)}
+                      branch={headingBranch ? undefined : branchOf(agent.worktreeId)}
                       first={index === 0}
                       last={index === agents.length - 1}
                     />
