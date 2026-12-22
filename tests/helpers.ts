@@ -70,7 +70,7 @@ exit 1
 `,
     { mode: 0o755 },
   )
-  await Bun.$`git -C ${repository} config core.fsmonitor ${hook}`
+  await Bun.$`git -C ${repository} config core.fsmonitor ${`'${hook}'`}`
   return {
     untilRunning: async () => {
       while (!existsSync(running)) await Bun.sleep(5)
