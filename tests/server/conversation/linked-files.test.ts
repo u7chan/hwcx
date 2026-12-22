@@ -1,7 +1,7 @@
 import { rmSync, symlinkSync } from 'node:fs'
 import { afterEach, beforeEach, expect, test } from 'bun:test'
 import { createApi } from '../../../src/server/api'
-import { linkedFile } from '../../../src/server/conversation/linked-files'
+import { linkedFile, linkedFileResponse } from '../../../src/server/conversation/linked-files'
 import { withMentionedFiles } from '../../../src/server/conversation/mentioned-files'
 import { createSandbox, submit } from '../../helpers'
 
@@ -83,6 +83,30 @@ test('workspace files download with their name only for a signed-in user', async
     '',
   ])
     expect((await app.request(url(path), { headers })).status).toBe(404)
+})
+
+test('replies link audio that plays from any position', async () => {
+  for (const name of ['speech.wav', 'song.mp3', 'bgm.mpeg'])
+    await Bun.write(cwd + '/' + name, 'RIFF')
+  const message = await withMentionedFiles(
+    { id: 'claude', cli: 'claude', cwd, name: '' },
+    { role: 'assistant', text: '`speech.wav` song.mp3 bgm.mpeg', timestampMs: null },
+  )
+  expect(message.links).toEqual([
+    { path: 'speech.wav', view: 'audio' },
+    { path: 'song.mp3', view: 'audio' },
+    { path: 'bgm.mpeg', view: 'audio' },
+  ])
+  using server = Bun.serve({
+    hostname: '127.0.0.1',
+    port: 0,
+    fetch: async (request) =>
+      (await linkedFileResponse(cwd, new URL(request.url).pathname.slice(1)))!,
+  })
+  const bgm = await fetch(server.url + 'bgm.mpeg', { headers: { range: 'bytes=1-2' } })
+  expect(bgm.status).toBe(206)
+  expect(bgm.headers.get('content-type')).toBe('audio/mpeg')
+  expect(await bgm.text()).toBe('IF')
 })
 
 test('temporary files are available only when named in the selected agent reply', async () => {

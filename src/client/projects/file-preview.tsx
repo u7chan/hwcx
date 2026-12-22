@@ -73,11 +73,23 @@ function FilePath({ path }: { path: string }) {
   )
 }
 
+function AudioPlayer({ path }: { path: string }) {
+  const [url] = useState(() => fileUrl(path))
+  return (
+    <div class="message-audio">
+      <FilePath path={path} />
+      <audio src={url} controls preload="metadata" />
+    </div>
+  )
+}
+
 export function FileLinks({ links }: { links: LinkedFile[] }) {
   return (
     <div class="message-links">
       {links.map((link) =>
-        link.view === 'pdf' ? (
+        link.view === 'audio' ? (
+          <AudioPlayer key={link.path} path={link.path} />
+        ) : link.view === 'pdf' ? (
           <a
             key={link.path}
             class="file-chip"
@@ -420,6 +432,12 @@ function PreviewBody({ split }: { split: boolean }) {
     return (
       <div class="image-file">
         <img key={preview.url} src={preview.url} alt={preview.path} />
+      </div>
+    )
+  if (preview?.view === 'audio' && preview.url)
+    return (
+      <div class="audio-file">
+        <audio key={preview.url} src={preview.url} controls />
       </div>
     )
   if (preview?.url && !raw)

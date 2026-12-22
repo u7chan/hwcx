@@ -9,7 +9,7 @@ import { linkedFile } from './linked-files'
 import { localPath, workspaceFile } from './workspace-files'
 
 const filePathPattern =
-  /[^\s`"'<>()[\]「」、。：]+\.(?:png|jpe?g|webp|gif|html?|md|txt|csv|json|ya?ml|log|zip|xlsx|docx|pptx|pdf)(?![\w-]|\.\w)/gi
+  /[^\s`"'<>()[\]「」、。：]+\.(?:png|jpe?g|webp|gif|html?|md|txt|csv|json|ya?ml|log|zip|xlsx|docx|pptx|pdf|wav|mp3|mpeg)(?![\w-]|\.\w)/gi
 
 async function mentionedImageUrl(
   { id, cli, cwd }: Target,

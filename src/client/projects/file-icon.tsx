@@ -9,6 +9,7 @@ const fileIcons: [names: RegExp, glyph: string, tint: string][] = [
   [/\.md$/i, '\u{f0354}', 'blue'],
   [/\.(?:json|jsonc|jsonl|webmanifest)$/i, '\ue60b', 'yellow'],
   [/\.(?:png|jpe?g|webp|gif|svg|ico|avif)$/i, '\uf1c5', 'green'],
+  [/\.(?:wav|mp3|mpeg)$/i, '\uf1c7', 'purple'],
   [/\.(?:csv|tsv)$/i, '\ue64a', 'green'],
   [/\.xlsx?$/i, '\uf1c3', 'green'],
   [/\.docx?$/i, '\uf1c2', 'blue'],

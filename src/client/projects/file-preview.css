@@ -30,6 +30,19 @@
   & .link-action {
     flex: none;
   }
+
+  & .message-audio {
+    display: grid;
+    gap: 6px;
+    width: 100%;
+    color: var(--color-text-muted);
+    font-size: 14px;
+
+    & audio {
+      width: 100%;
+      max-width: 400px;
+    }
+  }
 }
 
 .file-preview {
@@ -297,6 +310,18 @@
           light-dark(#e5e5e5, #383838) 25% 50%
         )
         0 0 / 16px 16px;
+    }
+  }
+
+  & .audio-file {
+    display: grid;
+    place-items: center;
+    flex: 1;
+    padding: 16px;
+
+    & audio {
+      width: 100%;
+      max-width: 480px;
     }
   }
 

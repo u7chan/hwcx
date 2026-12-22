@@ -84,6 +84,7 @@ export const previewRestored = signal(false)
 export function filePreviewKind(path: string): PreviewFile['view'] {
   if (/\.html?$/i.test(path)) return 'page'
   if (/\.pdf$/i.test(path)) return 'pdf'
+  if (/\.(?:wav|mp3|mpeg)$/i.test(path)) return 'audio'
   return /\.(?:png|jpe?g|webp|gif)$/i.test(path) ? 'image' : 'text'
 }
 
@@ -215,6 +216,10 @@ async function loadImage(path: string) {
   return { url: `/api/conversation/workspace-images?${query}` }
 }
 
+async function loadAudio(path: string) {
+  return { url: `${fileUrl(path)}&loadedAt=${Date.now()}` }
+}
+
 async function loadDiff(path: string) {
   const loading = {}
   fileDiff.value = loading
@@ -344,7 +349,14 @@ export async function loadFilePreview({ path, view, change, withheld, anchor }: 
   if (change === 'D' || withheld) return
   let result: Omit<FilePreviewState, keyof PreviewFile>
   try {
-    const load = view === 'page' ? loadPageWithSource : view === 'image' ? loadImage : loadText
+    const load =
+      view === 'page'
+        ? loadPageWithSource
+        : view === 'image'
+          ? loadImage
+          : view === 'audio'
+            ? loadAudio
+            : loadText
     result = (await load(path)) ?? { error: '再ログインしてください' }
   } catch {
     result = { error: 'ファイルを開けません。もう一度お試しください' }

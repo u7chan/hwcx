@@ -6,12 +6,14 @@ import { maxZipEntries, zipStream } from './zip'
 
 export const pageExtensions = /\.html?$/i
 const pdfExtensions = /\.pdf$/i
+const audioExtensions = /\.(?:wav|mp3|mpeg)$/i
 const textExtensions = /\.(?:md|txt|csv|json|ya?ml|log)$/i
-const linkedExtensions = /\.(?:html?|md|txt|csv|json|ya?ml|log|zip|xlsx|docx|pptx|pdf)$/i
+const linkedExtensions =
+  /\.(?:html?|md|txt|csv|json|ya?ml|log|zip|xlsx|docx|pptx|pdf|wav|mp3|mpeg)$/i
 
 const anyExtension = /(?:)/
 
-export type LinkedFile = { path: string; view: 'page' | 'text' | 'pdf' | 'download' }
+export type LinkedFile = { path: string; view: 'page' | 'text' | 'pdf' | 'audio' | 'download' }
 
 export async function linkedFile(
   cwd: string,
@@ -22,6 +24,7 @@ export async function linkedFile(
   if (!found) return null
   if (pageExtensions.test(found.path)) return { path: found.path, view: 'page' }
   if (pdfExtensions.test(found.path)) return { path: found.path, view: 'pdf' }
+  if (audioExtensions.test(found.path)) return { path: found.path, view: 'audio' }
   const readable = textExtensions.test(found.path) && found.size <= maxTextPreviewBytes
   return { path: found.path, view: readable ? 'text' : 'download' }
 }
@@ -57,7 +60,8 @@ export async function linkedFileResponse(
   const found = await readableFile(cwd, path, temporaryPaths)
   if (!found) return null
   const disposition = pdfExtensions.test(found.path) ? 'inline' : 'attachment'
-  return new Response(Bun.file(found.file), {
+  const type = /\.mpeg$/i.test(found.path) ? 'audio/mpeg' : undefined
+  return new Response(Bun.file(found.file, { type }), {
     headers: downloadHeaders(disposition, basename(found.path)),
   })
 }
