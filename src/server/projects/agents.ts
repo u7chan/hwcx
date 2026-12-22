@@ -100,8 +100,18 @@ export function removableWorktreeRoot(dir: string, agentId: string, path: string
   const linked = project.worktrees.some(
     (tree) => tree.id !== 'main' && tree.path === path && tree.available,
   )
-  const shared = project.agents.some((agent) => agent.id !== agentId && agent.worktreeId === path)
-  if (linked && !shared) return project.worktrees[0]?.path
+  if (linked) return project.worktrees[0]?.path
+}
+
+export function agentsSharingWorktree(dir: string, agentId: string) {
+  const saved = savedAgents(dir)
+  const agent = saved.find((item) => item.id === agentId)
+  return saved.filter(
+    (item) =>
+      item.id !== agentId &&
+      item.projectId === agent?.projectId &&
+      item.worktreeId === agent.worktreeId,
+  )
 }
 
 export function findWorktreeWorkspace(

@@ -36,6 +36,7 @@ import {
 } from '../../shared/project'
 import {
   type Target,
+  agentsSharingWorktree,
   newAgentId,
   removableWorktreeRoot,
   removeAgent,
@@ -366,6 +367,7 @@ export function projectRoutes(
             deleteWorktree?: string
             deleteBranch?: string
             forceDeleteBranch?: boolean
+            sharingAgentIds?: string[]
           },
           c,
         ) => {
@@ -380,6 +382,11 @@ export function projectRoutes(
             return c.json({ error: '削除するブランチを確認してください' }, 400)
           if (body.forceDeleteBranch !== undefined && typeof body.forceDeleteBranch !== 'boolean')
             return c.json({ error: '操作を確認してください' }, 400)
+          if (
+            body.sharingAgentIds !== undefined &&
+            (!Array.isArray(body.sharingAgentIds) || body.deleteWorktree === undefined)
+          )
+            return c.json({ error: '終了するエージェントを確認してください' }, 400)
           return body
         },
       ),
@@ -387,13 +394,29 @@ export function projectRoutes(
         const id = c.req.param('id')
         const agent = findTarget(dir, id)
         if (!agent) return c.json({ error: 'エージェントが見つかりません' }, 404)
-        const { confirmed, deleteWorktree, deleteBranch, forceDeleteBranch } = c.req.valid('json')
+        const {
+          confirmed,
+          deleteWorktree,
+          deleteBranch,
+          forceDeleteBranch,
+          sharingAgentIds = [],
+        } = c.req.valid('json')
         const root = () => removableWorktreeRoot(dir, id, agent.cwd)
+        const sharingAgents = deleteWorktree === undefined ? [] : agentsSharingWorktree(dir, id)
+        const sharingAgentsChanged = () => {
+          const current = agentsSharingWorktree(dir, id).map((item) => item.id)
+          return new Set(current).symmetricDifference(new Set(sharingAgentIds)).size > 0
+        }
         let branchPlan: { root: string; targets: string[] } | undefined
         if (deleteWorktree !== undefined) {
           if (deleteWorktree !== agent.cwd || !root())
+            return c.json({ error: 'メインの作業先は削除できません' }, 409)
+          if (sharingAgentsChanged())
             return c.json(
-              { error: 'メインの作業先や他のエージェントが使用中のワークツリーは削除できません' },
+              {
+                error:
+                  'このワークツリーを使うエージェントが変わりました。画面を再読み込みしてからお試しください',
+              },
               409,
             )
           if (!isClean(agent.cwd))
@@ -416,14 +439,29 @@ export function projectRoutes(
             branchPlan = prepared
           }
         }
-        if (closing.has(id) || isRestarting(id)) return c.json({ error: '処理中です' }, 409)
-        closing.add(id)
+        const targets = [agent, ...sharingAgents.flatMap((item) => findTarget(dir, item.id) ?? [])]
+        const targetIds = targets.map((target) => target.id)
+        if (targetIds.some((targetId) => closing.has(targetId) || isRestarting(targetId)))
+          return c.json({ error: '処理中です' }, 409)
+        for (const targetId of targetIds) closing.add(targetId)
         try {
-          const result = await close(agent, confirmed ?? '')
-          if (result.warning) return c.json({ warning: result.warning }, 409)
+          const statuses = sharingAgents.length
+            ? await getAgentStatuses(
+                savedAgents(dir).filter((item) => targetIds.includes(item.id)),
+                dir,
+              )
+            : {}
+          const states = Object.values(statuses).map(({ state }) => state)
+          const warning = ['blocked', 'working'].find((state) => states.includes(state))
+          if (warning && confirmed !== warning && confirmed !== 'blocked')
+            return c.json({ warning }, 409)
+          for (const target of targets) {
+            const result = await close(target, statuses[target.id]?.state ?? confirmed ?? '')
+            if (result.warning) return c.json({ warning: result.warning }, 409)
+          }
           if (deleteWorktree !== undefined) {
             const path = root()
-            if (!path || !removeWorktree(path, agent.cwd))
+            if (!path || sharingAgentsChanged() || !removeWorktree(path, agent.cwd))
               return c.json(
                 {
                   error:
@@ -432,7 +470,7 @@ export function projectRoutes(
                 409,
               )
           }
-          removeAgent(dir, id)
+          for (const targetId of targetIds) removeAgent(dir, targetId)
           let branchError: string | undefined
           if (deleteBranch !== undefined && branchPlan) {
             const removed = deleteLocalBranch(branchPlan.root, deleteBranch, {
@@ -452,7 +490,7 @@ export function projectRoutes(
           console.error(c.req.path, error)
           return c.json({ error: 'エージェントを閉じられませんでした' }, 503)
         } finally {
-          closing.delete(id)
+          for (const targetId of targetIds) closing.delete(targetId)
         }
       },
     )

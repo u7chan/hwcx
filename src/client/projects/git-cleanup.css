@@ -395,3 +395,26 @@
     overflow-wrap: anywhere;
   }
 }
+
+.closing-agents {
+  display: grid;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: var(--radius-md);
+  background: var(--color-fill);
+
+  & > div {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+  }
+
+  & svg {
+    flex: none;
+  }
+
+  & span {
+    min-width: 0;
+  }
+}

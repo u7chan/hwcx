@@ -285,7 +285,7 @@ test('new agents get separate branches from the default ref and run in their own
   }
 })
 
-test('worktree deletion protects main, shared and dirty trees and keeps the branch', async () => {
+test('worktree deletion protects main, dirty and unconfirmed shared trees and keeps the branch', async () => {
   const dir = mkdtempSync(tmpdir() + '/hwcx-remove-tree-')
   try {
     const root = dir + '/repo'
@@ -295,12 +295,15 @@ test('worktree deletion protects main, shared and dirty trees and keeps the bran
     await Bun.$`git -C ${root} worktree add -q -b topic ${linked}`
     registerProject(dir, root)
     const closed: string[] = []
+    const states: Record<string, string> = {}
     const app = createApi(dir, {
       open: async () => 't1',
       close: async (agent) => {
         closed.push(agent.id)
         return {}
       },
+      getAgentStatuses: async (agents) =>
+        Object.fromEntries(agents.map(({ id }) => [id, { state: states[id] ?? 'idle' }])),
     })
     const cookie = (await submit(app, 'register')).headers.get('set-cookie')!.split(';')[0]!
     const project = registeredProjects(dir)[0]!
@@ -320,8 +323,8 @@ test('worktree deletion protects main, shared and dirty trees and keeps the bran
           })
         ).json()
       ).id
-    const close = (id: string, deleteWorktree?: string) =>
-      post('/agents/' + id + '/close', { deleteWorktree })
+    const close = (id: string, deleteWorktree?: string, options: object = {}) =>
+      post('/agents/' + id + '/close', { deleteWorktree, ...options })
     expect((await close(await add('main'), root)).status).toBe(409)
     const id = await add(linked)
     expect((await close(id, root)).status).toBe(409)
@@ -334,8 +337,20 @@ test('worktree deletion protects main, shared and dirty trees and keeps the bran
     expect(closed).toEqual([])
     expect((await close(other)).status).toBe(200)
     expect(worktrees(root)).toHaveLength(2)
-    expect((await close(id, linked)).status).toBe(200)
-    expect(closed).toEqual([other, id])
+    const [working, blocked] = [await add(linked), await add(linked)]
+    states[working] = 'working'
+    states[blocked] = 'blocked'
+    const sharingAgentIds = [working, blocked]
+    expect((await close(id, linked, { sharingAgentIds: [working] })).status).toBe(409)
+    expect((await close(id, undefined, { sharingAgentIds })).status).toBe(400)
+    for (const confirmed of ['', 'working']) {
+      const response = await close(id, linked, { sharingAgentIds, confirmed })
+      expect(response.status).toBe(409)
+      expect(await response.json()).toEqual({ warning: 'blocked' })
+    }
+    expect(closed).toEqual([other])
+    expect((await close(id, linked, { sharingAgentIds, confirmed: 'blocked' })).status).toBe(200)
+    expect(closed).toEqual([other, id, working, blocked])
     expect(worktrees(root)).toHaveLength(1)
     expect(targets(dir).map((agent) => agent.cwd)).toEqual([root])
     await Bun.$`git -C ${root} show-ref --verify --quiet refs/heads/topic`

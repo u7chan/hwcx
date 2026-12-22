@@ -9,11 +9,14 @@ import { OptionsMenu } from './options-menu'
 import { slideAgent } from './slide-items'
 import { slideMenu } from './slide-menu'
 import { StrokeIcon, bellIconPath } from './stroke-icon'
+import { ProviderIcon } from './provider-icons'
+import { agentDisplayName, agentStatuses } from './agent-status-store'
 import { notificationsOn } from '../settings/notifications-store'
 import {
   closeAgent,
   loadAgentWorktreeBranch,
   moveAgent,
+  projectsState,
   renameAgent,
   restartAgent,
   restartingAgentIds,
@@ -22,11 +25,18 @@ import {
 } from './projects-store'
 import type { MoveDestination } from './projects-store'
 
-async function dissolveAgent(id: string) {
-  const row = document.querySelector<HTMLElement>(`.agents > li[data-drag-id="${CSS.escape(id)}"]`)
-  if (!row || !matchMedia('(prefers-reduced-motion: no-preference)').matches) return
-  const onlyRow = row.parentElement?.children.length === 1
-  const target = (onlyRow && row.closest<HTMLElement>('.agent-group, .active-band')) || row
+async function dissolveAgents(ids: string[]) {
+  if (!matchMedia('(prefers-reduced-motion: no-preference)').matches) return
+  const rows = ids.flatMap(
+    (id) =>
+      document.querySelector<HTMLElement>(`.agents > li[data-drag-id="${CSS.escape(id)}"]`) ?? [],
+  )
+  const allRows = rows[0]?.parentElement?.children.length === rows.length
+  const band = allRows && rows[0]?.closest<HTMLElement>('.agent-group, .active-band')
+  await Promise.all((band ? [band] : rows).map(dissolve))
+}
+
+async function dissolve(target: HTMLElement) {
   target.inert = true
   target.style.setProperty('--dissolve-height', `${target.offsetHeight}px`)
   target.classList.add('dissolving')
@@ -71,6 +81,17 @@ export function AgentMenu({
   const [deleteBranch, setDeleteBranch] = useState(false)
   const [choosingMove, setChoosingMove] = useState(false)
   const linked = worktreeId !== 'main'
+  const worktreeAgents =
+    linked && projectsState.value.status === 'ready'
+      ? (projectsState.value.projects
+          .find((project) => project.id === projectId)
+          ?.agents.filter((agent) => agent.worktreeId === worktreeId) ?? [])
+      : []
+  const sharingAgentIds = worktreeAgents.map((agent) => agent.id).filter((id) => id !== agentId)
+  const closingShared = deleting && sharingAgentIds.length > 0
+  const closingBusy =
+    busy ||
+    (closingShared && sharingAgentIds.some((id) => agentStatuses.value[id]?.state === 'working'))
   const movable = !first || !last
   const [warning, setWarning] = useState('')
   const [saving, setSaving] = useState(false)
@@ -268,12 +289,15 @@ export function AgentMenu({
               agentId,
               () => {
                 close.current?.close()
-                return dissolveAgent(agentId)
+                return dissolveAgents(deleting ? [agentId, ...sharingAgentIds] : [agentId])
               },
-              warning || (busy ? 'working' : ''),
-              deleting ? worktreeId : undefined,
-              removingBranch,
-              removingBranch ? !branchInfo?.merged : undefined,
+              {
+                confirmed: warning || (closingBusy ? 'working' : ''),
+                deleteWorktree: deleting ? worktreeId : undefined,
+                deleteBranch: removingBranch,
+                forceDeleteBranch: removingBranch ? !branchInfo?.merged : undefined,
+                sharingAgentIds: deleting ? sharingAgentIds : undefined,
+              },
             )
             setSaving(false)
             setWarning(result.warning ?? '')
@@ -284,7 +308,24 @@ export function AgentMenu({
           <div class="dialog-body">
             {deleting ? (
               <>
-                <span>「{name}」を終了して、次のワークツリーを削除しますか？</span>
+                {closingShared ? (
+                  <>
+                    <span>
+                      {worktreeAgents.length}
+                      つのエージェントがこのワークツリーを使っています。すべて終了して削除しますか？
+                    </span>
+                    <div class="closing-agents">
+                      {worktreeAgents.map((agent) => (
+                        <div key={agent.id}>
+                          <ProviderIcon id={agent.provider} />
+                          <span>{agentDisplayName(agent)}</span>
+                        </div>
+                      ))}
+                    </div>
+                  </>
+                ) : (
+                  <span>「{name}」を終了して、次のワークツリーを削除しますか？</span>
+                )}
                 <code>{worktreeId}</code>
                 {loadingBranch ? (
                   <small>
@@ -322,7 +363,7 @@ export function AgentMenu({
             {warning === 'blocked' ? (
               <span role="alert">入力待ちです。回答せずに終了しますか？</span>
             ) : (
-              (busy || warning === 'working') && (
+              (closingBusy || warning === 'working') && (
                 <span role="alert">実行中の作業が中断されます</span>
               )
             )}

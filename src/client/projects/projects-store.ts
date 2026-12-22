@@ -132,24 +132,29 @@ export async function closeAgent(
   projectId: string,
   id: string,
   onClosed: () => Promise<void>,
-  confirmed?: string,
-  deleteWorktree?: string,
-  deleteBranch?: string,
-  forceDeleteBranch?: boolean,
+  options: {
+    confirmed?: string
+    deleteWorktree?: string
+    deleteBranch?: string
+    forceDeleteBranch?: boolean
+    sharingAgentIds?: string[]
+  },
 ) {
   try {
     const response = await api.agents[':id'].close.$post({
       param: { id },
-      json: { confirmed, deleteWorktree, deleteBranch, forceDeleteBranch },
+      json: options,
     })
     const data = await response.json()
     if ('warning' in data) return { warning: data.warning, error: '' }
     if ('error' in data) return { error: data.error }
-    writeDraft(projectId, id, '')
-    writeDraftReferences(projectId, id, [])
-    const hash = agentHash(projectId, id)
-    void draftFiles(hash, []).catch(() => {})
-    if (currentHash.value === hash) navigate('', 'GUI')
+    for (const closedId of [id, ...(options.sharingAgentIds ?? [])]) {
+      writeDraft(projectId, closedId, '')
+      writeDraftReferences(projectId, closedId, [])
+      const hash = agentHash(projectId, closedId)
+      void draftFiles(hash, []).catch(() => {})
+      if (currentHash.value === hash) navigate('', 'GUI')
+    }
     const previous = projectsState.value
     await onClosed()
     if (projectsState.value === previous) {

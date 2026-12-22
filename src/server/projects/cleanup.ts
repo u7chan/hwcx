@@ -373,8 +373,7 @@ export function prepareAgentBranchDeletion(
     item.agents.some((agent) => agent.id === agentId && agent.worktreeId === worktreePath),
   )
   const root = removableWorktreeRoot(dir, agentId, worktreePath)
-  if (!project || !root)
-    return { error: 'メインの作業先や他のエージェントが使用中のワークツリーは削除できません' }
+  if (!project || !root) return { error: 'メインの作業先は削除できません' }
   const trees = detailedWorktrees(root)
   const tree = trees.find((item) => item.id !== 'main' && item.path === worktreePath)
   const defaultBranch = resolvedDefaultBranch(project)
