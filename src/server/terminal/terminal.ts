@@ -1,4 +1,4 @@
-import { messagingOptions } from '../messaging/config'
+import { launchedAgySystemPrompt, messagingOptions } from '../messaging/config'
 import type { Agent, AgentStatus, AgentStatuses, Provider } from '../../shared/project'
 import type { Target } from '../projects/agents'
 import { resumableSavedSession, syncAgentSession } from '../projects/sessions'
@@ -72,14 +72,17 @@ async function terminalStatus(
     if (dir && session) await syncAgentSession(dir, id, provider, info.cwd, session)
     const title = session ? await providers[provider].title?.(session, info.cwd) : null
     const titled = title ? { title } : {}
-    const outdated =
-      session && providers[provider].recordedSystemPrompt
-        ? systemPromptOutdated(
-            readSystemPrompt(dir),
-            splitSystemPromptArgs(info.argv).launchedPrompt,
-            await providers[provider].recordedSystemPrompt(session, info.cwd),
-          )
-        : undefined
+    const launchedPrompt =
+      provider === 'agy'
+        ? launchedAgySystemPrompt(id, dir)
+        : splitSystemPromptArgs(info.argv).launchedPrompt
+    const outdated = session
+      ? systemPromptOutdated(
+          readSystemPrompt(dir),
+          launchedPrompt,
+          await providers[provider].recordedSystemPrompt?.(session, info.cwd),
+        )
+      : undefined
     const prompt = outdated ? { systemPromptOutdated: outdated } : {}
     if (state === 'working') return { state, ...since, ...titled, ...prompt }
     if (!session && state !== 'done') return { state: isStarting(info) ? 'starting' : 'confirm' }

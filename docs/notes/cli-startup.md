@@ -22,5 +22,5 @@
 - 再開した会話では、Claude Code も Codex も、新しい引数を渡しても圧縮までは最初の本文を使い続ける。そのため、古いかどうかは起動引数だけでなく会話の記録で判定する（`src/server/terminal/terminal.ts`）。
 - 使われた本文は、Claude Code では `prompt_snapshot` の `attachment` 行に、Codex では developer の発言と `compacted` の `replacement_history` に残る。前後の文と区別するため、本文を `<hwcx-system-prompt>` で囲んで渡す。目印を変えると、それまでの会話がすべて古いと判定される（`src/server/providers/claude.ts`、`src/server/providers/codex.ts`）。
 - Claude Code の圧縮直後は、次の発言まで `prompt_snapshot` が書かれない。次に使われるのは起動引数の本文なので、圧縮より前の記録は使わない（`src/server/providers/claude.ts`）。
-- Antigravity（1.6.1）には相当する引数がないため、プラグインの `rules/AGENTS.md` に書く。起動中もルールを読み直すので、保存時に書き直せば次の発言から反映される（`src/server/messaging/config.ts`）。
+- Antigravity（1.6.1）には相当する引数がないため、プラグインの `rules/AGENTS.md` に書く。起動中もルールを読み直すため、保存時に書き換えると次の発言でプロンプトキャッシュがすべて切れる。そのため起動時にだけ書き、古いかどうかはこのファイルの本文で判定する（`src/server/messaging/config.ts`）。
 - Antigravity（1.6.1）は、ルールのファイルを約 24,000 バイトで切り捨てる。hwcx の指示と合わせても日本語の全文が収まるよう、本文の上限を 7,000 字にしている（`src/shared/system-prompt.ts`）。

@@ -275,8 +275,8 @@ function modelMetaLines(provider: Agent['provider'], info: { id: string; effort?
   return fields.join('\n')
 }
 
-function SystemPromptOutdatedMark({ agentId }: { agentId: string }) {
-  const outdated = computed(() => agentStatuses.value[agentId]?.systemPromptOutdated).value
+function SystemPromptOutdatedMark({ agent }: { agent: Agent }) {
+  const outdated = computed(() => agentStatuses.value[agent.id]?.systemPromptOutdated).value
   if (!outdated) return null
   return (
     <span class="system-prompt-outdated">
@@ -284,8 +284,10 @@ function SystemPromptOutdatedMark({ agentId }: { agentId: string }) {
         details={() => (
           <span>
             システムプロンプトが古いままです。
-            {outdated === 'terminal' ? '再起動してから、' : ''}
-            新しい会話を始めるか、圧縮すると反映されます
+            {agent.provider === 'agy'
+              ? '再起動すると反映されます'
+              : (outdated === 'terminal' ? '再起動してから、' : '') +
+                '新しい会話を始めるか、圧縮すると反映されます'}
           </span>
         )}
       >
@@ -323,7 +325,7 @@ function ModelInfo({ agent }: { agent: Agent }) {
       )}
       <CacheTimer />
       <ScheduleIndicator />
-      <SystemPromptOutdatedMark agentId={agent.id} />
+      <SystemPromptOutdatedMark agent={agent} />
       {agent.remoteMcpServers && (
         <span class="remote-mcp-selected">
           <InfoHint

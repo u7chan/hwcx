@@ -1,9 +1,13 @@
-import { existsSync, mkdirSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { isIP } from 'node:net'
 import { authDir } from '../auth/credentials'
 import { savedAgents, type Target } from '../projects/agents'
 import { readSettings, writeSettings } from '../settings'
-import { readSystemPrompt, taggedSystemPrompt } from '../system-prompt/system-prompt'
+import {
+  readSystemPrompt,
+  taggedSystemPrompt,
+  untaggedSystemPrompt,
+} from '../system-prompt/system-prompt'
 
 export function previewUrlTemplates(env: Record<string, string | undefined> = process.env) {
   return (env.HWCX_PREVIEW_URLS ?? '')
@@ -55,24 +59,11 @@ export function legacyPluginDir(id: string) {
 }
 
 const agyPluginDir = (state: string) => state + '/plugin/.agents/plugins/hwcx'
+const agyRulesFile = (plugin: string) => plugin + '/rules/AGENTS.md'
 
-function writeAgyRules(plugin: string, dir: string, env: Record<string, string | undefined>) {
-  const rules = [
-    agyLazyToolInstructions,
-    agentInstructions(env),
-    taggedSystemPrompt(readSystemPrompt(dir)),
-  ]
-  writeFileSync(plugin + '/rules/AGENTS.md', rules.filter(Boolean).join('\n\n') + '\n', {
-    mode: 0o600,
-  })
-}
-
-export function refreshAgyRules(dir: string, env: Record<string, string | undefined>) {
-  for (const { id, provider } of savedAgents(dir)) {
-    if (provider !== 'agy') continue
-    const plugin = agyPluginDir(messagingDir(dir, id, provider))
-    if (existsSync(plugin + '/rules')) writeAgyRules(plugin, dir, env)
-  }
+export function launchedAgySystemPrompt(id: string, dir = authDir) {
+  const rules = agyRulesFile(agyPluginDir(messagingDir(dir, id, 'agy')))
+  return (existsSync(rules) && untaggedSystemPrompt(readFileSync(rules, 'utf8'))) || ''
 }
 
 export function messagingOptions(
@@ -120,7 +111,12 @@ export function messagingOptions(
       },
     })
     mkdirSync(plugin + '/rules', { recursive: true, mode: 0o700 })
-    writeAgyRules(plugin, dir, env)
+    const rules = [
+      agyLazyToolInstructions,
+      agentInstructions(env),
+      taggedSystemPrompt(readSystemPrompt(dir)),
+    ]
+    writeFileSync(agyRulesFile(plugin), rules.filter(Boolean).join('\n\n') + '\n', { mode: 0o600 })
   }
   return ['--add-dir', workspace]
 }

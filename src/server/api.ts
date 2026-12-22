@@ -25,7 +25,6 @@ import {
 } from './terminal/terminal'
 import { portRoutes } from './ports/routes'
 import { createUsage } from './usage/usage'
-import { refreshAgyRules } from './messaging/config'
 import {
   normalizeSystemPrompt,
   readSystemPrompt,
@@ -236,7 +235,6 @@ export function createApi(dir: string, overrides: Partial<Dependencies> = {}) {
       (c) => {
         const { text } = c.req.valid('json')
         writeSystemPrompt(dir, text)
-        refreshAgyRules(dir, env)
         events.changed()
         return c.json({ text }, 200)
       },

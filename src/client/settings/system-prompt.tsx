@@ -57,8 +57,7 @@ export function SystemPromptForm({ onBack }: { onBack: () => void }) {
           {text.length.toLocaleString()} / {maxSystemPromptLength.toLocaleString()}
         </span>
         <ul>
-          <li>Claude Code と Codex は、再起動後の新しい会話から反映されます</li>
-          <li>Antigravity は、次の発言から反映されます</li>
+          <li>起動中のエージェントには、再起動後の新しい会話から反映されます</li>
           <li>鍵や個人情報は書かないでください</li>
         </ul>
       </div>

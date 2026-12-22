@@ -1,7 +1,7 @@
 import { afterAll, expect, test } from 'bun:test'
 import { mkdirSync, rmSync } from 'node:fs'
 import { createApi } from '../../../src/server/api'
-import { messagingOptions } from '../../../src/server/messaging/config'
+import { launchedAgySystemPrompt, messagingOptions } from '../../../src/server/messaging/config'
 import { findTarget, savedAgents } from '../../../src/server/projects/agents'
 import { parseClaudeSystemPrompt } from '../../../src/server/providers/claude'
 import { parseCodexSystemPrompt } from '../../../src/server/providers/codex'
@@ -91,7 +91,7 @@ test('Codex keeps the first prompt until the conversation is compacted', () => {
   expect(parseCodexSystemPrompt(lines(started, compacted(developer('<permissions>'))))).toBe('')
 })
 
-test('saving validates the text and rewrites the rules of launched Antigravity agents', async () => {
+test('saving validates the text and leaves Antigravity rules unchanged until the next launch', async () => {
   const id = 'e'.repeat(24)
   writeSettings(
     dir + '/agents.json',
@@ -107,7 +107,9 @@ test('saving validates the text and rewrites the rules of launched Antigravity a
     })
 
   mkdirSync(dir + '/messaging', { recursive: true })
-  const [, workspace] = messagingOptions(findTarget(dir, id)!, true, dir, {})
+  const launch = () => messagingOptions(findTarget(dir, id)!, true, dir, {})
+  expect(launchedAgySystemPrompt(id, dir)).toBe('')
+  const [, workspace] = launch()
   const rules = Bun.file(workspace + '/.agents/plugins/hwcx/rules/AGENTS.md')
   const withoutPrompt = await rules.text()
 
@@ -115,12 +117,18 @@ test('saving validates the text and rewrites the rules of launched Antigravity a
     text: prompt,
   })
   expect(readSystemPrompt(dir)).toBe(prompt)
+  expect(await rules.text()).toBe(withoutPrompt)
+  expect(launchedAgySystemPrompt(id, dir)).toBe('')
+  launch()
   expect(await rules.text()).toBe(withoutPrompt + '\n' + taggedSystemPrompt(prompt) + '\n')
+  expect(launchedAgySystemPrompt(id, dir)).toBe(prompt)
 
   for (const invalid of [1, 'a'.repeat(maxSystemPromptLength + 1), 'a\0b'])
     expect((await save(invalid)).status).toBe(400)
   expect(readSystemPrompt(dir)).toBe(prompt)
 
   expect((await save('')).status).toBe(200)
+  expect(launchedAgySystemPrompt(id, dir)).toBe(prompt)
+  launch()
   expect(await rules.text()).toBe(withoutPrompt)
 })
