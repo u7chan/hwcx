@@ -37,6 +37,8 @@ import { applyTitle } from './settings/title-store'
 import { loadCoreStatus } from './core/core-store'
 import { Usage, UsageDialog } from './usage/usage'
 import { watchUsage } from './usage/usage-store'
+import { HostLoadMeter } from './host-load/host-load'
+import { watchHostLoad } from './host-load/host-load-store'
 import { chatHash, threadListOpen } from './projects/navigation-store'
 import { browsedWorktree, getSelectedAgent, loadProjects } from './projects/projects-store'
 import { FilePreview } from './projects/file-preview'
@@ -63,6 +65,7 @@ function App() {
       <aside class="sidebar">
         <header class="app-header">
           <Logo />
+          <HostLoadMeter />
           <AddProject />
           <Ports />
           <SettingsButton />
@@ -126,6 +129,7 @@ void checkSession().then((ok) => {
   void loadDelegationPrompts()
   void loadNotifications()
   watchUsage()
+  effect(watchHostLoad)
   effect(prepareSettingsPage)
   effect(watchDraftFiles)
   effect(watchHistory)

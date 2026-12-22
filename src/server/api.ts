@@ -35,6 +35,7 @@ import {
 import { selfRestartRoutes } from './self-restart/routes'
 import { createSelfRestart } from './self-restart/self-restart'
 import { readRuntime } from './runtime/runtime'
+import { readHostLoad } from './host-load/host-load'
 
 async function readCoreStatus(): Promise<{ core: { name: string }; version: string }> {
   requireHc()
@@ -254,6 +255,7 @@ export function createApi(dir: string, overrides: Partial<Dependencies> = {}) {
       },
     )
     .get('/runtime', async (c) => c.json(await readRuntime()))
+    .get('/host-load', (c) => c.json(readHostLoad()))
     .get('/core', async (c) => {
       try {
         const status = await getStatus()

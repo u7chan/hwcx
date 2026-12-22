@@ -16,7 +16,7 @@ const releaseUrls: Record<Provider, string> = {
 
 const usageDialog: { current: HTMLDialogElement | null } = { current: null }
 
-function UsageBar({ window }: { window: WindowView }) {
+export function UsageBar({ window }: { window: Pick<WindowView, 'fill' | 'level' | 'stopped'> }) {
   return (
     <span class="usage-bar" data-level={window.level} data-stopped={String(window.stopped)}>
       <span style={{ width: `${window.fill}%` }} />
@@ -24,7 +24,7 @@ function UsageBar({ window }: { window: WindowView }) {
   )
 }
 
-function UsageValue({ window }: { window: WindowView }) {
+export function UsageValue({ window }: { window: Pick<WindowView, 'level' | 'label'> }) {
   return (
     <span class="usage-value" data-level={window.level}>
       {window.label}

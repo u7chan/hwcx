@@ -38,6 +38,10 @@ export type WindowView = {
   stopped: boolean
 }
 
+export function usageLevel(percent: number): WindowView['level'] {
+  return percent >= 90 ? 'full' : percent >= 70 ? 'warn' : 'ok'
+}
+
 function windowView(window: UsageWindow | null, at: number, direction: UsageDirection): WindowView {
   if (window === 'unlimited')
     return {
@@ -73,7 +77,7 @@ function windowView(window: UsageWindow | null, at: number, direction: UsageDire
   const reset = resetsAt ? resetDurationText(resetsAt - at) : null
   return {
     fill: showsRemaining ? remaining : used,
-    level: percent >= 90 ? 'full' : percent >= 70 ? 'warn' : 'ok',
+    level: usageLevel(percent),
     label: percent >= 100 ? '上限' : `${showsRemaining ? Math.ceil(remaining) : Math.floor(used)}%`,
     reset,
     note: reset ? `あと ${reset}` : 'リセット時刻は不明',
