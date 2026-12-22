@@ -1,4 +1,5 @@
 import type { ScheduledMessage } from '../../shared/scheduled'
+import { runInBackground } from '../background'
 import { findTarget } from '../projects/agents'
 import { readSettings, writeSettings } from '../settings'
 import { sendMessage } from '../terminal/messages'
@@ -38,7 +39,10 @@ export class ScheduledMessages {
   }
 
   start() {
-    setInterval(() => void this.fireDue(), checkIntervalMs).unref()
+    setInterval(
+      () => runInBackground('scheduled messages', this.fireDue()),
+      checkIntervalMs,
+    ).unref()
   }
 
   view(agentId: string): ScheduledMessage | undefined {

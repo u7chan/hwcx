@@ -5,6 +5,7 @@ import {
   type DelegationTrigger,
 } from '../../shared/delegation'
 import { githubRepositoryUrl } from '../../shared/remote'
+import { runInBackground } from '../background'
 import type { HistoryEvents } from '../conversation/events'
 import { readConversation, type Message } from '../conversation/history'
 import type { PullRequest, PullRequests } from '../conversation/pull-request'
@@ -232,7 +233,11 @@ export class DelegationReservations {
     }
     if (this.settling.has(reservation)) return
     const timer: Timer = setTimeout(
-      () => void this.finishTurn(reservation, source, completedTurns, timer),
+      () =>
+        runInBackground(
+          'delegation reservation ' + source.id,
+          this.finishTurn(reservation, source, completedTurns, timer),
+        ),
       this.settleMs,
     )
     this.settling.set(reservation, timer)

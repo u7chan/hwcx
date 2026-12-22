@@ -1,3 +1,4 @@
+import { runInBackground } from '../background'
 import { Exchanges } from './exchanges'
 import { messagingDir } from './config'
 import { MessageQueues } from '../conversation/queue'
@@ -169,10 +170,7 @@ export class AgentMessages {
       }
     }
     const result = await deliverOnceStarted()
-    if (result === 'waiting')
-      void deliverAfterConfirmation().catch((error) =>
-        console.error('delegation', recipient, error),
-      )
+    if (result === 'waiting') runInBackground('delegation ' + recipient, deliverAfterConfirmation())
     return result
   }
 

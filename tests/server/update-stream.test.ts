@@ -55,3 +55,20 @@ test('update sockets refuse a browser without a session', async () => {
     rmSync(dir, { recursive: true, force: true })
   }
 })
+
+test('a broken source closes the browser connection without an unhandled rejection', async () => {
+  const body = new ReadableStream({
+    start: (controller) => controller.error(new Error('broken source')),
+  })
+  using server = Bun.serve<SocketData>({
+    hostname: '127.0.0.1',
+    port: 0,
+    websocket: websocket(new Set()),
+    fetch: (req, server) =>
+      server.upgrade(req, { data: new UpdateStream(new Response(body)) })
+        ? undefined
+        : new Response(null, { status: 426 }),
+  })
+  expect(await closeCode(new WebSocket(server.url.href.replace('http', 'ws')))).toBe(1011)
+  await Bun.sleep(0)
+})

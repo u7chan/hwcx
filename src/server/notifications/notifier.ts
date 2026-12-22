@@ -11,6 +11,7 @@ import {
   type AgentStatuses,
 } from '../../shared/project'
 import type { Session } from '../auth/auth'
+import { runInBackground } from '../background'
 import type { HistoryEvents } from '../conversation/events'
 import { projectList, savedAgents } from '../projects/agents'
 import { agentStatuses } from '../terminal/terminal'
@@ -130,7 +131,8 @@ export class Notifier {
       const before = previous[agentId]
       if (!before) continue
       const text = announcement(before.state, state)
-      if (text) void this.announce(agentId, title ?? before.title, text)
+      if (text)
+        runInBackground('notifications', this.announce(agentId, title ?? before.title, text))
     }
   }
 

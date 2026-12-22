@@ -17,6 +17,6 @@ export class UpdateStream {
   }
 
   close() {
-    void this.reader?.cancel()
+    this.reader?.cancel().catch(() => {})
   }
 }

@@ -15,7 +15,11 @@ function oneAtATime(task: () => Promise<void>) {
     running = true
     while (requested) {
       requested = false
-      await task()
+      try {
+        await task()
+      } catch (error) {
+        console.error('hc events reader', error)
+      }
     }
     running = false
   }

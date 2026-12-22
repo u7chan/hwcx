@@ -68,6 +68,27 @@ test('a working conversation is read again without a terminal event until it sto
   }
 })
 
+test('a watcher keeps reading after one read fails', async () => {
+  const events = new HistoryEvents(() => Bun.spawn(['cat'], { stdin: 'pipe', stdout: 'pipe' }))
+  let reads = 0
+  const secondRead = Promise.withResolvers<void>()
+  const stop = events.watchInBackground(
+    async () => {
+      if (++reads === 1) throw new Error('unreadable')
+      secondRead.resolve()
+    },
+    () => {},
+  )
+  try {
+    await Bun.sleep(0)
+    events.changed()
+    await secondRead.promise
+    expect(reads).toBe(2)
+  } finally {
+    stop()
+  }
+})
+
 test('conversation events notify both logins and stop for a logged-out session', async () => {
   let starts = 0
   let emit!: (type: string) => void

@@ -1,4 +1,5 @@
 import type { Agent } from '../../shared/project'
+import { runInBackground } from '../background'
 import type { DelegationPrompt, DelegationResult } from '../../shared/delegation'
 import type { HistoryEvents } from '../conversation/events'
 import type { AgentMessages } from '../messaging/messages'
@@ -21,11 +22,13 @@ export function startFirstAgyConversation(
   events: HistoryEvents,
   agent: Target,
   address: string,
+  start = startAgyConversation,
 ) {
   if (agent.cli !== 'agy' || readAgentSession(dir, agent.id)) return
-  void startAgyConversation(agent, address, events)
-    .catch((error) => console.error('startAgyConversation', agent.id, error))
-    .finally(() => events.changed())
+  runInBackground(
+    'startAgyConversation ' + agent.id,
+    start(agent, address, events).finally(() => events.changed()),
+  )
 }
 
 export function createLauncher(

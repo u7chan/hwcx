@@ -4,7 +4,7 @@ import { startAgyConversation } from '../terminal/messages'
 import { agentStatuses, listTerminals, openTerminal } from '../terminal/terminal'
 import type { HistoryEvents } from '../conversation/events'
 import { findTarget, savedAgents } from './agents'
-import { readAgentSession } from './sessions'
+import { startFirstAgyConversation } from './launch'
 
 const maxListAttempts = 5
 const retryDelayMs = 2000
@@ -43,7 +43,7 @@ async function listTerminalsWithRetry(deps: StartupDeps) {
 
 export async function restoreAgentsOnStartup(
   dir: string,
-  events: Pick<HistoryEvents, 'changed'>,
+  events: HistoryEvents,
   overrides: Partial<StartupDeps> = {},
 ) {
   const deps = { ...defaultDeps, ...overrides }
@@ -68,8 +68,7 @@ export async function restoreAgentsOnStartup(
     try {
       const address = await deps.open(target, undefined, dir)
       events.changed()
-      if (target.cli === 'agy' && !readAgentSession(dir, target.id))
-        void deps.startAgy(target, address, events as HistoryEvents).then(() => events.changed())
+      startFirstAgyConversation(dir, events, target, address, deps.startAgy)
     } catch (error) {
       console.error('auto-start', target.id, error)
     }

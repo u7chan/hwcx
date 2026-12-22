@@ -3,6 +3,7 @@ import { afterEach, beforeEach, expect, test } from 'bun:test'
 import { changeAppSettings } from '../../../src/server/app-settings/app-settings'
 import { saveAgentSession } from '../../../src/server/projects/sessions'
 import { restoreAgentsOnStartup } from '../../../src/server/projects/startup'
+import { HistoryEvents } from '../../../src/server/conversation/events'
 import { createSandbox } from '../../helpers'
 
 let dir: string
@@ -11,27 +12,29 @@ beforeEach(async () => {
 })
 afterEach(() => rmSync(dir, { recursive: true, force: true }))
 
+function eventsCounting(onChanged = () => {}) {
+  const events = new HistoryEvents()
+  events.changed = onChanged
+  return events
+}
+
 test('restoreAgentsOnStartup syncs running sessions without starting stopped agents when disabled', async () => {
   const synced: string[][] = []
   const opened: string[] = []
-  await restoreAgentsOnStartup(
-    dir,
-    { changed: () => {} },
-    {
-      hasHc: () => true,
-      list: async () => [{ name: 'hwcx-codex', address: 't1', status: 'idle' }],
-      syncStatuses: async (agents) => {
-        synced.push(agents.map((agent) => agent.id))
-        return {}
-      },
-      open: async (agent) => {
-        opened.push(agent.id)
-        return 't2'
-      },
-      startAgy: async () => {},
-      sleep: async () => {},
+  await restoreAgentsOnStartup(dir, eventsCounting(), {
+    hasHc: () => true,
+    list: async () => [{ name: 'hwcx-codex', address: 't1', status: 'idle' }],
+    syncStatuses: async (agents) => {
+      synced.push(agents.map((agent) => agent.id))
+      return {}
     },
-  )
+    open: async (agent) => {
+      opened.push(agent.id)
+      return 't2'
+    },
+    startAgy: async () => {},
+    sleep: async () => {},
+  })
   expect(synced).toEqual([['codex', 'claude', 'agy']])
   expect(opened).toEqual([])
 })
@@ -45,7 +48,7 @@ test('restoreAgentsOnStartup retries hc, starts stopped agents, and skips /new f
   let notifications = 0
   await restoreAgentsOnStartup(
     dir,
-    { changed: () => notifications++ },
+    eventsCounting(() => notifications++),
     {
       hasHc: () => true,
       list: async () => {
@@ -73,9 +76,29 @@ test('restoreAgentsOnStartup retries hc, starts stopped agents, and skips /new f
 test('restoreAgentsOnStartup opens an initial Antigravity conversation when no session is saved', async () => {
   changeAppSettings(dir, { autoStartAgents: true })
   const startedAgy: string[] = []
+  await restoreAgentsOnStartup(dir, eventsCounting(), {
+    hasHc: () => true,
+    list: async () => [
+      { name: 'hwcx-codex', address: 't1', status: 'idle' },
+      { name: 'hwcx-claude', address: 't2', status: 'idle' },
+    ],
+    syncStatuses: async () => ({}),
+    open: async () => 't-agy',
+    startAgy: async (agent) => {
+      startedAgy.push(agent.id)
+    },
+    sleep: async () => {},
+  })
+  await Bun.sleep(0)
+  expect(startedAgy).toEqual(['agy'])
+})
+
+test('restoreAgentsOnStartup survives an Antigravity conversation that fails to start', async () => {
+  changeAppSettings(dir, { autoStartAgents: true })
+  let notifications = 0
   await restoreAgentsOnStartup(
     dir,
-    { changed: () => {} },
+    eventsCounting(() => notifications++),
     {
       hasHc: () => true,
       list: async () => [
@@ -84,12 +107,15 @@ test('restoreAgentsOnStartup opens an initial Antigravity conversation when no s
       ],
       syncStatuses: async () => ({}),
       open: async () => 't-agy',
-      startAgy: async (agent) => {
-        startedAgy.push(agent.id)
+      startAgy: async () => {
+        throw new Error('failed')
       },
       sleep: async () => {},
     },
   )
   await Bun.sleep(0)
-  expect(startedAgy).toEqual(['agy'])
+  const afterOpening = 1
+  const afterStartFailure = 1
+  const afterAllAgents = 1
+  expect(notifications).toBe(afterOpening + afterStartFailure + afterAllAgents)
 })
