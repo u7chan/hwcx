@@ -341,8 +341,7 @@ export function projectRoutes(
               409,
             )
         }
-        const newWorktree = input.worktreeId === 'new'
-        if (newWorktree) {
+        if (input.worktreeId === 'new') {
           const root = project.worktrees[0]
           if (!root?.available || !project.worktreeBase)
             return c.json({ error: '作成元が見つかりません' }, 400)
@@ -390,7 +389,7 @@ export function projectRoutes(
             return c.json({ error: '依頼を受け付けられませんでした。もう一度お試しください' }, 503)
           }
         }
-        const { agent } = await launch(projectId, settings, { newWorktree })
+        const { agent } = await launch(projectId, settings, {})
         return c.json(agent, 201)
       },
     )

@@ -47,18 +47,14 @@ export function createLauncher(
   return async function launch(
     projectId: string,
     settings: NewAgentSettings,
-    {
-      newWorktree = false,
-      delegation,
-      onConfirming,
-    }: { newWorktree?: boolean; delegation?: LaunchDelegation; onConfirming?: () => void },
+    { delegation, onConfirming }: { delegation?: LaunchDelegation; onConfirming?: () => void },
   ) {
     const agent = { ...settings, id: newAgentId(dir) }
     writeSettings(dir + '/agents.json', [...savedAgents(dir), { ...agent, projectId }])
     let delegated: DelegationResult | undefined = delegation && 'failed'
     try {
       const target = findTarget(dir, agent.id)!
-      const address = await open({ ...target, newWorktree })
+      const address = await open(target)
       startFirstAgyConversation(dir, events, target, address)
       if (delegation)
         delegated = await messages.delegate(
