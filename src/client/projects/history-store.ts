@@ -21,6 +21,7 @@ import { restoreDraft } from './drafts-store'
 import { showMessage } from '../dialog-store'
 import type { ScheduledMessage } from '../../shared/scheduled'
 import type { DelegationReservation } from '../../shared/delegation'
+import type { PermissionRequest } from '../../shared/permission-request'
 
 export const contextUsage = signal<ContextUsage | null>(null)
 export const cacheExpiresAt = signal<number | null>(null)
@@ -34,6 +35,7 @@ export const working = signal(false)
 const terminalWorkingSinceMs = signal<number | undefined>(undefined)
 const compactingSinceMs = signal<number | undefined>(undefined)
 export const blocked = signal(false)
+export const permissionRequest = signal<PermissionRequest | null>(null)
 export const stopped = signal(false)
 export const starting = signal(false)
 export const historyState = signal<
@@ -109,6 +111,7 @@ function clearConversation() {
   currentThread.value = undefined
   working.value = false
   blocked.value = false
+  permissionRequest.value = null
   stopped.value = false
   contextUsage.value = null
   cacheExpiresAt.value = null
@@ -241,6 +244,7 @@ function applyHistory(data: HistoryUpdate) {
   currentThread.value = threadPrefix
   working.value = data.working
   blocked.value = data.blocked
+  updateIfChanged(permissionRequest, data.permissionRequest ?? null)
   stopped.value = !!data.stopped
   updateIfChanged(scheduledMessage, data.scheduled ?? null)
   updateIfChanged(delegationReservation, data.delegationReservation ?? null)

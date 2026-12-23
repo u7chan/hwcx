@@ -1,0 +1,49 @@
+.permission-request {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
+  max-height: 40dvh;
+  overflow-y: auto;
+  flex-shrink: 0;
+  margin-inline: var(--message-gutter);
+  padding: var(--space-lg);
+  border: 1px solid var(--color-warning);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  font-size: 0.875rem;
+
+  & p {
+    margin: 0;
+    font-weight: 600;
+    overflow-wrap: anywhere;
+  }
+
+  & small {
+    color: var(--color-text-subtle);
+  }
+
+  & pre {
+    margin: 0;
+    padding: var(--space-md);
+    border-radius: var(--radius-md);
+    background: var(--color-fill);
+    font-family: var(--font-mono);
+    font-size: 0.75rem;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    flex-shrink: 0;
+  }
+
+  & summary {
+    display: flex;
+    align-items: center;
+    gap: var(--space-sm);
+    min-height: 44px;
+    color: var(--color-link);
+    cursor: pointer;
+  }
+
+  & details[open] > summary > svg {
+    transform: rotate(90deg);
+  }
+}
