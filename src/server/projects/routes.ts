@@ -121,7 +121,7 @@ export function projectRoutes(
     events: HistoryEvents
     getAgentStatuses: typeof agentStatuses
     selfRestart: SelfRestart
-    messages: Pick<AgentMessages, 'hasConversation'>
+    messages: Pick<AgentMessages, 'currentSession'>
     launch: Launch
     reservations: Pick<DelegationReservations, 'reserve' | 'sendNow'>
   },
@@ -319,6 +319,7 @@ export function projectRoutes(
           )
         const prompt = delegation && findDelegationPrompt(dir, delegation.promptId)
         const message = normalizeDelegationMessage(delegation?.message)
+        let sourceSession: string | undefined
         if (delegation) {
           const { sourceAgentId } = delegation
           if (!prompt)
@@ -333,7 +334,8 @@ export function projectRoutes(
               { error: 'この依頼には追加メッセージを付けられません。開き直してからお試しください' },
               400,
             )
-          if (!(await messages.hasConversation(sourceAgentId).catch(() => false)))
+          sourceSession = await messages.currentSession(sourceAgentId).catch(() => undefined)
+          if (!sourceSession)
             return c.json(
               { error: '依頼元の会話が始まっていません。メッセージを送ってからお試しください' },
               409,
@@ -363,13 +365,18 @@ export function projectRoutes(
           ...(remoteMcpServers.length ? { remoteMcpServers } : {}),
         }
         const request = delegation &&
-          prompt && { sourceAgentId: delegation.sourceAgentId, prompt, message: message ?? '' }
-        if (request && !delegation.trigger) {
-          reservations.sendNow(projectId, settings, request)
-          return c.json({ accepted: true as const }, 201)
-        }
-        if (request && delegation.trigger) {
+          prompt && {
+            sourceAgentId: delegation.sourceAgentId,
+            sourceSession,
+            prompt,
+            message: message ?? '',
+          }
+        if (request) {
           try {
+            if (!delegation.trigger) {
+              reservations.sendNow(projectId, settings, request)
+              return c.json({ accepted: true as const }, 201)
+            }
             const result = await reservations.reserve(
               projectId,
               settings,
@@ -380,7 +387,7 @@ export function projectRoutes(
             return c.json({ error: reservationErrors[result] }, 409)
           } catch (error) {
             console.error(c.req.path, error)
-            return c.json({ error: '予約できませんでした。もう一度お試しください' }, 503)
+            return c.json({ error: '依頼を受け付けられませんでした。もう一度お試しください' }, 503)
           }
         }
         const { agent } = await launch(projectId, settings, { newWorktree })

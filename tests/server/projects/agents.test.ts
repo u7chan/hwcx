@@ -223,9 +223,9 @@ test('a request from an active conversation is accepted before the new agent rec
   const delegated: (string | undefined)[][] = []
   const delivery = Promise.withResolvers<void>()
   const messages = new AgentMessages(dir, new HistoryEvents())
-  messages.hasConversation = async (id) => id !== 'agy'
-  messages.delegate = async (sender, recipient, prompt, message) => {
-    delegated.push([sender, recipient, prompt.id, message])
+  messages.currentSession = async (id) => (id === 'agy' ? undefined : id + '-session')
+  messages.delegate = async (sender, recipient, prompt, message, { sourceSession } = {}) => {
+    delegated.push([sender, recipient, prompt.id, message, sourceSession])
     await delivery.promise
     return 'sent'
   }
@@ -254,7 +254,9 @@ test('a request from an active conversation is accepted before the new agent rec
   const reviewer = savedAgents(dir).at(-1)!
   expect(savedAgents(dir)).toHaveLength(4)
   expect(reviewer).not.toHaveProperty('delegation')
-  expect(delegated).toEqual([['claude', reviewer.id, 'review', '互換性を\n重点的に']])
+  expect(delegated).toEqual([
+    ['claude', reviewer.id, 'review', '互換性を\n重点的に', 'claude-session'],
+  ])
   delivery.resolve()
   expect(await (await post()).json()).toMatchObject({ provider: 'codex', name: '開発' })
   expect(delegated).toHaveLength(1)

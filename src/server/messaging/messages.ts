@@ -1,4 +1,3 @@
-import { runInBackground } from '../background'
 import { Exchanges } from './exchanges'
 import { messagingDir } from './config'
 import { MessageQueues } from '../conversation/queue'
@@ -23,7 +22,7 @@ const delegationTimings = {
   waitMs: delegationWaitMinutes * 60_000,
   checkMs: 2_000,
 }
-const startupResults = ['unavailable', 'working', 'changed']
+const retryableResults = ['unavailable', 'working', 'changed']
 
 function delegationText({ name, text }: DelegationPrompt, message: string) {
   const request = `${text}
@@ -106,9 +105,9 @@ export class AgentMessages {
     })
   }
 
-  async hasConversation(agentId: string) {
+  async currentSession(agentId: string) {
     const agent = findTarget(this.dir, agentId)
-    return !!agent && !!(await this.sessionId(agent))
+    return (agent && (await this.sessionId(agent))) || undefined
   }
 
   private async instructSource(
@@ -131,8 +130,7 @@ export class AgentMessages {
         this.events.changed()
         return true
       }
-      const collidedWithAnotherMessage = result === 'working' || result === 'changed'
-      if (!collidedWithAnotherMessage || Date.now() >= deadlineMs) return false
+      if (!retryableResults.includes(result) || Date.now() >= deadlineMs) return false
       await Bun.sleep(retryMs)
     }
   }
@@ -142,17 +140,19 @@ export class AgentMessages {
     recipient: string,
     prompt: DelegationPrompt,
     message = '',
+    { sourceSession, onConfirming }: { sourceSession?: string; onConfirming?: () => void } = {},
     { startupMs, retryMs, waitMs, checkMs } = delegationTimings,
   ): Promise<DelegationResult> {
     const source = findTarget(this.dir, sender)
     const session = source && (await this.sessionId(source))
     if (!session) return 'failed'
-    const deliverOnceStarted = async (): Promise<DelegationResult> => {
+    if (sourceSession && session !== sourceSession) return 'sourceSwitched'
+    const deliverOnceStarted = async (): Promise<DelegationResult | 'confirming'> => {
       const deadlineMs = Date.now() + startupMs
       const { signal } = new AbortController()
       for (;;) {
         const current = await this.sessionId(source)
-        if (current && current !== session) return 'failed'
+        if (current && current !== session) return 'sourceSwitched'
         const result = await this.deliver(
           sender,
           recipient,
@@ -161,6 +161,7 @@ export class AgentMessages {
           {
             kind: 'request',
             id: crypto.randomUUID(),
+            sourceSession: session,
           },
         )
         if (result === 'sent' || result === 'queued') {
@@ -171,31 +172,31 @@ export class AgentMessages {
           }).catch(() => false)
           return instructed ? 'sent' : 'sentWithoutSourceInstruction'
         }
-        if (result === 'blocked') return 'waiting'
-        if (!startupResults.includes(result)) return 'failed'
-        if (Date.now() >= deadlineMs) return 'waiting'
+        if (result === 'blocked') return 'confirming'
+        if (!retryableResults.includes(result)) return 'failed'
+        if (Date.now() >= deadlineMs) return 'confirming'
         await Bun.sleep(retryMs)
       }
     }
-    const deliverAfterConfirmation = async () => {
+    const deliverAfterConfirmation = async (): Promise<DelegationResult> => {
       const deadlineMs = Date.now() + waitMs
       while (Date.now() < deadlineMs) {
         await Bun.sleep(checkMs)
         const target = findTarget(this.dir, recipient)
-        if (!target) return
+        if (!target) return 'failed'
         const terminal = await this.find(target).catch(() => undefined)
         if (!terminal?.status || terminal.status === 'blocked') continue
         if (!terminal.threadPrefix)
           await this.startConversation(target, terminal.address, this.events)
         const result = await deliverOnceStarted()
-        if (result === 'sentWithoutSourceInstruction')
-          console.error('delegation source instruction', sender)
-        if (result !== 'waiting') return
+        if (result !== 'confirming') return result
       }
+      return 'expired'
     }
     const result = await deliverOnceStarted()
-    if (result === 'waiting') runInBackground('delegation ' + recipient, deliverAfterConfirmation())
-    return result
+    if (result !== 'confirming') return result
+    onConfirming?.()
+    return deliverAfterConfirmation()
   }
 
   async respond(sender: string, requestId: string, text: string, signal: AbortSignal) {
@@ -222,7 +223,7 @@ export class AgentMessages {
     text: string,
     signal: AbortSignal,
     protocol:
-      | { kind: 'request' | 'notify'; id: string }
+      | { kind: 'request' | 'notify'; id: string; sourceSession?: string }
       | { kind: 'response'; id: string; sourceSession: string | null; targetSession: string } = {
       kind: 'notify',
       id: crypto.randomUUID(),
@@ -260,12 +261,9 @@ export class AgentMessages {
     )
       return 'unavailable'
     const targetSession = await this.fullSessionId(target, recipient.threadPrefix)
+    if (protocol.sourceSession && session !== protocol.sourceSession) return 'changed'
     if (protocol.kind === 'response') {
-      if (
-        targetSession !== protocol.targetSession ||
-        (protocol.sourceSession && session !== protocol.sourceSession)
-      )
-        return 'changed'
+      if (targetSession !== protocol.targetSession) return 'changed'
       if (!protocol.sourceSession) {
         const history = await providers[source.cli].readHistory(session, source.cwd, true)
         if (

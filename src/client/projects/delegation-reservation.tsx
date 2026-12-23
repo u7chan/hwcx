@@ -1,6 +1,7 @@
-import type {
-  DelegationReservation as Reservation,
-  DelegationTrigger,
+import {
+  delegationWaitMinutes,
+  type DelegationReservation as Reservation,
+  type DelegationTrigger,
 } from '../../shared/delegation'
 import { providerLabels } from '../../shared/project'
 import { DelegationIcon } from './delegation-icon'
@@ -21,6 +22,8 @@ const nextWorkLabels: Record<DelegationTrigger, string> = {
 
 function reservationStatus({ state, trigger, failure }: Reservation) {
   if (failure) return failure
+  if (state === 'confirming')
+    return `フォルダーの信頼確認などを待っています。追加したエージェントの会話で${delegationWaitMinutes}分以内に済ませると、自動で送ります`
   if (state === 'sending' || !trigger) return 'エージェントを追加して送信中…'
   if (state === 'newPullRequest') return '新しい PR がなかったため、次の作業の完了を待っています'
   return (state === 'nextTurn' ? nextWorkLabels : triggerLabels)[trigger] + '送信'
@@ -40,6 +43,7 @@ function DelegationReservation({ reservation }: { reservation: Reservation }) {
   const { id, promptName, icon, agentName, provider, model, effort, trigger, state, failure } =
     reservation
   const sending = state === 'sending'
+  const confirming = state === 'confirming'
   return (
     <article
       class="message user-message scheduled-message delegation-reservation"
@@ -63,7 +67,11 @@ function DelegationReservation({ reservation }: { reservation: Reservation }) {
       </p>
       <div class="message-meta">
         <small class="schedule-status">
-          {sending ? <Spinner /> : trigger && <DelegationTriggerIcon trigger={trigger} size={14} />}
+          {sending || confirming ? (
+            <Spinner />
+          ) : (
+            trigger && <DelegationTriggerIcon trigger={trigger} size={14} />
+          )}
           {reservationStatus(reservation)}
         </small>
         {!sending && (
@@ -73,7 +81,7 @@ function DelegationReservation({ reservation }: { reservation: Reservation }) {
             disabled={cancellingReservation.value}
             onClick={() => void cancelDelegationReservation(id)}
           >
-            {failure ? '閉じる' : '取り消す'}
+            {failure || confirming ? '閉じる' : '取り消す'}
           </button>
         )}
       </div>

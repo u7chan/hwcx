@@ -1,4 +1,4 @@
-import { renameSync, rmSync } from 'node:fs'
+import { mkdirSync, renameSync, rmSync } from 'node:fs'
 import { afterEach, beforeEach, expect, test } from 'bun:test'
 import { createApi } from '../../../src/server/api'
 import { HistoryEvents } from '../../../src/server/conversation/events'
@@ -65,7 +65,10 @@ function setup() {
     pullRequest: null as PullRequest | null,
   }
   const launched: string[] = []
-  const outcome = { delegated: 'sent' as DelegationResult, launch: async () => {} }
+  const outcome = {
+    delegated: 'sent' as DelegationResult,
+    launch: async (_onConfirming?: () => void) => {},
+  }
   const github = { respond: async () => {} }
   const watchers = new Set<() => Promise<void>>()
   const events = {
@@ -79,9 +82,9 @@ function setup() {
     new DelegationReservations(
       dir,
       events,
-      async (projectId, agent, { delegation }) => {
+      async (projectId, agent, { delegation, onConfirming }) => {
         launched.push([projectId, agent.name, delegation!.prompt.id].join(' '))
-        await outcome.launch()
+        await outcome.launch(onConfirming)
         return { agent: { ...agent, id: 'new' }, delegated: outcome.delegated }
       },
       {
@@ -264,14 +267,51 @@ test('requests sent now run in the background next to a reservation and keep onl
   finishing[0]!()
   await Bun.sleep(1)
   expect(states()).toEqual(['currentTurn', 'sending'])
-  outcome.delegated = 'waiting'
+  outcome.delegated = 'expired'
   finishing[1]!()
   await Bun.sleep(1)
   const [reservation, failed] = reservations.view('claude')
   expect(reservation?.state).toBe('currentTurn')
-  expect(failed?.failure).toContain('まだ依頼を送れていません')
+  expect(failed?.failure).toContain('分以内に済まなかった')
   expect(reservations.cancel('claude', failed!.id)).toBe('cancelled')
   expect(reservations.view('claude')).toEqual([reservation!])
+})
+
+test('a request waiting for a confirmation shows it until the final result is known', async () => {
+  for (const [delegated, reason] of [
+    ['sent', undefined],
+    ['expired', '分以内に済まなかった'],
+    ['sourceSwitched', '会話が切り替わった'],
+  ] as const) {
+    const { create, outcome, reservations } = setup()
+    const confirmed = Promise.withResolvers<void>()
+    outcome.delegated = delegated
+    outcome.launch = async (onConfirming) => {
+      onConfirming!()
+      await confirmed.promise
+    }
+    reservations.sendNow('sandbox', settings, delegation)
+    await Bun.sleep(1)
+    expect(reservations.view('claude')).toMatchObject([{ state: 'confirming' }])
+    expect(reservations.view('claude')[0]).not.toHaveProperty('failure')
+    expect(create().view('claude')[0]?.failure).toContain('再起動')
+    confirmed.resolve()
+    await Bun.sleep(1)
+    expect(reservations.view('claude').map(({ failure }) => failure)).toEqual(
+      reason ? [expect.stringContaining(reason)] : [],
+    )
+    expect(create().view('claude')).toHaveLength(reason ? 1 : 0)
+    rmSync(dir + '/delegation-reservations.json')
+  }
+})
+
+test('a request that could not be saved is neither accepted nor left behind', async () => {
+  const { reservations, launched, reserve } = setup()
+  mkdirSync(dir + '/delegation-reservations.json')
+  expect(() => reservations.sendNow('sandbox', settings, delegation)).toThrow()
+  await expect(reserve('completed')).rejects.toThrow()
+  expect(reservations.view('claude')).toEqual([])
+  expect(launched).toEqual([])
 })
 
 test('turns are counted again when an idle source terminal restarts', async () => {
@@ -341,11 +381,11 @@ test('a reservation is dropped with its source agent', async () => {
 test('the API reserves a request without adding an agent and takes it back', async () => {
   const { reservations } = setup()
   const messages = new AgentMessages(dir, new HistoryEvents())
-  messages.hasConversation = async () => true
+  messages.currentSession = async () => threadPrefix
   const app = createApi(dir, { reservations, messages, open: async () => 't1' })
   const cookie = (await submit(app, 'register')).headers.get('set-cookie')!.split(';')[0]!
   const headers = { cookie, origin: 'http://localhost', 'Content-Type': 'application/json' }
-  const reserve = (trigger: string, worktreeId = 'main') =>
+  const reserve = (trigger?: string, worktreeId = 'main') =>
     app.request('/projects/sandbox/agents', {
       method: 'POST',
       headers,
@@ -356,6 +396,10 @@ test('the API reserves a request without adding an agent and takes it back', asy
         delegation: { sourceAgentId: 'claude', promptId: 'review', trigger },
       }),
     })
+  const requestsFile = dir + '/delegation-reservations.json'
+  mkdirSync(requestsFile)
+  expect((await reserve(undefined)).status).toBe(503)
+  rmSync(requestsFile, { recursive: true })
   expect((await reserve('unknown')).status).toBe(400)
   expect((await reserve('completed', 'new')).status).toBe(400)
   expect(await (await reserve('completed')).json()).toEqual({ accepted: true })
