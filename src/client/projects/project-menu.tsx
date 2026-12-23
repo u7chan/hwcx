@@ -160,6 +160,13 @@ export function ProjectMenu({ project }: { project: Project }) {
   const github = repository.kind === 'remote' ? githubRepositoryUrl(repository.url) : undefined
   const hasRemote = gitStates.value[project.id]?.hasRemote !== false
   const viewableTrees = project.worktrees.filter((tree) => tree.available)
+  const providersIn = (worktreeId: string) => [
+    ...new Set(
+      project.agents
+        .filter((agent) => agent.worktreeId === worktreeId)
+        .map((agent) => agent.provider),
+    ),
+  ]
   const rows = Math.max(
     4 + (github ? 1 : 0),
     3 + (hasRemote ? 2 : 0),
@@ -195,11 +202,9 @@ export function ProjectMenu({ project }: { project: Project }) {
               <BranchIcon worktreeId={tree.id} />
               <BranchName branch={currentBranch(project.id, tree.id, tree.branch)} />
               <span class="menu-note">
-                {project.agents
-                  .filter((agent) => agent.worktreeId === tree.id)
-                  .map((agent) => (
-                    <ProviderIcon key={agent.id} id={agent.provider} />
-                  ))}
+                {providersIn(tree.id).map((provider) => (
+                  <ProviderIcon key={provider} id={provider} />
+                ))}
               </span>
             </button>
           ))}
