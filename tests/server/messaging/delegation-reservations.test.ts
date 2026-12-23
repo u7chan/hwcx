@@ -75,6 +75,7 @@ function setup() {
     send: async (_onConfirming?: () => void) => {},
   }
   const github = { respond: async () => {} }
+  const terminal = { respond: async () => {} }
   const watchers = new Set<() => Promise<void>>()
   const events = {
     changed: () => {},
@@ -117,8 +118,9 @@ function setup() {
         closed.push(id)
         return {}
       },
-      async ({ id }) =>
-        id !== 'claude'
+      async ({ id }) => {
+        await terminal.respond()
+        return id !== 'claude'
           ? {
               ...child,
               address: 't2',
@@ -137,7 +139,8 @@ function setup() {
                 selection: undefined,
                 context: null,
                 status: source.status,
-              },
+              }
+      },
       async () => ({
         messages: [source.last],
         modelInfo: null,
@@ -165,6 +168,7 @@ function setup() {
     sessions,
     outcome,
     github,
+    terminal,
     create,
     reservations,
     change,
@@ -351,13 +355,13 @@ test('the outcome of a finished turn is known only while its reservation decides
     ['sentWithoutSourceInstruction', 'sent'],
     ['failed', 'undelivered'],
   ] as const) {
-    const { reservations, outcome: result, reserve, change } = setup()
+    const { reservations, opened, outcome: result, reserve, change } = setup()
     result.delegated = delegated
     expect(reservations.outcomeOfFinishedTurn('claude')).toBeUndefined()
     await reserve('completed')
     const finished = reservations.outcomeOfFinishedTurn('claude')
     await change({ status: 'done', completedTurns: 4 })
-    expect(await finished).toBe(outcome)
+    expect(await finished).toEqual(outcome === 'sent' ? outcome : { undeliveredTo: opened[0] })
     expect(reservations.outcomeOfFinishedTurn('claude')).toBeUndefined()
     rmSync(dir + '/delegation-reservations.json')
   }
@@ -390,8 +394,31 @@ test('a turn too short to be seen working is held until its reservation decides'
   expect(deliveries).toHaveLength(1)
 })
 
+test('a finished turn stays held when its completed turns cannot be read', async () => {
+  for (const [completedTurns, expected] of [
+    [3, 'notSent'],
+    [4, 'sent'],
+  ] as const) {
+    const { source, reservations, terminal, reserve, change } = setup()
+    source.status = 'done'
+    await reserve('completed')
+    source.completedTurns = completedTurns
+    terminal.respond = async () => {
+      throw new Error('hc failed')
+    }
+    let settled = false
+    const finished = reservations.outcomeOfFinishedTurn('claude')!.finally(() => (settled = true))
+    await Bun.sleep(settleMs * 2)
+    expect(settled).toBe(false)
+    terminal.respond = async () => {}
+    await change({})
+    expect(await finished).toBe(expected)
+    rmSync(dir + '/delegation-reservations.json', { force: true })
+  }
+})
+
 test('a finished turn is reported as undelivered as soon as its recipient needs a confirmation', async () => {
-  const { reservations, outcome, reserve, change } = setup()
+  const { reservations, opened, outcome, reserve, change } = setup()
   const confirmed = Promise.withResolvers<void>()
   outcome.send = async (onConfirming) => {
     onConfirming!()
@@ -400,7 +427,7 @@ test('a finished turn is reported as undelivered as soon as its recipient needs 
   await reserve('completed')
   const finished = reservations.outcomeOfFinishedTurn('claude')
   await change({ status: 'done', completedTurns: 4 })
-  expect(await finished).toBe('undelivered')
+  expect(await finished).toEqual({ undeliveredTo: opened[0] })
   confirmed.resolve()
 })
 

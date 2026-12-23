@@ -181,8 +181,9 @@ function recordExchange(
   kind: 'request' | 'response',
   timestampMs: number,
   id = 'review',
+  reviewer = 'claude',
 ) {
-  const [sender, recipient] = kind === 'request' ? ['codex', 'claude'] : ['claude', 'codex']
+  const [sender, recipient] = kind === 'request' ? ['codex', reviewer] : [reviewer, 'codex']
   exchanges.reserve({
     id,
     kind,
@@ -532,23 +533,24 @@ test('a completion is announced late when its reserved request is not sent', asy
 
 test('a reserved request that could not be delivered needs attention', async () => {
   const { settleRequest } = await finishTurnWithReservedRequest(['completed', 'pullRequest'])
-  expect(await settleRequest('undelivered')).toEqual([
+  expect(await settleRequest({ undeliveredTo: 'claude' })).toEqual([
     'sandbox 完了しましたが、予約した依頼を送れていません',
   ])
 })
 
-test('only a request delivered after all carries its pull request over to the end of the review', async () => {
-  for (const [deliveredLate, expected] of [
-    [false, []],
-    [true, ['sandbox 完了しました（PR #7）']],
+test('only the undelivered request, once delivered, carries its pull request over to the end of the review', async () => {
+  for (const [deliveredTo, expected] of [
+    [undefined, []],
+    ['agy', []],
+    ['claude', ['sandbox 完了しました（PR #7）']],
   ] as const) {
     const { exchanges, settleRequest, finishTurn } = await finishTurnWithReservedRequest([
       'completed',
     ])
-    expect(await settleRequest('undelivered')).toHaveLength(1)
-    if (deliveredLate) {
-      recordExchange(exchanges, 'request', 1700)
-      recordExchange(exchanges, 'response', 1900)
+    expect(await settleRequest({ undeliveredTo: 'claude' })).toHaveLength(1)
+    if (deliveredTo) {
+      recordExchange(exchanges, 'request', 1700, 'late', deliveredTo)
+      recordExchange(exchanges, 'response', 1900, 'late', deliveredTo)
     }
     expect(await finishTurn(2000)).toEqual([...expected])
     stop()

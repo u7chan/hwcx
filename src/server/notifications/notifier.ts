@@ -85,7 +85,7 @@ export class Notifier {
   private viewingUntil = new Map<string, number>()
   private turns = new Map<string, Turn>()
   private awaitingResponse = new Set<string>()
-  private withUndeliveredRequest = new Set<string>()
+  private undeliveredTo = new Map<string, string>()
   private restingSinceMs = new Map<string, number>()
   private restBeforeTurnMs = new Map<string, number>()
   private announcementCount = 0
@@ -146,7 +146,7 @@ export class Notifier {
     let active = true
     this.turns.clear()
     this.awaitingResponse.clear()
-    this.withUndeliveredRequest.clear()
+    this.undeliveredTo.clear()
     this.restingSinceMs.clear()
     this.restBeforeTurnMs.clear()
     const stop = this.events.watchInBackground(
@@ -209,9 +209,11 @@ export class Notifier {
   private startTurn(agentId: string, { sinceMs }: AgentStatus) {
     const previousEndMs = sinceMs ?? this.restingSinceMs.get(agentId) ?? Date.now()
     this.restBeforeTurnMs.set(agentId, previousEndMs)
+    const recipientId = this.undeliveredTo.get(agentId)
+    this.undeliveredTo.delete(agentId)
     const deliveredLate =
-      this.withUndeliveredRequest.delete(agentId) &&
-      this.exchanges.requestedSince(agentId, previousEndMs)
+      recipientId !== undefined &&
+      this.exchanges.requestedSince(agentId, recipientId, previousEndMs)
     if (this.awaitingResponse.delete(agentId) || deliveredLate) return
     this.turns.set(agentId, {
       previousEndMs,
@@ -245,11 +247,9 @@ export class Notifier {
     const outcome = await reservedRequest
     if (outcome === 'sent' || !this.awaitingResponse.has(agentId)) return
     this.awaitingResponse.delete(agentId)
-    if (outcome === 'undelivered') {
-      this.withUndeliveredRequest.add(agentId)
-      return completedWithUndeliveredRequest
-    }
-    return this.completeTurn(agentId, startedMs)
+    if (outcome === 'notSent') return this.completeTurn(agentId, startedMs)
+    if (outcome.undeliveredTo) this.undeliveredTo.set(agentId, outcome.undeliveredTo)
+    return completedWithUndeliveredRequest
   }
 
   private completeTurn(agentId: string, startedMs: number | undefined) {

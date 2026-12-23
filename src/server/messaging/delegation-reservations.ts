@@ -40,7 +40,7 @@ type StoredReservation = StoredRequest & {
 
 type Timer = ReturnType<typeof setTimeout>
 
-type FinishedTurnOutcome = 'sent' | 'undelivered' | 'notSent'
+type FinishedTurnOutcome = 'sent' | 'notSent' | { undeliveredTo?: string }
 
 const rewatchDelayMs = 5000
 const checkIntervalMs = 30_000
@@ -125,20 +125,8 @@ export class DelegationReservations {
     if (!reservation?.trigger) return
     const { promise, resolve } = Promise.withResolvers<FinishedTurnOutcome>()
     this.reportOutcome.set(reservation, resolve)
-    if (!this.launching.has(reservation) && reservation.waitingFor !== 'currentTurn')
-      runInBackground(
-        'delegation reservation ' + sourceAgentId,
-        this.reportAlreadyCountedTurn(reservation),
-      )
+    if (this.isPending(reservation)) void this.checkSafely(reservation)
     return promise
-  }
-
-  private async reportAlreadyCountedTurn(reservation: StoredReservation) {
-    const source = findTarget(this.dir, reservation.delegation.sourceAgentId)
-    const terminal = await (source && this.find(source))?.catch(() => undefined)
-    if (!this.isPending(reservation) || reservation.waitingFor === 'currentTurn') return
-    const countedTurns = terminal?.address === reservation.address ? reservation.completedTurns : 0
-    if ((terminal?.completedTurns ?? 0) <= countedTurns) this.report(reservation, 'notSent')
   }
 
   view(sourceAgentId: string): DelegationReservation[] {
@@ -319,6 +307,7 @@ export class DelegationReservations {
       if (!savedAgents(this.dir).some(({ id }) => id === sourceAgentId)) this.remove(reservation)
       return
     }
+    const outcomeRequested = this.reportOutcome.has(reservation)
     const terminal = await this.find(source)
     if (!this.isPending(reservation)) return
     if (this.recipientClosed(reservation)) return
@@ -341,6 +330,11 @@ export class DelegationReservations {
         reservation.waitingFor = 'currentTurn'
         this.save()
       }
+      const alreadyCounted =
+        isStopped(terminal.status) &&
+        terminal.completedTurns !== undefined &&
+        reservation.waitingFor !== 'currentTurn'
+      if (outcomeRequested && alreadyCounted) this.report(reservation, 'notSent')
       return
     }
     if (this.settling.has(reservation)) return
@@ -426,7 +420,7 @@ export class DelegationReservations {
     const onConfirming = () => {
       this.launching.delete(request)
       this.confirming.add(request)
-      this.report(request, 'undelivered')
+      this.report(request, { undeliveredTo: request.recipientId })
       this.events.changed()
     }
     try {
@@ -448,7 +442,7 @@ export class DelegationReservations {
       this.launching.delete(request)
       this.confirming.delete(request)
       const reachedRecipient = delegated === 'sent' || delegated === 'sentWithoutSourceInstruction'
-      this.report(request, reachedRecipient ? 'sent' : 'undelivered')
+      this.report(request, reachedRecipient ? 'sent' : { undeliveredTo: request.recipientId })
       if (delegated === 'sent') this.requests.delete(request.id)
       else request.failure = launchFailures[delegated]
       this.save()
@@ -473,7 +467,7 @@ export class DelegationReservations {
     this.settling.delete(reservation)
     reservation.failure = failure
     this.saveOrRevert(() => (reservation.failure = previous))
-    this.report(reservation, 'undelivered')
+    this.report(reservation, { undeliveredTo: reservation.recipientId })
   }
 
   private add(request: ImmediateRequest | StoredReservation, replaced: StoredRequest[] = []) {
