@@ -516,6 +516,7 @@ test('Antigravity plugin rules always explain how to respond and follow the prev
   const withoutPreview = await Bun.file(rulesFile).text()
   expect(withoutPreview).toContain('hwcx respond tool')
   expect(withoutPreview).toContain('call_mcp_tool with ServerName "hwcx_hwcx", ToolName "respond"')
+  expect(withoutPreview).toContain('define_subagent with EnableMCPTools set to true')
   expect(withoutPreview).not.toContain('dev server')
 
   messagingOptions(agent, true, dir, {
