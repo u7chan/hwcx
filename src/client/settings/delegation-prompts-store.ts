@@ -1,5 +1,9 @@
 import { computed, signal } from 'hono/jsx/signal'
-import type { DelegationPrompt, DelegationPromptInput } from '../../shared/delegation'
+import {
+  reviewPrompt,
+  type DelegationPrompt,
+  type DelegationPromptInput,
+} from '../../shared/delegation'
 import { api } from '../api'
 
 const emptyPrompt: DelegationPromptInput = {
@@ -19,14 +23,20 @@ export const openedDelegationPrompt = signal<EditedPrompt | null>(null)
 export const delegationPromptDraft = signal(emptyPrompt)
 export const hasUnsavedDelegationPrompt = computed(() => {
   const opened = openedDelegationPrompt.value
-  const draft = delegationPromptDraft.value
-  return (
-    !!opened &&
-    (['name', 'text', 'sourceInstruction', 'icon', 'acceptsMessage'] as const).some(
-      (key) => opened[key] !== draft[key],
-    )
-  )
+  return !!opened && !hasSameContent(opened, delegationPromptDraft.value)
 })
+export const isReviewPromptOpened = computed(
+  () => openedDelegationPrompt.value?.id === reviewPrompt.id,
+)
+export const isInitialReviewPrompt = computed(() =>
+  hasSameContent(reviewPrompt, delegationPromptDraft.value),
+)
+
+function hasSameContent(left: DelegationPromptInput, right: DelegationPromptInput) {
+  return (['name', 'text', 'sourceInstruction', 'icon', 'acceptsMessage'] as const).every(
+    (key) => left[key] === right[key],
+  )
+}
 
 async function requestPrompts(
   request: Promise<{ json: () => Promise<{ prompts: DelegationPrompt[] } | { error: string }> }>,
@@ -65,6 +75,11 @@ export function discardDelegationPromptChanges() {
 export function editDelegationPrompt(changes: Partial<DelegationPromptInput>) {
   delegationPromptDraft.value = { ...delegationPromptDraft.value, ...changes }
   delegationPromptsError.value = ''
+}
+
+export function restoreInitialReviewPrompt() {
+  const { name, text, sourceInstruction, icon, acceptsMessage } = reviewPrompt
+  editDelegationPrompt({ name, text, sourceInstruction, icon, acceptsMessage })
 }
 
 export async function saveDelegationPrompt() {

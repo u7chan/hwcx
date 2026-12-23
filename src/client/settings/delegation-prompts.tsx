@@ -8,16 +8,19 @@ import {
 import { DelegationIcon } from '../projects/delegation-icon'
 import { ToggleSwitch } from '../toggle-switch'
 import { showMessage } from '../dialog-store'
-import { StrokeIcon, plusIconPath, trashIconPath } from '../projects/stroke-icon'
+import { StrokeIcon, plusIconPath, refreshIconPath, trashIconPath } from '../projects/stroke-icon'
 import {
   delegationPromptDraft,
   delegationPrompts,
   delegationPromptsError,
   editDelegationPrompt,
   hasUnsavedDelegationPrompt,
+  isInitialReviewPrompt,
+  isReviewPromptOpened,
   openDelegationPrompt,
   openedDelegationPrompt,
   removeDelegationPrompt,
+  restoreInitialReviewPrompt,
   saveDelegationPrompt,
   savingDelegationPrompt,
 } from './delegation-prompts-store'
@@ -162,7 +165,18 @@ export function DelegationPromptPage() {
             onChange={(on) => editDelegationPrompt({ acceptsMessage: on })}
           />
         </SettingsGroup>
-        {id && (
+        {isReviewPromptOpened.value && (
+          <button
+            type="button"
+            class="prompt-restore"
+            disabled={saving || isInitialReviewPrompt.value}
+            onClick={restoreInitialReviewPrompt}
+          >
+            <StrokeIcon path={refreshIconPath} size={18} />
+            初期の内容に戻す
+          </button>
+        )}
+        {id && !isReviewPromptOpened.value && (
           <button
             type="button"
             class="prompt-remove"

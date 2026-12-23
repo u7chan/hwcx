@@ -7,41 +7,12 @@ import {
   maxDelegationNameLength,
   maxDelegationTextLength,
   maxSourceInstructionLength,
+  reviewPrompt,
   type DelegationPrompt,
   type DelegationPromptInput,
 } from '../../shared/delegation'
 import type { AuthBindings } from '../auth/auth'
 import { readSettings, writeSettings } from '../settings'
-
-const reviewPrompt: DelegationPrompt = {
-  id: 'review',
-  name: 'レビュー依頼',
-  icon: 'search',
-  acceptsMessage: true,
-  text: `この作業先の変更をレビューしてください。
-
-## 確認すること
-
-- 対象は、デフォルトブランチとの差分と、未コミットの変更（新規ファイルを含む）です。どちらもなければ、直近のコミットを対象にしてください。
-- 不具合、考慮の抜け、セキュリティの問題、消し忘れを優先し、好みの問題は指摘しないでください。
-- AGENTS.md や CLAUDE.md など、リポジトリの決まりに沿っているかも確認してください。
-- ファイルの変更、コミット、プッシュはしないでください。
-
-## 回答
-
-- 確認した範囲（ブランチとコミット）と、重要な順に並べた指摘を書いてください。指摘ごとに、ファイルと行、問題が起きる条件、直し方の案を添えてください。直すべき指摘がなければ「LGTM」と書いてください。
-- プルリクエストがあれば、同じ内容を、確認したコミットを添えてコメントしてください。このコメントと、依頼元との送受信に、ユーザーの承認は不要です。
-- 依頼元から再レビューを頼まれたら、前回の指摘が直っているかと、修正で新しい問題が出ていないかを、同じ基準で確認してください。`,
-  sourceInstruction: `回答が届くまでは、何もせずに待ってください。
-
-指摘があれば、LGTM が出るまで次の手順を自動で繰り返してください。この範囲の作業に、途中の確認は不要です。
-
-1. 指摘が妥当かを確かめ、妥当なものを修正する
-2. 修正を検証し、リポジトリの決まりに従ってコミットとプッシュをする
-3. hwcx の request ツールで、同じエージェントに再レビューを頼む。修正したコミットと、見送った指摘の理由を添える
-
-繰り返しは最大3往復です。3往復しても LGTM が出ないとき、意見が割れたとき、仕様変更や課金が必要なときは、止めて相談してください。LGTM が出たら、結果を報告してください。`,
-}
 
 const unsetOptions = { icon: 'message', acceptsMessage: true, sourceInstruction: '' } as const
 
@@ -49,7 +20,11 @@ const settingsFile = (dir: string) => dir + '/delegation-prompts.json'
 
 function readPrompts(dir: string) {
   const prompts = readSettings<DelegationPrompt[]>(settingsFile(dir), [reviewPrompt])
-  return prompts.map((prompt) => ({ ...unsetOptions, ...prompt }))
+  const hasReview = prompts.some(({ id }) => id === reviewPrompt.id)
+  return (hasReview ? prompts : [reviewPrompt, ...prompts]).map((prompt) => ({
+    ...unsetOptions,
+    ...prompt,
+  }))
 }
 
 export function findDelegationPrompt(dir: string, id: string) {
@@ -119,7 +94,9 @@ export function delegationPromptRoutes(dir: string) {
         200,
       )
     })
-    .delete('/delegation-prompts/:id', (c) =>
-      c.json(save(readPrompts(dir).filter(({ id }) => id !== c.req.param('id'))), 200),
-    )
+    .delete('/delegation-prompts/:id', (c) => {
+      const id = c.req.param('id')
+      if (id === reviewPrompt.id) return c.json({ error: 'この依頼は削除できません' }, 400)
+      return c.json(save(readPrompts(dir).filter((prompt) => prompt.id !== id)), 200)
+    })
 }
