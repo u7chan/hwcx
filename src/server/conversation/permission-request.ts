@@ -2,7 +2,8 @@ import type { PermissionRequest } from '../../shared/permission-request'
 import { contextDir } from '../providers/claude'
 
 const statusDelayToleranceMs = 3_000
-const deletionCommand = /(^|[\s;&|({`])rm(dir)?(\s|$)/
+const deletionCommand = /(^|[\s;&|({`'"/\\])rm(dir)?($|[\s;&|)}`'"])/
+const lineBreakWithoutContinuation = /(?<!\\)\n/
 
 export function parsePermissionRequest(
   record: unknown,
@@ -15,9 +16,11 @@ export function parsePermissionRequest(
   return {
     tool,
     target,
-    ...(typeof description === 'string' && description ? { description } : {}),
+    ...(tool === 'Bash' && typeof description === 'string' && description ? { description } : {}),
     deletions:
-      tool === 'Bash' ? target.split('\n').filter((line) => deletionCommand.test(line)) : [],
+      tool === 'Bash'
+        ? target.split(lineBreakWithoutContinuation).filter((line) => deletionCommand.test(line))
+        : [],
   }
 }
 

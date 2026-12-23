@@ -39,11 +39,33 @@
     align-items: center;
     gap: var(--space-sm);
     min-height: 44px;
+    border-radius: var(--radius-md);
     color: var(--color-link);
+    list-style: none;
     cursor: pointer;
+
+    &::-webkit-details-marker {
+      display: none;
+    }
+
+    &:active {
+      background: var(--color-fill-strong);
+    }
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    & summary:hover {
+      background: var(--color-fill);
+    }
   }
 
   & details[open] > summary > svg {
-    transform: rotate(90deg);
+    rotate: 90deg;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    & summary > svg {
+      transition: rotate 0.2s ease;
+    }
   }
 }

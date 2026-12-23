@@ -17,4 +17,5 @@
 - 初期化応答のモデル一覧では、最新版を指す別名（`opus`・`sonnet`・`fable`・`haiku`）の後ろに、旧バージョンが `claude-` で始まる ID で並ぶ。選択肢には `claude-` で始まらない別名だけを出す。別名の並びはグレード順ではないため、カタログの説明（Fable が最難関向け、Haiku が最速）に沿って Fable・Opus・Sonnet・Haiku の順に並べ替える（`src/server/providers/models.ts`）。
 - 記録の各行の `cwd` は、エージェントが Bash で `cd` すると移動先に変わる。記録フォルダーの名前は `/a-b` と `/a/b` で同じになるため、会話の作業フォルダーは最初の行の `cwd` だけで照合する（`src/server/providers/claude.ts`）。
 - 利用上限などの API エラーは、`isApiErrorMessage` の付いた通常の返答として会話の記録に残る。失敗として扱わないと正常に終わったように見え、完了を待つ依頼の予約が送られる（`src/server/providers/claude.ts`）。
-- 権限の確認待ちの間は、実行しようとしているツール呼び出しが会話の記録に書かれないため、確認の内容は `classic.PermissionRequest` で受け取って保存する。フックで返事をすると TUI の確認に代わって決まるため、表示だけのフックは必ず `next` に渡す。記録は消さないため、確認待ちになった時刻より前のものは使わない（`claude-mod/hooks/register.mjs`、`src/server/conversation/permission-request.ts`、#30）。
+- 権限の確認待ちの間は実行前のツール呼び出しが会話の記録に書かれないため、内容は `classic.PermissionRequest` で保存する。フックが返事をすると TUI の確認に代わって決まるため、必ず `next` に渡す（`claude-mod/hooks/register.mjs`、#30）。
+- 保存した確認の内容は消さないため、確認待ちになった時刻より前のものは使わない（`src/server/conversation/permission-request.ts`、#30）。
