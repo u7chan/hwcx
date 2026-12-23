@@ -4,11 +4,17 @@ import {
   authenticated,
   authError,
   clearPinError,
+  newPin,
   registered,
   submitPin,
   submittingPin,
   wrongPin,
 } from './auth-store'
+
+function pinLabel() {
+  if (registered.value) return 'PIN（6桁）'
+  return newPin.value ? '確認のためもう一度（6桁）' : '新しいPIN（6桁）'
+}
 
 export function AuthGate({ children }: { children: Child }) {
   const [length, setLength] = useState(0)
@@ -27,7 +33,7 @@ export function AuthGate({ children }: { children: Child }) {
       }}
     >
       <Logo />
-      <label for="pin">{registered.value ? 'PIN（6桁）' : '新しいPIN（6桁）'}</label>
+      <label for="pin">{pinLabel()}</label>
       <div class="pin-input" data-wrong={String(wrongPin.value)}>
         <input
           id="pin"
@@ -44,7 +50,7 @@ export function AuthGate({ children }: { children: Child }) {
             const input = event.currentTarget as HTMLInputElement
             input.value = input.value.replace(/[^0-9]/g, '')
             setLength(input.value.length)
-            if (registered.value && input.value.length === 6) input.form?.requestSubmit()
+            if (input.value.length === 6) input.form?.requestSubmit()
           }}
           onClick={(event) => {
             const input = event.currentTarget as HTMLInputElement
@@ -59,11 +65,6 @@ export function AuthGate({ children }: { children: Child }) {
           />
         ))}
       </div>
-      {!registered.value && (
-        <button type="submit" disabled={submittingPin.value}>
-          PINを登録
-        </button>
-      )}
       <p role="alert">{authError.value}</p>
     </form>
   )
