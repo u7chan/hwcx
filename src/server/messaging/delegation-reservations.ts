@@ -40,6 +40,8 @@ type StoredReservation = StoredRequest & {
 
 type Timer = ReturnType<typeof setTimeout>
 
+type FinishedTurnOutcome = 'sent' | 'notSent' | { undeliveredTo?: string }
+
 const rewatchDelayMs = 5000
 const checkIntervalMs = 30_000
 const settledMs = 5000
@@ -80,6 +82,7 @@ export class DelegationReservations {
   private launching = new Set<StoredRequest>()
   private confirming = new Set<StoredRequest>()
   private settling = new Map<StoredRequest, Timer>()
+  private reportOutcome = new Map<StoredRequest, (outcome: FinishedTurnOutcome) => void>()
   private stopWatching?: () => void
   private rewatchTimer?: Timer
   private checkTimer?: Timer
@@ -113,6 +116,17 @@ export class DelegationReservations {
     for (const { recipientId, trigger } of this.pending())
       if (recipientId) triggers.set(recipientId, trigger)
     return triggers
+  }
+
+  outcomeOfFinishedTurn(sourceAgentId: string) {
+    const reservation = this.requestsFrom(sourceAgentId).find(
+      (request) => request.trigger && (this.launching.has(request) || this.isPending(request)),
+    )
+    if (!reservation?.trigger) return
+    const { promise, resolve } = Promise.withResolvers<FinishedTurnOutcome>()
+    this.reportOutcome.set(reservation, resolve)
+    if (this.isPending(reservation)) void this.checkSafely(reservation)
+    return promise
   }
 
   view(sourceAgentId: string): DelegationReservation[] {
@@ -293,6 +307,7 @@ export class DelegationReservations {
       if (!savedAgents(this.dir).some(({ id }) => id === sourceAgentId)) this.remove(reservation)
       return
     }
+    const outcomeRequested = this.reportOutcome.has(reservation)
     const terminal = await this.find(source)
     if (!this.isPending(reservation)) return
     if (this.recipientClosed(reservation)) return
@@ -315,6 +330,11 @@ export class DelegationReservations {
         reservation.waitingFor = 'currentTurn'
         this.save()
       }
+      const alreadyCounted =
+        isStopped(terminal.status) &&
+        terminal.completedTurns !== undefined &&
+        reservation.waitingFor !== 'currentTurn'
+      if (outcomeRequested && alreadyCounted) this.report(reservation, 'notSent')
       return
     }
     if (this.settling.has(reservation)) return
@@ -352,6 +372,7 @@ export class DelegationReservations {
       if (outcome === 'ready') return await this.send(reservation)
       reservation.completedTurns = completedTurns
       reservation.waitingFor = outcome
+      this.report(reservation, 'notSent')
       this.save()
     } catch (error) {
       console.error('delegation reservation', source.id, error)
@@ -399,6 +420,7 @@ export class DelegationReservations {
     const onConfirming = () => {
       this.launching.delete(request)
       this.confirming.add(request)
+      this.report(request, { undeliveredTo: request.recipientId })
       this.events.changed()
     }
     try {
@@ -419,10 +441,17 @@ export class DelegationReservations {
     } finally {
       this.launching.delete(request)
       this.confirming.delete(request)
+      const reachedRecipient = delegated === 'sent' || delegated === 'sentWithoutSourceInstruction'
+      this.report(request, reachedRecipient ? 'sent' : { undeliveredTo: request.recipientId })
       if (delegated === 'sent') this.requests.delete(request.id)
       else request.failure = launchFailures[delegated]
       this.save()
     }
+  }
+
+  private report(request: StoredRequest, outcome: FinishedTurnOutcome) {
+    this.reportOutcome.get(request)?.(outcome)
+    this.reportOutcome.delete(request)
   }
 
   private recipientClosed(request: StoredRequest) {
@@ -438,6 +467,7 @@ export class DelegationReservations {
     this.settling.delete(reservation)
     reservation.failure = failure
     this.saveOrRevert(() => (reservation.failure = previous))
+    this.report(reservation, { undeliveredTo: reservation.recipientId })
   }
 
   private add(request: ImmediateRequest | StoredReservation, replaced: StoredRequest[] = []) {
@@ -456,6 +486,7 @@ export class DelegationReservations {
     const previous = new Map(this.requests)
     this.requests.delete(request.id)
     this.saveOrRevert(() => (this.requests = previous))
+    this.report(request, 'notSent')
     if (request.recipientId && !request.failure)
       runInBackground('cancel delegation', this.closeUnused(request.recipientId))
   }

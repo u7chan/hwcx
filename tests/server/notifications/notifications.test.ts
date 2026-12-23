@@ -5,6 +5,7 @@ import { createApi } from '../../../src/server/api'
 import { HistoryEvents } from '../../../src/server/conversation/events'
 import type { Message } from '../../../src/server/conversation/history'
 import { PullRequests, type PullRequest } from '../../../src/server/conversation/pull-request'
+import type { DelegationReservations } from '../../../src/server/messaging/delegation-reservations'
 import { Exchanges } from '../../../src/server/messaging/exchanges'
 import { Notifier } from '../../../src/server/notifications/notifier'
 import { activeSubscriptions } from '../../../src/server/notifications/subscriptions'
@@ -57,6 +58,7 @@ function setup(pullRequests?: PullRequests, messages: Message[] = []) {
   const sent: { device: string; message: PushMessage }[] = []
   let failure: unknown
   const exchanges = new Exchanges(dir)
+  let reservedRequest: ReturnType<DelegationReservations['outcomeOfFinishedTurn']>
   const notifier = new Notifier(
     dir,
     events,
@@ -69,6 +71,7 @@ function setup(pullRequests?: PullRequests, messages: Message[] = []) {
       },
       findMentioned: async () => null,
     },
+    { outcomeOfFinishedTurn: () => reservedRequest },
     async () => ({ messages, modelInfo: null, threadPrefix: '', working: false, blocked: false }),
     async () => {
       const read = statuses
@@ -119,6 +122,17 @@ function setup(pullRequests?: PullRequests, messages: Message[] = []) {
     watcherExit: () => watcher!.exited,
     sent,
     findPullRequest: (result: typeof found) => (found = result),
+    reserveRequest: () => {
+      const { promise, resolve } =
+        Promise.withResolvers<Awaited<NonNullable<typeof reservedRequest>>>()
+      reservedRequest = promise
+      return async (outcome: Parameters<typeof resolve>[0]) => {
+        reservedRequest = undefined
+        resolve(outcome)
+        await Bun.sleep(0)
+        return sent.splice(0).map(({ message }) => message.body)
+      }
+    },
     holdLookups: () => {
       const { promise, resolve } = Promise.withResolvers<void>()
       lookup = promise
@@ -167,8 +181,9 @@ function recordExchange(
   kind: 'request' | 'response',
   timestampMs: number,
   id = 'review',
+  reviewer = 'claude',
 ) {
-  const [sender, recipient] = kind === 'request' ? ['codex', 'claude'] : ['claude', 'codex']
+  const [sender, recipient] = kind === 'request' ? ['codex', reviewer] : [reviewer, 'codex']
   exchanges.reserve({
     id,
     kind,
@@ -479,6 +494,90 @@ test('a review loop is announced once at its end, as an update of the pull reque
   expect(await finishTurn(4000, () => {})).toEqual([])
 })
 
+async function finishTurnWithReservedRequest(mutedKinds: NotificationKind[]) {
+  const context = setup()
+  const { start, login, change, findPullRequest, reserveRequest } = context
+  start({ codex: { state: 'done', sinceMs: 500 } })
+  const cookie = await login('phone', 'register', mutedKinds)
+  const settleRequest = reserveRequest()
+  await change({ codex: { state: 'working', sinceMs: 1000 } })
+  findPullRequest(pullRequest(7))
+  expect(await change({ codex: { state: 'done', sinceMs: 1500 } })).toEqual([])
+  const finishTurn = async (startedMs: number) => {
+    await change({ codex: { state: 'working', sinceMs: startedMs } })
+    return (await change({ codex: { state: 'done', sinceMs: startedMs + 500 } })).map(
+      ({ message }) => message.body,
+    )
+  }
+  return { ...context, cookie, settleRequest, finishTurn }
+}
+
+test('a pull request with a reserved review is announced once the review ends, even without findings', async () => {
+  const { exchanges, settleRequest, finishTurn } = await finishTurnWithReservedRequest([
+    'completed',
+    'attention',
+  ])
+  recordExchange(exchanges, 'request', 1700)
+  expect(await settleRequest('sent')).toEqual([])
+  expect(await finishTurn(1800)).toEqual([])
+  recordExchange(exchanges, 'response', 2900)
+  expect(await finishTurn(3000)).toEqual(['sandbox 完了しました（PR #7）'])
+  expect(await finishTurn(4000)).toEqual([])
+})
+
+test('a completion is announced late when its reserved request is not sent', async () => {
+  const { settleRequest, finishTurn } = await finishTurnWithReservedRequest(['completed'])
+  expect(await settleRequest('notSent')).toEqual(['sandbox 完了しました（PR #7）'])
+  expect(await finishTurn(2000)).toEqual([])
+})
+
+test('a reserved request that could not be delivered needs attention', async () => {
+  const { settleRequest } = await finishTurnWithReservedRequest(['completed', 'pullRequest'])
+  expect(await settleRequest({ undeliveredTo: 'claude' })).toEqual([
+    'sandbox 完了しましたが、予約した依頼を送れていません',
+  ])
+})
+
+test('only the undelivered request, once delivered, carries its pull request over to the end of the review', async () => {
+  for (const [deliveredTo, expected] of [
+    [undefined, []],
+    ['agy', []],
+    ['claude', ['sandbox 完了しました（PR #7）']],
+  ] as const) {
+    const { exchanges, settleRequest, finishTurn } = await finishTurnWithReservedRequest([
+      'completed',
+    ])
+    expect(await settleRequest({ undeliveredTo: 'claude' })).toHaveLength(1)
+    if (deliveredTo) {
+      recordExchange(exchanges, 'request', 1700, 'late', deliveredTo)
+      recordExchange(exchanges, 'response', 1900, 'late', deliveredTo)
+    }
+    expect(await finishTurn(2000)).toEqual([...expected])
+    stop()
+    rmSync(dir, { recursive: true, force: true })
+    dir = await createSandbox()
+  }
+})
+
+test('an agent switched off while its completion was held stays silent', async () => {
+  const { app, cookie, settleRequest } = await finishTurnWithReservedRequest([])
+  await app.request('/agents/codex/notifications', {
+    method: 'PUT',
+    headers: headersFor(cookie),
+    body: JSON.stringify({ enabled: false }),
+  })
+  expect(await settleRequest('notSent')).toEqual([])
+})
+
+test('work that resumed before its reserved request was settled is announced only at its own end', async () => {
+  const { change, settleRequest } = await finishTurnWithReservedRequest(['completed'])
+  await change({ codex: { state: 'working', sinceMs: 2000 } })
+  expect(await settleRequest('notSent')).toEqual([])
+  expect(
+    (await change({ codex: { state: 'done', sinceMs: 2500 } })).map(({ message }) => message.body),
+  ).toEqual(['sandbox 完了しました（PR #7）'])
+})
+
 test('a request that was never answered does not silence the later turns of its requester', async () => {
   const { start, login, change, exchanges } = setup()
   start({ codex: { state: 'working', sinceMs: 1000 } })
@@ -554,6 +653,7 @@ test('what happened while no device was subscribed does not affect the next comp
   await Bun.sleep(5)
   recordExchange(exchanges, 'request', Date.now(), 'while unsubscribed')
   await Bun.sleep(5)
+  start({ codex: { state: 'done', sinceMs: Date.now() }, claude: { state: 'idle' } })
   await login('phone')
   const startedMs = Date.now() + 10
   await change({

@@ -11,7 +11,6 @@ import { UpdateStream } from './update-stream'
 import { Hono } from 'hono'
 import { createApi } from './api'
 import { ScheduledMessages } from './conversation/scheduled'
-import { Notifier } from './notifications/notifier'
 import { PagePreviews, previewRoutes } from './conversation/page-previews'
 import { maxAttachmentBytes, maxAttachments } from '../shared/attachments'
 import type { AuthBindings } from './auth/auth'
@@ -52,8 +51,6 @@ export function createServer(dir: string, events = new HistoryEvents()) {
   const scheduled = new ScheduledMessages(dir, events, messages.queues)
   scheduled.start()
   const pullRequests = new PullRequests()
-  const notifier = new Notifier(dir, events, messages.exchanges, pullRequests)
-  notifier.watchWhileSubscribed()
   app.route(
     '/api',
     createApi(dir, {
@@ -61,7 +58,6 @@ export function createServer(dir: string, events = new HistoryEvents()) {
       events,
       messages,
       scheduled,
-      notifier,
       pullRequests,
     }),
   )
