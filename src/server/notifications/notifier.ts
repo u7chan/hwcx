@@ -132,19 +132,21 @@ export class Notifier {
 
   private watch() {
     let previous: AgentStatuses | undefined
+    let active = true
     this.turns.clear()
     this.awaitingResponse.clear()
     this.restingSinceMs.clear()
-    this.stopWatching = this.events.watchInBackground(
+    const stop = this.events.watchInBackground(
       async () => {
         const observedMs = Date.now()
         const current = await this.readStatuses()
-        if (!current) return
+        if (!current || !active) return
         if (previous) this.announceChanges(previous, current)
         this.recordResting(current, observedMs)
         previous = current
       },
       () => {
+        active = false
         this.stopWatching = undefined
         this.rewatchTimer = setTimeout(() => {
           this.rewatchTimer = undefined
@@ -152,6 +154,10 @@ export class Notifier {
         }, rewatchDelayMs)
       },
     )
+    this.stopWatching = () => {
+      active = false
+      stop()
+    }
   }
 
   private async readStatuses() {

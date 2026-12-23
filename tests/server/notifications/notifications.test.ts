@@ -44,6 +44,7 @@ const pullRequest = (number: number, headCommit = 'a', merged = false): PullRequ
 function setup(pullRequests?: PullRequests, messages: Message[] = []) {
   let found: PullRequest | null | Error = null
   let lookup: Promise<void> | undefined
+  let nextStatusRead: Promise<void> | undefined
   let statuses: AgentStatuses = {}
   let checked = Promise.withResolvers<void>()
   let watchers = 0
@@ -70,8 +71,12 @@ function setup(pullRequests?: PullRequests, messages: Message[] = []) {
     },
     async () => ({ messages, modelInfo: null, threadPrefix: '', working: false, blocked: false }),
     async () => {
+      const read = statuses
+      const held = nextStatusRead
+      nextStatusRead = undefined
       checked.resolve()
-      return statuses
+      await held
+      return read
     },
     async (_dir, { endpoint }, message) => {
       sent.push({ device: endpoint.split('/').at(-1)!, message })
@@ -117,6 +122,11 @@ function setup(pullRequests?: PullRequests, messages: Message[] = []) {
     holdLookups: () => {
       const { promise, resolve } = Promise.withResolvers<void>()
       lookup = promise
+      return resolve
+    },
+    holdNextStatusRead: () => {
+      const { promise, resolve } = Promise.withResolvers<void>()
+      nextStatusRead = promise
       return resolve
     },
     failWith: (error: unknown) => (failure = error),
@@ -555,6 +565,19 @@ test('what happened while no device was subscribed does not affect the next comp
       .map(({ message }) => message.agentId + ' ' + message.body)
       .sort(),
   ).toEqual(['claude sandbox 完了しました', 'codex sandbox 完了しました'])
+})
+
+test('a status read left over from before unsubscribing never reaches the next subscription', async () => {
+  const { app, start, login, change, sent, holdNextStatusRead } = setup()
+  start({ codex: { state: 'working' } })
+  const cookie = await login('phone', 'register')
+  const finishStatusRead = holdNextStatusRead()
+  expect(await change({ codex: { state: 'done' } })).toEqual([])
+  await app.request('/auth/logout', { method: 'POST', headers: { cookie } })
+  await login('phone')
+  finishStatusRead()
+  await Bun.sleep(10)
+  expect(sent).toEqual([])
 })
 
 test('a pull request from another worktree is found when the branch already has one', async () => {
