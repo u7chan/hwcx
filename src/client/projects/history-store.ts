@@ -121,6 +121,17 @@ function clearConversation() {
   delegationReservations.value = []
 }
 
+export function markReservationSending(reservation: DelegationReservation) {
+  const current = delegationReservations.peek()
+  if (!current.includes(reservation)) return
+  delegationReservations.value = current.map((item) =>
+    item === reservation
+      ? { ...item, state: 'sending', failure: undefined, retryable: undefined }
+      : item,
+  )
+  void refreshHistory?.()
+}
+
 export function watchHistory() {
   if (!selectedAgentId.value || conversationMode.value !== 'GUI' || connectingSelectedAgent.value)
     return
