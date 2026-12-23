@@ -63,6 +63,7 @@ function DelegationReservation({ reservation }: { reservation: Reservation }) {
     <article
       class="message user-message scheduled-message delegation-reservation"
       data-failed={String(!!failure)}
+      data-active={sending || confirming || undefined}
     >
       <p>
         <span>
