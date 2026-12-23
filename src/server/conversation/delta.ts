@@ -9,7 +9,7 @@ export type History = Exclude<
   queued?: Message[]
   compactingSinceMs?: number
   scheduled?: ScheduledMessage
-  delegationReservation?: DelegationReservation
+  delegationReservations?: DelegationReservation[]
 }
 
 export function historyDelta(previous: History | undefined, next: History) {

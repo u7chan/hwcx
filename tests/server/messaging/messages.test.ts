@@ -541,7 +541,7 @@ async function setupDelegation() {
   const sent: string[] = []
   const started: string[] = []
   const instructed: string[] = []
-  const source = { thread: 'source', accepts: true }
+  const source = { thread: 'source', accepts: true, collisions: [] as ('working' | 'changed')[] }
   const recipient: { status?: string; thread?: string } = {}
   const messages = new AgentMessages(
     dir,
@@ -556,6 +556,8 @@ async function setupDelegation() {
     }),
     async (text, _events, expected, { id }) => {
       if (id === 'claude') {
+        const collision = source.collisions.shift()
+        if (collision) return collision
         if (!source.accepts || expected !== source.thread) return 'blocked'
         instructed.push(text)
         return 'sent'
@@ -606,6 +608,15 @@ test('a delegated prompt is sent once the new agent has started', async () => {
   expect(instructed).toHaveLength(1)
   expect(instructed[0]).toMatch(/（hwcx_agy）に「レビュー」を送りました/)
   expect(instructed[0]).toEndWith('回答が届いたら修正する')
+})
+
+test('the source is instructed again after colliding with a message from the user', async () => {
+  const { sent, instructed, source, recipient, delegate } = await setupDelegation()
+  source.collisions = ['working', 'changed']
+  Object.assign(recipient, { status: 'idle', thread: 'recipient' })
+  expect(await delegate()).toBe('sent')
+  expect(sent).toHaveLength(1)
+  expect(instructed).toHaveLength(1)
 })
 
 test('a delegated prompt reports when the source could not be instructed', async () => {

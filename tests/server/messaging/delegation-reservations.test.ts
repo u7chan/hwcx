@@ -135,7 +135,8 @@ test('a reserved request is sent once when the work in progress completes', asyn
   const { reservations, launched, reserve, change } = setup()
   expect(await reserve('completed')).toBe('reserved')
   expect(await reserve('completed')).toBe('exists')
-  expect(reservations.view('claude')).toEqual({
+  expect(reservations.view('claude')[0]).toEqual({
+    id: expect.any(String),
     promptName: 'レビュー',
     icon: 'search',
     agentName: 'Codex',
@@ -149,7 +150,7 @@ test('a reserved request is sent once when the work in progress completes', asyn
   expect(launched).toEqual([])
   await change({ status: 'done', completedTurns: 4 })
   expect(launched).toEqual(['sandbox Codex review'])
-  expect(reservations.view('claude')).toBeUndefined()
+  expect(reservations.view('claude')[0]).toBeUndefined()
   await change({ completedTurns: 5 })
   expect(launched).toHaveLength(1)
 })
@@ -160,9 +161,9 @@ test('a request reserved while idle waits for the next work', async () => {
   await reserve('completed')
   await change({})
   expect(launched).toEqual([])
-  expect(reservations.view('claude')?.state).toBe('nextTurn')
+  expect(reservations.view('claude')[0]?.state).toBe('nextTurn')
   await change({ status: 'working' })
-  expect(reservations.view('claude')?.state).toBe('currentTurn')
+  expect(reservations.view('claude')[0]?.state).toBe('currentTurn')
   await change({ status: 'done', completedTurns: 4 })
   expect(launched).toHaveLength(1)
 })
@@ -184,7 +185,7 @@ test('a request waiting for a pull request ignores the known one until it gets n
     source.pullRequest = pullRequest(1)
     await reserve('pullRequest')
     await change({ status: 'done', completedTurns: 4 })
-    expect(reservations.view('claude')?.state).toBe('newPullRequest')
+    expect(reservations.view('claude')[0]?.state).toBe('newPullRequest')
     await change({ completedTurns: 5, pullRequest: pullRequest(3, 'c', true) })
     expect(launched).toEqual([])
     await change({ completedTurns: 6, pullRequest: next })
@@ -213,10 +214,13 @@ test('interrupted work and a switched conversation stop the request and allow a 
     await reserved.change(change)
     Object.assign(reserved.source, { address: 't1' })
     expect(reserved.launched).toEqual([])
-    expect(reserved.reservations.view('claude')?.failure).toContain(reason)
+    expect(reserved.reservations.view('claude')[0]?.failure).toContain(reason)
     expect(await reserved.reserve('completed')).toBe('reserved')
-    expect(reserved.reservations.cancel('claude')).toBe('cancelled')
-    expect(reserved.reservations.cancel('claude')).toBe('missing')
+    expect(reserved.reservations.view('claude')).toHaveLength(1)
+    const { id } = reserved.reservations.view('claude')[0]!
+    expect(reserved.reservations.cancel('codex', id)).toBe('missing')
+    expect(reserved.reservations.cancel('claude', id)).toBe('cancelled')
+    expect(reserved.reservations.cancel('claude', id)).toBe('missing')
   }
 })
 
@@ -225,7 +229,7 @@ test('a request that was not delivered keeps the reason', async () => {
   outcome.delegated = 'failed'
   await reserve('completed')
   await change({ status: 'done', completedTurns: 4 })
-  expect(reservations.view('claude')?.failure).toContain('送信を確認できませんでした')
+  expect(reservations.view('claude')[0]?.failure).toContain('送信を確認できませんでした')
 })
 
 test('a reservation survives a restart but is never sent twice', async () => {
@@ -233,17 +237,41 @@ test('a reservation survives a restart but is never sent twice', async () => {
   let finish = () => {}
   outcome.launch = () => new Promise((resolve) => (finish = resolve))
   await reserve('completed')
-  expect(create().view('claude')?.state).toBe('currentTurn')
+  expect(create().view('claude')[0]?.state).toBe('currentTurn')
   await change({ status: 'done', completedTurns: 4 })
-  expect(reservations.view('claude')).toMatchObject({ state: 'sending' })
-  expect(reservations.view('claude')).not.toHaveProperty('failure')
-  expect(reservations.cancel('claude')).toBe('sending')
+  expect(reservations.view('claude')[0]).toMatchObject({ state: 'sending' })
+  expect(reservations.view('claude')[0]).not.toHaveProperty('failure')
+  expect(reservations.cancel('claude', reservations.view('claude')[0]!.id)).toBe('sending')
   const restarted = create()
   restarted.watchWhilePending()
   await change({ completedTurns: 5 })
   expect(launched).toHaveLength(1)
-  expect(restarted.view('claude')?.failure).toContain('再起動')
+  expect(restarted.view('claude')[0]?.failure).toContain('再起動')
   finish()
+})
+
+test('requests sent now run in the background next to a reservation and keep only failures', async () => {
+  const { create, launched, outcome, reservations, reserve } = setup()
+  const finishing: (() => void)[] = []
+  outcome.launch = () => new Promise((resolve) => finishing.push(resolve))
+  await reserve('completed')
+  reservations.sendNow('sandbox', settings, delegation)
+  reservations.sendNow('sandbox', settings, delegation)
+  expect(launched).toHaveLength(2)
+  const states = () => reservations.view('claude').map(({ state }) => state)
+  expect(states()).toEqual(['currentTurn', 'sending', 'sending'])
+  expect(create().view('claude')[1]?.failure).toContain('再起動')
+  finishing[0]!()
+  await Bun.sleep(1)
+  expect(states()).toEqual(['currentTurn', 'sending'])
+  outcome.delegated = 'waiting'
+  finishing[1]!()
+  await Bun.sleep(1)
+  const [reservation, failed] = reservations.view('claude')
+  expect(reservation?.state).toBe('currentTurn')
+  expect(failed?.failure).toContain('まだ依頼を送れていません')
+  expect(reservations.cancel('claude', failed!.id)).toBe('cancelled')
+  expect(reservations.view('claude')).toEqual([reservation!])
 })
 
 test('turns are counted again when an idle source terminal restarts', async () => {
@@ -267,7 +295,7 @@ test('work that resumes while GitHub is answering is not treated as finished', a
   }
   await change({ status: 'done', completedTurns: 4 })
   expect(launched).toEqual([])
-  expect(reservations.view('claude')?.state).toBe('currentTurn')
+  expect(reservations.view('claude')[0]?.state).toBe('currentTurn')
   await change({ status: 'done', completedTurns: 5 })
   expect(launched).toHaveLength(1)
 })
@@ -278,7 +306,7 @@ test('a pull request created while reserving is not mistaken for a known one', a
     Object.assign(source, { status: 'done', completedTurns: 4, pullRequest: pullRequest(1) })
   }
   expect(await reserve('pullRequest')).toBe('changed')
-  expect(reservations.view('claude')).toBeUndefined()
+  expect(reservations.view('claude')[0]).toBeUndefined()
 })
 
 test('a completion without an event is found by the periodic check', async () => {
@@ -295,7 +323,7 @@ test('a reservation waits while the source folder is unavailable', async () => {
   await reserve('completed')
   renameSync(dir + '/sandbox', dir + '/moved')
   await change({ status: 'done', completedTurns: 4 })
-  expect(reservations.view('claude')).toBeDefined()
+  expect(reservations.view('claude')[0]).toBeDefined()
   renameSync(dir + '/moved', dir + '/sandbox')
   await change({})
   expect(launched).toHaveLength(1)
@@ -307,7 +335,7 @@ test('a reservation is dropped with its source agent', async () => {
   removeAgent(dir, 'claude')
   await change({ status: 'done', completedTurns: 4 })
   expect(launched).toEqual([])
-  expect(reservations.view('claude')).toBeUndefined()
+  expect(reservations.view('claude')[0]).toBeUndefined()
 })
 
 test('the API reserves a request without adding an agent and takes it back', async () => {
@@ -330,11 +358,12 @@ test('the API reserves a request without adding an agent and takes it back', asy
     })
   expect((await reserve('unknown')).status).toBe(400)
   expect((await reserve('completed', 'new')).status).toBe(400)
-  expect(await (await reserve('completed')).json()).toEqual({ reserved: true })
+  expect(await (await reserve('completed')).json()).toEqual({ accepted: true })
   expect((await reserve('completed')).status).toBe(409)
   expect(await Bun.file(dir + '/agents.json').json()).toHaveLength(3)
+  const { id } = reservations.view('claude')[0]!
   const cancel = () =>
-    app.request('/conversation/delegation-reservation?agentId=claude', {
+    app.request('/conversation/delegation-reservation?agentId=claude&id=' + id, {
       method: 'DELETE',
       headers,
     })

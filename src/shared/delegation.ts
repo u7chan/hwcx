@@ -12,14 +12,15 @@ export type Delegation = {
 }
 
 export type DelegationReservation = {
+  id: string
   promptName: string
   icon: DelegationIconName
   agentName: string
   provider: Provider
   model?: string
   effort?: string
-  trigger: DelegationTrigger
-  state: 'currentTurn' | 'nextTurn' | 'newPullRequest' | 'sending'
+  trigger?: DelegationTrigger
+  state?: 'currentTurn' | 'nextTurn' | 'newPullRequest' | 'sending'
   failure?: string
 }
 

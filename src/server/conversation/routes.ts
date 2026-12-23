@@ -168,7 +168,7 @@ export function conversationRoutes(
       ...history,
       compactingSinceMs: display.compactingSinceMs,
       scheduled: scheduled.view(agent.id),
-      delegationReservation: reservations.view(agent.id),
+      delegationReservations: reservations.view(agent.id),
       ...exchanges.history(
         agent.id,
         history.sessionId ?? history.threadPrefix,
@@ -358,12 +358,17 @@ export function conversationRoutes(
       events.changed()
       return c.json({ text: result }, 200)
     })
-    .delete('/conversation/delegation-reservation', selectAgent, (c) => {
-      const result = reservations.cancel(c.env.target!.id)
-      if (result === 'missing') return c.json({ error: '依頼の予約が見つかりません' }, 404)
-      if (result === 'sending') return c.json({ error: '送信中のため取り消せません' }, 409)
-      return c.json({ ok: true as const }, 200)
-    })
+    .delete(
+      '/conversation/delegation-reservation',
+      selectAgent,
+      validator('query', ({ id }: { id?: string }) => ({ id })),
+      (c) => {
+        const result = reservations.cancel(c.env.target!.id, c.req.valid('query').id)
+        if (result === 'missing') return c.json({ error: '依頼の予約が見つかりません' }, 404)
+        if (result === 'sending') return c.json({ error: '送信中のため取り消せません' }, 409)
+        return c.json({ ok: true as const }, 200)
+      },
+    )
     .post(
       '/conversation/send',
       selectAgent,

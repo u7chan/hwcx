@@ -7,7 +7,7 @@ import { DelegationIcon } from './delegation-icon'
 import { cancelDelegationReservation, cancellingReservation } from './delegation-reservation-store'
 import { DelegationTriggerIcon, triggerLabels } from './delegation-trigger'
 import { EffortBadge } from './effort-badge'
-import { delegationReservation } from './history-store'
+import { delegationReservations } from './history-store'
 import { reservedModelName } from './models-store'
 import { ProviderIcon } from './provider-icons'
 import { Spinner } from './status-icon'
@@ -21,15 +21,23 @@ const nextWorkLabels: Record<DelegationTrigger, string> = {
 
 function reservationStatus({ state, trigger, failure }: Reservation) {
   if (failure) return failure
-  if (state === 'sending') return 'エージェントを追加して送信中…'
+  if (state === 'sending' || !trigger) return 'エージェントを追加して送信中…'
   if (state === 'newPullRequest') return '新しい PR がなかったため、次の作業の完了を待っています'
   return (state === 'nextTurn' ? nextWorkLabels : triggerLabels)[trigger] + '送信'
 }
 
-export function DelegationReservation() {
-  const reservation = delegationReservation.value
-  if (!reservation) return null
-  const { promptName, icon, agentName, provider, model, effort, trigger, state, failure } =
+export function DelegationReservations() {
+  return (
+    <>
+      {delegationReservations.value.map((reservation) => (
+        <DelegationReservation key={reservation.id} reservation={reservation} />
+      ))}
+    </>
+  )
+}
+
+function DelegationReservation({ reservation }: { reservation: Reservation }) {
+  const { id, promptName, icon, agentName, provider, model, effort, trigger, state, failure } =
     reservation
   const sending = state === 'sending'
   return (
@@ -55,7 +63,7 @@ export function DelegationReservation() {
       </p>
       <div class="message-meta">
         <small class="schedule-status">
-          {sending ? <Spinner /> : <DelegationTriggerIcon trigger={trigger} size={14} />}
+          {sending ? <Spinner /> : trigger && <DelegationTriggerIcon trigger={trigger} size={14} />}
           {reservationStatus(reservation)}
         </small>
         {!sending && (
@@ -63,7 +71,7 @@ export function DelegationReservation() {
             type="button"
             class="cancel-schedule"
             disabled={cancellingReservation.value}
-            onClick={() => void cancelDelegationReservation()}
+            onClick={() => void cancelDelegationReservation(id)}
           >
             {failure ? '閉じる' : '取り消す'}
           </button>

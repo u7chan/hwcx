@@ -9,7 +9,7 @@ import {
   type Project,
   type Provider,
 } from '../../shared/project'
-import { delegationWaitMinutes, type Delegation } from '../../shared/delegation'
+import type { Delegation } from '../../shared/delegation'
 import { api } from '../api'
 
 type ProjectsState =
@@ -235,10 +235,9 @@ export async function createAgent(
       param: { projectId },
       json: input,
     })
-    const result = await response.json()
-    if ('error' in result) return result.error
-    if ('reserved' in result) return ''
-    const { delegated, ...agent } = result
+    const agent = await response.json()
+    if ('error' in agent) return agent.error
+    if ('accepted' in agent) return ''
     if (input.worktreeId === 'new') await loadProjects()
     const state = projectsState.value
     if (input.worktreeId !== 'new' && state.status === 'ready') {
@@ -251,17 +250,7 @@ export async function createAgent(
         ),
       }
     }
-    if (delegated === 'sentWithoutSourceInstruction')
-      showMessage(
-        '依頼は送りましたが、依頼元への指示を送れませんでした。回答が届いたら、進め方をこの会話で伝えてください',
-      )
-    else if (delegated !== 'sent') navigate(agentHash(projectId, agent.id), 'GUI')
-    if (delegated === 'waiting')
-      showMessage(
-        `まだ依頼を送れていません。フォルダーの信頼確認などを${delegationWaitMinutes}分以内に済ませると、自動で送ります`,
-      )
-    if (delegated === 'failed')
-      showMessage('エージェントは追加しましたが、依頼の送信を確認できませんでした')
+    navigate(agentHash(projectId, agent.id), 'GUI')
     return ''
   } catch {
     return input.delegation

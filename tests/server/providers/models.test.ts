@@ -337,4 +337,9 @@ test('a model list that failed to load is retried before the usual expiry', asyn
   nowMs += 60_000
   await getCatalog()
   expect(loads).toBe(2)
+  nowMs += 60 * 60_000
+  expect((await getCatalog({ allowExpired: true })).codex).toEqual([model])
+  expect(loads).toBe(2)
+  await getCatalog()
+  expect(loads).toBe(3)
 })

@@ -111,15 +111,30 @@ export class AgentMessages {
     return !!agent && !!(await this.sessionId(agent))
   }
 
-  private async instructSource(source: Target, recipient: string, prompt: DelegationPrompt) {
+  private async instructSource(
+    source: Target,
+    session: string,
+    recipient: string,
+    prompt: DelegationPrompt,
+    { startupMs, retryMs }: Pick<typeof delegationTimings, 'startupMs' | 'retryMs'>,
+  ) {
     const name = destinations(this.dir).find(({ id }) => id === recipient)?.name
     const text = `「${name}」（${publicAgentId(recipient)}）に「${prompt.name}」を送りました。回答はこの会話に届きます。\n\n${prompt.sourceInstruction}`
-    const terminal = await this.find(source)
-    const sentAtMs = Date.now()
-    const result = await this.send(text, this.events, terminal?.threadPrefix, source)
-    if (result === 'queued') this.queues.add(source.id, text, sentAtMs)
-    this.events.changed()
-    return result === 'sent' || result === 'queued'
+    const deadlineMs = Date.now() + startupMs
+    for (;;) {
+      const terminal = await this.find(source)
+      if ((await this.fullSessionId(source, terminal?.threadPrefix)) !== session) return false
+      const sentAtMs = Date.now()
+      const result = await this.send(text, this.events, terminal?.threadPrefix, source)
+      if (result === 'queued') this.queues.add(source.id, text, sentAtMs)
+      if (result === 'sent' || result === 'queued') {
+        this.events.changed()
+        return true
+      }
+      const collidedWithAnotherMessage = result === 'working' || result === 'changed'
+      if (!collidedWithAnotherMessage || Date.now() >= deadlineMs) return false
+      await Bun.sleep(retryMs)
+    }
   }
 
   async delegate(
@@ -150,7 +165,10 @@ export class AgentMessages {
         )
         if (result === 'sent' || result === 'queued') {
           if (!prompt.sourceInstruction) return 'sent'
-          const instructed = await this.instructSource(source, recipient, prompt).catch(() => false)
+          const instructed = await this.instructSource(source, session, recipient, prompt, {
+            startupMs,
+            retryMs,
+          }).catch(() => false)
           return instructed ? 'sent' : 'sentWithoutSourceInstruction'
         }
         if (result === 'blocked') return 'waiting'
