@@ -59,6 +59,18 @@ function lastMentionedPullRequest(messages: Message[], repositoryUrl: string) {
   }
 }
 
+function shown(
+  { number, state, headRefOid }: GitHubPullRequest,
+  repositoryUrl: string,
+): PullRequest {
+  return {
+    number,
+    url: `${repositoryUrl}/pull/${number}`,
+    merged: state === 'MERGED',
+    headCommit: headRefOid,
+  }
+}
+
 export class PullRequests {
   private cache = new Map<string, { at: number; result: unknown }>()
 
@@ -73,33 +85,40 @@ export class PullRequests {
     return result
   }
 
-  async find(
-    cwd: string,
-    readMessages: () => Promise<Message[]>,
-    refresh: boolean,
-  ): Promise<PullRequest | null> {
+  async find(cwd: string, readMessages: () => Promise<Message[]>, refresh: boolean) {
+    return (
+      (await this.findOnBranch(cwd, refresh)) ??
+      (await this.findMentioned(cwd, readMessages, refresh))
+    )
+  }
+
+  async findOnBranch(cwd: string, refresh: boolean): Promise<PullRequest | null> {
     const repositoryUrl = githubRepositoryUrl(originUrl(cwd) ?? '')
     if (!repositoryUrl) return null
-    const shown = ({ number, state, headRefOid }: GitHubPullRequest) => ({
-      number,
-      url: `${repositoryUrl}/pull/${number}`,
-      merged: state === 'MERGED',
-      headCommit: headRefOid,
-    })
     for (const branch of pushedBranches(cwd)) {
       const list = (await this.query(
         ['pr', 'list', '--repo', repositoryUrl, '--head', branch, '--state', 'all'],
         refresh,
       )) as GitHubPullRequest[]
       const found = list.find((item) => item.state !== 'CLOSED' && !item.isCrossRepository)
-      if (found) return shown(found)
+      if (found) return shown(found, repositoryUrl)
     }
+    return null
+  }
+
+  async findMentioned(
+    cwd: string,
+    readMessages: () => Promise<Message[]>,
+    refresh: boolean,
+  ): Promise<PullRequest | null> {
+    const repositoryUrl = githubRepositoryUrl(originUrl(cwd) ?? '')
+    if (!repositoryUrl) return null
     const number = lastMentionedPullRequest(await readMessages(), repositoryUrl)
     if (!number) return null
     const mentioned = (await this.query(
       ['pr', 'view', String(number), '--repo', repositoryUrl],
       refresh,
     )) as GitHubPullRequest
-    return mentioned.state === 'CLOSED' ? null : shown(mentioned)
+    return mentioned.state === 'CLOSED' ? null : shown(mentioned, repositoryUrl)
   }
 }

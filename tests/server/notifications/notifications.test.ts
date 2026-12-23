@@ -43,6 +43,7 @@ const pullRequest = (number: number, headCommit = 'a', merged = false): PullRequ
 
 function setup(pullRequests?: PullRequests, messages: Message[] = []) {
   let found: PullRequest | null | Error = null
+  let lookup: Promise<void> | undefined
   let statuses: AgentStatuses = {}
   let checked = Promise.withResolvers<void>()
   let watchers = 0
@@ -60,10 +61,12 @@ function setup(pullRequests?: PullRequests, messages: Message[] = []) {
     events,
     exchanges,
     pullRequests ?? {
-      find: async () => {
+      findOnBranch: async () => {
+        await lookup
         if (found instanceof Error) throw found
         return found
       },
+      findMentioned: async () => null,
     },
     async () => ({ messages, modelInfo: null, threadPrefix: '', working: false, blocked: false }),
     async () => {
@@ -111,6 +114,11 @@ function setup(pullRequests?: PullRequests, messages: Message[] = []) {
     watcherExit: () => watcher!.exited,
     sent,
     findPullRequest: (result: typeof found) => (found = result),
+    holdLookups: () => {
+      const { promise, resolve } = Promise.withResolvers<void>()
+      lookup = promise
+      return resolve
+    },
     failWith: (error: unknown) => (failure = error),
     start: (initial: AgentStatuses) => (statuses = initial),
   }
@@ -421,4 +429,48 @@ test('a subscription needs a login, an https endpoint, usable keys and known kin
   ])
     expect((await put(cookie, body)).status).toBe(400)
   expect(activeSubscriptions(dir)).toHaveLength(1)
+})
+
+test('a pull request from another worktree is found when the branch already has one', async () => {
+  await Bun.$`git -C ${dir}/sandbox remote add origin git@github.com:example/acme.git`.quiet()
+  const item = (number: number) => ({
+    number,
+    state: 'OPEN',
+    isCrossRepository: false,
+    headRefOid: 'a',
+  })
+  const messages: Message[] = [{ role: 'assistant', text: pullRequest(7).url, timestampMs: null }]
+  const github = new PullRequests(async ([, command, number]) =>
+    command === 'list' ? [item(7)] : item(Number(number)),
+  )
+  const { start, login, change, sent } = setup(github, messages)
+  start({ codex: { state: 'idle' } })
+  await login('phone', 'register', ['completed'])
+  await change({ codex: { state: 'working' } })
+  await Bun.sleep(600)
+  messages.push({ role: 'assistant', text: pullRequest(8).url, timestampMs: null })
+  await change({ codex: { state: 'done' } })
+  while (!sent.length) await Bun.sleep(10)
+  expect(sent.map(({ message }) => message.body)).toEqual(['sandbox 完了しました（PR #8）'])
+})
+
+test('a completion that was looked up slowly never replaces a newer notice on the same device', async () => {
+  const { start, login, change, findPullRequest, holdLookups } = setup()
+  start({ codex: { state: 'idle' } })
+  await login('all', 'register')
+  await login('pull', 'login', ['attention', 'completed'])
+  await change({ codex: { state: 'working' } })
+  findPullRequest(pullRequest(7))
+  const finishLookups = holdLookups()
+  expect(await change({ codex: { state: 'done' } })).toEqual([])
+  await change({ codex: { state: 'working' } })
+  const devices = (sent: Awaited<ReturnType<typeof change>>) =>
+    sent.map(({ device, message }) => device + ' ' + message.body)
+  expect(devices(await change({ codex: { state: 'blocked' } }))).toEqual([
+    'all sandbox 入力待ちです',
+  ])
+  finishLookups()
+  expect(devices(await change({ codex: { state: 'blocked' } }))).toEqual([
+    'pull sandbox 完了しました（PR #7）',
+  ])
 })

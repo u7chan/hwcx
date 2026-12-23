@@ -69,13 +69,15 @@ export class Notifier {
   private stopWatching?: () => void
   private rewatchTimer?: ReturnType<typeof setTimeout>
   private viewingUntil = new Map<string, number>()
-  private pullRequestsBeforeWork = new Map<string, Promise<PullRequest | null | undefined>>()
+  private pullRequestsBeforeWork = new Map<string, Promise<PullRequest[] | undefined>>()
+  private announcementCount = 0
+  private lastSent = new Map<string, number>()
 
   constructor(
     private dir: string,
     private events: HistoryEvents,
     private exchanges: Pick<Exchanges, 'respondedSince'>,
-    private pullRequests: Pick<PullRequests, 'find'>,
+    private pullRequests: Pick<PullRequests, 'findOnBranch' | 'findMentioned'>,
     private getHistory: typeof readConversation = readConversation,
     private getStatuses = agentStatuses,
     private send: (
@@ -154,7 +156,7 @@ export class Notifier {
       if (state === 'working' && before.state !== 'working' && before.state !== 'blocked')
         this.pullRequestsBeforeWork.set(
           agentId,
-          this.findPullRequest(agentId).catch(() => undefined),
+          this.findPullRequests(agentId).catch(() => undefined),
         )
       const announcement = announcementFor(before.state, state)
       if (announcement && !(state === 'done' && this.respondedDuringTurn(agentId, before)))
@@ -169,26 +171,38 @@ export class Notifier {
     }
   }
 
-  private async findPullRequest(agentId: string) {
+  private pullRequestLookups(agentId: string) {
     const agent = findTarget(this.dir, agentId)
-    if (!agent) return null
+    if (!agent) return []
     const readMessages = async () => {
       await Bun.sleep(lastReplyRecordedMs)
       return messagesIn(await this.getHistory(agent))
     }
-    return this.pullRequests.find(agent.cwd, readMessages, true)
+    return [
+      () => this.pullRequests.findOnBranch(agent.cwd, true),
+      () => this.pullRequests.findMentioned(agent.cwd, readMessages, true),
+    ]
+  }
+
+  private async findPullRequests(agentId: string) {
+    const found = await Promise.all(this.pullRequestLookups(agentId).map((lookUp) => lookUp()))
+    return found.filter((pullRequest) => pullRequest !== null)
   }
 
   private async describeCompletion(agentId: string): Promise<Announcement> {
-    const beforeWork = this.pullRequestsBeforeWork.get(agentId)
+    const foundBeforeWork = this.pullRequestsBeforeWork.get(agentId)
     this.pullRequestsBeforeWork.delete(agentId)
     try {
-      const current = await this.findPullRequest(agentId)
-      if (!current || current.merged) return completed
-      const known = await beforeWork
-      if (known === undefined) return completedWithUnknownPullRequest
-      if (!isNewOrUpdated(current, known)) return completed
-      return { kinds: ['pullRequest'], text: `完了しました（PR #${current.number}）` }
+      for (const lookUp of this.pullRequestLookups(agentId)) {
+        const current = await lookUp()
+        if (!current || current.merged) continue
+        const known = await foundBeforeWork
+        if (!known) return completedWithUnknownPullRequest
+        const before = known.find(({ number }) => number === current.number)
+        if (isNewOrUpdated(current, before))
+          return { kinds: ['pullRequest'], text: `完了しました（PR #${current.number}）` }
+      }
+      return completed
     } catch {
       return completedWithUnknownPullRequest
     }
@@ -207,6 +221,7 @@ export class Notifier {
     title: string | undefined,
     announcement: Announcement | Promise<Announcement>,
   ) {
+    const order = ++this.announcementCount
     const project = projectList(this.dir).find(({ agents }) =>
       agents.some(({ id }) => id === agentId),
     )
@@ -220,15 +235,14 @@ export class Notifier {
       agentId,
       hash: agentHash(project.id, agentId),
     }
-    await Promise.all(
-      activeSubscriptions(this.dir)
-        .filter(
-          ({ sessionId, mutedKinds }) =>
-            kinds.some((kind) => !mutedKinds?.includes(kind)) &&
-            !this.isViewing(sessionId, agentId),
-        )
-        .map((subscription) => this.deliver(subscription, message)),
+    const receivers = activeSubscriptions(this.dir).filter(
+      ({ sessionId, mutedKinds }) =>
+        kinds.some((kind) => !mutedKinds?.includes(kind)) &&
+        !this.isViewing(sessionId, agentId) &&
+        (this.lastSent.get(sessionId + '/' + agentId) ?? 0) < order,
     )
+    for (const { sessionId } of receivers) this.lastSent.set(sessionId + '/' + agentId, order)
+    await Promise.all(receivers.map((subscription) => this.deliver(subscription, message)))
   }
 
   private async deliver(subscription: DeviceSubscription, message: PushMessage) {
