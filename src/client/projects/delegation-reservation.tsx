@@ -2,10 +2,13 @@ import type {
   DelegationReservation as Reservation,
   DelegationTrigger,
 } from '../../shared/delegation'
+import { providerLabels } from '../../shared/project'
 import { DelegationIcon } from './delegation-icon'
 import { cancelDelegationReservation, cancellingReservation } from './delegation-reservation-store'
 import { DelegationTriggerIcon, triggerLabels } from './delegation-trigger'
+import { EffortBadge } from './effort-badge'
 import { delegationReservation } from './history-store'
+import { reservedModelName } from './models-store'
 import { ProviderIcon } from './provider-icons'
 import { Spinner } from './status-icon'
 import './scheduled-message.css'
@@ -26,7 +29,8 @@ function reservationStatus({ state, trigger, failure }: Reservation) {
 export function DelegationReservation() {
   const reservation = delegationReservation.value
   if (!reservation) return null
-  const { promptName, icon, agentName, provider, trigger, state, failure } = reservation
+  const { promptName, icon, agentName, provider, model, effort, trigger, state, failure } =
+    reservation
   const sending = state === 'sending'
   return (
     <article
@@ -40,7 +44,13 @@ export function DelegationReservation() {
         </span>
         <small>
           <ProviderIcon id={provider} />
-          {agentName}
+          <span class="reserved-agent">
+            {agentName !== providerLabels[provider] && (
+              <span class="reserved-agent-name">{agentName}</span>
+            )}
+            <span>{reservedModelName(provider, model)}</span>
+            {effort && <EffortBadge effort={effort} />}
+          </span>
         </small>
       </p>
       <div class="message-meta">

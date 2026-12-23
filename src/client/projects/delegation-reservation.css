@@ -23,4 +23,16 @@
     height: 16px;
     margin-inline: 1px;
   }
+
+  & .reserved-agent {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 2px 8px;
+    min-width: 0;
+  }
+
+  & .reserved-agent-name {
+    color: var(--color-text);
+  }
 }

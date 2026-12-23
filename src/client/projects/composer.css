@@ -380,8 +380,7 @@
     padding-inline: 4px;
   }
 
-  & svg,
-  & .effort {
+  & svg {
     flex: none;
   }
 
@@ -389,38 +388,6 @@
     min-width: 0;
     overflow: hidden;
     text-overflow: ellipsis;
-  }
-
-  & .effort {
-    border-radius: 6px;
-    background: var(--color-fill-strong);
-    padding-inline: 7px;
-    color: var(--color-text-muted);
-
-    &[data-effort='low'] {
-      background: light-dark(#dcfce7, #123d26);
-      color: light-dark(#166534, #86efac);
-    }
-
-    &[data-effort='medium'] {
-      background: light-dark(#fef3c7, #3d2e0a);
-      color: light-dark(#92400e, #fcd34d);
-    }
-
-    &[data-effort='high'] {
-      background: light-dark(#ffedd5, #431d0a);
-      color: light-dark(#c2410c, #fdba74);
-    }
-
-    &[data-effort='xhigh'] {
-      background: light-dark(#fee2e2, #450f0f);
-      color: light-dark(#b91c1c, #fca5a5);
-    }
-
-    &:is([data-effort='max'], [data-effort='ultra'], [data-effort='persistent']) {
-      background: light-dark(#f3e8ff, #2e1650);
-      color: light-dark(#7e22ce, #d8b4fe);
-    }
   }
 
   & .permission-mode[data-permission-mode='bypass'] {
