@@ -31,7 +31,29 @@ async function saveModel($, event) {
   } catch {}
 }
 
+async function savePermissionRequest($, event) {
+  try {
+    const dir = await $.env.get('HWCX_CONTEXT_DIR')
+    const id = event.session_id
+    if (!dir || !/^[a-f0-9-]{36}$/.test(id)) return
+    const input = event.tool_input ?? {}
+    await $.fs.write(
+      `${dir}/${id}.permission.json`,
+      JSON.stringify({
+        at: Date.now(),
+        tool: event.tool_name,
+        target: input.command ?? input.file_path ?? input.url,
+        description: input.description,
+      }),
+    )
+  } catch {}
+}
+
 export function register(on) {
+  on('classic.PermissionRequest', async ($, event, next) => {
+    await savePermissionRequest($, event)
+    return next(event)
+  })
   on('session.start', async ($, event, next) => {
     await saveModel($, event)
     await saveContext($)

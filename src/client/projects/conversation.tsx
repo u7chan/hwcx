@@ -9,6 +9,7 @@ import { Composer } from './composer'
 import { MessageItem, TurnNotice } from './message-item'
 import { ScheduledMessage } from './scheduled-message'
 import { DelegationReservation } from './delegation-reservation'
+import { PermissionRequestDetail } from './permission-request'
 import { ToolGroup, isGroupableToolCall, type KeyedMessage, type ToolRun } from './tool-group'
 import { useEffect, useRef, useState } from 'hono/jsx'
 import { TerminalView } from './terminal'
@@ -470,6 +471,7 @@ export function Conversation({ agent }: { agent: Agent & { projectId: string } }
             {workingSinceMs.value != null && <Elapsed sinceMs={workingSinceMs.value} />}
           </div>
         )}
+        {!loading && blocked.value && <PermissionRequestDetail />}
         {!loading && blocked.value && (
           <div class="live-status" role="status">
             <span class="agent-status" data-status="blocked">

@@ -1,4 +1,6 @@
 import type { Exchange } from '../../shared/messaging'
+import type { PermissionRequest } from '../../shared/permission-request'
+import { readPermissionRequest } from './permission-request'
 import type { Target } from '../projects/agents'
 import { readAgentSession, saveAgentSession } from '../projects/sessions'
 import type { LinkedFile } from './linked-files'
@@ -52,6 +54,7 @@ function formatConversation(
     working: boolean
     blocked: boolean
     stopped?: true
+    permissionRequest?: PermissionRequest
   },
 ) {
   const { context } = history
@@ -67,6 +70,7 @@ function formatConversation(
     working: state.working,
     blocked: state.blocked,
     ...(state.stopped ? { stopped: true as const } : {}),
+    ...(state.permissionRequest ? { permissionRequest: state.permissionRequest } : {}),
   }
 }
 
@@ -115,9 +119,15 @@ export async function readConversation(agent: Target, dir?: string) {
     sources.screen,
     terminal.selection ?? history.selection ?? sources.selection,
   )
+  const blocked = terminal.status === 'blocked'
+  const permissionRequest =
+    cli === 'claude' && blocked && terminal.statusSinceMs
+      ? await readPermissionRequest(history.sessionId ?? threadPrefix, terminal.statusSinceMs)
+      : undefined
   return formatConversation(history, modelInfo, threadPrefix, {
     statusSinceMs: terminal.statusSinceMs,
     working: terminal.status === 'working',
-    blocked: terminal.status === 'blocked',
+    blocked,
+    permissionRequest,
   })
 }
