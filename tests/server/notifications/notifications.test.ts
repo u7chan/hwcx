@@ -496,6 +496,39 @@ test('a turn that leaves its request unanswered needs attention, but the next on
   expect(await finishTurn(3000)).toEqual([])
 })
 
+test('answering only one of two requests still needs attention', async () => {
+  const { start, login, change, exchanges } = setup()
+  start({ claude: { state: 'done', sinceMs: 500 } })
+  await login('phone', 'register')
+  recordExchange(exchanges, 'request', 900, 'answered')
+  recordExchange(exchanges, 'request', 900, 'forgotten')
+  await change({ claude: { state: 'working', sinceMs: 1000 } })
+  recordExchange(exchanges, 'response', 1400, 'answered')
+  expect(
+    (await change({ claude: { state: 'done', sinceMs: 1500 } })).map(({ message }) => message.body),
+  ).toEqual(['sandbox 依頼に回答せずに完了しました'])
+})
+
+test.each([
+  ['before it was seen resting is ignored', -60_000, 'sandbox 完了しました'],
+  ['while it was resting needs attention', 5, 'sandbox 依頼に回答せずに完了しました'],
+])(
+  'without a previous turn, an unanswered request received %s',
+  async (_when, requestedAfterMs, body) => {
+    const { start, login, change, exchanges } = setup()
+    start({ claude: { state: 'idle' } })
+    await login('phone', 'register')
+    const nowMs = Date.now()
+    recordExchange(exchanges, 'request', nowMs + requestedAfterMs)
+    await change({ claude: { state: 'working', sinceMs: nowMs + 10 } })
+    expect(
+      (await change({ claude: { state: 'done', sinceMs: nowMs + 20 } })).map(
+        ({ message }) => message.body,
+      ),
+    ).toEqual([body])
+  },
+)
+
 test('a pull request from another worktree is found when the branch already has one', async () => {
   await Bun.$`git -C ${dir}/sandbox remote add origin git@github.com:example/acme.git`.quiet()
   const item = (number: number) => ({

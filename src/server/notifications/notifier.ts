@@ -80,6 +80,7 @@ export class Notifier {
   private viewingUntil = new Map<string, number>()
   private turns = new Map<string, Turn>()
   private awaitingResponse = new Set<string>()
+  private restingSinceMs = new Map<string, number>()
   private announcementCount = 0
   private lastSent = new Map<string, number>()
 
@@ -133,9 +134,11 @@ export class Notifier {
     let previous: AgentStatuses | undefined
     this.stopWatching = this.events.watchInBackground(
       async () => {
+        const observedMs = Date.now()
         const current = await this.readStatuses()
         if (!current) return
         if (previous) this.announceChanges(previous, current)
+        this.recordResting(current, observedMs)
         previous = current
       },
       () => {
@@ -175,10 +178,16 @@ export class Notifier {
     }
   }
 
+  private recordResting(statuses: AgentStatuses, observedMs: number) {
+    for (const [agentId, { state }] of Object.entries(statuses))
+      if (state === 'working' || state === 'blocked') this.restingSinceMs.delete(agentId)
+      else if (!this.restingSinceMs.has(agentId)) this.restingSinceMs.set(agentId, observedMs)
+  }
+
   private startTurn(agentId: string, { sinceMs }: AgentStatus) {
     if (this.awaitingResponse.delete(agentId)) return
     this.turns.set(agentId, {
-      previousEndMs: sinceMs ?? 0,
+      previousEndMs: sinceMs ?? this.restingSinceMs.get(agentId) ?? Date.now(),
       pullRequestsBefore: this.findPullRequests(agentId).catch(() => undefined),
     })
   }
@@ -192,9 +201,9 @@ export class Notifier {
     const turn = this.turns.get(agentId)
     this.turns.delete(agentId)
     if (startedMs !== undefined) {
-      if (this.exchanges.respondedSince(agentId, startedMs)) return
       if (turn && this.exchanges.leftUnanswered(agentId, turn.previousEndMs, startedMs))
         return completedWithoutResponse
+      if (this.exchanges.respondedSince(agentId, startedMs)) return
     }
     return this.describeCompletion(agentId, turn)
   }
