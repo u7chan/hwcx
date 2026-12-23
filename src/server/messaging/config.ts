@@ -52,8 +52,8 @@ export function agentInstructions(env: Record<string, string | undefined> = proc
 const agyLazyToolInstructions =
   'The hwcx tools are lazy MCP tools, so they are available even when they are missing from your tool declarations. Call respond through call_mcp_tool with ServerName "hwcx_hwcx", ToolName "respond" and Arguments {"requestId": REQUEST_ID, "text": RESULT}.'
 
-const agyFirstTurnFallbackInstructions =
-  'If call_mcp_tool fails with "unknown tool", it stays unavailable until this turn ends, so do not retry it yourself. Instead, use define_subagent with EnableMCPTools set to true, then invoke_subagent to make the same call_mcp_tool call with the text unchanged, and confirm that it returned sent or queued. Never read the hwcx server URL from mcp_config.json or call it over HTTP.'
+const agyRespondFallbackInstructions =
+  'If calling the hwcx respond tool through call_mcp_tool fails with "unknown tool", call_mcp_tool stays unavailable until this turn ends, so do not retry it yourself. Instead, use define_subagent with EnableMCPTools set to true, then invoke_subagent to make the same respond call with the text unchanged, and confirm that it returned sent or queued. Never read the hwcx server URL from mcp_config.json or call it over HTTP.'
 
 export function messagingDir(dir: string, id: string, cli: Target['cli']) {
   return dir + '/messaging/' + (cli === 'agy' ? 'agy-' : '') + id
@@ -118,7 +118,7 @@ export function messagingOptions(
     mkdirSync(plugin + '/rules', { recursive: true, mode: 0o700 })
     const rules = [
       agyLazyToolInstructions,
-      agyFirstTurnFallbackInstructions,
+      agyRespondFallbackInstructions,
       agentInstructions(env),
       taggedSystemPrompt(readSystemPrompt(dir, env)),
     ]
