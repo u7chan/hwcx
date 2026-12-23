@@ -49,6 +49,10 @@ function runGit(path: string, ...args: string[]) {
   })
 }
 
+function headCommit(path: string) {
+  return gitSync(path, 'rev-parse', 'HEAD').stdout.toString().trim()
+}
+
 function branchStatus(path: string, trees: Worktree[], defaultBranch: string) {
   const refs = Bun.spawnSync(
     [
@@ -148,19 +152,23 @@ export async function syncProject(
     if (!remotes.stdout.length)
       return {
         hasRemote: false,
+        headMoved: false,
         defaultBranch,
         mainDirty,
         defaultSync: null,
         branches: project.worktrees.map(({ id, branch }) => ({ id, branch, sync: null })),
       }
+    let headMoved = false
     if (action === 'pull') {
       const tree = project.worktrees.find((item) => item.id === worktreeId)
       if (!tree?.available || tree.branch !== branch || branch === detachedHead)
         return { error: '作業先が変わりました。再読み込みしてください' }
+      const headBefore = headCommit(tree.path)
       if (!(await runGit(tree.path, 'pull', '--ff-only', '--no-rebase')))
         return {
           error: 'Pull できませんでした。ブランチの分岐、作業中の変更、接続を確認してください',
         }
+      headMoved = headCommit(tree.path) !== headBefore
     } else if (action !== 'switch' && !runningElsewhere) {
       const last = lastFetches.get(root)
       const fresh = !!last && Date.now() - last.at < autoFetchIntervalMs
@@ -170,6 +178,7 @@ export async function syncProject(
     }
     return {
       hasRemote: true,
+      headMoved,
       defaultBranch,
       mainDirty,
       ...branchStatus(root, project.worktrees, defaultBranch),

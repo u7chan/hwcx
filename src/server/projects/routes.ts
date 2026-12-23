@@ -193,9 +193,9 @@ export function projectRoutes(
         const projectId = c.req.param('projectId')
         const result = await syncProject(dir, projectId, action, worktreeId, branch)
         if ('error' in result) return c.json({ error: result.error }, 200)
-        const pulled = action === 'pull' && result.hasRemote
-        const restarting = pulled && selfRestart.startAfterPull(projectId, worktreeId)
-        return c.json({ ...result, restarting }, 200)
+        const { headMoved, ...state } = result
+        const restarting = headMoved && selfRestart.startAfterPull(projectId, worktreeId)
+        return c.json({ ...state, restarting }, 200)
       },
     )
     .delete('/projects/:projectId', (c) => {

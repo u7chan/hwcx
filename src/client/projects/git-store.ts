@@ -13,6 +13,7 @@ type GitState = {
   hasRemote?: boolean
   mainDirty?: boolean
   busy?: GitAction
+  justPulled?: boolean
   error?: string
   branches?: { id: string; branch: string; sync: BranchSync | null }[]
 }
@@ -41,15 +42,21 @@ export async function updateGit(projectId: string, action: GitAction, tree?: Wor
     const result = await response.json()
     if ('error' in result) throw new Error(result.error)
     const { restarting, ...state } = result
-    set(state)
+    set({ ...state, justPulled: action === 'pull' })
     if (restarting) void watchSelfRestart()
   } catch (err) {
     const error = err instanceof Error ? err.message : 'Git の状態を取得できませんでした'
-    set({ ...current, busy: undefined, error })
+    set({ ...current, busy: undefined, justPulled: false, error })
     if (action !== 'auto' && action !== 'fetchAfterRemoval') showMessage(error)
   } finally {
     if (pendingFetches.delete(projectId)) fetchAfterWorktreeRemoval(projectId)
   }
+}
+
+export function clearPullResult(projectId: string) {
+  const state = gitStates.value[projectId]
+  if (state?.justPulled)
+    gitStates.value = { ...gitStates.value, [projectId]: { ...state, justPulled: false } }
 }
 
 const maxConcurrentRefreshes = 2
