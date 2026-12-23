@@ -14,7 +14,6 @@ export type Target = Pick<
   id: string
   cli: Provider
   cwd: string
-  newWorktree?: boolean
   name: string
 }
 export type Workspace = { cwd: string; agentId?: string; cli?: Provider }

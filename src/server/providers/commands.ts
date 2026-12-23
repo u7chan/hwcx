@@ -79,12 +79,8 @@ export function launchCommand(agent: Target) {
   ]
 }
 
-function options({ cli, cwd, newWorktree }: Target) {
-  return cli === 'agy'
-    ? agyTitleOptions(newWorktree ? cwd : undefined)
-    : cli === 'claude'
-      ? claudeOptions
-      : []
+function options({ cli, cwd }: Target) {
+  return cli === 'agy' ? agyTitleOptions(cwd) : cli === 'claude' ? claudeOptions : []
 }
 
 export async function prepareCommand(
@@ -109,9 +105,9 @@ export function matchesCommand(agent: Target, launchedArgs: string[]) {
   const expected = launchCommand(agent)
   if (agent.cli === 'agy' && args[expected.length + 1] === legacyAgyTitleOptions[1])
     expected.push(...legacyAgyTitleOptions)
-  else if (agent.cli === 'agy' && args[expected.length + 1] === agyTitleOptions(agent.cwd)[1])
-    expected.push(...agyTitleOptions(agent.cwd))
-  else expected.push(...options({ ...agent, newWorktree: false }))
+  else if (agent.cli === 'agy' && args[expected.length + 1] === agyTitleOptions()[1])
+    expected.push(...agyTitleOptions())
+  else expected.push(...options(agent))
   const messaging =
     agent.cli === 'agy' && args[expected.length + 1] === legacyPluginDir(agent.id)
       ? ['--add-dir', legacyPluginDir(agent.id)]

@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os'
 import { resolve } from 'node:path'
 import type { Provider } from '../../../src/shared/project'
 import { messagingOptions } from '../../../src/server/messaging/config'
+import { agyTitleOptions } from '../../../src/server/providers/agy'
 import { contextDir } from '../../../src/server/providers/claude'
 import { expect, test } from 'bun:test'
 import {
@@ -306,13 +307,16 @@ test('existing Antigravity terminals with the context-only title still match', (
   expect(matchesCommand(agent, ['agy', '--settings', '{}'])).toBe(false)
 })
 
-test('Antigravity trusts only the newly created worktree for its first launch', async () => {
+test('Antigravity always trusts its workspace and still matches terminals launched without it', async () => {
   const agent = { ...target, cli: 'agy' as const, cwd: '/tmp/new tree' }
-  const command = await prepareCommand({ ...agent, newWorktree: true })
+  const command = await prepareCommand(agent)
+  const resumed = await prepareCommand(agent, '01234567-89ab-cdef-0123-456789abcdef')
   const settings = (args: string[]) => JSON.parse(args[args.indexOf('--settings') + 1]!)
   expect(settings(command).trustedWorkspaces).toEqual([agent.cwd])
-  expect(settings(await prepareCommand(agent)).trustedWorkspaces).toBeUndefined()
+  expect(settings(resumed).trustedWorkspaces).toEqual([agent.cwd])
   expect(matchesCommand(agent, command)).toBe(true)
+  expect(matchesCommand(agent, resumed)).toBe(true)
+  expect(matchesCommand(agent, ['agy', ...agyTitleOptions()])).toBe(true)
   expect(matchesCommand({ ...agent, cwd: '/tmp/other' }, command)).toBe(false)
 })
 
