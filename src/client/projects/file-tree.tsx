@@ -1,6 +1,7 @@
 import { type Child, useEffect, useLayoutEffect, useRef, useState } from 'hono/jsx'
 import type { WorkspaceFile } from '../../server/conversation/workspace-tree'
 import { FileIcon, FolderIcon } from './file-icon'
+import { FilePath } from './file-path'
 import { filePreview, fileUrl, filePreviewKind, type PreviewFile } from './file-preview-store'
 import { FolderContent } from './folder-content'
 import { LineCounts } from './line-counts'
@@ -289,7 +290,7 @@ function ChangedRows({ open }: { open: OpenFile }) {
               >
                 <StrokeIcon path="m9 6 6 6-6 6" size={18} strokeWidth={2} />
                 <FolderIcon open={folder.open} />
-                <span class="file-name">{folder.path}</span>
+                <FilePath path={folder.path} tailLength={16} />
                 {!folder.open && (
                   <span class="file-count">{folder.files.length.toLocaleString()}</span>
                 )}
