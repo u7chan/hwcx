@@ -152,23 +152,31 @@ test('a finished or waiting agent is announced once, and never for the state fou
   ).toEqual([['題名', 'sandbox 入力待ちです']])
 })
 
+function recordExchange(
+  exchanges: Exchanges,
+  kind: 'request' | 'response',
+  timestampMs: number,
+  id = 'review',
+) {
+  const [sender, recipient] = kind === 'request' ? ['codex', 'claude'] : ['claude', 'codex']
+  exchanges.reserve({
+    id,
+    kind,
+    sender,
+    recipient,
+    session: sender + '-session',
+    targetSession: recipient + '-session',
+    text: kind,
+  })
+  exchanges.complete(id, kind, timestampMs)
+}
+
 test('an agent that answered a request during the turn finishes silently, and its requester is announced', async () => {
   const { start, login, change, exchanges } = setup()
   const finishedAgents = async (next: AgentStatuses) =>
     (await change(next)).map(({ message }) => message.agentId)
-  const exchange = (kind: 'request' | 'response', timestampMs: number) => {
-    const [sender, recipient] = kind === 'request' ? ['codex', 'claude'] : ['claude', 'codex']
-    exchanges.reserve({
-      id: 'review',
-      kind,
-      sender,
-      recipient,
-      session: sender + '-session',
-      targetSession: recipient + '-session',
-      text: kind,
-    })
-    exchanges.complete('review', kind, timestampMs)
-  }
+  const exchange = (kind: 'request' | 'response', timestampMs: number) =>
+    recordExchange(exchanges, kind, timestampMs)
   start({ codex: { state: 'done' }, claude: { state: 'working', sinceMs: 1000 } })
   await login('phone', 'register')
   exchange('request', 900)
@@ -429,6 +437,63 @@ test('a subscription needs a login, an https endpoint, usable keys and known kin
   ])
     expect((await put(cookie, body)).status).toBe(400)
   expect(activeSubscriptions(dir)).toHaveLength(1)
+})
+
+test('a review loop is announced once at its end, as an update of the pull request it changed', async () => {
+  const { start, login, change, exchanges, findPullRequest } = setup()
+  start({ codex: { state: 'done', sinceMs: 500 } })
+  await login('phone', 'register', ['completed'])
+  const finishTurn = async (startedMs: number, work: () => void) => {
+    await change({ codex: { state: 'working', sinceMs: startedMs } })
+    work()
+    return (await change({ codex: { state: 'done', sinceMs: startedMs + 500 } })).map(
+      ({ message }) => message.body,
+    )
+  }
+  findPullRequest(pullRequest(7, 'a'))
+  expect(
+    await finishTurn(1000, () => {
+      findPullRequest(pullRequest(7, 'b'))
+      recordExchange(exchanges, 'request', 1400, 'first')
+    }),
+  ).toEqual([])
+  recordExchange(exchanges, 'response', 1900, 'first')
+  expect(
+    await finishTurn(2000, () => {
+      findPullRequest(pullRequest(7, 'c'))
+      recordExchange(exchanges, 'request', 2400, 'second')
+    }),
+  ).toEqual([])
+  recordExchange(exchanges, 'response', 2900, 'second')
+  expect(await finishTurn(3000, () => {})).toEqual(['sandbox 完了しました（PR #7）'])
+  expect(await finishTurn(4000, () => {})).toEqual([])
+})
+
+test('a request that was never answered does not silence the later turns of its requester', async () => {
+  const { start, login, change, exchanges } = setup()
+  start({ codex: { state: 'working', sinceMs: 1000 } })
+  await login('phone', 'register')
+  recordExchange(exchanges, 'request', 1400)
+  expect(await change({ codex: { state: 'done', sinceMs: 1500 } })).toEqual([])
+  await change({ codex: { state: 'working', sinceMs: 2000 } })
+  expect(await change({ codex: { state: 'done', sinceMs: 2500 } })).toHaveLength(1)
+})
+
+test('a turn that leaves its request unanswered needs attention, but the next one does not', async () => {
+  const { start, login, change, exchanges } = setup()
+  start({ claude: { state: 'done', sinceMs: 500 } })
+  await login('phone', 'register', ['completed', 'pullRequest'])
+  const finishTurn = async (startedMs: number) => {
+    await change({ claude: { state: 'working', sinceMs: startedMs } })
+    return (await change({ claude: { state: 'done', sinceMs: startedMs + 500 } })).map(
+      ({ message }) => message.body,
+    )
+  }
+  recordExchange(exchanges, 'request', 400, 'before the previous turn ended')
+  expect(await finishTurn(1000)).toEqual([])
+  recordExchange(exchanges, 'request', 1900)
+  expect(await finishTurn(2000)).toEqual(['sandbox 依頼に回答せずに完了しました'])
+  expect(await finishTurn(3000)).toEqual([])
 })
 
 test('a pull request from another worktree is found when the branch already has one', async () => {

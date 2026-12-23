@@ -8,6 +8,8 @@
 - 購読の `endpoint` は、知っていれば送信先として使える値なので、送信に失敗してもログに出さない（`src/server/notifications/notifier.ts`）。
 - 入力待ちの間は `agentStatuses` が会話の題名を返さない。通知の見出しでエージェントを区別できるよう、直前の状態の題名を使う（`src/server/notifications/notifier.ts`）。
 - 依頼に回答したエージェントの完了は、回答を受け取った依頼元が動き出すため通知しない。回答せずに終わると依頼元が動かず、誰も気づけなくなるため、依頼を受けたことではなく、作業を始めてから回答を送ったことで判定する（`src/server/notifications/notifier.ts`）。
+- 依頼を送って回答を待つ完了を止めたときは、比較に使う作業前の PR を次の作業へ持ち越す。取り直すと、待つ前に更新した PR が変化なしとみなされ、「そのほかの完了」を止めた端末に最後の完了が届かない（`src/server/notifications/notifier.ts`）。
+- 回答待ちは、未回答の依頼があるかだけでなく、その作業中に送ったかでも判定する。回答されないまま残った古い依頼があると、依頼元の完了がずっと通知されなくなる（`src/server/notifications/notifier.ts`）。
 - 通知する内容の選択は端末に保存し、購読を登録するたびにサーバーへ送る。サーバー側の購読は通知のオフやログアウトで消えるため、サーバーだけに持つと、オンに戻したときに選択が失われる（`src/client/settings/notifications-store.ts`）。
 - 購読には、受け取る種別ではなく止める種別を保存する。種別の記録がない古い購読や、後から増えた種別の通知を、設定し直さなくても届けるため（`src/server/notifications/notifier.ts`）。
 - 作業前の PR は、`PullRequests` のキャッシュを使わずに調べる。60秒残るキャッシュには直前の作業で作った PR が入っていないことがあり、次の完了を、変わっていない PR の更新と誤って通知するため（`src/server/notifications/notifier.ts`）。

@@ -48,6 +48,28 @@ export class Exchanges {
       .get(sender, sinceMs)
   }
 
+  private hasUnansweredRequest(condition: string, ...values: (string | number)[]) {
+    return !!this.db
+      .query(
+        `SELECT 1 FROM deliveries AS request WHERE kind='request' AND ${condition} AND NOT EXISTS (
+          SELECT 1 FROM deliveries WHERE id=request.id AND kind='response' AND timestampMs IS NOT NULL)`,
+      )
+      .get(...values)
+  }
+
+  awaitsResponseSince(sender: string, sinceMs: number) {
+    return this.hasUnansweredRequest('sender=? AND timestampMs>=?', sender, sinceMs)
+  }
+
+  leftUnanswered(recipient: string, sinceMs: number, untilMs: number) {
+    return this.hasUnansweredRequest(
+      'recipient=? AND timestampMs>=? AND timestampMs<=?',
+      recipient,
+      sinceMs,
+      untilMs,
+    )
+  }
+
   reserve(item: Omit<Delivery, 'timestampMs'>) {
     this.db.run('INSERT INTO deliveries VALUES (?,?,?,?,?,?,?,?)', [
       item.id,
