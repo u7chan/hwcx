@@ -442,7 +442,13 @@
   inherits: false;
   initial-value: 0deg;
 }
-.agent-message[data-awaiting-response] {
+.delegation-reservation[data-active] > p {
+  --accent: var(--color-scheduled-text);
+  position: relative;
+  border: 1px solid color-mix(in srgb, var(--color-scheduled) 30%, transparent);
+}
+.agent-message[data-awaiting-response],
+.delegation-reservation[data-active] > p {
   @media (prefers-reduced-motion: reduce) {
     border-color: var(--accent);
   }
