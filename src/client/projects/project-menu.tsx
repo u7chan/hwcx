@@ -4,7 +4,7 @@ import type { Project } from '../../shared/project'
 import { githubRepositoryUrl } from '../../shared/remote'
 import { showMessage } from '../dialog-store'
 import { BranchIcon, BranchName, currentBranch } from './branch'
-import { copyText } from './copy-button'
+import { CopyIcon, copyText } from './copy-button'
 import { openWorktreeFiles } from './file-preview-store'
 import { openGitCleanup } from './git-cleanup-store'
 import { clearPullResult, gitStates, updateGit } from './git-store'
@@ -16,7 +16,6 @@ import { unregisterProject } from './projects-store'
 import { Spinner } from './status-icon'
 import {
   StrokeIcon,
-  checkIconPath,
   externalLinkIconPath,
   fetchIconPath,
   fileIconPath,
@@ -24,9 +23,6 @@ import {
   switchIconPath,
   trashIconPath,
 } from './stroke-icon'
-
-const copyIconPath =
-  'M15 5V4a1 1 0 0 0-1-1H4a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h1M10 8h9a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-9a2 2 0 0 1-2-2v-9a2 2 0 0 1 2-2Z'
 
 const branchIconPath =
   'M6 3v12M18 9a3 3 0 1 0 0-6 3 3 0 0 0 0 6ZM6 21a3 3 0 1 0 0-6 3 3 0 0 0 0 6ZM18 9a9 9 0 0 1-9 9'
@@ -237,7 +233,7 @@ export function ProjectMenu({ project }: { project: Project }) {
           ))}
           {repository.kind === 'remote' && (
             <button type="button" onClick={(event) => void copyAndClose(repository.url, event)}>
-              <StrokeIcon path={copied ? checkIconPath : copyIconPath} />
+              <CopyIcon copied={copied} />
               {copied ? 'コピーしました' : 'URL をコピー'}
             </button>
           )}
@@ -324,7 +320,7 @@ export function ProjectMenu({ project }: { project: Project }) {
             disabled={!projectPath}
             onClick={(event) => projectPath && void copyAndClose(projectPath, event)}
           >
-            <StrokeIcon path={copied ? checkIconPath : copyIconPath} />
+            <CopyIcon copied={copied} />
             {copied ? 'コピーしました' : 'パスをコピー'}
           </button>
           <button

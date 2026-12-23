@@ -1,9 +1,10 @@
-.copy-button {
-  & svg {
-    width: 16px;
-    height: 16px;
-  }
-  &[data-copied='true'] svg {
+.copy-button svg {
+  width: 16px;
+  height: 16px;
+}
+
+.copy-icon {
+  &[data-copied='true'] {
     color: var(--color-success);
   }
   &[data-copied='true'] .copy-back {
