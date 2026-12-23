@@ -8,7 +8,7 @@ const autoFetchIntervalMs = 5 * 60_000
 const maxConcurrentFetches = 4
 const fetchFailure = 'Fetch できませんでした。接続とアクセス権を確認してください'
 const lastFetches = new Map<string, { at: number; succeeded: boolean }>()
-const running = new Set<string>()
+const running = new Map<string, Promise<void>>()
 const waitingForFetchSlot: (() => void)[] = []
 let activeFetches = 0
 
@@ -105,10 +105,18 @@ export async function syncProject(
   let project = registeredProject(dir, id)
   const root = project?.worktrees[0]?.path
   if (!project || !root) return { error: 'リポジトリが見つかりません' }
+  let runningElsewhere = running.get(root)
+  while (runningElsewhere && action === 'fetchAfterRemoval') {
+    await runningElsewhere
+    project = registeredProject(dir, id)
+    if (project?.worktrees[0]?.path !== root)
+      return { error: '作業先が変わりました。再読み込みしてください' }
+    runningElsewhere = running.get(root)
+  }
   const defaultBranch = defaultBranchName(project)!
-  const runningElsewhere = running.has(root)
   if (runningElsewhere && action !== 'auto') return { error: 'Git 操作中です' }
-  running.add(root)
+  const operation = Promise.withResolvers<void>()
+  if (!runningElsewhere) running.set(root, operation.promise)
   try {
     if (action === 'switch') {
       const refusal = await switchRefusal(dir, project, defaultBranch, branch)
@@ -140,7 +148,7 @@ export async function syncProject(
     } else if (action !== 'switch' && !runningElsewhere) {
       const last = lastFetches.get(root)
       const fresh = !!last && Date.now() - last.at < autoFetchIntervalMs
-      if (action === 'fetch' || !fresh) {
+      if (action === 'fetch' || action === 'fetchAfterRemoval' || !fresh) {
         if (!(await fetchInTurn(root))) return { error: fetchFailure }
       } else if (!last.succeeded) return { error: fetchFailure }
     }
@@ -154,5 +162,6 @@ export async function syncProject(
     return { error: 'Git の状態を取得できませんでした' }
   } finally {
     if (!runningElsewhere) running.delete(root)
+    operation.resolve()
   }
 }

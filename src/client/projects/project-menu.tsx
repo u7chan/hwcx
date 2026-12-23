@@ -79,7 +79,9 @@ function GitMenuItems({ project }: { project: Project }) {
         <StrokeIcon path={fetchIconPath} />
         Fetch
         <span class="menu-note">
-          {state?.busy === 'auto' || state?.busy === 'fetch' ? (
+          {state?.busy === 'auto' ||
+          state?.busy === 'fetch' ||
+          state?.busy === 'fetchAfterRemoval' ? (
             <Spinner />
           ) : (
             state?.error && <span class="git-behind">!</span>
