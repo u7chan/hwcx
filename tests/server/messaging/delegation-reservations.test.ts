@@ -65,6 +65,7 @@ function setup() {
     pullRequest: null as PullRequest | null,
   }
   const launched: string[] = []
+  const sessions: (string | undefined)[] = []
   const outcome = {
     delegated: 'sent' as DelegationResult,
     launch: async (_onConfirming?: () => void) => {},
@@ -84,6 +85,7 @@ function setup() {
       events,
       async (projectId, agent, { delegation, onConfirming }) => {
         launched.push([projectId, agent.name, delegation!.prompt.id].join(' '))
+        sessions.push(delegation!.sourceSession)
         await outcome.launch(onConfirming)
         return { agent: { ...agent, id: 'new' }, delegated: outcome.delegated }
       },
@@ -124,6 +126,7 @@ function setup() {
   return {
     source,
     launched,
+    sessions,
     outcome,
     github,
     create,
@@ -305,6 +308,50 @@ test('a request waiting for a confirmation shows it until the final result is kn
   }
 })
 
+test('an undelivered request is sent again only on demand, from the current conversation', async () => {
+  const { create, launched, sessions, outcome, reservations } = setup()
+  outcome.launch = () => new Promise(() => {})
+  reservations.sendNow('sandbox', settings, { ...delegation, sourceSession: 'before' })
+  const { id } = reservations.view('claude')[0]!
+  expect(reservations.retry('claude', id, 'after')).toBe('sending')
+
+  const restarted = create()
+  const interrupted = restarted.view('claude')
+  expect(interrupted).toMatchObject([{ retryable: true }])
+  expect(restarted.retry('codex', id, 'after')).toBe('missing')
+  mkdirSync(dir + '/delegation-reservations.json.tmp')
+  expect(() => restarted.retry('claude', id, 'after')).toThrow()
+  rmSync(dir + '/delegation-reservations.json.tmp', { recursive: true })
+  expect(restarted.view('claude')).toEqual(interrupted)
+  expect(launched).toHaveLength(1)
+
+  const finished = Promise.withResolvers<void>()
+  outcome.launch = () => finished.promise
+  expect(restarted.retry('claude', id, 'after')).toBe('accepted')
+  expect(restarted.retry('claude', id, 'after')).toBe('sending')
+  expect(restarted.view('claude')).toMatchObject([{ id, state: 'sending' }])
+  expect(create().view('claude')).toMatchObject([{ id, retryable: true }])
+  finished.resolve()
+  await Bun.sleep(1)
+  expect(restarted.view('claude')).toEqual([])
+  expect(sessions).toEqual(['before', 'after'])
+})
+
+test('a request that was delivered or never started cannot be sent again', async () => {
+  const { source, launched, outcome, reservations, reserve, change } = setup()
+  outcome.delegated = 'sentWithoutSourceInstruction'
+  reservations.sendNow('sandbox', settings, delegation)
+  await Bun.sleep(1)
+  await reserve('completed')
+  await change({ address: null })
+  source.address = 't1'
+  const failed = reservations.view('claude')
+  expect(failed.map(({ retryable }) => retryable)).toEqual([false, false])
+  for (const { id } of failed)
+    expect(reservations.retry('claude', id, threadPrefix)).toBe('notRetryable')
+  expect(launched).toHaveLength(1)
+})
+
 test('a request that could not be saved is neither accepted nor left behind', async () => {
   const { reservations, launched, reserve } = setup()
   mkdirSync(dir + '/delegation-reservations.json')
@@ -427,7 +474,7 @@ test('a reservation is dropped with its source agent', async () => {
 })
 
 test('the API reserves a request without adding an agent and takes it back', async () => {
-  const { reservations } = setup()
+  const { reservations, outcome, sessions } = setup()
   const messages = new AgentMessages(dir, new HistoryEvents())
   messages.currentSession = async () => threadPrefix
   const app = createApi(dir, { reservations, messages, open: async () => 't1' })
@@ -464,4 +511,19 @@ test('the API reserves a request without adding an agent and takes it back', asy
   rmSync(requestsFile + '.tmp', { recursive: true })
   expect((await cancel()).status).toBe(200)
   expect((await cancel()).status).toBe(404)
+  const retry = (id: string) =>
+    app.request('/conversation/delegation-reservation/retry?agentId=claude&id=' + id, {
+      method: 'POST',
+      headers,
+    })
+  expect((await retry(id)).status).toBe(404)
+  outcome.delegated = 'failed'
+  expect((await reserve()).status).toBe(201)
+  await Bun.sleep(1)
+  const undelivered = reservations.view('claude')[0]!
+  outcome.delegated = 'sent'
+  expect((await retry(undelivered.id)).status).toBe(200)
+  await Bun.sleep(1)
+  expect(reservations.view('claude')).toEqual([])
+  expect(sessions).toEqual([threadPrefix, threadPrefix])
 })

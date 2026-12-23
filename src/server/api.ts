@@ -163,6 +163,7 @@ export function createApi(dir: string, overrides: Partial<Dependencies> = {}) {
         queues: messages.queues,
         scheduled,
         reservations,
+        messages,
         exchanges: messages.exchanges,
         getHistory,
         send,

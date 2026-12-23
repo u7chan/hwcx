@@ -22,6 +22,7 @@ export type DelegationReservation = {
   trigger?: DelegationTrigger
   state?: 'currentTurn' | 'nextTurn' | 'newPullRequest' | 'sending' | 'confirming'
   failure?: string
+  retryable?: boolean
 }
 
 export type DelegationResult =

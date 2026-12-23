@@ -23,6 +23,7 @@ import { Compactions } from './compaction'
 import type { MessageQueues } from './queue'
 import type { ScheduledMessages } from './scheduled'
 import type { DelegationReservations } from '../messaging/delegation-reservations'
+import type { AgentMessages } from '../messaging/messages'
 import { maxScheduleAheadMs } from '../../shared/scheduled'
 import { isShellCommand } from '../../shared/shell-command'
 import { isSlashCommand, plainTextHint } from '../../shared/slash-command'
@@ -43,6 +44,7 @@ export function conversationRoutes(
     queues,
     scheduled,
     reservations,
+    messages,
     getHistory,
     send,
     getThreads,
@@ -56,6 +58,7 @@ export function conversationRoutes(
     queues: MessageQueues
     scheduled: ScheduledMessages
     reservations: DelegationReservations
+    messages: Pick<AgentMessages, 'currentSession'>
     events: HistoryEvents
     getHistory: typeof readConversation
     send: typeof sendMessage
@@ -371,6 +374,31 @@ export function conversationRoutes(
         } catch (error) {
           console.error(c.req.path, error)
           return c.json({ error: '依頼の予約を取り消せませんでした。もう一度お試しください' }, 503)
+        }
+      },
+    )
+    .post(
+      '/conversation/delegation-reservation/retry',
+      selectAgent,
+      validator('query', ({ id }: { id?: string }) => ({ id })),
+      async (c) => {
+        const sourceAgentId = c.env.target!.id
+        const sourceSession = await messages.currentSession(sourceAgentId).catch(() => undefined)
+        if (!sourceSession)
+          return c.json(
+            { error: '依頼元の会話が始まっていません。メッセージを送ってからお試しください' },
+            409,
+          )
+        try {
+          const result = reservations.retry(sourceAgentId, c.req.valid('query').id, sourceSession)
+          if (result === 'missing') return c.json({ error: '依頼が見つかりません' }, 404)
+          if (result === 'sending') return c.json({ error: 'すでに送信中です' }, 409)
+          if (result === 'notRetryable')
+            return c.json({ error: 'この依頼は送り直せません。新しく依頼してください' }, 409)
+          return c.json({ ok: true as const }, 200)
+        } catch (error) {
+          console.error(c.req.path, error)
+          return c.json({ error: '依頼を受け付けられませんでした。もう一度お試しください' }, 503)
         }
       },
     )

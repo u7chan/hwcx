@@ -36,3 +36,12 @@
     color: var(--color-text);
   }
 }
+
+.delegation-reservation .reservation-actions {
+  display: flex;
+  flex: none;
+}
+
+.delegation-reservation[data-failed='true'] .message-meta {
+  flex-wrap: wrap;
+}
