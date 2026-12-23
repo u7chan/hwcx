@@ -55,8 +55,15 @@ export function createServer(dir: string, events = new HistoryEvents()) {
   const scheduled = new ScheduledMessages(dir, events, messages.queues)
   scheduled.start()
   const pullRequests = new PullRequests()
-  const launch = createLauncher(dir, { open: openTerminal, events, messages })
-  const reservations = new DelegationReservations(dir, events, launch, pullRequests)
+  const launch = createLauncher(dir, openTerminal, events)
+  const reservations = new DelegationReservations(
+    dir,
+    events,
+    launch,
+    messages,
+    pullRequests,
+    scheduled,
+  )
   reservations.watchWhilePending()
   const notifier = new Notifier(dir, events, messages.exchanges, pullRequests)
   notifier.watchWhileSubscribed()

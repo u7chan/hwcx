@@ -1,4 +1,4 @@
-import type { Delegation } from './delegation'
+import type { Delegation, DelegationTrigger } from './delegation'
 import type { SystemPromptOutdated } from './system-prompt'
 import type { RemoteMcpServer } from './mcp'
 
@@ -75,6 +75,7 @@ export function agentHash(projectId: string, agentId: string) {
 }
 
 export type AgentStatus = {
+  waitingTrigger?: DelegationTrigger
   state: string | null
   sinceMs?: number
   cacheExpiresAt?: number

@@ -93,9 +93,10 @@ export function createApi(dir: string, overrides: Partial<Dependencies> = {}) {
   } = overrides
   const messages = overrides.messages ?? new AgentMessages(dir, events)
   const scheduled = overrides.scheduled ?? new ScheduledMessages(dir, events, messages.queues, send)
-  const launch = createLauncher(dir, { open, events, messages })
+  const launch = createLauncher(dir, open, events)
   const reservations =
-    overrides.reservations ?? new DelegationReservations(dir, events, launch, pullRequests)
+    overrides.reservations ??
+    new DelegationReservations(dir, events, launch, messages, pullRequests, scheduled, close)
   const notifier =
     overrides.notifier ??
     new Notifier(dir, events, messages.exchanges, pullRequests, getHistory, getAgentStatuses)

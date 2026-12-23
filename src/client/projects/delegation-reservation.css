@@ -10,6 +10,15 @@
     overflow-wrap: anywhere;
   }
 
+  & .recipient-attention {
+    min-height: 44px;
+    color: var(--color-link);
+    font-size: 13px;
+    &:active {
+      background: var(--color-active);
+    }
+  }
+
   & small {
     color: var(--color-text-muted);
   }
