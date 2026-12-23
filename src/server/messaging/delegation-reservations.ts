@@ -7,8 +7,8 @@ import {
 import { githubRepositoryUrl } from '../../shared/remote'
 import { runInBackground } from '../background'
 import type { HistoryEvents } from '../conversation/events'
-import { readConversation, type Message } from '../conversation/history'
-import type { PullRequest, PullRequests } from '../conversation/pull-request'
+import { messagesIn, readConversation, type Message } from '../conversation/history'
+import { isNewOrUpdated, type PullRequest, type PullRequests } from '../conversation/pull-request'
 import { findTarget, savedAgents, type Target } from '../projects/agents'
 import type { Launch, LaunchDelegation, NewAgentSettings } from '../projects/launch'
 import { originUrl } from '../projects/repositories'
@@ -108,10 +108,7 @@ export class DelegationReservations {
       if (!githubRepositoryUrl(originUrl(source.cwd) ?? '')) return 'notGitHub'
       const existing = await this.pullRequests.find(
         source.cwd,
-        async () => {
-          const history = await this.getHistory(source)
-          return history && typeof history === 'object' ? history.messages : []
-        },
+        async () => messagesIn(await this.getHistory(source)),
         true,
       )
       if (existing) knownPullRequest = { number: existing.number, headCommit: existing.headCommit }
@@ -289,12 +286,7 @@ export class DelegationReservations {
     if (last?.role !== 'assistant') return 'nextTurn'
     if (trigger === 'completed') return 'ready'
     const current = await this.pullRequests.find(source.cwd, async () => messages, true)
-    const updated =
-      current &&
-      !current.merged &&
-      (current.number !== knownPullRequest?.number ||
-        current.headCommit !== knownPullRequest.headCommit)
-    return updated ? 'ready' : 'newPullRequest'
+    return isNewOrUpdated(current, knownPullRequest) ? 'ready' : 'newPullRequest'
   }
 
   private async send(reservation: StoredReservation) {

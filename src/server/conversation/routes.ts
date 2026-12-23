@@ -26,7 +26,7 @@ import type { DelegationReservations } from '../messaging/delegation-reservation
 import { maxScheduleAheadMs } from '../../shared/scheduled'
 import { isShellCommand } from '../../shared/shell-command'
 import { isSlashCommand, plainTextHint } from '../../shared/slash-command'
-import type { listThreads, readConversation } from './history'
+import { messagesIn, type listThreads, type readConversation } from './history'
 import type { sendQueuedNow, sendMessage, stopMessage, trustFolder } from '../terminal/messages'
 import { NotInstalledError } from '../terminal/installation'
 import { repositoryRoot } from '../projects/repositories'
@@ -193,10 +193,7 @@ export function conversationRoutes(
       validator('query', ({ refresh }: { refresh?: string }) => ({ refresh })),
       async (c) => {
         const agent = c.env.target!
-        async function readMessages() {
-          const history = await getHistory(agent, dir)
-          return history && typeof history === 'object' ? history.messages : []
-        }
+        const readMessages = async () => messagesIn(await getHistory(agent, dir))
         try {
           const refresh = c.req.valid('query').refresh === '1'
           return c.json(

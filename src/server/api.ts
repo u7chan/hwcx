@@ -97,7 +97,8 @@ export function createApi(dir: string, overrides: Partial<Dependencies> = {}) {
   const reservations =
     overrides.reservations ?? new DelegationReservations(dir, events, launch, pullRequests)
   const notifier =
-    overrides.notifier ?? new Notifier(dir, events, messages.exchanges, getAgentStatuses)
+    overrides.notifier ??
+    new Notifier(dir, events, messages.exchanges, pullRequests, getHistory, getAgentStatuses)
   const closing = new Set<string>()
   const selectAgent = agentSelector(dir, closing)
   const selectWorkspace = workspaceSelector(dir, closing)

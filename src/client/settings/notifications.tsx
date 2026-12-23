@@ -13,7 +13,8 @@ const kindsIconPath = 'M4 6h16M7 12h10M10 18h4'
 
 const kindLabels: Record<NotificationKind, string> = {
   attention: '入力待ちとエラー',
-  completed: '完了',
+  pullRequest: 'PR の作成と更新',
+  completed: 'そのほかの完了',
 }
 
 function enabledKindsNote() {

@@ -35,6 +35,10 @@ export type Message = {
   turnEndStatus?: 'working' | 'completed' | 'interrupted' | 'failed'
 }
 
+export function messagesIn(history: Awaited<ReturnType<typeof readConversation>>): Message[] {
+  return history && typeof history === 'object' ? history.messages : []
+}
+
 export function listThreads({ cli, cwd }: Target) {
   return providers[cli].listThreads(cwd)
 }
