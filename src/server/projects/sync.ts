@@ -26,6 +26,18 @@ async function fetchInTurn(root: string) {
   }
 }
 
+export async function fetchLatest(root: string) {
+  for (let operation = running.get(root); operation; operation = running.get(root)) await operation
+  const operation = Promise.withResolvers<void>()
+  running.set(root, operation.promise)
+  try {
+    return await fetchInTurn(root)
+  } finally {
+    running.delete(root)
+    operation.resolve()
+  }
+}
+
 function runGit(path: string, ...args: string[]) {
   return runNetworkGit(path, ['-c', 'core.hooksPath=/dev/null', ...args], {
     protocols: 'https:ssh:file',

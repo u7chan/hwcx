@@ -1,7 +1,7 @@
 import { showDialog } from '../dialog'
 import { ActionIcon } from './action-icon'
 import { Spinner } from './status-icon'
-import { type RefObject, useRef, useState } from 'hono/jsx'
+import { type RefObject, useEffect, useRef, useState } from 'hono/jsx'
 import {
   providerLabels as providers,
   permissionLabels,
@@ -26,7 +26,7 @@ import { githubRepositoryUrl } from '../../shared/remote'
 import { delegationPrompts, delegationPromptsError } from '../settings/delegation-prompts-store'
 import { currentBranch } from './branch'
 import { ProviderIcon } from './provider-icons'
-import { createAgent } from './projects-store'
+import { closeNextAgentDialog, createAgent, nextAgentDialog } from './projects-store'
 import { catalog, loadModels } from './models-store'
 import { ModeSwitch } from '../mode-switch'
 import { SelectBox } from '../select-box'
@@ -84,6 +84,27 @@ export function AddAgent({ project }: { project: Project }) {
         onClose={() => setAdding(false)}
       />
     </span>
+  )
+}
+
+export function NextAgentDialog() {
+  const dialog = useRef<HTMLDialogElement>(null)
+  const state = nextAgentDialog.value
+  const open = !!state?.open
+
+  useEffect(() => {
+    if (open) showDialog(dialog.current)
+  }, [open])
+
+  return (
+    state && (
+      <AddAgentDialog
+        dialogRef={dialog}
+        project={state.project}
+        open={open}
+        onClose={closeNextAgentDialog}
+      />
+    )
   )
 }
 
