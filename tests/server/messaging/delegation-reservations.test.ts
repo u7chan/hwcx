@@ -342,6 +342,26 @@ test('a reservation stays pending, as it is on disk, until its next state can be
   }
 })
 
+test('requests on display stay as they are when a new one or a dismissal cannot be saved', async () => {
+  const { source, create, outcome, reservations, reserve, change } = setup()
+  await reserve('completed')
+  await change({ address: null })
+  source.address = 't1'
+  outcome.delegated = 'failed'
+  reservations.sendNow('sandbox', settings, delegation)
+  await Bun.sleep(1)
+  const shown = reservations.view('claude')
+  expect(shown.map(({ failure }) => !!failure)).toEqual([true, true])
+  mkdirSync(dir + '/delegation-reservations.json.tmp')
+  await expect(reserve('completed')).rejects.toThrow()
+  expect(() => reservations.sendNow('sandbox', settings, delegation)).toThrow()
+  expect(() => reservations.cancel('claude', shown[0]!.id)).toThrow()
+  for (const current of [reservations, create()]) expect(current.view('claude')).toEqual(shown)
+  rmSync(dir + '/delegation-reservations.json.tmp', { recursive: true })
+  expect(await reserve('completed')).toBe('reserved')
+  expect(reservations.view('claude').map(({ failure }) => !!failure)).toEqual([true, false])
+})
+
 test('turns are counted again when an idle source terminal restarts', async () => {
   const { source, launched, reserve, change } = setup()
   source.status = 'idle'

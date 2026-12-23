@@ -150,9 +150,10 @@ export class DelegationReservations {
         return 'changed'
     }
     if (this.isActive(sourceAgentId)) return 'exists'
-    for (const request of this.requestsFrom(sourceAgentId))
-      if (request.trigger && !this.confirming.has(request)) this.requests.delete(request.id)
-    this.add({
+    const failedReservations = this.requestsFrom(sourceAgentId).filter(
+      (request) => request.trigger && !this.confirming.has(request),
+    )
+    const reservation: StoredReservation = {
       id: crypto.randomUUID(),
       projectId,
       agent,
@@ -163,7 +164,8 @@ export class DelegationReservations {
       completedTurns: terminal.completedTurns ?? 0,
       waitingFor: isBusy(terminal.status) ? 'currentTurn' : 'nextTurn',
       knownPullRequest,
-    })
+    }
+    this.add(reservation, failedReservations)
     return 'reserved'
   }
 
@@ -365,19 +367,22 @@ export class DelegationReservations {
     this.saveOrRevert(() => delete reservation.failure)
   }
 
-  private add(request: ImmediateRequest | StoredReservation) {
+  private add(request: ImmediateRequest | StoredReservation, replaced: StoredRequest[] = []) {
+    const previous = new Map(this.requests)
+    for (const { id } of replaced) this.requests.delete(id)
     this.requests.set(request.id, request)
     this.saveOrRevert(() => {
-      this.requests.delete(request.id)
+      this.requests = previous
       this.launching.delete(request)
     })
   }
 
-  private remove(request: ImmediateRequest | StoredReservation) {
+  private remove(request: StoredRequest) {
     clearTimeout(this.settling.get(request))
     this.settling.delete(request)
+    const previous = new Map(this.requests)
     this.requests.delete(request.id)
-    this.saveOrRevert(() => this.requests.set(request.id, request))
+    this.saveOrRevert(() => (this.requests = previous))
   }
 
   private saveOrRevert(revert: () => void) {
