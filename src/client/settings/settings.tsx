@@ -22,6 +22,7 @@ import { appSettings, changeAppSettings, defaultTitle } from './app-settings-sto
 import { DelegationPromptPage, DelegationPromptsPage } from './delegation-prompts'
 import { DockerCacheRow } from './docker-cache'
 import { CliMcpPage, McpToolsPage } from './mcp'
+import { NotificationKindsPage, NotificationKindsRow } from './notifications'
 import {
   canReceiveNotifications,
   notificationsOn,
@@ -162,12 +163,15 @@ function TitleRow() {
 function NotificationsRow() {
   if (canReceiveNotifications)
     return (
-      <ToggleSwitch
-        label={<SettingsLabel icon={bellIconPath}>通知</SettingsLabel>}
-        on={notificationsOn.value === true}
-        disabled={notificationsOn.value === null || savingNotifications.value}
-        onChange={(on) => void setNotifications(on)}
-      />
+      <>
+        <ToggleSwitch
+          label={<SettingsLabel icon={bellIconPath}>通知</SettingsLabel>}
+          on={notificationsOn.value === true}
+          disabled={notificationsOn.value === null || savingNotifications.value}
+          onChange={(on) => void setNotifications(on)}
+        />
+        {notificationsOn.value && <NotificationKindsRow />}
+      </>
     )
   return (
     <div class="settings-row">
@@ -376,6 +380,7 @@ const pages: Record<SettingsPage, () => Child> = {
   'cli-mcp/tools': McpToolsPage,
   'registered-mcp': RegisteredMcpPage,
   'registered-mcp/detail': RegisteredMcpDetailPage,
+  notifications: NotificationKindsPage,
   restart: SelfRestartPage,
   runtime: RuntimePage,
 }

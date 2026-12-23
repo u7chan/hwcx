@@ -8,3 +8,5 @@
 - 購読の `endpoint` は、知っていれば送信先として使える値なので、送信に失敗してもログに出さない（`src/server/notifications/notifier.ts`）。
 - 入力待ちの間は `agentStatuses` が会話の題名を返さない。通知の見出しでエージェントを区別できるよう、直前の状態の題名を使う（`src/server/notifications/notifier.ts`）。
 - 依頼に回答したエージェントの完了は、回答を受け取った依頼元が動き出すため通知しない。回答せずに終わると依頼元が動かず、誰も気づけなくなるため、依頼を受けたことではなく、作業を始めてから回答を送ったことで判定する（`src/server/notifications/notifier.ts`）。
+- 通知する内容の選択は端末に保存し、購読を登録するたびにサーバーへ送る。サーバー側の購読は通知のオフやログアウトで消えるため、サーバーだけに持つと、オンに戻したときに選択が失われる（`src/client/settings/notifications-store.ts`）。
+- 購読には、受け取る種別ではなく止める種別を保存する。種別の記録がない古い購読や、後から増えた種別の通知を、設定し直さなくても届けるため（`src/server/notifications/notifier.ts`）。

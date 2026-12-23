@@ -1,9 +1,9 @@
 import { rmSync } from 'node:fs'
 import { generateVAPIDKeys, type VapidKeys } from 'web-push'
-import type { PushTarget } from '../../shared/notifications'
+import type { PushRegistration } from '../../shared/notifications'
 import { readSettings, writeSettings } from '../settings'
 
-export type DeviceSubscription = PushTarget & { sessionId: string; expires: number }
+export type DeviceSubscription = PushRegistration & { sessionId: string; expires: number }
 
 const keysFile = (dir: string) => dir + '/push-keys.json'
 const subscriptionsFile = (dir: string) => dir + '/push-subscriptions.json'

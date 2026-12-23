@@ -1,7 +1,9 @@
 import { sendNotification, WebPushError } from 'web-push'
 import {
   viewingReportIntervalMs,
+  type NotificationKind,
   type PushMessage,
+  type PushRegistration,
   type PushTarget,
 } from '../../shared/notifications'
 import {
@@ -41,12 +43,19 @@ function sendPush(dir: string, { endpoint, keys }: PushTarget, message: PushMess
 
 type State = AgentStatus['state']
 
-function announcement(previous: State, current: State) {
+type Announcement = { kind: NotificationKind; text: string }
+
+const waiting: Announcement = { kind: 'attention', text: '入力待ちです' }
+const failed: Announcement = { kind: 'attention', text: 'エラーで止まりました' }
+const completed: Announcement = { kind: 'completed', text: '完了しました' }
+
+function announcementFor(previous: State, current: State) {
   if (current === previous) return
   if (current === 'done')
-    return previous === 'starting' || previous === 'stopped' ? undefined : '完了しました'
-  if (current === 'blocked') return previous === 'confirm' ? undefined : '入力待ちです'
-  if (current === 'confirm' && previous === 'starting') return '入力待ちです'
+    return previous === 'starting' || previous === 'stopped' ? undefined : completed
+  if (current === 'error') return failed
+  if (current === 'blocked') return previous === 'confirm' ? undefined : waiting
+  if (current === 'confirm' && previous === 'starting') return waiting
 }
 
 export class Notifier {
@@ -76,8 +85,8 @@ export class Notifier {
     this.stopWatching = undefined
   }
 
-  subscribe({ id, expires }: Session, target: PushTarget) {
-    saveSubscription(this.dir, { ...target, sessionId: id, expires })
+  subscribe({ id, expires }: Session, registration: PushRegistration) {
+    saveSubscription(this.dir, { ...registration, sessionId: id, expires })
     this.watchWhileSubscribed()
   }
 
@@ -132,9 +141,12 @@ export class Notifier {
     for (const [agentId, { state, title }] of Object.entries(current)) {
       const before = previous[agentId]
       if (!before) continue
-      const text = announcement(before.state, state)
-      if (text && !(state === 'done' && this.respondedDuringTurn(agentId, before)))
-        runInBackground('notifications', this.announce(agentId, title ?? before.title, text))
+      const announcement = announcementFor(before.state, state)
+      if (announcement && !(state === 'done' && this.respondedDuringTurn(agentId, before)))
+        runInBackground(
+          'notifications',
+          this.announce(agentId, title ?? before.title, announcement),
+        )
     }
   }
 
@@ -146,7 +158,7 @@ export class Notifier {
     )
   }
 
-  private async announce(agentId: string, title: string | undefined, text: string) {
+  private async announce(agentId: string, title: string | undefined, { kind, text }: Announcement) {
     const project = projectList(this.dir).find(({ agents }) =>
       agents.some(({ id }) => id === agentId),
     )
@@ -161,7 +173,10 @@ export class Notifier {
     }
     await Promise.all(
       activeSubscriptions(this.dir)
-        .filter(({ sessionId }) => !this.isViewing(sessionId, agentId))
+        .filter(
+          ({ sessionId, mutedKinds }) =>
+            !mutedKinds?.includes(kind) && !this.isViewing(sessionId, agentId),
+        )
         .map((subscription) => this.deliver(subscription, message)),
     )
   }
