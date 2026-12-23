@@ -177,13 +177,13 @@ export function projectRoutes(
         'json',
         (
           body: {
-            action: 'auto' | 'fetch' | 'pull' | 'switch'
+            action: 'auto' | 'fetch' | 'fetchAfterRemoval' | 'pull' | 'switch'
             worktreeId?: string
             branch?: string
           },
           c,
         ) => {
-          if (!['auto', 'fetch', 'pull', 'switch'].includes(body?.action))
+          if (!['auto', 'fetch', 'fetchAfterRemoval', 'pull', 'switch'].includes(body?.action))
             return c.json({ error: '不明な Git 操作です' }, 400)
           return body
         },

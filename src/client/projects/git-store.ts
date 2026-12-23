@@ -5,7 +5,7 @@ import type { BranchSync, Worktree } from '../../shared/project'
 import { watchSelfRestart } from '../settings/self-restart-store'
 import { projectsState } from './projects-store'
 
-type GitAction = 'auto' | 'fetch' | 'pull' | 'switch'
+type GitAction = 'auto' | 'fetch' | 'fetchAfterRemoval' | 'pull' | 'switch'
 
 type GitState = {
   defaultBranch?: string
@@ -18,6 +18,13 @@ type GitState = {
 }
 
 export const gitStates = signal<Record<string, GitState>>({})
+
+const pendingFetches = new Set<string>()
+
+export function fetchAfterWorktreeRemoval(projectId: string) {
+  if (gitStates.value[projectId]?.busy) pendingFetches.add(projectId)
+  else void updateGit(projectId, 'fetchAfterRemoval')
+}
 
 export async function updateGit(projectId: string, action: GitAction, tree?: Worktree) {
   const current = gitStates.value[projectId]
@@ -39,7 +46,9 @@ export async function updateGit(projectId: string, action: GitAction, tree?: Wor
   } catch (err) {
     const error = err instanceof Error ? err.message : 'Git の状態を取得できませんでした'
     set({ ...current, busy: undefined, error })
-    if (action !== 'auto') showMessage(error)
+    if (action !== 'auto' && action !== 'fetchAfterRemoval') showMessage(error)
+  } finally {
+    if (pendingFetches.delete(projectId)) fetchAfterWorktreeRemoval(projectId)
   }
 }
 

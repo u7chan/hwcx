@@ -10,6 +10,7 @@ import {
   type Provider,
 } from '../../shared/project'
 import type { Delegation } from '../../shared/delegation'
+import { fetchAfterWorktreeRemoval } from './git-store'
 import { api } from '../api'
 
 type ProjectsState =
@@ -169,6 +170,7 @@ export async function closeAgent(
     const data = await response.json()
     if ('warning' in data) return { warning: data.warning, error: '' }
     if ('error' in data) return { error: data.error }
+    if (options.deleteWorktree !== undefined) fetchAfterWorktreeRemoval(projectId)
     for (const closedId of [id, ...(options.sharingAgentIds ?? [])]) {
       writeDraft(projectId, closedId, '')
       writeDraftReferences(projectId, closedId, [])
