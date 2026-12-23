@@ -52,9 +52,14 @@ export function canDisableSkills(provider: Provider) {
   return provider !== 'agy'
 }
 
+export function canPostponeCompaction(provider: Provider) {
+  return provider === 'claude'
+}
+
 export type Agent = {
   permissionMode?: PermissionMode
   skillsDisabled?: boolean
+  compactionPostponed?: boolean
   remoteMcpServers?: RemoteMcpServer[]
   notificationsDisabled?: boolean
   provider: Provider

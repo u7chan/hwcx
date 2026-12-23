@@ -26,6 +26,7 @@ import type { HistoryEvents } from '../conversation/events'
 import type { SelfRestart } from '../self-restart/self-restart'
 import {
   canDisableSkills,
+  canPostponeCompaction,
   isPermissionMode,
   type AgentStatuses,
   type Catalog,
@@ -265,8 +266,16 @@ export function projectRoutes(
         if (!name) return c.json({ error: nameError }, 400)
         if (!Object.hasOwn(providers, body.provider))
           return c.json({ error: 'プロバイダーを選択してください' }, 400)
-        const { provider, model, effort, worktreeId, permissionMode, skillsDisabled, delegation } =
-          body
+        const {
+          provider,
+          model,
+          effort,
+          worktreeId,
+          permissionMode,
+          skillsDisabled,
+          compactionPostponed,
+          delegation,
+        } = body
         const remoteMcpNames = body.remoteMcpNames ?? []
         if (!Array.isArray(remoteMcpNames))
           return c.json({ error: 'MCP を選び直してください' }, 400)
@@ -286,6 +295,12 @@ export function projectRoutes(
           (typeof skillsDisabled !== 'boolean' || (skillsDisabled && !canDisableSkills(provider)))
         )
           return c.json({ error: 'スキルの設定を選び直してください' }, 400)
+        if (
+          compactionPostponed !== undefined &&
+          (typeof compactionPostponed !== 'boolean' ||
+            (compactionPostponed && !canPostponeCompaction(provider)))
+        )
+          return c.json({ error: '自動圧縮の設定を選び直してください' }, 400)
         if (model !== undefined || effort !== undefined) {
           const offered =
             offersModel(await getCatalog({ allowExpired: true }), provider, model, effort) ||
@@ -300,6 +315,7 @@ export function projectRoutes(
           effort,
           permissionMode,
           skillsDisabled,
+          compactionPostponed,
           remoteMcpNames,
           delegation,
         }

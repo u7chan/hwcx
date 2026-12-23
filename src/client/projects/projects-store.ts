@@ -252,6 +252,7 @@ export async function createAgent(
     effort: string | undefined
     permissionMode: Agent['permissionMode']
     skillsDisabled: Agent['skillsDisabled']
+    compactionPostponed: Agent['compactionPostponed']
     remoteMcpNames: string[]
     name: string
     provider: Provider

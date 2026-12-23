@@ -9,7 +9,12 @@ import { readSettings, writeSettings } from '../settings'
 
 export type Target = Pick<
   Agent,
-  'model' | 'effort' | 'permissionMode' | 'skillsDisabled' | 'remoteMcpServers'
+  | 'model'
+  | 'effort'
+  | 'permissionMode'
+  | 'skillsDisabled'
+  | 'compactionPostponed'
+  | 'remoteMcpServers'
 > & {
   id: string
   cli: Provider
@@ -140,6 +145,7 @@ export function findTarget(dir: string, id: string): Target | undefined {
     effort: agent.effort,
     permissionMode: agent.permissionMode,
     skillsDisabled: agent.skillsDisabled,
+    compactionPostponed: agent.compactionPostponed,
     remoteMcpServers: agent.remoteMcpServers,
     cwd: tree.path,
     name: terminalName(id),

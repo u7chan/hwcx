@@ -18,6 +18,11 @@
 - グローバルのスキルだけを外す方法は、3つの CLI とも読み込み先を差し替えられず、スキルの走査と個別の指定が必要になるため採らない（#14）。
 - スキルをオフにしても、スキルのファイルはディスクに残り、頼まれればモデルは探して読む。ファイルまで隠す方法（Claude Code の `Read` の拒否、mount namespace や bwrap で覆う、root で分ける）は、Bash で回避できるか、この環境の制約で動かないか、hwcx に sudo が必要になるため採らない。どの方法でも、sudo や docker の権限を持つエージェントには外せる。
 
+## 自動圧縮
+
+- 「長め」の起動引数 `--autocompact 700k` は、起動済みの端末との照合にも使う。値を変えると、前の値で起動した端末を見失う（`src/server/providers/commands.ts`）。
+- 圧縮は指定した値の約3.3万トークン手前で始まるため、画面では約67万と案内する。値を変えるときは文言も直す（`src/client/projects/add-agent.tsx`）。
+
 ## システムプロンプト
 
 - 本文は、Claude Code に `--append-system-prompt=`、Codex に `-c developer_instructions=` で渡す。設定を変えても起動済みの端末を見失わないよう、照合ではこの引数を除いて比べる（`src/server/system-prompt/system-prompt.ts`、`src/server/providers/commands.ts`）。

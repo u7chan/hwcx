@@ -13,7 +13,7 @@ const sharedKeys = [
 ]
 const provider = `(${Object.keys(providerLabels).join('|')})`
 const projectKeyPattern = new RegExp(
-  `^(provider|worktree-mode|(model|permission|skills|remote-mcp):${provider}|effort:${provider}:.{0,200})$`,
+  `^(provider|worktree-mode|(model|permission|skills|compaction|remote-mcp):${provider}|effort:${provider}:.{0,200})$`,
 )
 
 export function readLastChoices(dir: string): LastChoices {
