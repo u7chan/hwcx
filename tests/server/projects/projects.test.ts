@@ -285,6 +285,59 @@ test('new agents get separate branches from the default ref and run in their own
   }
 })
 
+test('new worktrees start from the latest remote default branch, or the local copy when fetching fails', async () => {
+  const dir = mkdtempSync(tmpdir() + '/hwcx-latest-tree-')
+  try {
+    const remote = dir + '/remote'
+    const root = dir + '/repo'
+    const commit = (message: string) =>
+      Bun.$`git -C ${remote} -c user.name=test -c user.email=test@example.org commit -qm ${message} --allow-empty`
+    await Bun.$`git init -q -b main ${remote}`
+    await commit('init')
+    await Bun.$`git clone -q ${remote} ${root}`
+    registerProject(dir, root)
+    const app = createApi(dir, { open: async () => 't1' })
+    const headers = {
+      'Content-Type': 'application/json',
+      cookie: (await submit(app, 'register')).headers.get('set-cookie')!.split(';')[0]!,
+    }
+    const post = (path: string, body: object) =>
+      app.request('/projects/' + registeredProjects(dir)[0]!.id + path, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify(body),
+      })
+    const create = async () => {
+      const response = await post('/agents', {
+        name: 'Codex',
+        provider: 'codex',
+        worktreeId: 'new',
+      })
+      expect(response.status).toBe(201)
+      const { worktreeId, outdatedBase } = await response.json()
+      const subject = await Bun.$`git -C ${worktreeId} log -1 --format=%s`.text()
+      return { subject: subject.trim(), outdatedBase }
+    }
+    await commit('merged')
+    expect(await create()).toEqual({ subject: 'merged', outdatedBase: undefined })
+    await commit('merged later')
+    const [created] = await Promise.all([create(), post('/git', { action: 'fetchAfterRemoval' })])
+    expect(created).toEqual({ subject: 'merged later', outdatedBase: undefined })
+    await Bun.$`git -C ${root} config remote.origin.skipFetchAll true`
+    await Bun.$`git -C ${root} remote add broken ${dir}/missing`
+    await commit('beside a broken remote')
+    expect(await create()).toEqual({ subject: 'beside a broken remote', outdatedBase: undefined })
+    await commit('unreachable')
+    await Bun.$`mv ${remote} ${remote}-moved`
+    expect(await create()).toEqual({
+      subject: 'beside a broken remote',
+      outdatedBase: 'origin/main',
+    })
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
 test('worktree deletion protects main, dirty and unconfirmed shared trees and keeps the branch', async () => {
   const dir = mkdtempSync(tmpdir() + '/hwcx-remove-tree-')
   try {

@@ -11,6 +11,8 @@ import { StrokeIcon, bellIconPath, trashIconPath } from './stroke-icon'
 import { ProviderIcon } from './provider-icons'
 import { agentDisplayName, agentStatuses } from './agent-status-store'
 import { notificationsOn } from '../settings/notifications-store'
+import { readLastChoice, saveLastChoice } from '../settings/last-choices-store'
+import { loadRemoteMcpServers } from '../settings/remote-mcp-store'
 import {
   closeAgent,
   loadAgentWorktreeBranch,
@@ -22,6 +24,8 @@ import {
   startingAgentIds,
 } from './projects-store'
 import type { MoveDestination } from './projects-store'
+
+const nextAgentChoiceKey = 'add-agent-after-removal'
 
 async function dissolveAgents(ids: string[]) {
   if (!matchMedia('(prefers-reduced-motion: no-preference)').matches) return
@@ -85,6 +89,7 @@ export function AgentMenu({
   const [branchInfo, setBranchInfo] = useState<AgentWorktreeBranch | null>(null)
   const [loadingBranch, setLoadingBranch] = useState(false)
   const [deleteBranch, setDeleteBranch] = useState(false)
+  const [prefersNextAgent, setPrefersNextAgent] = useState(false)
   const [choosingMove, setChoosingMove] = useState(false)
   const linked = worktreeId !== 'main'
   const project =
@@ -94,6 +99,7 @@ export function AgentMenu({
   const worktreeAgents = project?.agents.filter((agent) => agent.worktreeId === worktreeId) ?? []
   const sharingAgentIds = worktreeAgents.map((agent) => agent.id).filter((id) => id !== agentId)
   const closingShared = deleting && sharingAgentIds.length > 0
+  const leavesProjectEmpty = deleting && worktreeAgents.length === project?.agents.length
   const closingBusy =
     busy ||
     (closingShared && sharingAgentIds.some((id) => agentStatuses.value[id]?.state === 'working'))
@@ -220,6 +226,7 @@ export function AgentMenu({
                   setDeleting(true)
                   setBranchInfo(null)
                   setDeleteBranch(false)
+                  setPrefersNextAgent(readLastChoice(nextAgentChoiceKey) === 'on')
                   setLoadingBranch(true)
                   open(close.current)
                   void loadAgentWorktreeBranch(agentId).then((info) => {
@@ -254,6 +261,8 @@ export function AgentMenu({
             setSaving(true)
             const removingBranch =
               deleting && deleteBranch && branchInfo?.branch ? branchInfo.branch : undefined
+            const addsNextAgent = leavesProjectEmpty && prefersNextAgent
+            if (addsNextAgent) void loadRemoteMcpServers()
             const result = await closeAgent(
               projectId,
               agentId,
@@ -267,6 +276,7 @@ export function AgentMenu({
                 deleteBranch: removingBranch,
                 forceDeleteBranch: removingBranch ? !branchInfo?.merged : undefined,
                 sharingAgentIds: deleting ? sharingAgentIds : undefined,
+                addsNextAgent,
               },
             )
             setSaving(false)
@@ -303,7 +313,7 @@ export function AgentMenu({
                   </small>
                 ) : (
                   branchInfo?.branch && (
-                    <div class="close-branch">
+                    <div class="close-option">
                       <ToggleSwitch
                         label="ブランチも削除"
                         on={deleteBranch}
@@ -323,6 +333,19 @@ export function AgentMenu({
                   )
                 )}
                 <small>Git 管理外のファイルも削除されます</small>
+                {leavesProjectEmpty && !loadingBranch && (
+                  <div class="close-option">
+                    <ToggleSwitch
+                      label="続けてエージェントを作成"
+                      on={prefersNextAgent}
+                      disabled={saving}
+                      onChange={(on) => {
+                        setPrefersNextAgent(on)
+                        saveLastChoice(nextAgentChoiceKey, on ? 'on' : 'off')
+                      }}
+                    />
+                  </div>
+                )}
               </>
             ) : (
               <>

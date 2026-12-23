@@ -12,17 +12,33 @@ const running = new Map<string, Promise<void>>()
 const waitingForFetchSlot: (() => void)[] = []
 let activeFetches = 0
 
-async function fetchInTurn(root: string) {
+async function fetchInTurn(root: string, ...target: string[]) {
   while (activeFetches >= maxConcurrentFetches)
     await new Promise<void>((resolve) => waitingForFetchSlot.push(resolve))
   activeFetches++
   try {
-    const succeeded = await runGit(root, 'fetch', '--all')
-    lastFetches.set(root, { at: Date.now(), succeeded })
-    return succeeded
+    return await runGit(root, 'fetch', ...target)
   } finally {
     activeFetches--
     waitingForFetchSlot.shift()?.()
+  }
+}
+
+async function fetchAll(root: string) {
+  const succeeded = await fetchInTurn(root, '--all')
+  lastFetches.set(root, { at: Date.now(), succeeded })
+  return succeeded
+}
+
+export async function fetchOriginBranch(root: string, branch: string) {
+  for (let operation = running.get(root); operation; operation = running.get(root)) await operation
+  const operation = Promise.withResolvers<void>()
+  running.set(root, operation.promise)
+  try {
+    return await fetchInTurn(root, 'origin', `+refs/heads/${branch}:refs/remotes/origin/${branch}`)
+  } finally {
+    running.delete(root)
+    operation.resolve()
   }
 }
 
@@ -149,7 +165,7 @@ export async function syncProject(
       const last = lastFetches.get(root)
       const fresh = !!last && Date.now() - last.at < autoFetchIntervalMs
       if (action === 'fetch' || action === 'fetchAfterRemoval' || !fresh) {
-        if (!(await fetchInTurn(root))) return { error: fetchFailure }
+        if (!(await fetchAll(root))) return { error: fetchFailure }
       } else if (!last.succeeded) return { error: fetchFailure }
     }
     return {
