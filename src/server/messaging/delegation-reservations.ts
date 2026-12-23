@@ -16,7 +16,7 @@ import { originUrl } from '../projects/repositories'
 import { providers } from '../providers/providers'
 import { readSettings, writeSettings } from '../settings'
 import type { AgentMessages } from './messages'
-import { closeTerminal, findTerminal } from '../terminal/terminal'
+import { closeTerminal, findTerminal, isRestarting } from '../terminal/terminal'
 
 type StoredRequest = {
   id: string
@@ -91,6 +91,7 @@ export class DelegationReservations {
     private messages: Pick<AgentMessages, 'delegate'>,
     private pullRequests: Pick<PullRequests, 'find'>,
     private scheduled: Pick<ScheduledMessages, 'view'>,
+    private closing: Set<string>,
     private close = closeTerminal,
     private find: (agent: Target) => ReturnType<typeof findTerminal> = findTerminal,
     private getHistory: typeof readConversation = readConversation,
@@ -215,7 +216,7 @@ export class DelegationReservations {
     const request = this.requestsFrom(sourceAgentId).find((item) => item.id === id)
     if (!request) return 'missing'
     if (this.launching.has(request) || this.confirming.has(request)) return 'sending'
-    if (!isRetryable(request)) return 'notRetryable'
+    if (!isRetryable(request) || this.recipientClosed(request)) return 'notRetryable'
     const { delegation } = request
     request.delegation = { ...delegation, sourceSession }
     this.startLaunching(request, () => (request.delegation = delegation))
@@ -294,11 +295,7 @@ export class DelegationReservations {
     }
     const terminal = await this.find(source)
     if (!this.isPending(reservation)) return
-    if (
-      reservation.recipientId &&
-      !savedAgents(this.dir).some(({ id }) => id === reservation.recipientId)
-    )
-      return this.fail(reservation, '依頼先のエージェントが閉じられたため、依頼を送りませんでした')
+    if (this.recipientClosed(reservation)) return
     const restarted = terminal?.address !== reservation.address
     if (restarted && reservation.waitingFor === 'currentTurn')
       return this.fail(reservation, '作業中に端末が終了したため、依頼を送りませんでした')
@@ -428,11 +425,19 @@ export class DelegationReservations {
     }
   }
 
-  private fail(reservation: StoredReservation, failure: string) {
+  private recipientClosed(request: StoredRequest) {
+    if (!request.recipientId || savedAgents(this.dir).some(({ id }) => id === request.recipientId))
+      return false
+    this.fail(request, '依頼先のエージェントが閉じられたため、依頼を送りませんでした')
+    return true
+  }
+
+  private fail(reservation: StoredRequest, failure: string) {
+    const previous = reservation.failure
     clearTimeout(this.settling.get(reservation))
     this.settling.delete(reservation)
     reservation.failure = failure
-    this.saveOrRevert(() => delete reservation.failure)
+    this.saveOrRevert(() => (reservation.failure = previous))
   }
 
   private add(request: ImmediateRequest | StoredReservation, replaced: StoredRequest[] = []) {
@@ -456,33 +461,39 @@ export class DelegationReservations {
   }
 
   private async closeUnused(id: string) {
-    const target = findTarget(this.dir, id)
-    if (!target) return
-    const terminal = await this.find(target)
-    if (
-      !terminal ||
-      terminal.completedTurns ||
-      isBusy(terminal.status) ||
-      terminal.status === 'done'
-    )
-      return
-    if (this.requestsFrom(id).length || this.scheduled.view(id)) return
-    if (terminal.threadPrefix) {
-      const history = await this.getHistory(target)
+    if (this.closing.has(id) || isRestarting(id)) return
+    this.closing.add(id)
+    try {
+      const target = findTarget(this.dir, id)
+      if (!target) return
+      const terminal = await this.find(target)
       if (
-        !history ||
-        typeof history !== 'object' ||
-        history.threadPrefix !== terminal.threadPrefix ||
-        history.working ||
-        history.blocked ||
-        history.messages.length
+        !terminal ||
+        terminal.completedTurns ||
+        isBusy(terminal.status) ||
+        terminal.status === 'done'
       )
         return
+      if (this.requestsFrom(id).length || this.scheduled.view(id)) return
+      if (terminal.threadPrefix) {
+        const history = await this.getHistory(target)
+        if (
+          !history ||
+          typeof history !== 'object' ||
+          history.threadPrefix !== terminal.threadPrefix ||
+          history.working ||
+          history.blocked ||
+          history.messages.length
+        )
+          return
+      }
+      const result = await this.close(target, '', terminal.address)
+      if (result.warning) return
+      removeAgent(this.dir, id)
+      this.events.changed()
+    } finally {
+      this.closing.delete(id)
     }
-    const result = await this.close(target, '')
-    if (result.warning) return
-    removeAgent(this.dir, id)
-    this.events.changed()
   }
 
   private saveOrRevert(revert: () => void) {

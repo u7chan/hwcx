@@ -66,6 +66,7 @@ function setup() {
   }
   const opened: string[] = []
   const child = { status: 'idle', completedTurns: 0 }
+  const closing = new Set<string>()
   const closed: string[] = []
   const deliveries: string[] = []
   const sessions: (string | undefined)[] = []
@@ -109,7 +110,10 @@ function setup() {
         },
       },
       { view: () => undefined },
-      async ({ id }) => {
+      closing,
+      async ({ id }, _, address) => {
+        expect(closing.has(id)).toBe(true)
+        expect(address).toBe('t2')
         closed.push(id)
         return {}
       },
@@ -156,6 +160,7 @@ function setup() {
     watchers,
     child,
     closed,
+    closing,
     deliveries,
     sessions,
     outcome,
@@ -226,6 +231,31 @@ test('cancellation closes only an unused recipient', async () => {
     expect(reservations.waitingTriggers().size).toBe(0)
     expect(closed).toEqual([opened[0]!])
   }
+})
+
+test('cancelling a reservation leaves an agent already being closed alone', async () => {
+  const { reservations, opened, closing, closed, reserve, change } = setup()
+  await reserve('completed')
+  closing.add(opened[0]!)
+  reservations.cancel('claude', reservations.view('claude')[0]!.id)
+  await change({})
+  expect(closed).toEqual([])
+  expect(closing.has(opened[0]!)).toBe(true)
+})
+
+test('a retry after the recipient was closed permanently marks the request as undeliverable', async () => {
+  const { reservations, opened, deliveries, reserve, change, outcome, create } = setup()
+  outcome.delegated = 'expired'
+  await reserve('completed')
+  await change({ status: 'done', completedTurns: 4 })
+  const [request] = reservations.view('claude')
+  expect(request?.retryable).toBe(true)
+  removeAgent(dir, opened[0]!)
+  expect(reservations.retry('claude', request!.id, threadPrefix)).toBe('notRetryable')
+  expect(create().view('claude')).toMatchObject([
+    { failure: expect.stringContaining('閉じられた'), retryable: false },
+  ])
+  expect(deliveries).toHaveLength(1)
 })
 
 test('closing the recipient prevents delivery and does not launch a replacement', async () => {
