@@ -538,12 +538,13 @@ test('a reserved request that could not be delivered needs attention', async () 
   ])
 })
 
-test('only the undelivered request, once delivered, carries its pull request over to the end of the review', async () => {
-  for (const [deliveredTo, expected] of [
-    [undefined, []],
-    ['agy', []],
-    ['claude', ['sandbox 完了しました（PR #7）']],
-  ] as const) {
+test.each([
+  ['stays undelivered', undefined, []],
+  ['reaches another agent', 'agy', []],
+  ['is delivered late', 'claude', ['sandbox 完了しました（PR #7）']],
+] as const)(
+  'a pull request is carried over to the end of the review only if its request is delivered: %s',
+  async (_when, deliveredTo, expected) => {
     const { exchanges, settleRequest, finishTurn } = await finishTurnWithReservedRequest([
       'completed',
     ])
@@ -553,11 +554,8 @@ test('only the undelivered request, once delivered, carries its pull request ove
       recordExchange(exchanges, 'response', 1900, 'late', deliveredTo)
     }
     expect(await finishTurn(2000)).toEqual([...expected])
-    stop()
-    rmSync(dir, { recursive: true, force: true })
-    dir = await createSandbox()
-  }
-})
+  },
+)
 
 test('an agent switched off while its completion was held stays silent', async () => {
   const { app, cookie, settleRequest } = await finishTurnWithReservedRequest([])
