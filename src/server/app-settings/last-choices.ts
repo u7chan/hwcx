@@ -5,6 +5,7 @@ import { readSettings, writeSettings } from '../settings'
 const choicesFile = (dir: string) => dir + '/last-choices.json'
 const maxChoiceLength = 4096
 const sharedKeys = [
+  'add-agent-after-removal',
   'delegation-prompt',
   'delegation-timing',
   'delegation-trigger',

@@ -1,6 +1,6 @@
 import { agentWorktreeBranch, cleanupProject, projectCleanupInfo } from './cleanup'
 import { closeAgent, type CloseRequest } from './close-agent'
-import { syncProject } from './sync'
+import { fetchOriginBranch, syncProject } from './sync'
 import { createWorktree } from './repositories'
 import { cloneProject } from './clone'
 import { initializeProject } from './initialize'
@@ -341,10 +341,14 @@ export function projectRoutes(
               409,
             )
         }
+        let outdatedBase: string | undefined
         if (input.worktreeId === 'new') {
           const root = project.worktrees[0]
           if (!root?.available || !project.worktreeBase)
             return c.json({ error: '作成元が見つかりません' }, 400)
+          const originBranch = project.worktreeBase.match(/^origin\/(.+)$/)?.[1]
+          if (originBranch && !(await fetchOriginBranch(root.path, originBranch)))
+            outdatedBase = project.worktreeBase
           const path = await createWorktree(root.path, project.worktreeBase)
           if (!path)
             return c.json(
@@ -390,7 +394,7 @@ export function projectRoutes(
           }
         }
         const { agent } = await launch(projectId, settings, {})
-        return c.json(agent, 201)
+        return c.json({ ...agent, outdatedBase }, 201)
       },
     )
     .put('/projects/:projectId/agents/order', orderValidator, (c) => {

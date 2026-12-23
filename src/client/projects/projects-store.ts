@@ -150,11 +150,29 @@ export async function loadAgentWorktreeBranch(id: string): Promise<AgentWorktree
   }
 }
 
+export const nextAgentDialog = signal<{ project: Project; open: boolean } | null>(null)
+
+function openNextAgentDialog(projectId: string) {
+  const state = projectsState.value
+  if (state.status !== 'ready') return
+  const project = state.projects.find(({ id }) => id === projectId)
+  if (project && !project.agents.length) nextAgentDialog.value = { project, open: true }
+}
+
+export function closeNextAgentDialog() {
+  const dialog = nextAgentDialog.value
+  if (dialog) nextAgentDialog.value = { ...dialog, open: false }
+}
+
 export async function closeAgent(
   projectId: string,
   id: string,
   onClosed: () => Promise<void>,
-  options: {
+  {
+    addsNextAgent,
+    ...options
+  }: {
+    addsNextAgent: boolean
     confirmed?: string
     deleteWorktree?: string
     deleteBranch?: string
@@ -186,6 +204,7 @@ export async function closeAgent(
       await loadProjects()
     }
     if ('branchError' in data && data.branchError) showMessage(data.branchError)
+    else if (addsNextAgent) openNextAgentDialog(projectId)
     return { error: '' }
   } catch {
     return { error: '通信に失敗しました。もう一度お試しください' }
@@ -240,6 +259,8 @@ export async function createAgent(
     const agent = await response.json()
     if ('error' in agent) return agent.error
     if ('accepted' in agent) return ''
+    if (agent.outdatedBase)
+      showMessage(`Fetch できなかったため、手元の ${agent.outdatedBase} から作成しました`)
     if (input.worktreeId === 'new') await loadProjects()
     const state = projectsState.value
     if (input.worktreeId !== 'new' && state.status === 'ready') {
