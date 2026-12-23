@@ -1,6 +1,6 @@
 import { signal } from 'hono/jsx/signal'
 import { api } from '../api'
-import { delegationReservations, sendError } from './history-store'
+import { delegationReservations, markReservationSending, sendError } from './history-store'
 import { selectedAgentId } from './projects-store'
 
 export const updatingReservation = signal(false)
@@ -15,10 +15,11 @@ async function updateReservation(
   sendError.value = ''
   try {
     const data = await (await request(agentId)).json()
-    if (!('error' in data)) return selectedAgentId.peek() === agentId
+    if (selectedAgentId.peek() !== agentId) return false
+    if (!('error' in data)) return true
     sendError.value = data.error
   } catch {
-    sendError.value = failureMessage
+    if (selectedAgentId.peek() === agentId) sendError.value = failureMessage
   } finally {
     updatingReservation.value = false
   }
@@ -35,8 +36,11 @@ export async function cancelDelegationReservation(id: string) {
 }
 
 export async function retryDelegationReservation(id: string) {
-  await updateReservation(
+  const reservation = delegationReservations.peek().find((item) => item.id === id)
+  if (!reservation?.retryable) return
+  const accepted = await updateReservation(
     (agentId) => api.conversation['delegation-reservation'].retry.$post({ query: { agentId, id } }),
     '依頼を送り直せませんでした。もう一度お試しください',
   )
+  if (accepted) markReservationSending(reservation)
 }
