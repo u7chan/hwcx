@@ -17,13 +17,18 @@ function fittingText(code: HTMLElement, head: string, tail: string) {
   const style = getComputedStyle(code)
   const canvas = document.createElement('canvas').getContext('2d')!
   canvas.font = `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`
-  const headRoom =
-    available - widthBetween(head.length, fullLength) - canvas.measureText(ellipsis).width
+  const textRoom = available - canvas.measureText(ellipsis).width
+  let tailStart = head.length
+  for (const char of tail) {
+    if (widthBetween(tailStart, fullLength) <= textRoom) break
+    tailStart += char.length
+  }
+  const headRoom = textRoom - widthBetween(tailStart, fullLength)
   const headEnds = [0]
   for (const char of head) headEnds.push(headEnds.at(-1)! + char.length)
   let kept = headEnds.length - 1
   while (kept > 0 && widthBetween(0, headEnds[kept]!) > headRoom) kept--
-  return head.slice(0, headEnds[kept]) + ellipsis + tail
+  return head.slice(0, headEnds[kept]) + ellipsis + tail.slice(tailStart - head.length)
 }
 
 export function MiddleEllipsis({
