@@ -7,13 +7,14 @@ import { branchMergeStatus } from './git-cleanup'
 import { OptionsMenu, SlidSubmenu, Submenu } from './options-menu'
 import { slideAgent } from './slide-items'
 import { slideMenu } from './slide-menu'
-import { StrokeIcon, bellIconPath, trashIconPath } from './stroke-icon'
+import { StrokeIcon, bellIconPath, refreshIconPath, trashIconPath } from './stroke-icon'
 import { ProviderIcon } from './provider-icons'
 import { agentDisplayName, agentStatuses } from './agent-status-store'
 import { notificationsOn } from '../settings/notifications-store'
 import { readLastChoice, saveLastChoice } from '../settings/last-choices-store'
 import { loadRemoteMcpServers } from '../settings/remote-mcp-store'
 import {
+  agentIconPath,
   closeAgent,
   loadAgentWorktreeBranch,
   moveAgent,
@@ -90,7 +91,7 @@ export function AgentMenu({
   const [loadingBranch, setLoadingBranch] = useState(false)
   const [deleteBranch, setDeleteBranch] = useState(false)
   const [prefersNextAgent, setPrefersNextAgent] = useState(false)
-  const [choosingMove, setChoosingMove] = useState(false)
+  const [submenu, setSubmenu] = useState<'move' | 'agent' | null>(null)
   const linked = worktreeId !== 'main'
   const project =
     projectsState.value.status === 'ready'
@@ -135,22 +136,67 @@ export function AgentMenu({
     </button>
   ))
 
+  const submenus = {
+    move: { label: '移動', items: moveItems },
+    agent: {
+      label: 'エージェント',
+      items: (
+        <>
+          <button
+            type="button"
+            disabled={
+              !restartable ||
+              restartingAgentIds.value.has(agentId) ||
+              startingAgentIds.value.has(agentId)
+            }
+            onClick={() => {
+              menu.current?.hidePopover()
+              void restartAgent(agentId)
+            }}
+          >
+            <StrokeIcon path={refreshIconPath} />
+            再起動
+          </button>
+          <button
+            type="button"
+            class="danger"
+            onClick={() => {
+              branchRequest.current++
+              setDeleting(false)
+              setBranchInfo(null)
+              setDeleteBranch(false)
+              setLoadingBranch(false)
+              open(close.current)
+            }}
+          >
+            <StrokeIcon path="M12 2v10M18.36 6.64a9 9 0 1 1-12.73 0" />
+            終了
+          </button>
+        </>
+      ),
+    },
+  }
+  const slideTo = (name: keyof typeof submenus) =>
+    slideMenu(menu.current!, 'submenu', () => setSubmenu(name))
+  const rows = Math.max(
+    1 + [primaryAction, movable, linked, notificationsOn.value].filter(Boolean).length,
+    1 + (movable ? moves.length : 2),
+  )
+
   return (
     <span class="dialog-group">
       <OptionsMenu
         triggerClass="agent-options"
-        menuHeight={
-          112 + 44 * [primaryAction, movable, linked, notificationsOn.value].filter(Boolean).length
-        }
+        menuHeight={rows * 44 + 24}
         menuRef={menu}
-        onOpen={() => setChoosingMove(false)}
+        onOpen={() => setSubmenu(null)}
       >
-        {choosingMove ? (
+        {submenu ? (
           <SlidSubmenu
-            label="移動"
-            onBack={() => slideMenu(menu.current!, 'parent', () => setChoosingMove(false))}
+            label={submenus[submenu].label}
+            onBack={() => slideMenu(menu.current!, 'parent', () => setSubmenu(null))}
           >
-            {moveItems}
+            {submenus[submenu].items}
           </SlidSubmenu>
         ) : (
           <>
@@ -181,42 +227,19 @@ export function AgentMenu({
             {movable && (
               <Submenu
                 icon={<StrokeIcon path="M7 20V4M3 8l4-4 4 4M17 4v16m-4-4 4 4 4-4" />}
-                label="移動"
-                onSlide={() => slideMenu(menu.current!, 'submenu', () => setChoosingMove(true))}
+                label={submenus.move.label}
+                onSlide={() => slideTo('move')}
               >
-                {moveItems}
+                {submenus.move.items}
               </Submenu>
             )}
-            <button
-              type="button"
-              disabled={
-                !restartable ||
-                restartingAgentIds.value.has(agentId) ||
-                startingAgentIds.value.has(agentId)
-              }
-              onClick={() => {
-                menu.current?.hidePopover()
-                void restartAgent(agentId)
-              }}
+            <Submenu
+              icon={<StrokeIcon path={agentIconPath} />}
+              label={submenus.agent.label}
+              onSlide={() => slideTo('agent')}
             >
-              <StrokeIcon path="M21 12a9 9 0 1 1-9-9c2.5 0 4.9 1 6.7 2.7L21 8M21 3v5h-5" />
-              エージェントを再起動
-            </button>
-            <button
-              type="button"
-              class="danger"
-              onClick={() => {
-                branchRequest.current++
-                setDeleting(false)
-                setBranchInfo(null)
-                setDeleteBranch(false)
-                setLoadingBranch(false)
-                open(close.current)
-              }}
-            >
-              <StrokeIcon path="M12 2v10M18.36 6.64a9 9 0 1 1-12.73 0" />
-              エージェントを終了
-            </button>
+              {submenus.agent.items}
+            </Submenu>
             {linked && (
               <button
                 type="button"
