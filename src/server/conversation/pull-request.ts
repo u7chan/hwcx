@@ -4,6 +4,17 @@ import type { Message } from './history'
 
 export type PullRequest = { number: number; url: string; merged: boolean; headCommit: string }
 
+export function isNewOrUpdated(
+  current: PullRequest | null,
+  known: Pick<PullRequest, 'number' | 'headCommit'> | null | undefined,
+): current is PullRequest {
+  return (
+    !!current &&
+    !current.merged &&
+    (current.number !== known?.number || current.headCommit !== known.headCommit)
+  )
+}
+
 type GitHubPullRequest = {
   number: number
   state: 'OPEN' | 'MERGED' | 'CLOSED'

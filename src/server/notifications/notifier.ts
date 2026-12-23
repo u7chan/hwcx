@@ -15,8 +15,10 @@ import {
 import type { Session } from '../auth/auth'
 import { runInBackground } from '../background'
 import type { HistoryEvents } from '../conversation/events'
+import { messagesIn, readConversation } from '../conversation/history'
+import { isNewOrUpdated, type PullRequest, type PullRequests } from '../conversation/pull-request'
 import type { Exchanges } from '../messaging/exchanges'
-import { projectList, savedAgents } from '../projects/agents'
+import { findTarget, projectList, savedAgents } from '../projects/agents'
 import { agentStatuses } from '../terminal/terminal'
 import {
   activeSubscriptions,
@@ -29,6 +31,7 @@ import {
 const rewatchDelayMs = 5000
 const viewingExpiryMs = viewingReportIntervalMs * 1.5
 const sendTimeoutMs = 10_000
+const lastReplyRecordedMs = 500
 const undeliveredExpirySeconds = 24 * 60 * 60
 const contactRequiredByPushServices = 'https://example.com'
 
@@ -43,11 +46,15 @@ function sendPush(dir: string, { endpoint, keys }: PushTarget, message: PushMess
 
 type State = AgentStatus['state']
 
-type Announcement = { kind: NotificationKind; text: string }
+type Announcement = { kinds: NotificationKind[]; text: string }
 
-const waiting: Announcement = { kind: 'attention', text: '入力待ちです' }
-const failed: Announcement = { kind: 'attention', text: 'エラーで止まりました' }
-const completed: Announcement = { kind: 'completed', text: '完了しました' }
+const waiting: Announcement = { kinds: ['attention'], text: '入力待ちです' }
+const failed: Announcement = { kinds: ['attention'], text: 'エラーで止まりました' }
+const completed: Announcement = { kinds: ['completed'], text: '完了しました' }
+const completedWithUnknownPullRequest: Announcement = {
+  kinds: ['pullRequest', 'completed'],
+  text: '完了しました',
+}
 
 function announcementFor(previous: State, current: State) {
   if (current === previous) return
@@ -62,11 +69,14 @@ export class Notifier {
   private stopWatching?: () => void
   private rewatchTimer?: ReturnType<typeof setTimeout>
   private viewingUntil = new Map<string, number>()
+  private pullRequestsBeforeWork = new Map<string, Promise<PullRequest | null | undefined>>()
 
   constructor(
     private dir: string,
     private events: HistoryEvents,
     private exchanges: Pick<Exchanges, 'respondedSince'>,
+    private pullRequests: Pick<PullRequests, 'find'>,
+    private getHistory: typeof readConversation = readConversation,
     private getStatuses = agentStatuses,
     private send: (
       dir: string,
@@ -141,12 +151,46 @@ export class Notifier {
     for (const [agentId, { state, title }] of Object.entries(current)) {
       const before = previous[agentId]
       if (!before) continue
+      if (state === 'working' && before.state !== 'working' && before.state !== 'blocked')
+        this.pullRequestsBeforeWork.set(
+          agentId,
+          this.findPullRequest(agentId).catch(() => undefined),
+        )
       const announcement = announcementFor(before.state, state)
       if (announcement && !(state === 'done' && this.respondedDuringTurn(agentId, before)))
         runInBackground(
           'notifications',
-          this.announce(agentId, title ?? before.title, announcement),
+          this.announce(
+            agentId,
+            title ?? before.title,
+            announcement === completed ? this.describeCompletion(agentId) : announcement,
+          ),
         )
+    }
+  }
+
+  private async findPullRequest(agentId: string) {
+    const agent = findTarget(this.dir, agentId)
+    if (!agent) return null
+    const readMessages = async () => {
+      await Bun.sleep(lastReplyRecordedMs)
+      return messagesIn(await this.getHistory(agent))
+    }
+    return this.pullRequests.find(agent.cwd, readMessages, true)
+  }
+
+  private async describeCompletion(agentId: string): Promise<Announcement> {
+    const beforeWork = this.pullRequestsBeforeWork.get(agentId)
+    this.pullRequestsBeforeWork.delete(agentId)
+    try {
+      const current = await this.findPullRequest(agentId)
+      if (!current || current.merged) return completed
+      const known = await beforeWork
+      if (known === undefined) return completedWithUnknownPullRequest
+      if (!isNewOrUpdated(current, known)) return completed
+      return { kinds: ['pullRequest'], text: `完了しました（PR #${current.number}）` }
+    } catch {
+      return completedWithUnknownPullRequest
     }
   }
 
@@ -158,12 +202,17 @@ export class Notifier {
     )
   }
 
-  private async announce(agentId: string, title: string | undefined, { kind, text }: Announcement) {
+  private async announce(
+    agentId: string,
+    title: string | undefined,
+    announcement: Announcement | Promise<Announcement>,
+  ) {
     const project = projectList(this.dir).find(({ agents }) =>
       agents.some(({ id }) => id === agentId),
     )
     const agent = project?.agents.find(({ id }) => id === agentId)
     if (!project || !agent || agent.notificationsDisabled) return
+    const { kinds, text } = await announcement
     const named = agent.name !== providerLabels[agent.provider]
     const message = {
       title: named ? agent.name : title || agent.name,
@@ -175,7 +224,8 @@ export class Notifier {
       activeSubscriptions(this.dir)
         .filter(
           ({ sessionId, mutedKinds }) =>
-            !mutedKinds?.includes(kind) && !this.isViewing(sessionId, agentId),
+            kinds.some((kind) => !mutedKinds?.includes(kind)) &&
+            !this.isViewing(sessionId, agentId),
         )
         .map((subscription) => this.deliver(subscription, message)),
     )

@@ -3,6 +3,8 @@ import { afterEach, beforeEach, expect, test } from 'bun:test'
 import { WebPushError } from 'web-push'
 import { createApi } from '../../../src/server/api'
 import { HistoryEvents } from '../../../src/server/conversation/events'
+import type { Message } from '../../../src/server/conversation/history'
+import { PullRequests, type PullRequest } from '../../../src/server/conversation/pull-request'
 import { Exchanges } from '../../../src/server/messaging/exchanges'
 import { Notifier } from '../../../src/server/notifications/notifier'
 import { activeSubscriptions } from '../../../src/server/notifications/subscriptions'
@@ -32,7 +34,15 @@ function target(name: string): PushTarget {
   }
 }
 
-function setup() {
+const pullRequest = (number: number, headCommit = 'a', merged = false): PullRequest => ({
+  number,
+  headCommit,
+  merged,
+  url: 'https://github.com/example/acme/pull/' + number,
+})
+
+function setup(pullRequests?: PullRequests, messages: Message[] = []) {
+  let found: PullRequest | null | Error = null
   let statuses: AgentStatuses = {}
   let checked = Promise.withResolvers<void>()
   let watchers = 0
@@ -49,6 +59,13 @@ function setup() {
     dir,
     events,
     exchanges,
+    pullRequests ?? {
+      find: async () => {
+        if (found instanceof Error) throw found
+        return found
+      },
+    },
+    async () => ({ messages, modelInfo: null, threadPrefix: '', working: false, blocked: false }),
     async () => {
       checked.resolve()
       return statuses
@@ -92,6 +109,8 @@ function setup() {
     login,
     watcherCount: () => watchers,
     watcherExit: () => watcher!.exited,
+    sent,
+    findPullRequest: (result: typeof found) => (found = result),
     failWith: (error: unknown) => (failure = error),
     start: (initial: AgentStatuses) => (statuses = initial),
   }
@@ -207,6 +226,91 @@ test('each device receives only the kinds it has not muted', async () => {
   expect(await devicesFor('blocked')).toEqual(['all', 'attention'])
   expect(await devicesFor('error')).toEqual(['all', 'attention'])
   expect(await devicesFor('done')).toEqual(['all', 'completed'])
+})
+
+async function setupPullRequestTurns(before: PullRequest | null) {
+  const { start, login, change, findPullRequest } = setup()
+  start({ codex: { state: 'idle' } })
+  await login('all', 'register')
+  await login('pull', 'login', ['attention', 'completed'])
+  await login('completed', 'login', ['attention', 'pullRequest'])
+  findPullRequest(before)
+  return {
+    change,
+    finishTurn: async (after: PullRequest | null) => {
+      await change({ codex: { state: 'working' } })
+      findPullRequest(after)
+      return (await change({ codex: { state: 'done' } })).map(
+        ({ device, message }) => device + ' ' + message.body,
+      )
+    },
+  }
+}
+
+const plainCompletion = ['all sandbox 完了しました', 'completed sandbox 完了しました']
+const pullRequestCompletion = [
+  'all sandbox 完了しました（PR #7）',
+  'pull sandbox 完了しました（PR #7）',
+]
+
+test('a turn that opens or updates a pull request is announced as its own kind', async () => {
+  const { finishTurn } = await setupPullRequestTurns(null)
+  expect(await finishTurn(pullRequest(7))).toEqual(pullRequestCompletion)
+  expect(await finishTurn(pullRequest(7))).toEqual(plainCompletion)
+  expect(await finishTurn(pullRequest(7, 'b'))).toEqual(pullRequestCompletion)
+})
+
+test('a turn without a pull request or with a merged one is an ordinary completion', async () => {
+  const { finishTurn } = await setupPullRequestTurns(null)
+  expect(await finishTurn(null)).toEqual(plainCompletion)
+  expect(await finishTurn(pullRequest(7, 'a', true))).toEqual(plainCompletion)
+})
+
+test('a pull request opened before a confirmation still belongs to the turn', async () => {
+  const { change, finishTurn } = await setupPullRequestTurns(pullRequest(7))
+  await change({ codex: { state: 'working' } })
+  await change({ codex: { state: 'blocked' } })
+  expect(await finishTurn(pullRequest(7, 'b'))).toEqual(pullRequestCompletion)
+})
+
+test('a completion reaches both kinds when the pull request cannot be compared', async () => {
+  const { start, login, change, findPullRequest } = setup()
+  start({ codex: { state: 'working' } })
+  await login('pull', 'register', ['completed'])
+  await login('completed', 'login', ['pullRequest'])
+  const finish = async () =>
+    (await change({ codex: { state: 'done' } })).map(
+      ({ device, message }) => device + ' ' + message.body,
+    )
+  const both = ['pull sandbox 完了しました', 'completed sandbox 完了しました']
+  findPullRequest(pullRequest(7))
+  expect(await finish()).toEqual(both)
+  await change({ codex: { state: 'working' } })
+  findPullRequest(new Error('gh failed'))
+  expect(await finish()).toEqual(both)
+  await change({ codex: { state: 'working' } })
+  findPullRequest(pullRequest(7))
+  expect(await finish()).toEqual(both)
+})
+
+test('a pull request named only in a reply recorded just after the turn is found', async () => {
+  await Bun.$`git -C ${dir}/sandbox remote add origin git@github.com:example/acme.git`.quiet()
+  const messages: Message[] = []
+  const github = new PullRequests(async ([, command]) =>
+    command === 'list'
+      ? []
+      : { number: 7, state: 'OPEN', isCrossRepository: false, headRefOid: 'a' },
+  )
+  const { start, login, change, sent } = setup(github, messages)
+  start({ codex: { state: 'idle' } })
+  await login('phone', 'register')
+  await change({ codex: { state: 'working' } })
+  await Bun.sleep(600)
+  await change({ codex: { state: 'done' } })
+  await Bun.sleep(100)
+  messages.push({ role: 'assistant', text: pullRequest(7).url, timestampMs: null })
+  while (!sent.length) await Bun.sleep(10)
+  expect(sent.map(({ message }) => message.body)).toEqual(['sandbox 完了しました（PR #7）'])
 })
 
 test('the device showing the conversation is skipped until it stops viewing', async () => {

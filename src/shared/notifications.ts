@@ -1,4 +1,4 @@
-export const notificationKinds = ['attention', 'completed'] as const
+export const notificationKinds = ['attention', 'pullRequest', 'completed'] as const
 
 export type NotificationKind = (typeof notificationKinds)[number]
 
