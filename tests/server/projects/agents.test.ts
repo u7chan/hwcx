@@ -219,42 +219,47 @@ test('an agent keeps the remote MCP servers chosen at creation after the registr
   expect(findTarget(dir, unchosen.id)?.remoteMcpServers).toBeUndefined()
 })
 
-test('a new agent receives the chosen prompt from an agent in an active conversation', async () => {
+test('a request from an active conversation is accepted before the new agent receives it', async () => {
   const delegated: (string | undefined)[][] = []
+  const delivery = Promise.withResolvers<void>()
   const messages = new AgentMessages(dir, new HistoryEvents())
-  messages.hasConversation = async (id) => id !== 'agy'
-  messages.delegate = async (sender, recipient, prompt, message) => {
-    delegated.push([sender, recipient, prompt.id, message])
-    return delegated.length === 1 ? 'sent' : 'waiting'
+  messages.currentSession = async (id) => (id === 'agy' ? undefined : id + '-session')
+  messages.delegate = async (sender, recipient, prompt, message, { sourceSession } = {}) => {
+    delegated.push([sender, recipient, prompt.id, message, sourceSession])
+    await delivery.promise
+    return 'sent'
   }
   const app = createApi(dir, { messages, open: async () => 't1' })
   const cookie = (await submit(app, 'register')).headers.get('set-cookie')!.split(';')[0]!
-  const post = (delegation?: object) =>
+  const post = (delegation?: object, worktreeId = 'main') =>
     app.request('/projects/sandbox/agents', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', cookie },
-      body: JSON.stringify({ provider: 'codex', name: '開発', worktreeId: 'main', delegation }),
+      body: JSON.stringify({ provider: 'codex', name: '開発', worktreeId, delegation }),
     })
   expect((await post({ sourceAgentId: 'claude', promptId: 'unknown' })).status).toBe(400)
   expect((await post({ sourceAgentId: 'unknown', promptId: 'connection-check' })).status).toBe(400)
   expect((await post({ sourceAgentId: 'agy', promptId: 'connection-check' })).status).toBe(409)
   const connectionCheck = { sourceAgentId: 'claude', promptId: 'connection-check' }
   expect((await post({ ...connectionCheck, message: '付けられない' })).status).toBe(400)
+  expect((await post(connectionCheck, 'new')).status).toBe(400)
   const review = { sourceAgentId: 'claude', promptId: 'review' }
   for (const message of ['a'.repeat(2001), '\u0007', 1])
     expect((await post({ ...review, message })).status).toBe(400)
   expect(savedAgents(dir)).toHaveLength(3)
-  const sent = await (await post({ ...review, message: ' 互換性を\r\n重点的に ' })).json()
-  const unsent = await (
-    await post({ sourceAgentId: 'claude', promptId: 'connection-check' })
-  ).json()
-  expect([sent.delegated, unsent.delegated]).toEqual(['sent', 'waiting'])
-  expect(await (await post()).json()).not.toHaveProperty('delegated')
+  const accepted = await post({ ...review, message: ' 互換性を\r\n重点的に ' })
+  expect(accepted.status).toBe(201)
+  expect(await accepted.json()).toEqual({ accepted: true })
+  await Bun.sleep(1)
+  const reviewer = savedAgents(dir).at(-1)!
+  expect(savedAgents(dir)).toHaveLength(4)
+  expect(reviewer).not.toHaveProperty('delegation')
   expect(delegated).toEqual([
-    ['claude', sent.id, 'review', '互換性を\n重点的に'],
-    ['claude', unsent.id, 'connection-check', ''],
+    ['claude', reviewer.id, 'review', '互換性を\n重点的に', 'claude-session'],
   ])
-  expect(savedAgents(dir).at(-1)).not.toHaveProperty('delegation')
+  delivery.resolve()
+  expect(await (await post()).json()).toMatchObject({ provider: 'codex', name: '開発' })
+  expect(delegated).toHaveLength(1)
 })
 
 test('closing needs confirmation for active work, removes the agent across restarts', async () => {

@@ -28,7 +28,9 @@ import {
   canDisableSkills,
   isPermissionMode,
   type AgentStatuses,
+  type Catalog,
   type NewAgent,
+  type Provider,
 } from '../../shared/project'
 import {
   reorderAgents,
@@ -50,6 +52,12 @@ const reservationErrors = {
   noConversation: '依頼元の会話が始まっていません。メッセージを送ってからお試しください',
   changed: '予約の途中で作業が進みました。もう一度お試しください',
   notGitHub: 'GitHub のリポジトリではないため、PR を待つ予約はできません',
+}
+
+function offersModel(catalog: Catalog, provider: Provider, id?: string, effort?: string) {
+  const model = catalog[provider].find((item) => item.id === id)
+  if (!model) return false
+  return model.efforts.length ? !!effort && model.efforts.includes(effort) : effort === undefined
 }
 
 const nameError = '名前は1〜64文字で入力してください'
@@ -113,9 +121,9 @@ export function projectRoutes(
     events: HistoryEvents
     getAgentStatuses: typeof agentStatuses
     selfRestart: SelfRestart
-    messages: Pick<AgentMessages, 'hasConversation'>
+    messages: Pick<AgentMessages, 'currentSession'>
     launch: Launch
-    reservations: Pick<DelegationReservations, 'reserve'>
+    reservations: Pick<DelegationReservations, 'reserve' | 'sendNow'>
   },
 ) {
   return new Hono<{ Bindings: AuthBindings }>()
@@ -267,8 +275,8 @@ export function projectRoutes(
           (typeof delegation?.sourceAgentId !== 'string' ||
             typeof delegation.promptId !== 'string' ||
             normalizeDelegationMessage(delegation.message) === undefined ||
-            (delegation.trigger !== undefined &&
-              (!delegationTriggers.includes(delegation.trigger) || worktreeId === 'new')))
+            worktreeId === 'new' ||
+            (delegation.trigger !== undefined && !delegationTriggers.includes(delegation.trigger)))
         )
           return c.json({ error: '依頼を選び直してください' }, 400)
         if (permissionMode !== undefined && !isPermissionMode(provider, permissionMode))
@@ -279,14 +287,10 @@ export function projectRoutes(
         )
           return c.json({ error: 'スキルの設定を選び直してください' }, 400)
         if (model !== undefined || effort !== undefined) {
-          const selected = (await getCatalog())[provider].find((m) => m.id === model)
-          if (
-            !selected ||
-            (selected.efforts.length
-              ? !effort || !selected.efforts.includes(effort)
-              : effort !== undefined)
-          )
-            return c.json({ error: 'モデルとエフォートを選び直してください' }, 400)
+          const offered =
+            offersModel(await getCatalog({ allowExpired: true }), provider, model, effort) ||
+            offersModel(await getCatalog(), provider, model, effort)
+          if (!offered) return c.json({ error: 'モデルとエフォートを選び直してください' }, 400)
         }
         return {
           name,
@@ -315,6 +319,7 @@ export function projectRoutes(
           )
         const prompt = delegation && findDelegationPrompt(dir, delegation.promptId)
         const message = normalizeDelegationMessage(delegation?.message)
+        let sourceSession: string | undefined
         if (delegation) {
           const { sourceAgentId } = delegation
           if (!prompt)
@@ -329,7 +334,8 @@ export function projectRoutes(
               { error: 'この依頼には追加メッセージを付けられません。開き直してからお試しください' },
               400,
             )
-          if (!(await messages.hasConversation(sourceAgentId).catch(() => false)))
+          sourceSession = await messages.currentSession(sourceAgentId).catch(() => undefined)
+          if (!sourceSession)
             return c.json(
               { error: '依頼元の会話が始まっていません。メッセージを送ってからお試しください' },
               409,
@@ -359,27 +365,33 @@ export function projectRoutes(
           ...(remoteMcpServers.length ? { remoteMcpServers } : {}),
         }
         const request = delegation &&
-          prompt && { sourceAgentId: delegation.sourceAgentId, prompt, message: message ?? '' }
-        if (request && delegation.trigger) {
+          prompt && {
+            sourceAgentId: delegation.sourceAgentId,
+            sourceSession,
+            prompt,
+            message: message ?? '',
+          }
+        if (request) {
           try {
+            if (!delegation.trigger) {
+              reservations.sendNow(projectId, settings, request)
+              return c.json({ accepted: true as const }, 201)
+            }
             const result = await reservations.reserve(
               projectId,
               settings,
               request,
               delegation.trigger,
             )
-            if (result === 'reserved') return c.json({ reserved: true as const }, 201)
+            if (result === 'reserved') return c.json({ accepted: true as const }, 201)
             return c.json({ error: reservationErrors[result] }, 409)
           } catch (error) {
             console.error(c.req.path, error)
-            return c.json({ error: '予約できませんでした。もう一度お試しください' }, 503)
+            return c.json({ error: '依頼を受け付けられませんでした。もう一度お試しください' }, 503)
           }
         }
-        const { agent, delegated } = await launch(projectId, settings, {
-          newWorktree,
-          delegation: request,
-        })
-        return c.json({ ...agent, delegated }, 201)
+        const { agent } = await launch(projectId, settings, { newWorktree })
+        return c.json(agent, 201)
       },
     )
     .put('/projects/:projectId/agents/order', orderValidator, (c) => {

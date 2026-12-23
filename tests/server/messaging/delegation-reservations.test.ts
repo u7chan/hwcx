@@ -1,4 +1,4 @@
-import { renameSync, rmSync } from 'node:fs'
+import { mkdirSync, renameSync, rmSync } from 'node:fs'
 import { afterEach, beforeEach, expect, test } from 'bun:test'
 import { createApi } from '../../../src/server/api'
 import { HistoryEvents } from '../../../src/server/conversation/events'
@@ -65,7 +65,10 @@ function setup() {
     pullRequest: null as PullRequest | null,
   }
   const launched: string[] = []
-  const outcome = { delegated: 'sent' as DelegationResult, launch: async () => {} }
+  const outcome = {
+    delegated: 'sent' as DelegationResult,
+    launch: async (_onConfirming?: () => void) => {},
+  }
   const github = { respond: async () => {} }
   const watchers = new Set<() => Promise<void>>()
   const events = {
@@ -79,9 +82,9 @@ function setup() {
     new DelegationReservations(
       dir,
       events,
-      async (projectId, agent, { delegation }) => {
+      async (projectId, agent, { delegation, onConfirming }) => {
         launched.push([projectId, agent.name, delegation!.prompt.id].join(' '))
-        await outcome.launch()
+        await outcome.launch(onConfirming)
         return { agent: { ...agent, id: 'new' }, delegated: outcome.delegated }
       },
       {
@@ -135,7 +138,8 @@ test('a reserved request is sent once when the work in progress completes', asyn
   const { reservations, launched, reserve, change } = setup()
   expect(await reserve('completed')).toBe('reserved')
   expect(await reserve('completed')).toBe('exists')
-  expect(reservations.view('claude')).toEqual({
+  expect(reservations.view('claude')[0]).toEqual({
+    id: expect.any(String),
     promptName: 'レビュー',
     icon: 'search',
     agentName: 'Codex',
@@ -149,7 +153,7 @@ test('a reserved request is sent once when the work in progress completes', asyn
   expect(launched).toEqual([])
   await change({ status: 'done', completedTurns: 4 })
   expect(launched).toEqual(['sandbox Codex review'])
-  expect(reservations.view('claude')).toBeUndefined()
+  expect(reservations.view('claude')[0]).toBeUndefined()
   await change({ completedTurns: 5 })
   expect(launched).toHaveLength(1)
 })
@@ -160,9 +164,9 @@ test('a request reserved while idle waits for the next work', async () => {
   await reserve('completed')
   await change({})
   expect(launched).toEqual([])
-  expect(reservations.view('claude')?.state).toBe('nextTurn')
+  expect(reservations.view('claude')[0]?.state).toBe('nextTurn')
   await change({ status: 'working' })
-  expect(reservations.view('claude')?.state).toBe('currentTurn')
+  expect(reservations.view('claude')[0]?.state).toBe('currentTurn')
   await change({ status: 'done', completedTurns: 4 })
   expect(launched).toHaveLength(1)
 })
@@ -184,7 +188,7 @@ test('a request waiting for a pull request ignores the known one until it gets n
     source.pullRequest = pullRequest(1)
     await reserve('pullRequest')
     await change({ status: 'done', completedTurns: 4 })
-    expect(reservations.view('claude')?.state).toBe('newPullRequest')
+    expect(reservations.view('claude')[0]?.state).toBe('newPullRequest')
     await change({ completedTurns: 5, pullRequest: pullRequest(3, 'c', true) })
     expect(launched).toEqual([])
     await change({ completedTurns: 6, pullRequest: next })
@@ -213,10 +217,13 @@ test('interrupted work and a switched conversation stop the request and allow a 
     await reserved.change(change)
     Object.assign(reserved.source, { address: 't1' })
     expect(reserved.launched).toEqual([])
-    expect(reserved.reservations.view('claude')?.failure).toContain(reason)
+    expect(reserved.reservations.view('claude')[0]?.failure).toContain(reason)
     expect(await reserved.reserve('completed')).toBe('reserved')
-    expect(reserved.reservations.cancel('claude')).toBe('cancelled')
-    expect(reserved.reservations.cancel('claude')).toBe('missing')
+    expect(reserved.reservations.view('claude')).toHaveLength(1)
+    const { id } = reserved.reservations.view('claude')[0]!
+    expect(reserved.reservations.cancel('codex', id)).toBe('missing')
+    expect(reserved.reservations.cancel('claude', id)).toBe('cancelled')
+    expect(reserved.reservations.cancel('claude', id)).toBe('missing')
   }
 })
 
@@ -225,7 +232,7 @@ test('a request that was not delivered keeps the reason', async () => {
   outcome.delegated = 'failed'
   await reserve('completed')
   await change({ status: 'done', completedTurns: 4 })
-  expect(reservations.view('claude')?.failure).toContain('送信を確認できませんでした')
+  expect(reservations.view('claude')[0]?.failure).toContain('送信を確認できませんでした')
 })
 
 test('a reservation survives a restart but is never sent twice', async () => {
@@ -233,17 +240,126 @@ test('a reservation survives a restart but is never sent twice', async () => {
   let finish = () => {}
   outcome.launch = () => new Promise((resolve) => (finish = resolve))
   await reserve('completed')
-  expect(create().view('claude')?.state).toBe('currentTurn')
+  expect(create().view('claude')[0]?.state).toBe('currentTurn')
   await change({ status: 'done', completedTurns: 4 })
-  expect(reservations.view('claude')).toMatchObject({ state: 'sending' })
-  expect(reservations.view('claude')).not.toHaveProperty('failure')
-  expect(reservations.cancel('claude')).toBe('sending')
+  expect(reservations.view('claude')[0]).toMatchObject({ state: 'sending' })
+  expect(reservations.view('claude')[0]).not.toHaveProperty('failure')
+  expect(reservations.cancel('claude', reservations.view('claude')[0]!.id)).toBe('sending')
   const restarted = create()
   restarted.watchWhilePending()
   await change({ completedTurns: 5 })
   expect(launched).toHaveLength(1)
-  expect(restarted.view('claude')?.failure).toContain('再起動')
+  expect(restarted.view('claude')[0]?.failure).toContain('再起動')
   finish()
+})
+
+test('requests sent now run in the background next to a reservation and keep only failures', async () => {
+  const { create, launched, outcome, reservations, reserve } = setup()
+  const finishing: (() => void)[] = []
+  outcome.launch = () => new Promise((resolve) => finishing.push(resolve))
+  await reserve('completed')
+  reservations.sendNow('sandbox', settings, delegation)
+  reservations.sendNow('sandbox', settings, delegation)
+  expect(launched).toHaveLength(2)
+  const states = () => reservations.view('claude').map(({ state }) => state)
+  expect(states()).toEqual(['currentTurn', 'sending', 'sending'])
+  expect(create().view('claude')[1]?.failure).toContain('再起動')
+  finishing[0]!()
+  await Bun.sleep(1)
+  expect(states()).toEqual(['currentTurn', 'sending'])
+  outcome.delegated = 'expired'
+  finishing[1]!()
+  await Bun.sleep(1)
+  const [reservation, failed] = reservations.view('claude')
+  expect(reservation?.state).toBe('currentTurn')
+  expect(failed?.failure).toContain('分以内に済まなかった')
+  expect(reservations.cancel('claude', failed!.id)).toBe('cancelled')
+  expect(reservations.view('claude')).toEqual([reservation!])
+})
+
+test('a request waiting for a confirmation shows it until the final result is known', async () => {
+  for (const [delegated, reason] of [
+    ['sent', undefined],
+    ['expired', '分以内に済まなかった'],
+    ['sourceSwitched', '会話が切り替わった'],
+  ] as const) {
+    const { create, outcome, reservations } = setup()
+    const confirmed = Promise.withResolvers<void>()
+    outcome.delegated = delegated
+    outcome.launch = async (onConfirming) => {
+      onConfirming!()
+      await confirmed.promise
+    }
+    reservations.sendNow('sandbox', settings, delegation)
+    await Bun.sleep(1)
+    expect(reservations.view('claude')).toMatchObject([{ state: 'confirming' }])
+    expect(reservations.view('claude')[0]).not.toHaveProperty('failure')
+    expect(create().view('claude')[0]?.failure).toContain('再起動')
+    confirmed.resolve()
+    await Bun.sleep(1)
+    expect(reservations.view('claude').map(({ failure }) => failure)).toEqual(
+      reason ? [expect.stringContaining(reason)] : [],
+    )
+    expect(create().view('claude')).toHaveLength(reason ? 1 : 0)
+    rmSync(dir + '/delegation-reservations.json')
+  }
+})
+
+test('a request that could not be saved is neither accepted nor left behind', async () => {
+  const { reservations, launched, reserve } = setup()
+  mkdirSync(dir + '/delegation-reservations.json')
+  expect(() => reservations.sendNow('sandbox', settings, delegation)).toThrow()
+  await expect(reserve('completed')).rejects.toThrow()
+  expect(reservations.view('claude')).toEqual([])
+  expect(launched).toEqual([])
+})
+
+test('a reservation stays pending, as it is on disk, until its next state can be saved', async () => {
+  const blockSaving = () => mkdirSync(dir + '/delegation-reservations.json.tmp')
+  const allowSaving = () => rmSync(dir + '/delegation-reservations.json.tmp', { recursive: true })
+  for (const [change, launches, failure] of [
+    [{ status: 'done', completedTurns: 4 }, 1, undefined],
+    [{ address: null }, 0, '端末が終了した'],
+  ] as const) {
+    const { create, launched, reservations, reserve, change: update } = setup()
+    await reserve('completed')
+    const pending = reservations.view('claude')
+    blockSaving()
+    await update(change)
+    expect(launched).toEqual([])
+    expect(reservations.view('claude')).toEqual(pending)
+    expect(() => reservations.cancel('claude', pending[0]!.id)).toThrow()
+    expect(reservations.view('claude')).toEqual(pending)
+    expect(create().view('claude')).toEqual(pending)
+    allowSaving()
+    await update({})
+    expect(launched).toHaveLength(launches)
+    for (const current of [reservations, create()])
+      expect(current.view('claude').map((item) => item.failure)).toEqual(
+        failure ? [expect.stringContaining(failure)] : [],
+      )
+    rmSync(dir + '/delegation-reservations.json')
+  }
+})
+
+test('requests on display stay as they are when a new one or a dismissal cannot be saved', async () => {
+  const { source, create, outcome, reservations, reserve, change } = setup()
+  await reserve('completed')
+  await change({ address: null })
+  source.address = 't1'
+  outcome.delegated = 'failed'
+  reservations.sendNow('sandbox', settings, delegation)
+  await Bun.sleep(1)
+  const shown = reservations.view('claude')
+  expect(shown.map(({ failure }) => !!failure)).toEqual([true, true])
+  mkdirSync(dir + '/delegation-reservations.json.tmp')
+  await expect(reserve('completed')).rejects.toThrow()
+  expect(() => reservations.sendNow('sandbox', settings, delegation)).toThrow()
+  expect(() => reservations.cancel('claude', shown[0]!.id)).toThrow()
+  for (const current of [reservations, create()]) expect(current.view('claude')).toEqual(shown)
+  rmSync(dir + '/delegation-reservations.json.tmp', { recursive: true })
+  expect(await reserve('completed')).toBe('reserved')
+  expect(reservations.view('claude').map(({ failure }) => !!failure)).toEqual([true, false])
 })
 
 test('turns are counted again when an idle source terminal restarts', async () => {
@@ -267,7 +383,7 @@ test('work that resumes while GitHub is answering is not treated as finished', a
   }
   await change({ status: 'done', completedTurns: 4 })
   expect(launched).toEqual([])
-  expect(reservations.view('claude')?.state).toBe('currentTurn')
+  expect(reservations.view('claude')[0]?.state).toBe('currentTurn')
   await change({ status: 'done', completedTurns: 5 })
   expect(launched).toHaveLength(1)
 })
@@ -278,7 +394,7 @@ test('a pull request created while reserving is not mistaken for a known one', a
     Object.assign(source, { status: 'done', completedTurns: 4, pullRequest: pullRequest(1) })
   }
   expect(await reserve('pullRequest')).toBe('changed')
-  expect(reservations.view('claude')).toBeUndefined()
+  expect(reservations.view('claude')[0]).toBeUndefined()
 })
 
 test('a completion without an event is found by the periodic check', async () => {
@@ -295,7 +411,7 @@ test('a reservation waits while the source folder is unavailable', async () => {
   await reserve('completed')
   renameSync(dir + '/sandbox', dir + '/moved')
   await change({ status: 'done', completedTurns: 4 })
-  expect(reservations.view('claude')).toBeDefined()
+  expect(reservations.view('claude')[0]).toBeDefined()
   renameSync(dir + '/moved', dir + '/sandbox')
   await change({})
   expect(launched).toHaveLength(1)
@@ -307,17 +423,17 @@ test('a reservation is dropped with its source agent', async () => {
   removeAgent(dir, 'claude')
   await change({ status: 'done', completedTurns: 4 })
   expect(launched).toEqual([])
-  expect(reservations.view('claude')).toBeUndefined()
+  expect(reservations.view('claude')[0]).toBeUndefined()
 })
 
 test('the API reserves a request without adding an agent and takes it back', async () => {
   const { reservations } = setup()
   const messages = new AgentMessages(dir, new HistoryEvents())
-  messages.hasConversation = async () => true
+  messages.currentSession = async () => threadPrefix
   const app = createApi(dir, { reservations, messages, open: async () => 't1' })
   const cookie = (await submit(app, 'register')).headers.get('set-cookie')!.split(';')[0]!
   const headers = { cookie, origin: 'http://localhost', 'Content-Type': 'application/json' }
-  const reserve = (trigger: string, worktreeId = 'main') =>
+  const reserve = (trigger?: string, worktreeId = 'main') =>
     app.request('/projects/sandbox/agents', {
       method: 'POST',
       headers,
@@ -328,16 +444,24 @@ test('the API reserves a request without adding an agent and takes it back', asy
         delegation: { sourceAgentId: 'claude', promptId: 'review', trigger },
       }),
     })
+  const requestsFile = dir + '/delegation-reservations.json'
+  mkdirSync(requestsFile)
+  expect((await reserve(undefined)).status).toBe(503)
+  rmSync(requestsFile, { recursive: true })
   expect((await reserve('unknown')).status).toBe(400)
   expect((await reserve('completed', 'new')).status).toBe(400)
-  expect(await (await reserve('completed')).json()).toEqual({ reserved: true })
+  expect(await (await reserve('completed')).json()).toEqual({ accepted: true })
   expect((await reserve('completed')).status).toBe(409)
   expect(await Bun.file(dir + '/agents.json').json()).toHaveLength(3)
+  const { id } = reservations.view('claude')[0]!
   const cancel = () =>
-    app.request('/conversation/delegation-reservation?agentId=claude', {
+    app.request('/conversation/delegation-reservation?agentId=claude&id=' + id, {
       method: 'DELETE',
       headers,
     })
+  mkdirSync(requestsFile + '.tmp')
+  expect((await cancel()).status).toBe(503)
+  rmSync(requestsFile + '.tmp', { recursive: true })
   expect((await cancel()).status).toBe(200)
   expect((await cancel()).status).toBe(404)
 })

@@ -541,7 +541,11 @@ async function setupDelegation() {
   const sent: string[] = []
   const started: string[] = []
   const instructed: string[] = []
-  const source = { thread: 'source', accepts: true }
+  const source = {
+    thread: 'source',
+    accepts: true,
+    rejections: [] as ('unavailable' | 'working' | 'changed')[],
+  }
   const recipient: { status?: string; thread?: string } = {}
   const messages = new AgentMessages(
     dir,
@@ -556,6 +560,8 @@ async function setupDelegation() {
     }),
     async (text, _events, expected, { id }) => {
       if (id === 'claude') {
+        const rejection = source.rejections.shift()
+        if (rejection) return rejection
         if (!source.accepts || expected !== source.thread) return 'blocked'
         instructed.push(text)
         return 'sent'
@@ -578,6 +584,8 @@ async function setupDelegation() {
     sourceInstruction: '回答が届いたら修正する',
   } as const
   const timings = { startupMs: 40, retryMs: 5, waitMs: 400, checkMs: 5 }
+  const confirming = Promise.withResolvers<void>()
+  const conversation = { sourceSession: 'source', onConfirming: confirming.resolve }
   return {
     dir,
     messages,
@@ -586,14 +594,16 @@ async function setupDelegation() {
     instructed,
     source,
     recipient,
-    delegate: (message?: string) => messages.delegate('claude', 'agy', prompt, message, timings),
+    confirming: confirming.promise,
+    delegate: (message?: string) =>
+      messages.delegate('claude', 'agy', prompt, message, conversation, timings),
   }
 }
 
 test('a delegated prompt is sent once the new agent has started', async () => {
   const { messages, sent, instructed, recipient, delegate } = await setupDelegation()
-  expect(await messages.hasConversation('claude')).toBe(true)
-  expect(await messages.hasConversation('missing')).toBe(false)
+  expect(await messages.currentSession('claude')).toBe('source')
+  expect(await messages.currentSession('missing')).toBeUndefined()
   const delegated = delegate()
   await Bun.sleep(10)
   Object.assign(recipient, { status: 'idle', thread: 'recipient' })
@@ -608,6 +618,15 @@ test('a delegated prompt is sent once the new agent has started', async () => {
   expect(instructed[0]).toEndWith('回答が届いたら修正する')
 })
 
+test('the source is instructed again after its terminal rejected the message', async () => {
+  const { sent, instructed, source, recipient, delegate } = await setupDelegation()
+  source.rejections = ['unavailable', 'working', 'changed']
+  Object.assign(recipient, { status: 'idle', thread: 'recipient' })
+  expect(await delegate()).toBe('sent')
+  expect(sent).toHaveLength(1)
+  expect(instructed).toHaveLength(1)
+})
+
 test('a delegated prompt reports when the source could not be instructed', async () => {
   const { sent, instructed, source, recipient, delegate } = await setupDelegation()
   source.accepts = false
@@ -617,14 +636,30 @@ test('a delegated prompt reports when the source could not be instructed', async
   expect(instructed).toEqual([])
 })
 
+test('a delegated prompt is not sent once the source has switched since it was accepted', async () => {
+  const beforeStart = await setupDelegation()
+  beforeStart.source.thread = 'another'
+  Object.assign(beforeStart.recipient, { status: 'idle', thread: 'recipient' })
+  expect(await beforeStart.delegate()).toBe('sourceSwitched')
+  const duringStart = await setupDelegation()
+  const delegated = duringStart.delegate()
+  await Bun.sleep(10)
+  duringStart.source.thread = 'another'
+  Object.assign(duringStart.recipient, { status: 'idle', thread: 'recipient' })
+  expect(await delegated).toBe('sourceSwitched')
+  for (const { sent, instructed } of [beforeStart, duringStart])
+    expect([...sent, ...instructed]).toEqual([])
+})
+
 test('a delegated prompt blocked by a trust prompt is sent once after the user confirms', async () => {
-  const { sent, started, instructed, recipient, delegate } = await setupDelegation()
+  const { sent, started, instructed, recipient, confirming, delegate } = await setupDelegation()
   recipient.status = 'blocked'
-  expect(await delegate('互換性を重点的に')).toBe('waiting')
+  const delegated = delegate('互換性を重点的に')
+  await confirming
   await Bun.sleep(30)
   expect([...sent, ...instructed]).toEqual([])
   recipient.status = 'idle'
-  await Bun.sleep(100)
+  expect(await delegated).toBe('sent')
   expect(instructed).toHaveLength(1)
   expect(started).toEqual(['agy'])
   expect(sent).toHaveLength(1)
@@ -636,18 +671,16 @@ test('a waiting prompt is dropped when either conversation is gone or the wait e
   const switched = await setupDelegation()
   const closed = await setupDelegation()
   const expired = await setupDelegation()
-  for (const { recipient, delegate } of [switched, closed, expired]) {
-    recipient.status = 'blocked'
-    expect(await delegate()).toBe('waiting')
-  }
+  const all = [switched, closed, expired]
+  for (const { recipient } of all) recipient.status = 'blocked'
+  const results = all.map(({ delegate }) => delegate())
+  await Promise.all(all.map(({ confirming }) => confirming))
   switched.source.thread = 'another'
   removeAgent(closed.dir, 'agy')
   Object.assign(switched.recipient, confirm)
   Object.assign(closed.recipient, confirm)
-  await Bun.sleep(500)
+  expect(await Promise.all(results)).toEqual(['sourceSwitched', 'failed', 'expired'])
   Object.assign(expired.recipient, confirm)
   await Bun.sleep(50)
-  expect(
-    [switched, closed, expired].flatMap(({ sent, instructed }) => [...sent, ...instructed]),
-  ).toEqual([])
+  expect(all.flatMap(({ sent, instructed }) => [...sent, ...instructed])).toEqual([])
 })

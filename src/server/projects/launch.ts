@@ -13,6 +13,7 @@ export type NewAgentSettings = Omit<Agent, 'id'>
 
 export type LaunchDelegation = {
   sourceAgentId: string
+  sourceSession?: string
   prompt: DelegationPrompt
   message: string
 }
@@ -46,7 +47,11 @@ export function createLauncher(
   return async function launch(
     projectId: string,
     settings: NewAgentSettings,
-    { newWorktree = false, delegation }: { newWorktree?: boolean; delegation?: LaunchDelegation },
+    {
+      newWorktree = false,
+      delegation,
+      onConfirming,
+    }: { newWorktree?: boolean; delegation?: LaunchDelegation; onConfirming?: () => void },
   ) {
     const agent = { ...settings, id: newAgentId(dir) }
     writeSettings(dir + '/agents.json', [...savedAgents(dir), { ...agent, projectId }])
@@ -61,6 +66,7 @@ export function createLauncher(
           agent.id,
           delegation.prompt,
           delegation.message,
+          { sourceSession: delegation.sourceSession, onConfirming },
         )
     } catch (error) {
       console.error('launch', agent.id, error)

@@ -60,7 +60,7 @@ export const historyStatus = computed(() => {
 
 export const queuedMessages = signal<HistoryMessage[]>([])
 export const scheduledMessage = signal<ScheduledMessage | null>(null)
-export const delegationReservation = signal<DelegationReservation | null>(null)
+export const delegationReservations = signal<DelegationReservation[]>([])
 
 export const currentThread = signal<string | undefined>(undefined)
 export const threads = signal<Awaited<ReturnType<typeof listThreads>> | string | null>(null)
@@ -118,7 +118,7 @@ function clearConversation() {
   modelInfo.value = null
   queuedMessages.value = []
   scheduledMessage.value = null
-  delegationReservation.value = null
+  delegationReservations.value = []
 }
 
 export function watchHistory() {
@@ -247,7 +247,7 @@ function applyHistory(data: HistoryUpdate) {
   updateIfChanged(permissionRequest, data.permissionRequest ?? null)
   stopped.value = !!data.stopped
   updateIfChanged(scheduledMessage, data.scheduled ?? null)
-  updateIfChanged(delegationReservation, data.delegationReservation ?? null)
+  updateIfChanged(delegationReservations, data.delegationReservations ?? [])
   const queued = data.queued ?? []
   if (queued.length || queuedMessages.value.length)
     queuedMessages.value = queued.map((message) => toMessage(message, false, true))

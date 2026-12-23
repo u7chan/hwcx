@@ -16,17 +16,23 @@ import { providers } from '../providers/providers'
 import { readSettings, writeSettings } from '../settings'
 import { findTerminal } from '../terminal/terminal'
 
-type StoredReservation = {
+type StoredRequest = {
+  id: string
   projectId: string
   agent: NewAgentSettings
   delegation: LaunchDelegation
+  failure?: string
+}
+
+type ImmediateRequest = StoredRequest & { trigger?: undefined }
+
+type StoredReservation = StoredRequest & {
   trigger: DelegationTrigger
   threadPrefix: string
   address: string
   completedTurns: number
   waitingFor: 'currentTurn' | 'nextTurn' | 'newPullRequest'
   knownPullRequest?: Pick<PullRequest, 'number' | 'headCommit'>
-  failure?: string
 }
 
 type Timer = ReturnType<typeof setTimeout>
@@ -41,7 +47,8 @@ const interruptedLaunch =
 const launchFailures: Record<Exclude<DelegationResult, 'sent'>, string> = {
   sentWithoutSourceInstruction:
     '依頼は送りましたが、この会話への指示を送れませんでした。回答が届いたら、進め方を伝えてください',
-  waiting: `エージェントを追加しましたが、まだ依頼を送れていません。フォルダーの信頼確認などを${delegationWaitMinutes}分以内に済ませると、自動で送ります`,
+  sourceSwitched: 'エージェントを追加しましたが、会話が切り替わったため、依頼を送りませんでした',
+  expired: `エージェントを追加しましたが、フォルダーの信頼確認などが${delegationWaitMinutes}分以内に済まなかったため、依頼を送りませんでした`,
   failed: 'エージェントを追加しましたが、依頼の送信を確認できませんでした',
 }
 
@@ -55,9 +62,10 @@ function isStopped(status: string | undefined) {
 
 export class DelegationReservations {
   private path: string
-  private reservations: Map<string, StoredReservation>
-  private launching = new Set<StoredReservation>()
-  private settling = new Map<StoredReservation, Timer>()
+  private requests: Map<string, ImmediateRequest | StoredReservation>
+  private launching = new Set<StoredRequest>()
+  private confirming = new Set<StoredRequest>()
+  private settling = new Map<StoredRequest, Timer>()
   private stopWatching?: () => void
   private rewatchTimer?: Timer
   private checkTimer?: Timer
@@ -73,25 +81,44 @@ export class DelegationReservations {
     private intervalMs = checkIntervalMs,
   ) {
     this.path = dir + '/delegation-reservations.json'
-    const stored = readSettings<StoredReservation[]>(this.path, [])
-    this.reservations = new Map(stored.map((item) => [item.delegation.sourceAgentId, item]))
+    const stored = readSettings<(ImmediateRequest | StoredReservation)[]>(this.path, [])
+    this.requests = new Map(
+      stored.map((item) => {
+        const id = item.id ?? crypto.randomUUID()
+        return [id, { ...item, id }]
+      }),
+    )
   }
 
-  view(sourceAgentId: string): DelegationReservation | undefined {
-    const reservation = this.reservations.get(sourceAgentId)
-    if (!reservation) return
-    const { agent, delegation, trigger, waitingFor, failure } = reservation
-    const shown = {
-      promptName: delegation.prompt.name,
-      icon: delegation.prompt.icon,
-      agentName: agent.name,
-      provider: agent.provider,
-      model: agent.model,
-      effort: agent.effort,
-      trigger,
-    }
-    if (this.launching.has(reservation)) return { ...shown, state: 'sending' }
-    return { ...shown, state: waitingFor, ...(failure ? { failure } : {}) }
+  view(sourceAgentId: string): DelegationReservation[] {
+    return this.requestsFrom(sourceAgentId).map((request) => {
+      const { id, agent, delegation, trigger, failure } = request
+      const shown = {
+        id,
+        promptName: delegation.prompt.name,
+        icon: delegation.prompt.icon,
+        agentName: agent.name,
+        provider: agent.provider,
+        model: agent.model,
+        effort: agent.effort,
+        trigger,
+      }
+      if (this.launching.has(request)) return { ...shown, state: 'sending' }
+      if (this.confirming.has(request)) return { ...shown, state: 'confirming' }
+      return {
+        ...shown,
+        ...(request.trigger ? { state: request.waitingFor } : {}),
+        ...(failure ? { failure } : {}),
+      }
+    })
+  }
+
+  sendNow(projectId: string, agent: NewAgentSettings, delegation: LaunchDelegation) {
+    const id = crypto.randomUUID()
+    const request = { id, projectId, agent, delegation, failure: interruptedLaunch }
+    this.launching.add(request)
+    this.add(request)
+    runInBackground('delegation ' + delegation.sourceAgentId, this.finishLaunching(request))
   }
 
   async reserve(
@@ -123,7 +150,11 @@ export class DelegationReservations {
         return 'changed'
     }
     if (this.isActive(sourceAgentId)) return 'exists'
-    this.reservations.set(sourceAgentId, {
+    const failedReservations = this.requestsFrom(sourceAgentId).filter(
+      (request) => request.trigger && !this.confirming.has(request),
+    )
+    const reservation: StoredReservation = {
+      id: crypto.randomUUID(),
       projectId,
       agent,
       delegation,
@@ -133,16 +164,16 @@ export class DelegationReservations {
       completedTurns: terminal.completedTurns ?? 0,
       waitingFor: isBusy(terminal.status) ? 'currentTurn' : 'nextTurn',
       knownPullRequest,
-    })
-    this.save()
+    }
+    this.add(reservation, failedReservations)
     return 'reserved'
   }
 
-  cancel(sourceAgentId: string) {
-    const reservation = this.reservations.get(sourceAgentId)
-    if (!reservation) return 'missing'
-    if (this.launching.has(reservation)) return 'sending'
-    this.remove(reservation)
+  cancel(sourceAgentId: string, id?: string) {
+    const request = this.requestsFrom(sourceAgentId).find((item) => item.id === id)
+    if (!request) return 'missing'
+    if (this.launching.has(request)) return 'sending'
+    this.remove(request)
     return 'cancelled'
   }
 
@@ -161,18 +192,26 @@ export class DelegationReservations {
     this.stopWatching = undefined
   }
 
+  private requestsFrom(sourceAgentId: string) {
+    return [...this.requests.values()].filter(
+      ({ delegation }) => delegation.sourceAgentId === sourceAgentId,
+    )
+  }
+
   private isActive(sourceAgentId: string) {
-    const reservation = this.reservations.get(sourceAgentId)
-    return !!reservation && (!reservation.failure || this.launching.has(reservation))
+    return this.requestsFrom(sourceAgentId).some(
+      (request) => request.trigger && (!request.failure || this.launching.has(request)),
+    )
   }
 
   private isPending(reservation: StoredReservation) {
-    const { sourceAgentId } = reservation.delegation
-    return this.reservations.get(sourceAgentId) === reservation && !reservation.failure
+    return this.requests.get(reservation.id) === reservation && !reservation.failure
   }
 
   private pending() {
-    return [...this.reservations.values()].filter((item) => this.isPending(item))
+    return [...this.requests.values()].filter(
+      (item): item is StoredReservation => !!item.trigger && this.isPending(item),
+    )
   }
 
   private watch() {
@@ -294,15 +333,29 @@ export class DelegationReservations {
   private async send(reservation: StoredReservation) {
     this.launching.add(reservation)
     reservation.failure = interruptedLaunch
-    this.save()
-    let delegated: DelegationResult | undefined = 'failed'
-    try {
-      const { projectId, agent, delegation } = reservation
-      delegated = (await this.launch(projectId, agent, { delegation })).delegated ?? 'failed'
-    } finally {
+    this.saveOrRevert(() => {
       this.launching.delete(reservation)
-      if (delegated === 'sent') this.reservations.delete(reservation.delegation.sourceAgentId)
-      else reservation.failure = launchFailures[delegated]
+      delete reservation.failure
+    })
+    await this.finishLaunching(reservation)
+  }
+
+  private async finishLaunching(request: StoredRequest) {
+    let delegated: DelegationResult | undefined = 'failed'
+    const onConfirming = () => {
+      this.launching.delete(request)
+      this.confirming.add(request)
+      this.events.changed()
+    }
+    try {
+      const { projectId, agent, delegation } = request
+      const launched = await this.launch(projectId, agent, { delegation, onConfirming })
+      delegated = launched.delegated ?? 'failed'
+    } finally {
+      this.launching.delete(request)
+      this.confirming.delete(request)
+      if (delegated === 'sent') this.requests.delete(request.id)
+      else request.failure = launchFailures[delegated]
       this.save()
     }
   }
@@ -311,18 +364,38 @@ export class DelegationReservations {
     clearTimeout(this.settling.get(reservation))
     this.settling.delete(reservation)
     reservation.failure = failure
-    this.save()
+    this.saveOrRevert(() => delete reservation.failure)
   }
 
-  private remove(reservation: StoredReservation) {
-    clearTimeout(this.settling.get(reservation))
-    this.settling.delete(reservation)
-    this.reservations.delete(reservation.delegation.sourceAgentId)
-    this.save()
+  private add(request: ImmediateRequest | StoredReservation, replaced: StoredRequest[] = []) {
+    const previous = new Map(this.requests)
+    for (const { id } of replaced) this.requests.delete(id)
+    this.requests.set(request.id, request)
+    this.saveOrRevert(() => {
+      this.requests = previous
+      this.launching.delete(request)
+    })
+  }
+
+  private remove(request: StoredRequest) {
+    clearTimeout(this.settling.get(request))
+    this.settling.delete(request)
+    const previous = new Map(this.requests)
+    this.requests.delete(request.id)
+    this.saveOrRevert(() => (this.requests = previous))
+  }
+
+  private saveOrRevert(revert: () => void) {
+    try {
+      this.save()
+    } catch (error) {
+      revert()
+      throw error
+    }
   }
 
   private save() {
-    writeSettings(this.path, [...this.reservations.values()])
+    writeSettings(this.path, [...this.requests.values()])
     this.watchWhilePending()
     this.events.changed()
   }

@@ -184,8 +184,8 @@ export function createCatalog(discoverAll = discoverCatalog, now = Date.now) {
     return { codex: codex ?? [], claude: claude ?? [], agy: agy ?? [] }
   }
 
-  return () => {
-    if (!catalog || now() >= expiresAt) {
+  return ({ allowExpired = false } = {}) => {
+    if (!catalog || (!allowExpired && now() >= expiresAt)) {
       expiresAt = now() + catalogLifetimeMs
       catalog = load()
     }

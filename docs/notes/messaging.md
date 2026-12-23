@@ -12,4 +12,6 @@
 - Antigravity は、TUI で信頼確認を済ませても会話 ID がないままになる。GUI の「信頼する」と違って `/new` を送る処理が動かないため、待っている依頼の側から会話を始める（`src/server/messaging/messages.ts`）。
 - 予約した依頼の完了は、`hc get` の `turn` が予約時より増えたことで判定する。状態だけを見ると、作業していないときの予約がすぐに送られ、短い作業の完了も見落とす（`src/server/messaging/delegation-reservations.ts`）。
 - `turn` は中断でも増えるため、正常に終わったかは会話の記録で確かめる。端末を起動し直すと 0 に戻るため、端末の番号が変わったら数え直す（`src/server/messaging/delegation-reservations.ts`）。
-- 予約した依頼を送る前に、送信の失敗として保存しておく。送信中に hwcx が再起動すると、保存し直していない予約がもう一度送られ、エージェントが二重に追加される（`src/server/messaging/delegation-reservations.ts`）。
+- 依頼を送る前に、送信の失敗として保存しておく。送信中に hwcx が再起動すると、保存し直していない予約がもう一度送られ、エージェントが二重に追加される（`src/server/messaging/delegation-reservations.ts`）。
+- 予約の送信開始、中止、取り消しは、保存できなければ変更を元に戻す。画面では終わった予約がファイルに有効なまま残ると、再起動後に送られる（`src/server/messaging/delegation-reservations.ts`）。
+- 依頼を裏で送っている間も、ユーザーは依頼元の会話に送信できる。同時に送ると依頼元への指示が `working` か `changed` で、依頼元の起動直後は `unavailable` で拒否されるため、会話が切り替わっていなければ送り直す（`src/server/messaging/messages.ts`）。

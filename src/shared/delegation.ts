@@ -12,18 +12,20 @@ export type Delegation = {
 }
 
 export type DelegationReservation = {
+  id: string
   promptName: string
   icon: DelegationIconName
   agentName: string
   provider: Provider
   model?: string
   effort?: string
-  trigger: DelegationTrigger
-  state: 'currentTurn' | 'nextTurn' | 'newPullRequest' | 'sending'
+  trigger?: DelegationTrigger
+  state?: 'currentTurn' | 'nextTurn' | 'newPullRequest' | 'sending' | 'confirming'
   failure?: string
 }
 
-export type DelegationResult = 'sent' | 'sentWithoutSourceInstruction' | 'waiting' | 'failed'
+export type DelegationResult =
+  'sent' | 'sentWithoutSourceInstruction' | 'sourceSwitched' | 'expired' | 'failed'
 
 export const delegationWaitMinutes = 10
 

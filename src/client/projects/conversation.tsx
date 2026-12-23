@@ -8,7 +8,7 @@ import { addDraftReference, draggedReference, setDraggedReference } from './refe
 import { Composer } from './composer'
 import { MessageItem, TurnNotice } from './message-item'
 import { ScheduledMessage } from './scheduled-message'
-import { DelegationReservation } from './delegation-reservation'
+import { DelegationReservations } from './delegation-reservation'
 import { PermissionRequestDetail } from './permission-request'
 import { ToolGroup, isGroupableToolCall, type KeyedMessage, type ToolRun } from './tool-group'
 import { useEffect, useRef, useState } from 'hono/jsx'
@@ -33,7 +33,7 @@ import {
   historyStatus,
   queuedMessages,
   scheduledMessage,
-  delegationReservation,
+  delegationReservations,
   canSendNow,
   compacting,
   sendingNow,
@@ -132,7 +132,7 @@ function HistoryEnd({
   const text = last.content.value
   const queued = queuedMessages.value
   const scheduledAtMs = scheduledMessage.value?.dueAtMs
-  const delegationReserved = !!delegationReservation.value
+  const delegationCount = delegationReservations.value.length
   useEffect(() => {
     const scroller = end.current?.parentElement
     if (!scroller) return
@@ -151,9 +151,9 @@ function HistoryEnd({
     target?.scrollIntoView({ block: 'nearest' })
   }, [last, text])
   useEffect(() => {
-    if (queued.length || scheduledAtMs || delegationReserved)
+    if (queued.length || scheduledAtMs || delegationCount)
       end.current?.scrollIntoView({ block: 'nearest' })
-  }, [queued.length, scheduledAtMs, delegationReserved])
+  }, [queued.length, scheduledAtMs, delegationCount])
   return (
     <>
       <div ref={lastMessageEnd} />
@@ -176,7 +176,7 @@ function HistoryEnd({
         </button>
       )}
       <ScheduledMessage />
-      <DelegationReservation />
+      <DelegationReservations />
       <div ref={end} />
       <div class="jump-to-bottom">
         <button
@@ -257,7 +257,7 @@ const History = memo(function History({ agentId }: { agentId: string }) {
       <>
         <NewConversation />
         <ScheduledMessage />
-        <DelegationReservation />
+        <DelegationReservations />
       </>
     )
   const currentTurnStart = history.findLastIndex((message) => message.role === 'user')

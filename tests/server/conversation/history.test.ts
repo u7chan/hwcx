@@ -33,6 +33,7 @@ test('conversation history requires a session and returns ordered messages', asy
     threadPrefix: 'active',
     working: false,
     blocked: false,
+    delegationReservations: [],
   })
 })
 
@@ -52,6 +53,7 @@ test('conversation history reports a pending confirmation in the TUI', async () 
     messages: [],
     working: false,
     blocked: true,
+    delegationReservations: [],
   })
 })
 
@@ -71,6 +73,7 @@ test('conversation history reports work in progress before the reply arrives', a
     messages: [],
     working: true,
     blocked: false,
+    delegationReservations: [],
   })
 })
 
@@ -300,6 +303,7 @@ test('stopped conversation history preserves saved messages and omits queued dra
     threadPrefix: session,
     working: false,
     blocked: false,
+    delegationReservations: [],
     stopped: true,
   })
 })
