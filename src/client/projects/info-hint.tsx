@@ -7,10 +7,12 @@ export function InfoHint({
   copyValues,
   children,
   details,
+  onOpen,
 }: {
   copyValues?: string[]
   children: () => Child
   details?: (close: () => void) => Child
+  onOpen?: () => void
 }) {
   const root = useRef<HTMLSpanElement>(null)
   const [open, setOpen] = useState(false)
@@ -47,6 +49,7 @@ export function InfoHint({
             root.current.dataset.below = String(
               trigger.getBoundingClientRect().top < innerHeight / 2,
             )
+          if (!open) onOpen?.()
           setOpen(!open)
         }}
       >
