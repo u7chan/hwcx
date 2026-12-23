@@ -33,6 +33,10 @@ function configure(command: string, afterPull = true, projectId = 'hwcx') {
 
 async function pull(worktreeId = 'main', branch = 'main', projectId = 'hwcx') {
   await commit('next')
+  return pullWithoutNewCommit(worktreeId, branch, projectId)
+}
+
+async function pullWithoutNewCommit(worktreeId = 'main', branch = 'main', projectId = 'hwcx') {
   const body = { action: 'pull', worktreeId, branch }
   return (await request('POST', `/projects/${projectId}/git`, body)).json()
 }
@@ -82,7 +86,7 @@ test('only an executable file and a registered project can be saved', async () =
   expect((await configure('', false, '')).status).toBe(200)
 })
 
-test('only pulling the main checkout of the target project restarts', async () => {
+test('only pulling new commits into the main checkout of the target project restarts', async () => {
   const command = await script('restart', `pwd >> ${dir}/ran`)
   await configure(command)
   expect(await pull(linked, 'topic')).toMatchObject({ restarting: false })
@@ -94,6 +98,8 @@ test('only pulling the main checkout of the target project restarts', async () =
   expect(existsSync(dir + '/ran')).toBe(false)
 
   await configure(command)
+  expect(await pullWithoutNewCommit()).toMatchObject({ restarting: false })
+  expect(existsSync(dir + '/ran')).toBe(false)
   expect(await pull()).toMatchObject({ restarting: true })
   expect(existsSync(dir + '/ran')).toBe(false)
   expect(await failure()).toMatchObject({ message: expect.stringContaining('再起動していません') })

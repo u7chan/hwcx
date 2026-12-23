@@ -7,7 +7,7 @@ import { BranchIcon, BranchName, currentBranch } from './branch'
 import { copyText } from './copy-button'
 import { openWorktreeFiles } from './file-preview-store'
 import { openGitCleanup } from './git-cleanup-store'
-import { gitStates, updateGit } from './git-store'
+import { clearPullResult, gitStates, updateGit } from './git-store'
 import { GitHubIcon } from './github-icon'
 import { OptionsMenu, SlidSubmenu, Submenu } from './options-menu'
 import { ProviderIcon } from './provider-icons'
@@ -90,7 +90,7 @@ function GitMenuItems({ project }: { project: Project }) {
       </button>
       <button
         type="button"
-        disabled={!!state?.busy || !!pullBlocker || !sync?.behind}
+        disabled={!!state?.busy || !!pullBlocker || !tree}
         onClick={() => tree && branch && void updateGit(project.id, 'pull', { ...tree, branch })}
       >
         <StrokeIcon path={pullIconPath} />
@@ -100,7 +100,12 @@ function GitMenuItems({ project }: { project: Project }) {
           {state?.busy === 'pull' ? (
             <Spinner />
           ) : (
-            pullBlocker || (!!sync?.behind && <span class="git-behind">↓{sync.behind}</span>)
+            pullBlocker ||
+            (sync?.behind ? (
+              <span class="git-behind">↓{sync.behind}</span>
+            ) : (
+              state?.justPulled && '最新'
+            ))
           )}
         </span>
       </button>
@@ -269,6 +274,7 @@ export function ProjectMenu({ project }: { project: Project }) {
       menuRef={menu}
       onOpen={() => {
         setSubmenu(null)
+        clearPullResult(project.id)
         if (!gitStates.value[project.id]) void updateGit(project.id, 'auto')
       }}
     >
