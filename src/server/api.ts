@@ -110,7 +110,16 @@ export function createApi(dir: string, overrides: Partial<Dependencies> = {}) {
   reservations.watchWhilePending()
   const notifier =
     overrides.notifier ??
-    new Notifier(dir, events, messages.exchanges, pullRequests, getHistory, getAgentStatuses)
+    new Notifier(
+      dir,
+      events,
+      messages.exchanges,
+      pullRequests,
+      reservations,
+      getHistory,
+      getAgentStatuses,
+    )
+  notifier.watchWhileSubscribed()
   const selectAgent = agentSelector(dir, closing)
   const selectWorkspace = workspaceSelector(dir, closing)
   const temporaryFiles: TemporaryFiles = new Map()

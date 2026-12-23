@@ -345,6 +345,51 @@ test('a request that was not delivered keeps the reason', async () => {
   expect(reservations.view('claude')[0]?.failure).toContain('送信を確認できませんでした')
 })
 
+test('the outcome of a finished turn is known only while its reservation decides', async () => {
+  for (const [delegated, outcome] of [
+    ['sent', 'sent'],
+    ['sentWithoutSourceInstruction', 'sent'],
+    ['failed', 'undelivered'],
+  ] as const) {
+    const { reservations, outcome: result, reserve, change } = setup()
+    result.delegated = delegated
+    expect(reservations.outcomeOfFinishedTurn('claude')).toBeUndefined()
+    await reserve('completed')
+    const finished = reservations.outcomeOfFinishedTurn('claude')
+    await change({ status: 'done', completedTurns: 4 })
+    expect(await finished).toBe(outcome)
+    expect(reservations.outcomeOfFinishedTurn('claude')).toBeUndefined()
+    rmSync(dir + '/delegation-reservations.json')
+  }
+})
+
+test('a finished turn without a pull request or with a cancelled reservation sends nothing', async () => {
+  const { reservations, reserve, change } = setup()
+  await reserve('pullRequest')
+  const withoutPullRequest = reservations.outcomeOfFinishedTurn('claude')
+  await change({ status: 'done', completedTurns: 4 })
+  expect(await withoutPullRequest).toBe('notSent')
+  expect(reservations.outcomeOfFinishedTurn('claude')).toBeUndefined()
+  await change({ status: 'working' })
+  const cancelled = reservations.outcomeOfFinishedTurn('claude')
+  reservations.cancel('claude', reservations.view('claude')[0]!.id)
+  expect(await cancelled).toBe('notSent')
+})
+
+test('a finished turn is reported as undelivered as soon as its recipient needs a confirmation', async () => {
+  const { reservations, outcome, reserve, change } = setup()
+  const confirmed = Promise.withResolvers<void>()
+  outcome.send = async (onConfirming) => {
+    onConfirming!()
+    await confirmed.promise
+  }
+  await reserve('completed')
+  const finished = reservations.outcomeOfFinishedTurn('claude')
+  await change({ status: 'done', completedTurns: 4 })
+  expect(await finished).toBe('undelivered')
+  confirmed.resolve()
+})
+
 test('a reservation survives a restart but is never sent twice', async () => {
   const { create, deliveries, outcome, reservations, reserve, change } = setup()
   let finish = () => {}

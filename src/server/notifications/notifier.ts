@@ -17,6 +17,7 @@ import { runInBackground } from '../background'
 import type { HistoryEvents } from '../conversation/events'
 import { messagesIn, readConversation } from '../conversation/history'
 import { isNewOrUpdated, type PullRequest, type PullRequests } from '../conversation/pull-request'
+import type { DelegationReservations } from '../messaging/delegation-reservations'
 import type { Exchanges } from '../messaging/exchanges'
 import { findTarget, projectList, savedAgents } from '../projects/agents'
 import { agentStatuses } from '../terminal/terminal'
@@ -55,6 +56,10 @@ const completedWithoutResponse: Announcement = {
   kinds: ['attention'],
   text: '依頼に回答せずに完了しました',
 }
+const completedWithUndeliveredRequest: Announcement = {
+  kinds: ['attention', 'pullRequest', 'completed'],
+  text: '完了しましたが、予約した依頼を送れていません',
+}
 const completedWithUnknownPullRequest: Announcement = {
   kinds: ['pullRequest', 'completed'],
   text: '完了しました',
@@ -81,6 +86,7 @@ export class Notifier {
   private turns = new Map<string, Turn>()
   private awaitingResponse = new Set<string>()
   private restingSinceMs = new Map<string, number>()
+  private restBeforeTurnMs = new Map<string, number>()
   private announcementCount = 0
   private lastSent = new Map<string, number>()
 
@@ -89,6 +95,7 @@ export class Notifier {
     private events: HistoryEvents,
     private exchanges: Pick<Exchanges, 'respondedSince' | 'awaitsResponseSince' | 'leftUnanswered'>,
     private pullRequests: Pick<PullRequests, 'findOnBranch' | 'findMentioned'>,
+    private reservations: Pick<DelegationReservations, 'outcomeOfFinishedTurn'>,
     private getHistory: typeof readConversation = readConversation,
     private getStatuses = agentStatuses,
     private send: (
@@ -136,6 +143,7 @@ export class Notifier {
     this.turns.clear()
     this.awaitingResponse.clear()
     this.restingSinceMs.clear()
+    this.restBeforeTurnMs.clear()
     const stop = this.events.watchInBackground(
       async () => {
         const observedMs = Date.now()
@@ -194,19 +202,46 @@ export class Notifier {
   }
 
   private startTurn(agentId: string, { sinceMs }: AgentStatus) {
+    const previousEndMs = sinceMs ?? this.restingSinceMs.get(agentId) ?? Date.now()
+    this.restBeforeTurnMs.set(agentId, previousEndMs)
     if (this.awaitingResponse.delete(agentId)) return
     this.turns.set(agentId, {
-      previousEndMs: sinceMs ?? this.restingSinceMs.get(agentId) ?? Date.now(),
+      previousEndMs,
       pullRequestsBefore: this.findPullRequests(agentId).catch(() => undefined),
     })
   }
 
   private finishTurn(agentId: string, { state, sinceMs }: AgentStatus) {
     const startedMs = state === 'working' ? sinceMs : undefined
-    if (startedMs !== undefined && this.exchanges.awaitsResponseSince(agentId, startedMs)) {
+    const restedSinceMs = this.restBeforeTurnMs.get(agentId) ?? startedMs
+    this.restBeforeTurnMs.delete(agentId)
+    if (
+      startedMs !== undefined &&
+      restedSinceMs !== undefined &&
+      this.exchanges.awaitsResponseSince(agentId, restedSinceMs)
+    ) {
       this.awaitingResponse.add(agentId)
       return
     }
+    const reservedRequest = this.reservations.outcomeOfFinishedTurn(agentId)
+    if (!reservedRequest) return this.completeTurn(agentId, startedMs)
+    this.awaitingResponse.add(agentId)
+    return this.completeUnlessSent(agentId, startedMs, reservedRequest)
+  }
+
+  private async completeUnlessSent(
+    agentId: string,
+    startedMs: number | undefined,
+    reservedRequest: NonNullable<ReturnType<DelegationReservations['outcomeOfFinishedTurn']>>,
+  ) {
+    const outcome = await reservedRequest
+    if (outcome === 'sent' || !this.awaitingResponse.has(agentId)) return
+    if (outcome === 'undelivered') return completedWithUndeliveredRequest
+    this.awaitingResponse.delete(agentId)
+    return this.completeTurn(agentId, startedMs)
+  }
+
+  private completeTurn(agentId: string, startedMs: number | undefined) {
     const turn = this.turns.get(agentId)
     this.turns.delete(agentId)
     if (startedMs !== undefined) {
@@ -255,7 +290,7 @@ export class Notifier {
   private async announce(
     agentId: string,
     title: string | undefined,
-    announcement: Announcement | Promise<Announcement>,
+    announcement: Announcement | Promise<Announcement | undefined>,
   ) {
     const order = ++this.announcementCount
     const project = projectList(this.dir).find(({ agents }) =>
@@ -263,7 +298,9 @@ export class Notifier {
     )
     const agent = project?.agents.find(({ id }) => id === agentId)
     if (!project || !agent || agent.notificationsDisabled) return
-    const { kinds, text } = await announcement
+    const resolved = await announcement
+    if (!resolved) return
+    const { kinds, text } = resolved
     const named = agent.name !== providerLabels[agent.provider]
     const message = {
       title: named ? agent.name : title || agent.name,
