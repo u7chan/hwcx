@@ -51,9 +51,18 @@ type Announcement = { kinds: NotificationKind[]; text: string }
 const waiting: Announcement = { kinds: ['attention'], text: '入力待ちです' }
 const failed: Announcement = { kinds: ['attention'], text: 'エラーで止まりました' }
 const completed: Announcement = { kinds: ['completed'], text: '完了しました' }
+const completedWithoutResponse: Announcement = {
+  kinds: ['attention'],
+  text: '依頼に回答せずに完了しました',
+}
 const completedWithUnknownPullRequest: Announcement = {
   kinds: ['pullRequest', 'completed'],
   text: '完了しました',
+}
+
+type Turn = {
+  previousEndMs: number
+  pullRequestsBefore: Promise<PullRequest[] | undefined>
 }
 
 function announcementFor(previous: State, current: State) {
@@ -69,14 +78,16 @@ export class Notifier {
   private stopWatching?: () => void
   private rewatchTimer?: ReturnType<typeof setTimeout>
   private viewingUntil = new Map<string, number>()
-  private pullRequestsBeforeWork = new Map<string, Promise<PullRequest[] | undefined>>()
+  private turns = new Map<string, Turn>()
+  private awaitingResponse = new Set<string>()
+  private restingSinceMs = new Map<string, number>()
   private announcementCount = 0
   private lastSent = new Map<string, number>()
 
   constructor(
     private dir: string,
     private events: HistoryEvents,
-    private exchanges: Pick<Exchanges, 'respondedSince'>,
+    private exchanges: Pick<Exchanges, 'respondedSince' | 'awaitsResponseSince' | 'leftUnanswered'>,
     private pullRequests: Pick<PullRequests, 'findOnBranch' | 'findMentioned'>,
     private getHistory: typeof readConversation = readConversation,
     private getStatuses = agentStatuses,
@@ -121,14 +132,21 @@ export class Notifier {
 
   private watch() {
     let previous: AgentStatuses | undefined
-    this.stopWatching = this.events.watchInBackground(
+    let active = true
+    this.turns.clear()
+    this.awaitingResponse.clear()
+    this.restingSinceMs.clear()
+    const stop = this.events.watchInBackground(
       async () => {
+        const observedMs = Date.now()
         const current = await this.readStatuses()
-        if (!current) return
+        if (!current || !active) return
         if (previous) this.announceChanges(previous, current)
+        this.recordResting(current, observedMs)
         previous = current
       },
       () => {
+        active = false
         this.stopWatching = undefined
         this.rewatchTimer = setTimeout(() => {
           this.rewatchTimer = undefined
@@ -136,6 +154,10 @@ export class Notifier {
         }, rewatchDelayMs)
       },
     )
+    this.stopWatching = () => {
+      active = false
+      stop()
+    }
   }
 
   private async readStatuses() {
@@ -154,21 +176,45 @@ export class Notifier {
       const before = previous[agentId]
       if (!before) continue
       if (state === 'working' && before.state !== 'working' && before.state !== 'blocked')
-        this.pullRequestsBeforeWork.set(
-          agentId,
-          this.findPullRequests(agentId).catch(() => undefined),
-        )
-      const announcement = announcementFor(before.state, state)
-      if (announcement && !(state === 'done' && this.respondedDuringTurn(agentId, before)))
+        this.startTurn(agentId, before)
+      const change = announcementFor(before.state, state)
+      const announcement = change === completed ? this.finishTurn(agentId, before) : change
+      if (announcement)
         runInBackground(
           'notifications',
-          this.announce(
-            agentId,
-            title ?? before.title,
-            announcement === completed ? this.describeCompletion(agentId) : announcement,
-          ),
+          this.announce(agentId, title ?? before.title, announcement),
         )
     }
+  }
+
+  private recordResting(statuses: AgentStatuses, observedMs: number) {
+    for (const [agentId, { state }] of Object.entries(statuses))
+      if (state === 'working' || state === 'blocked') this.restingSinceMs.delete(agentId)
+      else if (!this.restingSinceMs.has(agentId)) this.restingSinceMs.set(agentId, observedMs)
+  }
+
+  private startTurn(agentId: string, { sinceMs }: AgentStatus) {
+    if (this.awaitingResponse.delete(agentId)) return
+    this.turns.set(agentId, {
+      previousEndMs: sinceMs ?? this.restingSinceMs.get(agentId) ?? Date.now(),
+      pullRequestsBefore: this.findPullRequests(agentId).catch(() => undefined),
+    })
+  }
+
+  private finishTurn(agentId: string, { state, sinceMs }: AgentStatus) {
+    const startedMs = state === 'working' ? sinceMs : undefined
+    if (startedMs !== undefined && this.exchanges.awaitsResponseSince(agentId, startedMs)) {
+      this.awaitingResponse.add(agentId)
+      return
+    }
+    const turn = this.turns.get(agentId)
+    this.turns.delete(agentId)
+    if (startedMs !== undefined) {
+      if (turn && this.exchanges.leftUnanswered(agentId, turn.previousEndMs, startedMs))
+        return completedWithoutResponse
+      if (this.exchanges.respondedSince(agentId, startedMs)) return
+    }
+    return this.describeCompletion(agentId, turn)
   }
 
   private pullRequestLookups(agentId: string) {
@@ -189,14 +235,12 @@ export class Notifier {
     return found.filter((pullRequest) => pullRequest !== null)
   }
 
-  private async describeCompletion(agentId: string): Promise<Announcement> {
-    const foundBeforeWork = this.pullRequestsBeforeWork.get(agentId)
-    this.pullRequestsBeforeWork.delete(agentId)
+  private async describeCompletion(agentId: string, turn?: Turn): Promise<Announcement> {
     try {
       for (const lookUp of this.pullRequestLookups(agentId)) {
         const current = await lookUp()
         if (!current || current.merged) continue
-        const known = await foundBeforeWork
+        const known = await turn?.pullRequestsBefore
         if (!known) return completedWithUnknownPullRequest
         const before = known.find(({ number }) => number === current.number)
         if (isNewOrUpdated(current, before))
@@ -206,14 +250,6 @@ export class Notifier {
     } catch {
       return completedWithUnknownPullRequest
     }
-  }
-
-  private respondedDuringTurn(agentId: string, { state, sinceMs }: AgentStatus) {
-    return (
-      state === 'working' &&
-      sinceMs !== undefined &&
-      this.exchanges.respondedSince(agentId, sinceMs)
-    )
   }
 
   private async announce(

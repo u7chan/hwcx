@@ -44,6 +44,7 @@ const pullRequest = (number: number, headCommit = 'a', merged = false): PullRequ
 function setup(pullRequests?: PullRequests, messages: Message[] = []) {
   let found: PullRequest | null | Error = null
   let lookup: Promise<void> | undefined
+  let nextStatusRead: Promise<void> | undefined
   let statuses: AgentStatuses = {}
   let checked = Promise.withResolvers<void>()
   let watchers = 0
@@ -70,8 +71,12 @@ function setup(pullRequests?: PullRequests, messages: Message[] = []) {
     },
     async () => ({ messages, modelInfo: null, threadPrefix: '', working: false, blocked: false }),
     async () => {
+      const read = statuses
+      const held = nextStatusRead
+      nextStatusRead = undefined
       checked.resolve()
-      return statuses
+      await held
+      return read
     },
     async (_dir, { endpoint }, message) => {
       sent.push({ device: endpoint.split('/').at(-1)!, message })
@@ -119,6 +124,11 @@ function setup(pullRequests?: PullRequests, messages: Message[] = []) {
       lookup = promise
       return resolve
     },
+    holdNextStatusRead: () => {
+      const { promise, resolve } = Promise.withResolvers<void>()
+      nextStatusRead = promise
+      return resolve
+    },
     failWith: (error: unknown) => (failure = error),
     start: (initial: AgentStatuses) => (statuses = initial),
   }
@@ -152,23 +162,31 @@ test('a finished or waiting agent is announced once, and never for the state fou
   ).toEqual([['題名', 'sandbox 入力待ちです']])
 })
 
+function recordExchange(
+  exchanges: Exchanges,
+  kind: 'request' | 'response',
+  timestampMs: number,
+  id = 'review',
+) {
+  const [sender, recipient] = kind === 'request' ? ['codex', 'claude'] : ['claude', 'codex']
+  exchanges.reserve({
+    id,
+    kind,
+    sender,
+    recipient,
+    session: sender + '-session',
+    targetSession: recipient + '-session',
+    text: kind,
+  })
+  exchanges.complete(id, kind, timestampMs)
+}
+
 test('an agent that answered a request during the turn finishes silently, and its requester is announced', async () => {
   const { start, login, change, exchanges } = setup()
   const finishedAgents = async (next: AgentStatuses) =>
     (await change(next)).map(({ message }) => message.agentId)
-  const exchange = (kind: 'request' | 'response', timestampMs: number) => {
-    const [sender, recipient] = kind === 'request' ? ['codex', 'claude'] : ['claude', 'codex']
-    exchanges.reserve({
-      id: 'review',
-      kind,
-      sender,
-      recipient,
-      session: sender + '-session',
-      targetSession: recipient + '-session',
-      text: kind,
-    })
-    exchanges.complete('review', kind, timestampMs)
-  }
+  const exchange = (kind: 'request' | 'response', timestampMs: number) =>
+    recordExchange(exchanges, kind, timestampMs)
   start({ codex: { state: 'done' }, claude: { state: 'working', sinceMs: 1000 } })
   await login('phone', 'register')
   exchange('request', 900)
@@ -429,6 +447,137 @@ test('a subscription needs a login, an https endpoint, usable keys and known kin
   ])
     expect((await put(cookie, body)).status).toBe(400)
   expect(activeSubscriptions(dir)).toHaveLength(1)
+})
+
+test('a review loop is announced once at its end, as an update of the pull request it changed', async () => {
+  const { start, login, change, exchanges, findPullRequest } = setup()
+  start({ codex: { state: 'done', sinceMs: 500 } })
+  await login('phone', 'register', ['completed'])
+  const finishTurn = async (startedMs: number, work: () => void) => {
+    await change({ codex: { state: 'working', sinceMs: startedMs } })
+    work()
+    return (await change({ codex: { state: 'done', sinceMs: startedMs + 500 } })).map(
+      ({ message }) => message.body,
+    )
+  }
+  findPullRequest(pullRequest(7, 'a'))
+  expect(
+    await finishTurn(1000, () => {
+      findPullRequest(pullRequest(7, 'b'))
+      recordExchange(exchanges, 'request', 1400, 'first')
+    }),
+  ).toEqual([])
+  recordExchange(exchanges, 'response', 1900, 'first')
+  expect(
+    await finishTurn(2000, () => {
+      findPullRequest(pullRequest(7, 'c'))
+      recordExchange(exchanges, 'request', 2400, 'second')
+    }),
+  ).toEqual([])
+  recordExchange(exchanges, 'response', 2900, 'second')
+  expect(await finishTurn(3000, () => {})).toEqual(['sandbox 完了しました（PR #7）'])
+  expect(await finishTurn(4000, () => {})).toEqual([])
+})
+
+test('a request that was never answered does not silence the later turns of its requester', async () => {
+  const { start, login, change, exchanges } = setup()
+  start({ codex: { state: 'working', sinceMs: 1000 } })
+  await login('phone', 'register')
+  recordExchange(exchanges, 'request', 1400)
+  expect(await change({ codex: { state: 'done', sinceMs: 1500 } })).toEqual([])
+  await change({ codex: { state: 'working', sinceMs: 2000 } })
+  expect(await change({ codex: { state: 'done', sinceMs: 2500 } })).toHaveLength(1)
+})
+
+test('a turn that leaves its request unanswered needs attention, but the next one does not', async () => {
+  const { start, login, change, exchanges } = setup()
+  start({ claude: { state: 'done', sinceMs: 500 } })
+  await login('phone', 'register', ['completed', 'pullRequest'])
+  const finishTurn = async (startedMs: number) => {
+    await change({ claude: { state: 'working', sinceMs: startedMs } })
+    return (await change({ claude: { state: 'done', sinceMs: startedMs + 500 } })).map(
+      ({ message }) => message.body,
+    )
+  }
+  recordExchange(exchanges, 'request', 400, 'before the previous turn ended')
+  expect(await finishTurn(1000)).toEqual([])
+  recordExchange(exchanges, 'request', 1900)
+  expect(await finishTurn(2000)).toEqual(['sandbox 依頼に回答せずに完了しました'])
+  expect(await finishTurn(3000)).toEqual([])
+})
+
+test('answering only one of two requests still needs attention', async () => {
+  const { start, login, change, exchanges } = setup()
+  start({ claude: { state: 'done', sinceMs: 500 } })
+  await login('phone', 'register')
+  recordExchange(exchanges, 'request', 900, 'answered')
+  recordExchange(exchanges, 'request', 900, 'forgotten')
+  await change({ claude: { state: 'working', sinceMs: 1000 } })
+  recordExchange(exchanges, 'response', 1400, 'answered')
+  expect(
+    (await change({ claude: { state: 'done', sinceMs: 1500 } })).map(({ message }) => message.body),
+  ).toEqual(['sandbox 依頼に回答せずに完了しました'])
+})
+
+test.each([
+  ['before it was seen resting is ignored', -60_000, 'sandbox 完了しました'],
+  ['while it was resting needs attention', 5, 'sandbox 依頼に回答せずに完了しました'],
+])(
+  'without a previous turn, an unanswered request received %s',
+  async (_when, requestedAfterMs, body) => {
+    const { start, login, change, exchanges } = setup()
+    start({ claude: { state: 'idle' } })
+    await login('phone', 'register')
+    const nowMs = Date.now()
+    recordExchange(exchanges, 'request', nowMs + requestedAfterMs)
+    await change({ claude: { state: 'working', sinceMs: nowMs + 10 } })
+    expect(
+      (await change({ claude: { state: 'done', sinceMs: nowMs + 20 } })).map(
+        ({ message }) => message.body,
+      ),
+    ).toEqual([body])
+  },
+)
+
+test('what happened while no device was subscribed does not affect the next completion', async () => {
+  const { app, start, login, change, exchanges, findPullRequest } = setup()
+  findPullRequest(pullRequest(7, 'a'))
+  start({ codex: { state: 'done', sinceMs: 1500 }, claude: { state: 'idle' } })
+  const cookie = await login('phone', 'register')
+  await change({ codex: { state: 'working', sinceMs: 2000 }, claude: { state: 'idle' } })
+  recordExchange(exchanges, 'request', 2400)
+  expect(
+    await change({ codex: { state: 'done', sinceMs: 2500 }, claude: { state: 'idle' } }),
+  ).toEqual([])
+  await app.request('/auth/logout', { method: 'POST', headers: { cookie } })
+  findPullRequest(pullRequest(7, 'b'))
+  await Bun.sleep(5)
+  recordExchange(exchanges, 'request', Date.now(), 'while unsubscribed')
+  await Bun.sleep(5)
+  await login('phone')
+  const startedMs = Date.now() + 10
+  await change({
+    codex: { state: 'working', sinceMs: startedMs },
+    claude: { state: 'working', sinceMs: startedMs },
+  })
+  expect(
+    (await change({ codex: { state: 'done' }, claude: { state: 'done' } }))
+      .map(({ message }) => message.agentId + ' ' + message.body)
+      .sort(),
+  ).toEqual(['claude sandbox 完了しました', 'codex sandbox 完了しました'])
+})
+
+test('a status read left over from before unsubscribing never reaches the next subscription', async () => {
+  const { app, start, login, change, sent, holdNextStatusRead } = setup()
+  start({ codex: { state: 'working' } })
+  const cookie = await login('phone', 'register')
+  const finishStatusRead = holdNextStatusRead()
+  expect(await change({ codex: { state: 'done' } })).toEqual([])
+  await app.request('/auth/logout', { method: 'POST', headers: { cookie } })
+  await login('phone')
+  finishStatusRead()
+  await Bun.sleep(10)
+  expect(sent).toEqual([])
 })
 
 test('a pull request from another worktree is found when the branch already has one', async () => {
