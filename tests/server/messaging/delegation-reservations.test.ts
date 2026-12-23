@@ -314,6 +314,34 @@ test('a request that could not be saved is neither accepted nor left behind', as
   expect(launched).toEqual([])
 })
 
+test('a reservation stays pending, as it is on disk, until its next state can be saved', async () => {
+  const blockSaving = () => mkdirSync(dir + '/delegation-reservations.json.tmp')
+  const allowSaving = () => rmSync(dir + '/delegation-reservations.json.tmp', { recursive: true })
+  for (const [change, launches, failure] of [
+    [{ status: 'done', completedTurns: 4 }, 1, undefined],
+    [{ address: null }, 0, '端末が終了した'],
+  ] as const) {
+    const { create, launched, reservations, reserve, change: update } = setup()
+    await reserve('completed')
+    const pending = reservations.view('claude')
+    blockSaving()
+    await update(change)
+    expect(launched).toEqual([])
+    expect(reservations.view('claude')).toEqual(pending)
+    expect(() => reservations.cancel('claude', pending[0]!.id)).toThrow()
+    expect(reservations.view('claude')).toEqual(pending)
+    expect(create().view('claude')).toEqual(pending)
+    allowSaving()
+    await update({})
+    expect(launched).toHaveLength(launches)
+    for (const current of [reservations, create()])
+      expect(current.view('claude').map((item) => item.failure)).toEqual(
+        failure ? [expect.stringContaining(failure)] : [],
+      )
+    rmSync(dir + '/delegation-reservations.json')
+  }
+})
+
 test('turns are counted again when an idle source terminal restarts', async () => {
   const { source, launched, reserve, change } = setup()
   source.status = 'idle'
@@ -411,6 +439,9 @@ test('the API reserves a request without adding an agent and takes it back', asy
       method: 'DELETE',
       headers,
     })
+  mkdirSync(requestsFile + '.tmp')
+  expect((await cancel()).status).toBe(503)
+  rmSync(requestsFile + '.tmp', { recursive: true })
   expect((await cancel()).status).toBe(200)
   expect((await cancel()).status).toBe(404)
 })

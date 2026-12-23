@@ -331,14 +331,10 @@ export class DelegationReservations {
   private async send(reservation: StoredReservation) {
     this.launching.add(reservation)
     reservation.failure = interruptedLaunch
-    try {
-      this.save()
-    } catch (error) {
+    this.saveOrRevert(() => {
       this.launching.delete(reservation)
-      reservation.failure = 'サーバーに保存できなかったため、依頼を送りませんでした'
-      this.events.changed()
-      throw error
-    }
+      delete reservation.failure
+    })
     await this.finishLaunching(reservation)
   }
 
@@ -366,25 +362,31 @@ export class DelegationReservations {
     clearTimeout(this.settling.get(reservation))
     this.settling.delete(reservation)
     reservation.failure = failure
-    this.save()
+    this.saveOrRevert(() => delete reservation.failure)
   }
 
   private add(request: ImmediateRequest | StoredReservation) {
     this.requests.set(request.id, request)
-    try {
-      this.save()
-    } catch (error) {
+    this.saveOrRevert(() => {
       this.requests.delete(request.id)
       this.launching.delete(request)
-      throw error
-    }
+    })
   }
 
-  private remove(request: StoredRequest) {
+  private remove(request: ImmediateRequest | StoredReservation) {
     clearTimeout(this.settling.get(request))
     this.settling.delete(request)
     this.requests.delete(request.id)
-    this.save()
+    this.saveOrRevert(() => this.requests.set(request.id, request))
+  }
+
+  private saveOrRevert(revert: () => void) {
+    try {
+      this.save()
+    } catch (error) {
+      revert()
+      throw error
+    }
   }
 
   private save() {
