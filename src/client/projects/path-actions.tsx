@@ -1,8 +1,8 @@
 import { useState } from 'hono/jsx'
-import { copyText } from './copy-button'
+import { CopyIcon, copyText } from './copy-button'
 import { fileUrl, folderZipUrl } from './file-preview-store'
 import { viewedWorkspacePath } from './projects-store'
-import { StrokeIcon, checkIconPath, downloadIconPath } from './stroke-icon'
+import { StrokeIcon, downloadIconPath } from './stroke-icon'
 
 const copiedNoticeMs = 900
 
@@ -20,13 +20,7 @@ function CopyPathItem({ label, path, close }: { label: string; path: string; clo
         }, copiedNoticeMs)
       }}
     >
-      <StrokeIcon
-        path={
-          copied
-            ? checkIconPath
-            : 'M9 9h10a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-8a2 2 0 0 1-2-2Z M15 5V4a1 1 0 0 0-1-1H4a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h1'
-        }
-      />
+      <CopyIcon copied={copied} />
       {copied ? 'コピーしました' : label}
     </button>
   )

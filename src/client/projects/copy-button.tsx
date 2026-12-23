@@ -45,16 +45,7 @@ export function useCopied() {
 const copyPath = 'M8 10 Q8 8 10 8 L19 8 Q21 8 21 10 L21 19 Q21 21 19 21 L10 21 Q8 21 8 19 L8 10'
 const checkPath = 'M4 12 Q4 12 4 12 L9 17 Q9 17 9 17 L20 6 Q20 6 20 6 L9 17 Q9 17 9 17 L4 12'
 
-export function CopyButton({
-  text,
-  label,
-  tabIndex,
-}: {
-  text: string
-  label?: string
-  tabIndex?: number
-}) {
-  const [copied, setCopied] = useCopied()
+export function CopyIcon({ copied, strokeWidth = 1.8 }: { copied: boolean; strokeWidth?: number }) {
   const animation = useRef<SVGAnimateElement>(null)
   const previousCopied = useRef(false)
   useLayoutEffect(() => {
@@ -65,6 +56,45 @@ export function CopyButton({
     }
   }, [copied])
   return (
+    <svg
+      class="copy-icon"
+      data-copied={String(copied)}
+      width="20"
+      height="20"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      stroke-width={strokeWidth}
+      stroke-linecap="round"
+      stroke-linejoin="round"
+      aria-hidden="true"
+    >
+      <path class="copy-back" d="M15 5V4Q15 3 14 3H4Q3 3 3 4V14Q3 15 4 15H5" />
+      <path d={copied ? checkPath : copyPath}>
+        <animate
+          ref={animation}
+          attributeName="d"
+          from={copied ? copyPath : checkPath}
+          to={copied ? checkPath : copyPath}
+          dur="220ms"
+          begin="indefinite"
+        />
+      </path>
+    </svg>
+  )
+}
+
+export function CopyButton({
+  text,
+  label,
+  tabIndex,
+}: {
+  text: string
+  label?: string
+  tabIndex?: number
+}) {
+  const [copied, setCopied] = useCopied()
+  return (
     <button
       type="button"
       class="copy-button"
@@ -74,29 +104,7 @@ export function CopyButton({
         setCopied(await copyText(text, event.currentTarget as HTMLButtonElement))
       }
     >
-      <svg
-        width="20"
-        height="20"
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        stroke-width="2"
-        stroke-linecap="round"
-        stroke-linejoin="round"
-        aria-hidden="true"
-      >
-        <path class="copy-back" d="M15 5V4Q15 3 14 3H4Q3 3 3 4V14Q3 15 4 15H5" />
-        <path d={copied ? checkPath : copyPath}>
-          <animate
-            ref={animation}
-            attributeName="d"
-            from={copied ? copyPath : checkPath}
-            to={copied ? checkPath : copyPath}
-            dur="220ms"
-            begin="indefinite"
-          />
-        </path>
-      </svg>
+      <CopyIcon copied={copied} strokeWidth={2} />
       {label}
     </button>
   )
