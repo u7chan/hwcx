@@ -208,18 +208,29 @@ export function Ports() {
     slideMenu(dialog.current!, 'submenu', () => setConfirming(ports))
   return (
     <span class="dialog-group">
-      <button
-        type="button"
-        class="project-action ports-button"
-        onClick={() => {
-          setConfirming(null)
-          void loadPorts()
-          showDialog(dialog.current)
-        }}
-      >
-        <StrokeIcon path={portsIconPath} size={22} />
-        {count > 0 && <span class="ports-badge">{count}</span>}
-      </button>
+      {count > 0 ? (
+        <button
+          type="button"
+          class="project-action ports-button"
+          onClick={() => {
+            setConfirming(null)
+            void loadPorts()
+            showDialog(dialog.current)
+          }}
+        >
+          <StrokeIcon path={portsIconPath} size={22} />
+          <span class="ports-badge">{count}</span>
+        </button>
+      ) : (
+        <span class="project-action ports-idle">
+          <InfoHint
+            onOpen={() => void loadPorts()}
+            details={() => <span>{portsError.value || '起動中のポートはありません'}</span>}
+          >
+            {() => <StrokeIcon path={portsIconPath} size={22} />}
+          </InfoHint>
+        </span>
+      )}
       <DialogFrame dialogRef={dialog} className="ports-dialog" closesOnOutsideTap={!confirming}>
         <form method="dialog" data-covered={String(!!confirming)}>
           <strong class="ports-header">

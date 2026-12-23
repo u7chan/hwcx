@@ -36,3 +36,4 @@
 - 左上の矢印も内部では「戻る」を使うため、ブラウザが付けた動きかどうかを `hasUAVisualTransition` だけでは見分けられない。アプリから戻したときは印を付け、必ず動かす（`src/client/projects/navigation-store.ts`）。
 - Signal の変更は、その場ではなくマイクロタスクで画面に反映される（`flushSync` でも待てない）。設定から戻るときにプロジェクト一覧のスクロール位置を直すのは、反映を待ってからにする（`src/client/projects/page-transition.ts`）。
 - メニューから画面を開くと、閉じる途中のメニューが切り替え前の画面として撮られ、一緒に動いてしまう。切り替え中は、閉じたポップオーバーの transition を切る（`src/client/projects/page-transition.css`）。
+- サイドバーのヘッダーは、一覧のスクロールバー分の余白を `::after` で取る。ヘッダー自体に `scrollbar-gutter` を付けるには `overflow: hidden` が必要で、ポートボタンのポップアップが切れる（`src/client/global.css`）。

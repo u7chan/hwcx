@@ -69,8 +69,8 @@ function App() {
         <header class="app-header">
           <Logo />
           {appSettings.value.showHostLoad && <HostLoadMeter />}
-          <AddProject />
           <Ports />
+          <AddProject />
           <SettingsButton />
         </header>
         <Projects />

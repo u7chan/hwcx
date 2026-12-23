@@ -110,6 +110,8 @@ pre code {
 }
 
 .app-header {
+  position: relative;
+  z-index: 2;
   container-type: inline-size;
   padding: 8px 16px;
   background: var(--color-surface);
@@ -146,9 +148,15 @@ pre code {
   @media (min-width: 768px) {
     padding-block: 6px;
     padding-right: 8px;
-    overflow: hidden;
-    scrollbar-gutter: stable;
-    scrollbar-width: thin;
+
+    &::after {
+      content: '';
+      flex: none;
+      margin-left: -6px;
+      overflow: hidden;
+      scrollbar-gutter: stable;
+      scrollbar-width: thin;
+    }
   }
 }
 
