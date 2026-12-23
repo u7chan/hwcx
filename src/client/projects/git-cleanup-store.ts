@@ -7,6 +7,7 @@ import {
   type Project,
   type ProjectCleanupInfo,
 } from '../../shared/project'
+import { fetchAfterWorktreeRemoval } from './git-store'
 import { api } from '../api'
 import { projectsState } from './projects-store'
 
@@ -170,6 +171,7 @@ export async function deleteSelectedCleanupItems() {
       updateState((current) => ({ ...current, deleting: false, error: data.error }))
       return false
     }
+    if (data.deletedWorktrees.length) fetchAfterWorktreeRemoval(state.projectId)
     projectsState.value = { status: 'ready', projects: data.projects }
     const deleted = selected.filter(({ branch, worktree }) =>
       branch

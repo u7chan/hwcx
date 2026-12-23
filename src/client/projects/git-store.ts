@@ -19,7 +19,19 @@ type GitState = {
 
 export const gitStates = signal<Record<string, GitState>>({})
 
-export async function updateGit(projectId: string, action: GitAction, tree?: Worktree) {
+const pendingFetches = new Set<string>()
+
+export function fetchAfterWorktreeRemoval(projectId: string) {
+  if (gitStates.value[projectId]?.busy) pendingFetches.add(projectId)
+  else void updateGit(projectId, 'fetch', undefined, true)
+}
+
+export async function updateGit(
+  projectId: string,
+  action: GitAction,
+  tree?: Worktree,
+  silent = action === 'auto',
+) {
   const current = gitStates.value[projectId]
   if (current?.busy) return
   function set(state: GitState) {
@@ -39,7 +51,9 @@ export async function updateGit(projectId: string, action: GitAction, tree?: Wor
   } catch (err) {
     const error = err instanceof Error ? err.message : 'Git の状態を取得できませんでした'
     set({ ...current, busy: undefined, error })
-    if (action !== 'auto') showMessage(error)
+    if (!silent) showMessage(error)
+  } finally {
+    if (pendingFetches.delete(projectId)) fetchAfterWorktreeRemoval(projectId)
   }
 }
 
