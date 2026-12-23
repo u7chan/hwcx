@@ -4,6 +4,7 @@ import { now } from '../now-store'
 import { agentDisplayName, agentStatuses } from './agent-status-store'
 import { CachePie, cacheRemaining } from './cache-pie'
 import { formatClock, formatScheduledDay } from './clock'
+import { EffortBadge } from './effort-badge'
 import { cacheExpiresAt, modelInfo, scheduledMessage } from './history-store'
 import { InfoHint } from './info-hint'
 import { claudeAliasName } from './models-store'
@@ -162,11 +163,7 @@ export function ModelInfo({ agent }: { agent: Agent }) {
             <>
               <ProviderIcon id={agent.provider} />
               <span class="model-name">{claudeAliasName(agent, info.id) ?? info.model}</span>
-              {info.effort && (
-                <span class="effort" data-effort={info.effort.toLowerCase()}>
-                  {info.effort}
-                </span>
-              )}
+              {info.effort && <EffortBadge effort={info.effort} />}
             </>
           )}
         </InfoHint>

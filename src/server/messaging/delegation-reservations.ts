@@ -86,6 +86,8 @@ export class DelegationReservations {
       icon: delegation.prompt.icon,
       agentName: agent.name,
       provider: agent.provider,
+      model: agent.model,
+      effort: agent.effort,
       trigger,
     }
     if (this.launching.has(reservation)) return { ...shown, state: 'sending' }

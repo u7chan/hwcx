@@ -47,7 +47,13 @@ const delegation: LaunchDelegation = {
     sourceInstruction: '',
   },
 }
-const settings = { name: 'Codex', provider: 'codex', worktreeId: 'main' } as const
+const settings = {
+  name: 'Codex',
+  provider: 'codex',
+  model: 'gpt-6-luna',
+  effort: 'high',
+  worktreeId: 'main',
+} as const
 
 function setup() {
   const source = {
@@ -134,6 +140,8 @@ test('a reserved request is sent once when the work in progress completes', asyn
     icon: 'search',
     agentName: 'Codex',
     provider: 'codex',
+    model: 'gpt-6-luna',
+    effort: 'high',
     trigger: 'completed',
     state: 'currentTurn',
   })
