@@ -123,7 +123,7 @@ export function projectRoutes(
     selfRestart: SelfRestart
     messages: Pick<AgentMessages, 'currentSession'>
     launch: Launch
-    reservations: Pick<DelegationReservations, 'reserve' | 'sendNow'>
+    reservations: Pick<DelegationReservations, 'reserve' | 'sendNow' | 'waitingTriggers'>
   },
 ) {
   return new Hono<{ Bindings: AuthBindings }>()
@@ -393,7 +393,7 @@ export function projectRoutes(
             return c.json({ error: '依頼を受け付けられませんでした。もう一度お試しください' }, 503)
           }
         }
-        const { agent } = await launch(projectId, settings, {})
+        const { agent } = await launch(projectId, settings)
         return c.json({ ...agent, outdatedBase }, 201)
       },
     )
@@ -529,6 +529,9 @@ export function projectRoutes(
         let next: AgentStatuses = {}
         try {
           next = await getAgentStatuses(savedAgents(dir), dir)
+          for (const [id, waitingTrigger] of reservations.waitingTriggers()) {
+            if (next[id]) next[id] = { ...next[id], waitingTrigger }
+          }
         } catch (error) {
           console.error(c.req.path, error)
         }

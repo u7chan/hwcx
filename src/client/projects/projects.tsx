@@ -1,4 +1,6 @@
 import { useRef } from 'hono/jsx'
+import { DelegationTriggerIcon } from './delegation-trigger'
+import { InfoHint } from './info-hint'
 import { toggleDetails } from './toggle-details'
 import { gitStates } from './git-store'
 import { GitHubIcon } from './github-icon'
@@ -103,6 +105,7 @@ function AgentRow({
   const renameDialog = useRef<HTMLDialogElement>(null)
   const {
     state: status,
+    waitingTrigger,
     sinceMs,
     cacheExpiresAt,
     systemPromptOutdated,
@@ -159,6 +162,15 @@ function AgentRow({
           </span>
         )}
       </a>
+      {waitingTrigger && (
+        <span class="agent-waiting">
+          <InfoHint
+            details={() => (waitingTrigger === 'pullRequest' ? 'PR 作成待ち' : '作業完了待ち')}
+          >
+            {() => <DelegationTriggerIcon trigger={waitingTrigger} size={18} />}
+          </InfoHint>
+        </span>
+      )}
       <AgentMenu
         worktreeId={agent.worktreeId}
         projectId={projectId}

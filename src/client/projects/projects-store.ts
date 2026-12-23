@@ -32,16 +32,24 @@ export async function loadProjects() {
   }
 }
 
-export async function loadProjectsForNewAgents(agentIds: string[]) {
+let agentSyncVersion = 0
+
+export async function syncProjectAgents(agentIds: string[]) {
+  const version = ++agentSyncVersion
   const state = projectsState.peek()
   if (state.status !== 'ready') return
   const listedIds = state.projects.flatMap(({ agents }) => agents.map(({ id }) => id))
-  if (agentIds.every((id) => listedIds.includes(id))) return
+  if (
+    !agentIds.length ||
+    (listedIds.length === agentIds.length && agentIds.every((id) => listedIds.includes(id)))
+  )
+    return
   try {
     const response = await api.projects.$get()
     if (!response.ok) return
     const projects = await response.json()
-    if (projectsState.peek() !== state) return await loadProjectsForNewAgents(agentIds)
+    if (version !== agentSyncVersion) return
+    if (projectsState.peek() !== state) return await syncProjectAgents(agentIds)
     projectsState.value = { status: 'ready', projects }
   } catch {
     return

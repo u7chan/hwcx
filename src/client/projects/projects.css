@@ -104,6 +104,41 @@
   }
 }
 
+.agents:has(.agent-waiting [data-open='true']) {
+  overflow: visible;
+}
+
+.agent-waiting {
+  align-self: center;
+  color: var(--color-link);
+
+  & .model-hint {
+    display: block;
+  }
+
+  & .model-trigger {
+    outline-offset: -2px;
+
+    &:active {
+      background: var(--color-active);
+    }
+  }
+
+  & .model-panel {
+    left: auto;
+    right: 0;
+    padding: 12px;
+    color: var(--color-text);
+    transform-origin: 80% bottom;
+  }
+
+  & [data-below='true'] .model-panel {
+    top: 100%;
+    bottom: auto;
+    transform-origin: 80% top;
+  }
+}
+
 .agent {
   box-sizing: border-box;
   container-type: inline-size;

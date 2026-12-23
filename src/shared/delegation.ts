@@ -12,6 +12,7 @@ export type Delegation = {
 }
 
 export type DelegationReservation = {
+  recipientId?: string
   id: string
   promptName: string
   icon: DelegationIconName

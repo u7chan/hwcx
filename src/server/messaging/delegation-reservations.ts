@@ -6,21 +6,24 @@ import {
 } from '../../shared/delegation'
 import { githubRepositoryUrl } from '../../shared/remote'
 import { runInBackground } from '../background'
+import type { ScheduledMessages } from '../conversation/scheduled'
 import type { HistoryEvents } from '../conversation/events'
 import { messagesIn, readConversation, type Message } from '../conversation/history'
 import { isNewOrUpdated, type PullRequest, type PullRequests } from '../conversation/pull-request'
-import { findTarget, savedAgents, type Target } from '../projects/agents'
+import { findTarget, newAgentId, removeAgent, savedAgents, type Target } from '../projects/agents'
 import type { Launch, LaunchDelegation, NewAgentSettings } from '../projects/launch'
 import { originUrl } from '../projects/repositories'
 import { providers } from '../providers/providers'
 import { readSettings, writeSettings } from '../settings'
-import { findTerminal } from '../terminal/terminal'
+import type { AgentMessages } from './messages'
+import { closeTerminal, findTerminal, isRestarting } from '../terminal/terminal'
 
 type StoredRequest = {
   id: string
   projectId: string
   agent: NewAgentSettings
   delegation: LaunchDelegation
+  recipientId?: string
   failure?: string
 }
 
@@ -85,7 +88,11 @@ export class DelegationReservations {
     private dir: string,
     private events: Pick<HistoryEvents, 'watchInBackground' | 'changed'>,
     private launch: Launch,
+    private messages: Pick<AgentMessages, 'delegate'>,
     private pullRequests: Pick<PullRequests, 'find'>,
+    private scheduled: Pick<ScheduledMessages, 'view'>,
+    private closing: Set<string>,
+    private close = closeTerminal,
     private find: (agent: Target) => ReturnType<typeof findTerminal> = findTerminal,
     private getHistory: typeof readConversation = readConversation,
     private settleMs = settledMs,
@@ -101,11 +108,19 @@ export class DelegationReservations {
     )
   }
 
+  waitingTriggers() {
+    const triggers = new Map<string, DelegationTrigger>()
+    for (const { recipientId, trigger } of this.pending())
+      if (recipientId) triggers.set(recipientId, trigger)
+    return triggers
+  }
+
   view(sourceAgentId: string): DelegationReservation[] {
     return this.requestsFrom(sourceAgentId).map((request) => {
       const { id, agent, delegation, trigger, failure } = request
       const shown = {
         id,
+        recipientId: request.recipientId,
         promptName: delegation.prompt.name,
         icon: delegation.prompt.icon,
         agentName: agent.name,
@@ -164,7 +179,9 @@ export class DelegationReservations {
     const failedReservations = this.requestsFrom(sourceAgentId).filter(
       (request) => request.trigger && !this.confirming.has(request),
     )
+    const recipientId = newAgentId(this.dir)
     const reservation: StoredReservation = {
+      recipientId,
       id: crypto.randomUUID(),
       projectId,
       agent,
@@ -177,6 +194,13 @@ export class DelegationReservations {
       knownPullRequest,
     }
     this.add(reservation, failedReservations)
+    try {
+      await this.launch(projectId, agent, recipientId)
+    } catch (error) {
+      this.remove(reservation)
+      throw error
+    }
+    this.events.changed()
     return 'reserved'
   }
 
@@ -192,7 +216,7 @@ export class DelegationReservations {
     const request = this.requestsFrom(sourceAgentId).find((item) => item.id === id)
     if (!request) return 'missing'
     if (this.launching.has(request) || this.confirming.has(request)) return 'sending'
-    if (!isRetryable(request)) return 'notRetryable'
+    if (!isRetryable(request) || this.recipientClosed(request)) return 'notRetryable'
     const { delegation } = request
     request.delegation = { ...delegation, sourceSession }
     this.startLaunching(request, () => (request.delegation = delegation))
@@ -271,6 +295,7 @@ export class DelegationReservations {
     }
     const terminal = await this.find(source)
     if (!this.isPending(reservation)) return
+    if (this.recipientClosed(reservation)) return
     const restarted = terminal?.address !== reservation.address
     if (restarted && reservation.waitingFor === 'currentTurn')
       return this.fail(reservation, '作業中に端末が終了したため、依頼を送りませんでした')
@@ -370,7 +395,7 @@ export class DelegationReservations {
   }
 
   private async finishLaunching(request: StoredRequest) {
-    let delegated: DelegationResult | undefined = 'failed'
+    let delegated: DelegationResult = 'failed'
     const onConfirming = () => {
       this.launching.delete(request)
       this.confirming.add(request)
@@ -378,8 +403,19 @@ export class DelegationReservations {
     }
     try {
       const { projectId, agent, delegation } = request
-      const launched = await this.launch(projectId, agent, { delegation, onConfirming })
-      delegated = launched.delegated ?? 'failed'
+      let recipientId = request.recipientId
+      if (!recipientId) {
+        const launched = await this.launch(projectId, agent)
+        if (!launched.started) return
+        recipientId = launched.agent.id
+      }
+      delegated = await this.messages.delegate(
+        delegation.sourceAgentId,
+        recipientId,
+        delegation.prompt,
+        delegation.message,
+        { sourceSession: delegation.sourceSession, onConfirming },
+      )
     } finally {
       this.launching.delete(request)
       this.confirming.delete(request)
@@ -389,11 +425,19 @@ export class DelegationReservations {
     }
   }
 
-  private fail(reservation: StoredReservation, failure: string) {
+  private recipientClosed(request: StoredRequest) {
+    if (!request.recipientId || savedAgents(this.dir).some(({ id }) => id === request.recipientId))
+      return false
+    this.fail(request, '依頼先のエージェントが閉じられたため、依頼を送りませんでした')
+    return true
+  }
+
+  private fail(reservation: StoredRequest, failure: string) {
+    const previous = reservation.failure
     clearTimeout(this.settling.get(reservation))
     this.settling.delete(reservation)
     reservation.failure = failure
-    this.saveOrRevert(() => delete reservation.failure)
+    this.saveOrRevert(() => (reservation.failure = previous))
   }
 
   private add(request: ImmediateRequest | StoredReservation, replaced: StoredRequest[] = []) {
@@ -412,6 +456,44 @@ export class DelegationReservations {
     const previous = new Map(this.requests)
     this.requests.delete(request.id)
     this.saveOrRevert(() => (this.requests = previous))
+    if (request.recipientId && !request.failure)
+      runInBackground('cancel delegation', this.closeUnused(request.recipientId))
+  }
+
+  private async closeUnused(id: string) {
+    if (this.closing.has(id) || isRestarting(id)) return
+    this.closing.add(id)
+    try {
+      const target = findTarget(this.dir, id)
+      if (!target) return
+      const terminal = await this.find(target)
+      if (
+        !terminal ||
+        terminal.completedTurns ||
+        isBusy(terminal.status) ||
+        terminal.status === 'done'
+      )
+        return
+      if (this.requestsFrom(id).length || this.scheduled.view(id)) return
+      if (terminal.threadPrefix) {
+        const history = await this.getHistory(target)
+        if (
+          !history ||
+          typeof history !== 'object' ||
+          history.threadPrefix !== terminal.threadPrefix ||
+          history.working ||
+          history.blocked ||
+          history.messages.length
+        )
+          return
+      }
+      const result = await this.close(target, '', terminal.address)
+      if (result.warning) return
+      removeAgent(this.dir, id)
+      this.events.changed()
+    } finally {
+      this.closing.delete(id)
+    }
   }
 
   private saveOrRevert(revert: () => void) {

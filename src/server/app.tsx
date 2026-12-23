@@ -1,8 +1,5 @@
 import { AgentMessages } from './messaging/messages'
-import { DelegationReservations } from './messaging/delegation-reservations'
 import { PullRequests } from './conversation/pull-request'
-import { createLauncher } from './projects/launch'
-import { openTerminal } from './terminal/terminal'
 import { handleMcp } from './messaging/mcp'
 import { HistoryEvents } from './conversation/events'
 import { localAddress, serverPort } from './local-address'
@@ -55,9 +52,6 @@ export function createServer(dir: string, events = new HistoryEvents()) {
   const scheduled = new ScheduledMessages(dir, events, messages.queues)
   scheduled.start()
   const pullRequests = new PullRequests()
-  const launch = createLauncher(dir, { open: openTerminal, events, messages })
-  const reservations = new DelegationReservations(dir, events, launch, pullRequests)
-  reservations.watchWhilePending()
   const notifier = new Notifier(dir, events, messages.exchanges, pullRequests)
   notifier.watchWhileSubscribed()
   app.route(
@@ -69,7 +63,6 @@ export function createServer(dir: string, events = new HistoryEvents()) {
       scheduled,
       notifier,
       pullRequests,
-      reservations,
     }),
   )
   app.route('/preview', previewRoutes(previews))

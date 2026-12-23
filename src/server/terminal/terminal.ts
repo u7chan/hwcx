@@ -171,10 +171,17 @@ async function findOrStart(agent: Target, resumedThread?: string | null, dir?: s
   return result.address as string
 }
 
-export async function closeTerminal(agent: Target, confirmed: string) {
-  if (!isHcInstalled()) return {}
+export async function closeTerminal(agent: Target, confirmed: string, expectedAddress?: string) {
+  if (!isHcInstalled()) return expectedAddress ? { warning: 'changed' } : {}
   await pending[agent.id]
   const terminal = await namedTerminal(agent)
+  if (
+    expectedAddress &&
+    (terminal?.address !== expectedAddress ||
+      terminal.info.turn ||
+      terminal.info.status?.state === 'done')
+  )
+    return { warning: 'changed' }
   if (!terminal) return {}
   const { info, address } = terminal
   const status = providerStatus(agent, info)

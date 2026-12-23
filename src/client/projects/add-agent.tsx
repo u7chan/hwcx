@@ -336,7 +336,7 @@ function AddAgentForm({
                       setError('')
                     }}
                   />
-                  <small>{triggerHints[trigger]}</small>
+                  <small>エージェントは今すぐ起動します。{triggerHints[trigger]}</small>
                   {!working.value && !blocked.value && (
                     <small>今は作業していないため、次に頼む作業の完了を待ちます</small>
                   )}

@@ -1,8 +1,7 @@
 import type { Agent } from '../../shared/project'
 import { runInBackground } from '../background'
-import type { DelegationPrompt, DelegationResult } from '../../shared/delegation'
+import type { DelegationPrompt } from '../../shared/delegation'
 import type { HistoryEvents } from '../conversation/events'
-import type { AgentMessages } from '../messaging/messages'
 import { writeSettings } from '../settings'
 import { startAgyConversation } from '../terminal/messages'
 import type { openTerminal } from '../terminal/terminal'
@@ -32,42 +31,23 @@ export function startFirstAgyConversation(
   )
 }
 
-export function createLauncher(
-  dir: string,
-  {
-    open,
-    events,
-    messages,
-  }: {
-    open: typeof openTerminal
-    events: HistoryEvents
-    messages: Pick<AgentMessages, 'delegate'>
-  },
-) {
+export function createLauncher(dir: string, open: typeof openTerminal, events: HistoryEvents) {
   return async function launch(
     projectId: string,
     settings: NewAgentSettings,
-    { delegation, onConfirming }: { delegation?: LaunchDelegation; onConfirming?: () => void },
+    id = newAgentId(dir),
   ) {
-    const agent = { ...settings, id: newAgentId(dir) }
+    const agent = { ...settings, id }
     writeSettings(dir + '/agents.json', [...savedAgents(dir), { ...agent, projectId }])
-    let delegated: DelegationResult | undefined = delegation && 'failed'
     try {
-      const target = findTarget(dir, agent.id)!
+      const target = findTarget(dir, id)!
       const address = await open(target)
       startFirstAgyConversation(dir, events, target, address)
-      if (delegation)
-        delegated = await messages.delegate(
-          delegation.sourceAgentId,
-          agent.id,
-          delegation.prompt,
-          delegation.message,
-          { sourceSession: delegation.sourceSession, onConfirming },
-        )
+      return { agent, started: true }
     } catch (error) {
-      console.error('launch', agent.id, error)
+      console.error('launch', id, error)
+      return { agent, started: false }
     }
-    return { agent, delegated }
   }
 }
 
