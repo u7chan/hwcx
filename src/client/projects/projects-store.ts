@@ -156,7 +156,7 @@ function openNextAgentDialog(projectId: string) {
   const state = projectsState.value
   if (state.status !== 'ready') return
   const project = state.projects.find(({ id }) => id === projectId)
-  if (project) nextAgentDialog.value = { project, open: true }
+  if (project && !project.agents.length) nextAgentDialog.value = { project, open: true }
 }
 
 export function closeNextAgentDialog() {

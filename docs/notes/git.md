@@ -5,6 +5,7 @@
 - `.env` などを誤って表示しないよう、隠しファイルは Git に登録済みのものだけを一覧に出し、中身もその対象に限って返す（`src/server/conversation/workspace-tree.ts`、`src/server/conversation/linked-files.ts`）。
 - ワークツリー間でリモート追跡ブランチを共有するため、Fetch はリポジトリ単位で実行する。Pull は作業ファイルも更新するため、選択したワークツリーでのみ実行する。
 - ワークツリー削除後の Fetch は裏で走るため、続けて作るワークツリーがマージ前の `origin/<デフォルトブランチ>` から始まることがある。そのため、作成時は実行中の Git 操作を待ってから Fetch し直す（`src/server/projects/sync.ts`）。
+- `git fetch --all` は、`remote.origin.skipFetchAll` が有効だと origin を取得しなくても成功し、ほかのリモートだけが失敗しても失敗になる。そのため、ワークツリーの作成時は origin の対象ブランチだけを指定して取得する（`src/server/projects/sync.ts`）。
 - 登録プロジェクトが多くても負荷が集中しないよう、自動の状態取得はクライアントから同時に2件まで、サーバーの `git fetch` は全体で同時に4件までに絞る。ブラウザの同時接続数（HTTP/1.1 では同じホストに6本）を Git の取得で埋めると、ほかの API が待たされるため、クライアント側でも絞る（`src/client/projects/git-store.ts`、`src/server/projects/sync.ts`）。
 - `git for-each-ref` の `%(upstream:track)` はロケールによって表記が変わる。`LC_ALL=C` を指定して `ahead`、`behind`、`[gone]` を読み取る。
 - マージ済みブランチの判定は、ローカルのデフォルトブランチに加えて `origin/<デフォルトブランチ>` も対象にする。ローカルが Pull 前のときやメインの作業先が別ブランチを開いているときは `git branch -d` が失敗するため、あらかじめ祖先判定でマージ済みを確認したブランチに限って `git branch -D` で削除する（`src/server/projects/cleanup.ts`）。
