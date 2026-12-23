@@ -31,7 +31,7 @@
     }
   }
 
-  & .cancel-schedule {
+  & .schedule-action {
     flex: none;
     white-space: nowrap;
     min-width: 44px;

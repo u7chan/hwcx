@@ -19,7 +19,7 @@ export function ScheduledMessage() {
         </small>
         <button
           type="button"
-          class="cancel-schedule"
+          class="schedule-action"
           disabled={cancellingSchedule.value}
           onClick={() => void cancelScheduledMessage()}
         >

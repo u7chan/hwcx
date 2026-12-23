@@ -52,6 +52,17 @@ const launchFailures: Record<Exclude<DelegationResult, 'sent'>, string> = {
   failed: 'エージェントを追加しましたが、依頼の送信を確認できませんでした',
 }
 
+const retryableFailures = [
+  interruptedLaunch,
+  launchFailures.sourceSwitched,
+  launchFailures.expired,
+  launchFailures.failed,
+]
+
+function isRetryable({ failure }: StoredRequest) {
+  return !!failure && retryableFailures.includes(failure)
+}
+
 function isBusy(status: string | undefined) {
   return status === 'working' || status === 'blocked'
 }
@@ -108,7 +119,7 @@ export class DelegationReservations {
       return {
         ...shown,
         ...(request.trigger ? { state: request.waitingFor } : {}),
-        ...(failure ? { failure } : {}),
+        ...(failure ? { failure, retryable: isRetryable(request) } : {}),
       }
     })
   }
@@ -175,6 +186,18 @@ export class DelegationReservations {
     if (this.launching.has(request)) return 'sending'
     this.remove(request)
     return 'cancelled'
+  }
+
+  retry(sourceAgentId: string, id: string | undefined, sourceSession: string) {
+    const request = this.requestsFrom(sourceAgentId).find((item) => item.id === id)
+    if (!request) return 'missing'
+    if (this.launching.has(request) || this.confirming.has(request)) return 'sending'
+    if (!isRetryable(request)) return 'notRetryable'
+    const { delegation } = request
+    request.delegation = { ...delegation, sourceSession }
+    this.startLaunching(request, () => (request.delegation = delegation))
+    runInBackground('delegation ' + sourceAgentId, this.finishLaunching(request))
+    return 'accepted'
   }
 
   watchWhilePending() {
@@ -331,13 +354,19 @@ export class DelegationReservations {
   }
 
   private async send(reservation: StoredReservation) {
-    this.launching.add(reservation)
-    reservation.failure = interruptedLaunch
-    this.saveOrRevert(() => {
-      this.launching.delete(reservation)
-      delete reservation.failure
-    })
+    this.startLaunching(reservation)
     await this.finishLaunching(reservation)
+  }
+
+  private startLaunching(request: StoredRequest, revert = () => {}) {
+    const { failure } = request
+    this.launching.add(request)
+    request.failure = interruptedLaunch
+    this.saveOrRevert(() => {
+      this.launching.delete(request)
+      request.failure = failure
+      revert()
+    })
   }
 
   private async finishLaunching(request: StoredRequest) {

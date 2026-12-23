@@ -3,24 +3,40 @@ import { api } from '../api'
 import { delegationReservations, sendError } from './history-store'
 import { selectedAgentId } from './projects-store'
 
-export const cancellingReservation = signal(false)
+export const updatingReservation = signal(false)
 
-export async function cancelDelegationReservation(id: string) {
+async function updateReservation(
+  request: (agentId: string) => Promise<{ json(): Promise<{ ok: true } | { error: string }> }>,
+  failureMessage: string,
+) {
   const agentId = selectedAgentId.peek()
-  if (!agentId || cancellingReservation.value) return
-  cancellingReservation.value = true
+  if (!agentId || updatingReservation.value) return false
+  updatingReservation.value = true
   sendError.value = ''
   try {
-    const response = await api.conversation['delegation-reservation'].$delete({
-      query: { agentId, id },
-    })
-    const data = await response.json()
-    if ('error' in data) sendError.value = data.error
-    else if (selectedAgentId.peek() === agentId)
-      delegationReservations.value = delegationReservations.value.filter((item) => item.id !== id)
+    const data = await (await request(agentId)).json()
+    if (!('error' in data)) return selectedAgentId.peek() === agentId
+    sendError.value = data.error
   } catch {
-    sendError.value = '依頼の予約を取り消せませんでした。もう一度お試しください'
+    sendError.value = failureMessage
   } finally {
-    cancellingReservation.value = false
+    updatingReservation.value = false
   }
+  return false
+}
+
+export async function cancelDelegationReservation(id: string) {
+  const cancelled = await updateReservation(
+    (agentId) => api.conversation['delegation-reservation'].$delete({ query: { agentId, id } }),
+    '依頼の予約を取り消せませんでした。もう一度お試しください',
+  )
+  if (cancelled)
+    delegationReservations.value = delegationReservations.value.filter((item) => item.id !== id)
+}
+
+export async function retryDelegationReservation(id: string) {
+  await updateReservation(
+    (agentId) => api.conversation['delegation-reservation'].retry.$post({ query: { agentId, id } }),
+    '依頼を送り直せませんでした。もう一度お試しください',
+  )
 }

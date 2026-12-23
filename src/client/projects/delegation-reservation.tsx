@@ -5,7 +5,11 @@ import {
 } from '../../shared/delegation'
 import { providerLabels } from '../../shared/project'
 import { DelegationIcon } from './delegation-icon'
-import { cancelDelegationReservation, cancellingReservation } from './delegation-reservation-store'
+import {
+  cancelDelegationReservation,
+  retryDelegationReservation,
+  updatingReservation,
+} from './delegation-reservation-store'
 import { DelegationTriggerIcon, triggerLabels } from './delegation-trigger'
 import { EffortBadge } from './effort-badge'
 import { delegationReservations } from './history-store'
@@ -40,8 +44,19 @@ export function DelegationReservations() {
 }
 
 function DelegationReservation({ reservation }: { reservation: Reservation }) {
-  const { id, promptName, icon, agentName, provider, model, effort, trigger, state, failure } =
-    reservation
+  const {
+    id,
+    promptName,
+    icon,
+    agentName,
+    provider,
+    model,
+    effort,
+    trigger,
+    state,
+    failure,
+    retryable,
+  } = reservation
   const sending = state === 'sending'
   const confirming = state === 'confirming'
   return (
@@ -75,14 +90,26 @@ function DelegationReservation({ reservation }: { reservation: Reservation }) {
           {reservationStatus(reservation)}
         </small>
         {!sending && (
-          <button
-            type="button"
-            class="cancel-schedule"
-            disabled={cancellingReservation.value}
-            onClick={() => void cancelDelegationReservation(id)}
-          >
-            {failure || confirming ? '閉じる' : '取り消す'}
-          </button>
+          <div class="reservation-actions">
+            <button
+              type="button"
+              class="schedule-action"
+              disabled={updatingReservation.value}
+              onClick={() => void cancelDelegationReservation(id)}
+            >
+              {failure || confirming ? '閉じる' : '取り消す'}
+            </button>
+            {retryable && (
+              <button
+                type="button"
+                class="schedule-action"
+                disabled={updatingReservation.value}
+                onClick={() => void retryDelegationReservation(id)}
+              >
+                もう一度依頼
+              </button>
+            )}
+          </div>
         )}
       </div>
     </article>
