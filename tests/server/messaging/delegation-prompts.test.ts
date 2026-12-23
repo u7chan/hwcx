@@ -1,4 +1,4 @@
-import { rmSync } from 'node:fs'
+import { rmSync, writeFileSync } from 'node:fs'
 import { afterEach, beforeEach, expect, test } from 'bun:test'
 import { createApi } from '../../../src/server/api'
 import { findDelegationPrompt } from '../../../src/server/messaging/delegation-prompts'
@@ -7,6 +7,7 @@ import {
   maxDelegationNameLength,
   maxDelegationTextLength,
   maxSourceInstructionLength,
+  reviewPrompt,
 } from '../../../src/shared/delegation'
 import { createSandbox, submit } from '../../helpers'
 
@@ -56,10 +57,16 @@ test('delegation prompts start with a review and keep additions, edits and remov
   expect((await call('PUT', path, { name: 'レビュー依頼', text, ...options })).status).toBe(409)
   expect((await call('PUT', path, { name: 'テスト', text: '更新', ...options })).status).toBe(200)
   expect(findDelegationPrompt(dir, added.id)?.text).toBe('更新')
-  expect(await names(await call('DELETE', '/review'))).toEqual(['テスト'])
-  expect(await names(await call('DELETE', path))).toEqual([])
-  expect(await names(await call('GET'))).toEqual([])
+  expect((await call('DELETE', '/review')).status).toBe(400)
+  expect(await names(await call('DELETE', path))).toEqual(['レビュー依頼'])
   expect((await call('PUT', path, { name: 'テスト', text, ...options })).status).toBe(404)
   await call('DELETE', '/' + connectionCheckPrompt.id)
   expect(findDelegationPrompt(dir, connectionCheckPrompt.id)).toEqual(connectionCheckPrompt)
+})
+
+test('the review prompt comes back when saved settings do not contain it', () => {
+  const custom = { ...reviewPrompt, id: 'custom', name: 'テスト' }
+  writeFileSync(dir + '/delegation-prompts.json', JSON.stringify([custom]))
+  expect(findDelegationPrompt(dir, reviewPrompt.id)).toEqual(reviewPrompt)
+  expect(findDelegationPrompt(dir, custom.id)).toEqual(custom)
 })

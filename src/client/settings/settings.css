@@ -508,7 +508,8 @@
     }
   }
 
-  & .prompt-remove {
+  & .prompt-remove,
+  & .prompt-restore {
     display: flex;
     align-items: center;
     justify-content: center;
@@ -516,7 +517,6 @@
     border: 1px solid var(--color-divider);
     border-radius: 12px;
     background: var(--color-surface);
-    color: var(--color-danger);
 
     &:enabled:active {
       background: var(--color-active);
@@ -527,6 +527,10 @@
         background: var(--color-hover);
       }
     }
+  }
+
+  & .prompt-remove {
+    color: var(--color-danger);
   }
 }
 
