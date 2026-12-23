@@ -529,6 +529,34 @@ test.each([
   },
 )
 
+test('what happened while no device was subscribed does not affect the next completion', async () => {
+  const { app, start, login, change, exchanges, findPullRequest } = setup()
+  findPullRequest(pullRequest(7, 'a'))
+  start({ codex: { state: 'done', sinceMs: 1500 }, claude: { state: 'idle' } })
+  const cookie = await login('phone', 'register')
+  await change({ codex: { state: 'working', sinceMs: 2000 }, claude: { state: 'idle' } })
+  recordExchange(exchanges, 'request', 2400)
+  expect(
+    await change({ codex: { state: 'done', sinceMs: 2500 }, claude: { state: 'idle' } }),
+  ).toEqual([])
+  await app.request('/auth/logout', { method: 'POST', headers: { cookie } })
+  findPullRequest(pullRequest(7, 'b'))
+  await Bun.sleep(5)
+  recordExchange(exchanges, 'request', Date.now(), 'while unsubscribed')
+  await Bun.sleep(5)
+  await login('phone')
+  const startedMs = Date.now() + 10
+  await change({
+    codex: { state: 'working', sinceMs: startedMs },
+    claude: { state: 'working', sinceMs: startedMs },
+  })
+  expect(
+    (await change({ codex: { state: 'done' }, claude: { state: 'done' } }))
+      .map(({ message }) => message.agentId + ' ' + message.body)
+      .sort(),
+  ).toEqual(['claude sandbox 完了しました', 'codex sandbox 完了しました'])
+})
+
 test('a pull request from another worktree is found when the branch already has one', async () => {
   await Bun.$`git -C ${dir}/sandbox remote add origin git@github.com:example/acme.git`.quiet()
   const item = (number: number) => ({

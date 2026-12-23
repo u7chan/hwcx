@@ -132,6 +132,9 @@ export class Notifier {
 
   private watch() {
     let previous: AgentStatuses | undefined
+    this.turns.clear()
+    this.awaitingResponse.clear()
+    this.restingSinceMs.clear()
     this.stopWatching = this.events.watchInBackground(
       async () => {
         const observedMs = Date.now()
