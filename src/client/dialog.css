@@ -241,7 +241,7 @@
   font-weight: normal;
 
   & label,
-  & :is(.worktree-picker, .remote-mcp-picker, .delegation-timing) {
+  & :is(.worktree-picker, .remote-mcp-picker, .delegation-timing, .compaction-picker) {
     display: grid;
     gap: var(--space-sm);
     min-width: 0;

@@ -271,6 +271,18 @@ test('disabled skills add a fixed flag that is retained when resuming', async ()
   }
 })
 
+test('postponed compaction adds a fixed flag that is retained when resuming', async () => {
+  const thread = '00000000-0000-4000-8000-000000000002'
+  const standard = { ...target, cli: 'claude' as const }
+  const postponed = { ...standard, compactionPostponed: true }
+  const command = await prepareCommand(postponed, thread)
+  const start = command.indexOf('--autocompact')
+  expect(command.slice(start, start + 2)).toEqual(['--autocompact', '700k'])
+  expect(matchesCommand(postponed, command)).toBe(true)
+  expect(matchesCommand(standard, command)).toBe(false)
+  expect(matchesCommand(postponed, await prepareCommand(standard, thread))).toBe(false)
+})
+
 test('selected remote MCP servers are passed to every provider next to hwcx', async () => {
   const dir = mkdtempSync(tmpdir() + '/hwcx-')
   const demo = 'http://192.0.2.10:8000/mcp'

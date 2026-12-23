@@ -328,7 +328,7 @@
   }
 
   &[open] {
-    & summary svg {
+    & > summary svg {
       rotate: 90deg;
     }
   }

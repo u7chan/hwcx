@@ -140,6 +140,8 @@ test('created agents persist and route requests to distinct terminals in the sel
     { provider: 'agy', permissionMode: 'auto' },
     { provider: 'agy', skillsDisabled: true },
     { skillsDisabled: 'yes' },
+    { provider: 'codex', compactionPostponed: true },
+    { provider: 'claude', compactionPostponed: 'yes' },
   ])
     expect((await post(invalid)).status).toBe(400)
   const a = await (await post({ permissionMode: 'bypass', skillsDisabled: true })).json()

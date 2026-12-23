@@ -9,6 +9,7 @@ import {
   isPermissionMode,
   isProvider,
   canDisableSkills,
+  canPostponeCompaction,
   detachedHead,
   type Agent,
   type PermissionMode,
@@ -47,6 +48,7 @@ import { DelegationTriggerIcon, triggerLabels } from './delegation-trigger'
 import { blocked, working } from './history-store'
 import { RemoteMcpPickerRow, RemoteMcpPickerSubpage } from './remote-mcp-picker'
 import { slideMenu } from './slide-menu'
+import { StrokeIcon } from './stroke-icon'
 import './add-agent.css'
 
 const withoutPrompt = 'none'
@@ -168,6 +170,7 @@ function AddAgentForm({
     return {
       permissionMode: isPermissionMode(id, mode) && mode !== 'bypass' ? mode : defaultMode,
       skillsOn: read('skills:' + id) !== 'off',
+      compactionPostponed: read('compaction:' + id) === 'postponed',
       modelId: savedModelId,
       level: read('effort:' + id + ':' + savedModelId),
       remoteMcpChoice: read('remote-mcp:' + id) ? read('remote-mcp:' + id).split(',') : undefined,
@@ -181,6 +184,7 @@ function AddAgentForm({
   const [permissionMode, setPermissionMode] = useState<PermissionMode>(initial.permissionMode)
   const permissionUnsaved = project.id + ':permission:' + provider in unsavedChoices.value
   const [skillsOn, setSkillsOn] = useState(initial.skillsOn)
+  const [compactionPostponed, setCompactionPostponed] = useState(initial.compactionPostponed)
   const [modelId, setModelId] = useState(initial.modelId)
   const [level, setLevel] = useState(initial.level)
   const models = catalog.value?.[provider]
@@ -197,6 +201,7 @@ function AddAgentForm({
     setProvider(id)
     setPermissionMode(choices.permissionMode)
     setSkillsOn(choices.skillsOn)
+    setCompactionPostponed(choices.compactionPostponed)
     setModelId(choices.modelId)
     setLevel(choices.level)
     setRemoteMcpChoice(choices.remoteMcpChoice)
@@ -208,6 +213,7 @@ function AddAgentForm({
   const remoteMcpNames = remoteMcpChoice
     ? registeredMcpNames.filter((name) => remoteMcpChoice.includes(name))
     : registeredMcpNames
+  const advancedChanged = !skillsOn || compactionPostponed || remoteMcpOn
   const waitingForModel = !!modelId && catalog.value === undefined
   const registeredPrompts = delegationPrompts.value
   const prompts = [...(registeredPrompts ?? []), connectionCheckPrompt]
@@ -260,6 +266,7 @@ function AddAgentForm({
             provider,
             permissionMode,
             skillsDisabled: canDisableSkills(provider) && !skillsOn,
+            compactionPostponed: canPostponeCompaction(provider) && compactionPostponed,
             model: model?.id,
             effort,
             remoteMcpNames: remoteMcpOn ? remoteMcpNames : [],
@@ -519,38 +526,6 @@ function AddAgentForm({
               !lastChoicesLoaded.value && <small>前回の選択を読み込めませんでした</small>
             )}
           </label>
-          <ToggleSwitch
-            label="スキル"
-            on={skillsOn}
-            disabled={saving || !canDisableSkills(provider)}
-            onChange={(on) => {
-              save('skills:' + provider, on ? 'on' : 'off')
-              setSkillsOn(on)
-            }}
-          />
-          {remoteMcpError.value ? (
-            <small>{remoteMcpError.value}</small>
-          ) : (
-            !!remoteMcpServers.value?.length && (
-              <div class="remote-mcp-picker">
-                <ToggleSwitch
-                  label="HWCX に登録した MCP"
-                  on={remoteMcpOn}
-                  disabled={saving}
-                  onChange={setRemoteMcpOn}
-                />
-                {remoteMcpOn && (
-                  <RemoteMcpPickerRow
-                    selectedNames={remoteMcpNames}
-                    disabled={saving}
-                    onOpen={() =>
-                      slideMenu(dialogRef.current!, 'submenu', () => setSubpage('remote-mcp'))
-                    }
-                  />
-                )}
-              </div>
-            )
-          )}
           <label>
             エージェント名
             <input
@@ -561,6 +536,69 @@ function AddAgentForm({
               onInput={(event) => setName((event.target as HTMLInputElement).value)}
             />
           </label>
+          <details
+            class="advanced-settings"
+            onToggle={(event: Event) => {
+              const details = event.currentTarget as HTMLDetailsElement
+              if (details.open) details.scrollIntoView({ block: 'nearest' })
+            }}
+          >
+            <summary>
+              <StrokeIcon path="m9 6 6 6-6 6" size={16} />
+              詳細設定
+              {advancedChanged && <span class="advanced-changed">変更あり</span>}
+            </summary>
+            <div class="advanced-content">
+              <ToggleSwitch
+                label="スキル"
+                on={skillsOn}
+                disabled={saving || !canDisableSkills(provider)}
+                onChange={(on) => {
+                  save('skills:' + provider, on ? 'on' : 'off')
+                  setSkillsOn(on)
+                }}
+              />
+              {remoteMcpError.value ? (
+                <small>{remoteMcpError.value}</small>
+              ) : (
+                !!remoteMcpServers.value?.length && (
+                  <div class="remote-mcp-picker">
+                    <ToggleSwitch
+                      label="HWCX に登録した MCP"
+                      on={remoteMcpOn}
+                      disabled={saving}
+                      onChange={setRemoteMcpOn}
+                    />
+                    {remoteMcpOn && (
+                      <RemoteMcpPickerRow
+                        selectedNames={remoteMcpNames}
+                        disabled={saving}
+                        onOpen={() =>
+                          slideMenu(dialogRef.current!, 'submenu', () => setSubpage('remote-mcp'))
+                        }
+                      />
+                    )}
+                  </div>
+                )
+              )}
+              <div class="compaction-picker">
+                自動圧縮
+                <ModeSwitch
+                  value={compactionPostponed}
+                  options={[
+                    [false, '標準'],
+                    [true, '長め'],
+                  ]}
+                  disabled={saving || !canPostponeCompaction(provider)}
+                  onChange={(postponed) => {
+                    save('compaction:' + provider, postponed ? 'postponed' : 'standard')
+                    setCompactionPostponed(postponed)
+                  }}
+                />
+                <small>長めは約67万トークンで圧縮（Claude Code のみ）</small>
+              </div>
+            </div>
+          </details>
         </div>
         {error && <small role="alert">{error}</small>}
         <footer>

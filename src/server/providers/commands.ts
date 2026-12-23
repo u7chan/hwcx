@@ -48,8 +48,10 @@ const skillsOffArgs = {
   codex: ['-c', 'skills.include_instructions=false'],
 }
 
+const postponedCompactionArgs = ['--autocompact', '700k']
+
 export function launchCommand(agent: Target) {
-  const { cli, model, effort, skillsDisabled } = agent
+  const { cli, model, effort, skillsDisabled, compactionPostponed } = agent
   const modes: Partial<Record<PermissionMode, string[]>> = permissionArgs[cli]
   const permissions = agent.permissionMode ? modes[agent.permissionMode] : []
   if (!permissions) throw new Error('Unsupported permission mode')
@@ -66,6 +68,7 @@ export function launchCommand(agent: Target) {
       ...(model ? ['--model', model] : []),
       ...(effort ? ['--effort', effort] : []),
       ...(skillsDisabled ? skillsOffArgs.claude : []),
+      ...(compactionPostponed ? postponedCompactionArgs : []),
     ]
   return [
     'codex',
