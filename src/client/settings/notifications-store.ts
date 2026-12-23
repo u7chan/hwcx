@@ -1,10 +1,16 @@
 import { signal } from 'hono/jsx/signal'
-import { viewingReportIntervalMs, type PushTarget } from '../../shared/notifications'
+import {
+  notificationKinds,
+  viewingReportIntervalMs,
+  type NotificationKind,
+  type PushTarget,
+} from '../../shared/notifications'
 import { api } from '../api'
 import { showMessage } from '../dialog-store'
 import { pageVisible } from '../projects/agent-status-store'
 import { navigate } from '../projects/navigation-store'
 import { selectedAgentId } from '../projects/projects-store'
+import { readStorage, writeStorage } from '../storage'
 
 export const canReceiveNotifications =
   'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window
@@ -12,9 +18,14 @@ export const canReceiveNotifications =
 export const notificationsOn = signal<boolean | null>(null)
 export const savingNotifications = signal(false)
 
+const savedMutedKinds = readStorage('muted-notifications').split(',')
+export const mutedKinds = signal<readonly NotificationKind[]>(
+  notificationKinds.filter((kind) => savedMutedKinds.includes(kind)),
+)
+
 async function saveSubscription(subscription: PushSubscription) {
   const response = await api.notifications.subscription.$put({
-    json: subscription.toJSON() as PushTarget,
+    json: { ...(subscription.toJSON() as PushTarget), mutedKinds: [...mutedKinds.value] },
   })
   return response.ok
 }
@@ -60,6 +71,24 @@ export async function setNotifications(enabled: boolean) {
   try {
     notificationsOn.value = enabled ? await subscribe() : await unsubscribe()
   } catch {
+    showMessage('通知の設定を変更できませんでした')
+  }
+  savingNotifications.value = false
+}
+
+export async function setNotificationKind(kind: NotificationKind, enabled: boolean) {
+  if (savingNotifications.value) return
+  savingNotifications.value = true
+  const previous = mutedKinds.value
+  const others = previous.filter((muted) => muted !== kind)
+  mutedKinds.value = enabled ? others : [...others, kind]
+  try {
+    const { pushManager } = await navigator.serviceWorker.ready
+    const subscription = await pushManager.getSubscription()
+    if (!subscription || !(await saveSubscription(subscription))) throw new Error()
+    writeStorage('muted-notifications', mutedKinds.value.join(','))
+  } catch {
+    mutedKinds.value = previous
     showMessage('通知の設定を変更できませんでした')
   }
   savingNotifications.value = false

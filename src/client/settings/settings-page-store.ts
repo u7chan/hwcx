@@ -16,6 +16,7 @@ const subpages = [
   'cli-mcp/tools',
   'registered-mcp',
   'registered-mcp/detail',
+  'notifications',
   'restart',
   'runtime',
 ] as const

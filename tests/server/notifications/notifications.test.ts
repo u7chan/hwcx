@@ -6,7 +6,7 @@ import { HistoryEvents } from '../../../src/server/conversation/events'
 import { Exchanges } from '../../../src/server/messaging/exchanges'
 import { Notifier } from '../../../src/server/notifications/notifier'
 import { activeSubscriptions } from '../../../src/server/notifications/subscriptions'
-import type { PushMessage, PushTarget } from '../../../src/shared/notifications'
+import type { NotificationKind, PushMessage, PushTarget } from '../../../src/shared/notifications'
 import type { AgentStatuses } from '../../../src/shared/project'
 import { createSandbox, submit } from '../../helpers'
 
@@ -69,12 +69,16 @@ function setup() {
     await Bun.sleep(0)
     return sent.splice(0)
   }
-  async function login(device: string, action: 'register' | 'login' = 'login') {
+  async function login(
+    device: string,
+    action: 'register' | 'login' = 'login',
+    mutedKinds?: NotificationKind[],
+  ) {
     const cookie = (await submit(app, action)).headers.get('set-cookie')!.split(';')[0]!
     const response = await app.request('/notifications/subscription', {
       method: 'PUT',
       headers: headersFor(cookie),
-      body: JSON.stringify(target(device)),
+      body: JSON.stringify({ ...target(device), mutedKinds }),
     })
     expect(response.status).toBe(200)
     await Bun.sleep(0)
@@ -174,6 +178,37 @@ test('only a confirmation that follows a start counts as waiting', async () => {
   expect(await change({ codex: { state: 'blocked' } })).toEqual([])
 })
 
+test('an agent stopped by an error is announced once', async () => {
+  const { start, login, change } = setup()
+  start({ codex: { state: 'working', title: '題名' } })
+  await login('phone', 'register')
+  expect(
+    (await change({ codex: { state: 'error' } })).map(({ message }) => [
+      message.title,
+      message.body,
+    ]),
+  ).toEqual([['題名', 'sandbox エラーで止まりました']])
+  expect(await change({ codex: { state: 'error' } })).toEqual([])
+})
+
+test('each device receives only the kinds it has not muted', async () => {
+  const { start, login, change } = setup()
+  const working: AgentStatuses = { codex: { state: 'working' } }
+  start(working)
+  await login('all', 'register')
+  await login('attention', 'login', ['completed'])
+  await login('completed', 'login', ['attention'])
+  await login('none', 'login', ['attention', 'completed'])
+  const devicesFor = async (state: string) => {
+    const devices = (await change({ codex: { state } })).map(({ device }) => device)
+    await change(working)
+    return devices
+  }
+  expect(await devicesFor('blocked')).toEqual(['all', 'attention'])
+  expect(await devicesFor('error')).toEqual(['all', 'attention'])
+  expect(await devicesFor('done')).toEqual(['all', 'completed'])
+})
+
 test('the device showing the conversation is skipped until it stops viewing', async () => {
   const { app, start, login, change } = setup()
   start({ codex: { state: 'working' }, claude: { state: 'working' } })
@@ -261,7 +296,7 @@ test('a subscription the push service has dropped is removed, other failures kee
   expect(activeSubscriptions(dir)).toEqual([])
 })
 
-test('a subscription needs a login, an https endpoint and usable keys', async () => {
+test('a subscription needs a login, an https endpoint, usable keys and known kinds', async () => {
   const { app, login } = setup()
   const put = (cookie: string, body: unknown) =>
     app.request('/notifications/subscription', {
@@ -277,6 +312,8 @@ test('a subscription needs a login, an https endpoint and usable keys', async ()
     { endpoint: 'http://push.example/other', keys },
     { endpoint, keys: { ...keys, auth: 'short' } },
     { endpoint },
+    { endpoint, keys, mutedKinds: ['unknown'] },
+    { endpoint, keys, mutedKinds: 'completed' },
   ])
     expect((await put(cookie, body)).status).toBe(400)
   expect(activeSubscriptions(dir)).toHaveLength(1)
