@@ -120,15 +120,25 @@ export class DelegationReservations {
 
   outcomeOfFinishedTurn(sourceAgentId: string) {
     const reservation = this.requestsFrom(sourceAgentId).find(
-      (request) =>
-        request.trigger &&
-        (this.launching.has(request) ||
-          (this.isPending(request) && request.waitingFor === 'currentTurn')),
+      (request) => request.trigger && (this.launching.has(request) || this.isPending(request)),
     )
-    if (!reservation) return
+    if (!reservation?.trigger) return
     const { promise, resolve } = Promise.withResolvers<FinishedTurnOutcome>()
     this.reportOutcome.set(reservation, resolve)
+    if (!this.launching.has(reservation) && reservation.waitingFor !== 'currentTurn')
+      runInBackground(
+        'delegation reservation ' + sourceAgentId,
+        this.reportAlreadyCountedTurn(reservation),
+      )
     return promise
+  }
+
+  private async reportAlreadyCountedTurn(reservation: StoredReservation) {
+    const source = findTarget(this.dir, reservation.delegation.sourceAgentId)
+    const terminal = await (source && this.find(source))?.catch(() => undefined)
+    if (!this.isPending(reservation) || reservation.waitingFor === 'currentTurn') return
+    const countedTurns = terminal?.address === reservation.address ? reservation.completedTurns : 0
+    if ((terminal?.completedTurns ?? 0) <= countedTurns) this.report(reservation, 'notSent')
   }
 
   view(sourceAgentId: string): DelegationReservation[] {

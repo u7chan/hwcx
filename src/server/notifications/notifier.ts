@@ -85,6 +85,7 @@ export class Notifier {
   private viewingUntil = new Map<string, number>()
   private turns = new Map<string, Turn>()
   private awaitingResponse = new Set<string>()
+  private withUndeliveredRequest = new Set<string>()
   private restingSinceMs = new Map<string, number>()
   private restBeforeTurnMs = new Map<string, number>()
   private announcementCount = 0
@@ -93,7 +94,10 @@ export class Notifier {
   constructor(
     private dir: string,
     private events: HistoryEvents,
-    private exchanges: Pick<Exchanges, 'respondedSince' | 'awaitsResponseSince' | 'leftUnanswered'>,
+    private exchanges: Pick<
+      Exchanges,
+      'respondedSince' | 'requestedSince' | 'awaitsResponseSince' | 'leftUnanswered'
+    >,
     private pullRequests: Pick<PullRequests, 'findOnBranch' | 'findMentioned'>,
     private reservations: Pick<DelegationReservations, 'outcomeOfFinishedTurn'>,
     private getHistory: typeof readConversation = readConversation,
@@ -142,6 +146,7 @@ export class Notifier {
     let active = true
     this.turns.clear()
     this.awaitingResponse.clear()
+    this.withUndeliveredRequest.clear()
     this.restingSinceMs.clear()
     this.restBeforeTurnMs.clear()
     const stop = this.events.watchInBackground(
@@ -204,7 +209,10 @@ export class Notifier {
   private startTurn(agentId: string, { sinceMs }: AgentStatus) {
     const previousEndMs = sinceMs ?? this.restingSinceMs.get(agentId) ?? Date.now()
     this.restBeforeTurnMs.set(agentId, previousEndMs)
-    if (this.awaitingResponse.delete(agentId)) return
+    const deliveredLate =
+      this.withUndeliveredRequest.delete(agentId) &&
+      this.exchanges.requestedSince(agentId, previousEndMs)
+    if (this.awaitingResponse.delete(agentId) || deliveredLate) return
     this.turns.set(agentId, {
       previousEndMs,
       pullRequestsBefore: this.findPullRequests(agentId).catch(() => undefined),
@@ -236,8 +244,11 @@ export class Notifier {
   ) {
     const outcome = await reservedRequest
     if (outcome === 'sent' || !this.awaitingResponse.has(agentId)) return
-    if (outcome === 'undelivered') return completedWithUndeliveredRequest
     this.awaitingResponse.delete(agentId)
+    if (outcome === 'undelivered') {
+      this.withUndeliveredRequest.add(agentId)
+      return completedWithUndeliveredRequest
+    }
     return this.completeTurn(agentId, startedMs)
   }
 
@@ -293,14 +304,14 @@ export class Notifier {
     announcement: Announcement | Promise<Announcement | undefined>,
   ) {
     const order = ++this.announcementCount
+    const resolved = await announcement
+    if (!resolved) return
+    const { kinds, text } = resolved
     const project = projectList(this.dir).find(({ agents }) =>
       agents.some(({ id }) => id === agentId),
     )
     const agent = project?.agents.find(({ id }) => id === agentId)
     if (!project || !agent || agent.notificationsDisabled) return
-    const resolved = await announcement
-    if (!resolved) return
-    const { kinds, text } = resolved
     const named = agent.name !== providerLabels[agent.provider]
     const message = {
       title: named ? agent.name : title || agent.name,

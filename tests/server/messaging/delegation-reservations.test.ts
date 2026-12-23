@@ -369,11 +369,25 @@ test('a finished turn without a pull request or with a cancelled reservation sen
   const withoutPullRequest = reservations.outcomeOfFinishedTurn('claude')
   await change({ status: 'done', completedTurns: 4 })
   expect(await withoutPullRequest).toBe('notSent')
-  expect(reservations.outcomeOfFinishedTurn('claude')).toBeUndefined()
+  expect(await reservations.outcomeOfFinishedTurn('claude')).toBe('notSent')
   await change({ status: 'working' })
   const cancelled = reservations.outcomeOfFinishedTurn('claude')
   reservations.cancel('claude', reservations.view('claude')[0]!.id)
   expect(await cancelled).toBe('notSent')
+})
+
+test('a turn too short to be seen working is held until its reservation decides', async () => {
+  const { source, reservations, deliveries, reserve, change } = setup()
+  source.status = 'done'
+  await reserve('completed')
+  expect(await reservations.outcomeOfFinishedTurn('claude')).toBe('notSent')
+  source.completedTurns = 4
+  const finished = reservations.outcomeOfFinishedTurn('claude')
+  await Bun.sleep(1)
+  expect(reservations.view('claude')[0]?.state).toBe('nextTurn')
+  await change({})
+  expect(await finished).toBe('sent')
+  expect(deliveries).toHaveLength(1)
 })
 
 test('a finished turn is reported as undelivered as soon as its recipient needs a confirmation', async () => {

@@ -48,6 +48,12 @@ export class Exchanges {
       .get(sender, sinceMs)
   }
 
+  requestedSince(sender: string, sinceMs: number) {
+    return !!this.db
+      .query("SELECT 1 FROM deliveries WHERE sender=? AND kind='request' AND timestampMs>=?")
+      .get(sender, sinceMs)
+  }
+
   private hasUnansweredRequest(condition: string, ...values: (string | number)[]) {
     return !!this.db
       .query(

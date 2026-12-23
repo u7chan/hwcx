@@ -497,7 +497,7 @@ async function finishTurnWithReservedRequest(mutedKinds: NotificationKind[]) {
   const context = setup()
   const { start, login, change, findPullRequest, reserveRequest } = context
   start({ codex: { state: 'done', sinceMs: 500 } })
-  await login('phone', 'register', mutedKinds)
+  const cookie = await login('phone', 'register', mutedKinds)
   const settleRequest = reserveRequest()
   await change({ codex: { state: 'working', sinceMs: 1000 } })
   findPullRequest(pullRequest(7))
@@ -508,7 +508,7 @@ async function finishTurnWithReservedRequest(mutedKinds: NotificationKind[]) {
       ({ message }) => message.body,
     )
   }
-  return { ...context, settleRequest, finishTurn }
+  return { ...context, cookie, settleRequest, finishTurn }
 }
 
 test('a pull request with a reserved review is announced once the review ends, even without findings', async () => {
@@ -535,6 +535,36 @@ test('a reserved request that could not be delivered needs attention', async () 
   expect(await settleRequest('undelivered')).toEqual([
     'sandbox 完了しましたが、予約した依頼を送れていません',
   ])
+})
+
+test('only a request delivered after all carries its pull request over to the end of the review', async () => {
+  for (const [deliveredLate, expected] of [
+    [false, []],
+    [true, ['sandbox 完了しました（PR #7）']],
+  ] as const) {
+    const { exchanges, settleRequest, finishTurn } = await finishTurnWithReservedRequest([
+      'completed',
+    ])
+    expect(await settleRequest('undelivered')).toHaveLength(1)
+    if (deliveredLate) {
+      recordExchange(exchanges, 'request', 1700)
+      recordExchange(exchanges, 'response', 1900)
+    }
+    expect(await finishTurn(2000)).toEqual([...expected])
+    stop()
+    rmSync(dir, { recursive: true, force: true })
+    dir = await createSandbox()
+  }
+})
+
+test('an agent switched off while its completion was held stays silent', async () => {
+  const { app, cookie, settleRequest } = await finishTurnWithReservedRequest([])
+  await app.request('/agents/codex/notifications', {
+    method: 'PUT',
+    headers: headersFor(cookie),
+    body: JSON.stringify({ enabled: false }),
+  })
+  expect(await settleRequest('notSent')).toEqual([])
 })
 
 test('work that resumed before its reserved request was settled is announced only at its own end', async () => {
