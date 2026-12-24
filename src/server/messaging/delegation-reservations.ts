@@ -340,7 +340,10 @@ export class DelegationReservations {
       this.save()
     }
     const completedTurns = terminal.completedTurns ?? 0
-    if (!isStopped(terminal.status) || completedTurns <= reservation.completedTurns) {
+    const finishedTurn =
+      completedTurns > reservation.completedTurns ||
+      (terminal.onlyBackgroundTasks && reservation.waitingFor === 'currentTurn')
+    if (!isStopped(terminal.status) || !finishedTurn) {
       clearTimeout(this.settling.get(reservation))
       this.settling.delete(reservation)
       if (isBusy(terminal.status) && reservation.waitingFor !== 'currentTurn') {

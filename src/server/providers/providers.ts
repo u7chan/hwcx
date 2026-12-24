@@ -19,8 +19,10 @@ import {
   claudeCapabilities,
   claudeTitle,
   claudeReturnedPrompt,
+  claudeRunsOnlyBackgroundTasks,
   claudeSession,
   claudeSystemPrompt,
+  claudeTurnTimes,
   listClaudeThreads,
   readClaudeHistory,
 } from './claude'
@@ -62,6 +64,11 @@ type Definition = {
     apply(dir: string, threadPrefix: string, messages: Message[]): Promise<void>
   }
   session(info: TerminalInfo, cwd: string): Promise<string | undefined> | string | undefined
+  runsOnlyBackgroundTasks?(statusMessage: string): boolean
+  turnTimes?(
+    threadPrefix: string,
+    cwd: string,
+  ): Promise<{ promptedAtMs?: number; repliedAtMs?: number } | undefined>
   modelFromTitle?(title: string, threadPrefix: string): ReturnType<typeof agyModel>
   context?(title: string, threadPrefix: string): ContextUsage | null
   cacheExpiry?(threadPrefix: string, cwd: string): Promise<number | null>
@@ -118,6 +125,8 @@ export const providers: Record<Provider, Definition> = {
     returnsQueuedTextOnInterrupt: false,
     returnedPrompt: claudeReturnedPrompt,
     session: (info, cwd) => claudeSession(info.pid, cwd),
+    runsOnlyBackgroundTasks: claudeRunsOnlyBackgroundTasks,
+    turnTimes: claudeTurnTimes,
     cacheExpiry: claudeCacheExpiry,
     title: claudeTitle,
     recordedSystemPrompt: claudeSystemPrompt,

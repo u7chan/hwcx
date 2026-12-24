@@ -7,6 +7,7 @@ import {
   hasUnknownClaudeCommand,
   listThreadsIn,
   parseClaudeHistory,
+  parseClaudeTurnTimes,
   readClaudeTitle,
 } from '../../../src/server/providers/claude'
 const sandbox = '/test/repo'
@@ -22,6 +23,23 @@ test('Claude rejects a command only when it was reported unknown after sending',
   expect(rejected(unknown('Unknown command: /hlep. Did you mean /help?'))).toBe(true)
   expect(rejected(unknown('Unknown command: /hlep'), sentAtMs + 1)).toBe(false)
   expect(rejected(unknown('Unknown command: /other'))).toBe(false)
+})
+
+test('Claude turn times come from the last human prompt and the last reply', () => {
+  const at = (second: number) => new Date(second * 1000).toISOString()
+  const rows = [
+    { type: 'user', origin: { kind: 'human' }, timestamp: at(1) },
+    { type: 'assistant', timestamp: at(2) },
+    { type: 'user', origin: { kind: 'human' }, timestamp: at(3) },
+    { type: 'user', timestamp: at(4) },
+    { type: 'assistant', timestamp: at(5) },
+    { type: 'assistant', isSidechain: true, timestamp: at(6) },
+    { type: 'user', origin: { kind: 'task-notification' }, timestamp: at(7) },
+  ]
+  expect(parseClaudeTurnTimes(rows.map((row) => JSON.stringify(row)).join('\n'))).toEqual({
+    promptedAtMs: 3000,
+    repliedAtMs: 5000,
+  })
 })
 
 test('Claude history keeps messages recorded after the agent changes directory', () => {

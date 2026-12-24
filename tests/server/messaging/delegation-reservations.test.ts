@@ -65,6 +65,7 @@ function setup() {
     address: 't1' as string | null,
     threadPrefix,
     completedTurns: 3,
+    onlyBackgroundTasks: false,
     last: reply(),
     pullRequest: null as PullRequest | null,
   }
@@ -139,6 +140,7 @@ function setup() {
                 address: source.address,
                 threadPrefix: source.threadPrefix,
                 completedTurns: source.completedTurns,
+                ...(source.onlyBackgroundTasks ? { onlyBackgroundTasks: true as const } : {}),
                 starting: false,
                 selection: undefined,
                 context: null,
@@ -287,6 +289,17 @@ test('a request reserved while idle waits for the next work', async () => {
   await change({ status: 'working' })
   expect(reservations.view('claude')[0]?.state).toBe('currentTurn')
   await change({ status: 'done', completedTurns: 4 })
+  expect(deliveries).toHaveLength(1)
+})
+
+test('work that leaves only background tasks counts as finished before its turn is counted', async () => {
+  const { source, deliveries, reserve, change } = setup()
+  Object.assign(source, { status: 'done', onlyBackgroundTasks: true })
+  await reserve('completed')
+  await change({})
+  expect(deliveries).toEqual([])
+  await change({ status: 'working', onlyBackgroundTasks: false })
+  await change({ status: 'done', onlyBackgroundTasks: true })
   expect(deliveries).toHaveLength(1)
 })
 
