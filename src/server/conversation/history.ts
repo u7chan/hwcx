@@ -76,14 +76,14 @@ function formatConversation(
 
 export async function readConversation(agent: Target, dir?: string) {
   if (isStartingTerminal(agent.id)) return 'starting' as const
-  const { cli, cwd } = agent
+  const { cli } = agent
   const terminal = await findTerminal(agent)
   if (!terminal) {
     await requireCli(cli)
     const saved = dir ? readAgentSession(dir, agent.id) : undefined
     if (!saved) return 'stopped' as const
     const [history, sources] = await Promise.all([
-      providers[cli].readHistory(saved, cwd, false, null),
+      providers[cli].readHistory(saved, agent, false, null),
       readModelSources(agent, undefined, saved),
     ])
     if (!history?.messages.length) return 'stopped' as const
@@ -105,7 +105,7 @@ export async function readConversation(agent: Target, dir?: string) {
   const { threadPrefix } = terminal
   const active = terminal.status === 'working' || terminal.status === 'blocked'
   const [history, sources] = await Promise.all([
-    providers[cli].readHistory(threadPrefix, cwd, active, terminal.context),
+    providers[cli].readHistory(threadPrefix, agent, active, terminal.context),
     readModelSources(agent, terminal.address, threadPrefix),
   ])
   if (!history) return null

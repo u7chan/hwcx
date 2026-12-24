@@ -201,6 +201,32 @@ test('Claude shows MCP tool calls with arguments and results, except the built-i
   ])
 })
 
+test('Claude shows MCP calls under the server names given to the agent', () => {
+  const calls = [
+    'mcp__team__docs__read',
+    'mcp__team__docs__',
+    'mcp__team__list',
+    'mcp__hwcx__extra__run',
+    'mcp__a__b__c',
+  ]
+  const content = calls.map((name) => ({ type: 'tool_use', id: name, name, input: {} }))
+  const row = {
+    type: 'assistant',
+    cwd: sandbox,
+    sessionId: 'active',
+    message: { role: 'assistant', content },
+  }
+  const given = ['team', 'team__docs', 'hwcx__extra']
+  const { messages } = parseClaudeHistory(JSON.stringify(row), 'active', sandbox, given)
+  expect(messages.map(({ mcpTool }) => mcpTool)).toEqual([
+    { server: 'team__docs', name: 'read' },
+    { server: 'team', name: 'docs__' },
+    { server: 'team', name: 'list' },
+    { server: 'hwcx__extra', name: 'run' },
+    { server: 'a', name: 'b__c' },
+  ])
+})
+
 test('Claude tool calls have no output until their result arrives, even an empty one', () => {
   const row = (role: string, content: unknown) =>
     JSON.stringify({ type: role, cwd: sandbox, sessionId: 'active', message: { role, content } })

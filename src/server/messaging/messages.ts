@@ -272,7 +272,7 @@ export class AgentMessages {
     if (protocol.kind === 'response') {
       if (targetSession !== protocol.targetSession) return 'changed'
       if (!protocol.sourceSession) {
-        const history = await providers[source.cli].readHistory(session, source.cwd, true)
+        const history = await providers[source.cli].readHistory(session, source, true)
         if (
           !history?.messages.some(
             (m) =>
