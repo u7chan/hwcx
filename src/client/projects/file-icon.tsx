@@ -38,6 +38,10 @@ export function FileIcon({ name }: { name: string }) {
   return <Glyph glyph={glyph} tint={tint} />
 }
 
+export function FolderLinkIcon() {
+  return <Glyph glyph={'\uf482'} tint="folder" />
+}
+
 export function FolderIcon({ open }: { open: boolean }) {
   return <Glyph glyph={open ? '\uf07c' : '\uf07b'} tint="folder" />
 }

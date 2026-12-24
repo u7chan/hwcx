@@ -1,6 +1,6 @@
 import { type Child, useEffect, useLayoutEffect, useRef, useState } from 'hono/jsx'
-import type { WorkspaceFile } from '../../server/conversation/workspace-tree'
-import { FileIcon, FolderIcon } from './file-icon'
+import type { FolderLink, WorkspaceFile } from '../../server/conversation/workspace-tree'
+import { FileIcon, FolderIcon, FolderLinkIcon } from './file-icon'
 import { FilePath } from './file-path'
 import { filePreview, fileUrl, filePreviewKind, type PreviewFile } from './file-preview-store'
 import { FolderContent } from './folder-content'
@@ -22,10 +22,14 @@ import {
   fileTree,
   foundFiles,
   isPresent,
+  linkedFolderPath,
+  linkProblemText,
   loadWorkspaceFiles,
   openFolders,
   rememberedListScroll,
   rememberListScroll,
+  revealedFolder,
+  revealFolder,
   searchWords,
   setChangedFolderOpen,
   setFileSearch,
@@ -34,8 +38,10 @@ import {
   withheldText,
 } from './file-tree-store'
 import { Spinner } from './status-icon'
-import { StrokeIcon, lockIconPath, plusIconPath } from './stroke-icon'
+import { StrokeIcon, infoIconPath, lockIconPath, plusIconPath } from './stroke-icon'
 import './file-tree.css'
+
+type RowLook = 'tree' | 'found' | 'changed'
 
 type OpenFile = (file: PreviewFile, showsDiff: boolean) => void
 
@@ -69,6 +75,46 @@ function ChangeMark({ change }: Pick<WorkspaceFile, 'change'>) {
   )
 }
 
+function FolderLinkRow({
+  file,
+  link,
+  depth,
+  look,
+}: {
+  file: WorkspaceFile
+  link: FolderLink
+  depth: number
+  look: RowLook
+}) {
+  const target = linkedFolderPath(link)
+  const expanded = !target && openFolders.value.has(file.path)
+  return (
+    <div style={{ '--depth': String(depth) }}>
+      <RowLine path={file.path} downloadable={false}>
+        <button
+          type="button"
+          class="tree-row"
+          aria-expanded={target ? undefined : expanded ? 'true' : 'false'}
+          onClick={() => (target ? revealFolder(target) : toggleFolder(file.path))}
+        >
+          {!target && <StrokeIcon path="m9 6 6 6-6 6" size={18} strokeWidth={2} />}
+          <FolderLinkIcon />
+          <span class="file-name">
+            <Highlighted text={look === 'found' ? file.path : splitPath(file.path).name} />
+          </span>
+          <ChangeMark change={file.change} />
+        </button>
+      </RowLine>
+      <FolderContent open={expanded}>
+        <p class="withheld-reason">
+          <StrokeIcon path={infoIconPath} size={18} />
+          {linkProblemText(link)}
+        </p>
+      </FolderContent>
+    </div>
+  )
+}
+
 function FileRow({
   file,
   depth = 0,
@@ -78,8 +124,11 @@ function FileRow({
   file: WorkspaceFile
   depth?: number
   open: OpenFile
-  look?: 'tree' | 'found' | 'changed'
+  look?: RowLook
 }) {
+  const showsLinkDiff = look === 'changed' && file.change === 'M'
+  if (file.link && !showsLinkDiff)
+    return <FolderLinkRow file={file} link={file.link} depth={depth} look={look} />
   const found = look === 'found'
   const { folder, name } = splitPath(file.path)
   const row = {
@@ -270,7 +319,7 @@ function FoundRows({ open }: { open: OpenFile }) {
 function ChangedRows({ open }: { open: OpenFile }) {
   if (!changedFiles.value.length) return null
   return (
-    <div>
+    <div class="changed-rows">
       <h3 class="rows-heading">
         変更したファイル
         <span class="file-count">{changedFiles.value.length.toLocaleString()}</span>
@@ -405,6 +454,24 @@ function useRowMenu() {
   }
 }
 
+async function showFolderRow(list: HTMLElement, path: string) {
+  await new Promise(requestAnimationFrame)
+  const openings = Array.from(list.querySelectorAll('.folder-content')).flatMap((content) =>
+    content.getAnimations(),
+  )
+  await Promise.allSettled(openings.map(({ finished }) => finished))
+  const line = Array.from(list.querySelectorAll<HTMLElement>('.row-line')).find(
+    (row) => row.dataset.path === path + '/' && !row.closest('.changed-rows'),
+  )
+  if (!line) return
+  line.scrollIntoView({ block: 'center' })
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return
+  line.animate([{ background: 'var(--color-active)' }, { background: 'transparent' }], {
+    duration: 1200,
+    easing: 'ease-in',
+  })
+}
+
 export function FileTree({
   hidden,
   draggable,
@@ -432,6 +499,10 @@ export function FileTree({
   useEffect(() => {
     list.current?.querySelector('[aria-current="true"]')?.scrollIntoView({ block: 'nearest' })
   }, [previewPath])
+  const revealed = revealedFolder.value
+  useEffect(() => {
+    if (revealed && list.current) void showFolderRow(list.current, revealed.path)
+  }, [revealed])
   function searchFor(text: string) {
     setFileSearch(text)
     list.current?.scrollTo(0, 0)
