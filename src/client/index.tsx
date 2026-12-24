@@ -1,5 +1,6 @@
 import { Messaging } from './projects/messaging'
 import { GitCleanupDialog } from './projects/git-cleanup'
+import { FavoritePathsDialog } from './projects/favorite-paths'
 import { NextAgentDialog } from './projects/add-agent'
 import { watchApprovals } from './projects/messaging-store'
 import { Logo } from './logo'
@@ -66,6 +67,7 @@ function App() {
       <Messaging />
       <UsageDialog />
       <GitCleanupDialog />
+      <FavoritePathsDialog />
       <NextAgentDialog />
       <aside class="sidebar">
         <header class="app-header">

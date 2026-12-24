@@ -1,8 +1,10 @@
+import { showMessage } from '../dialog-store'
 import { useState } from 'hono/jsx'
 import { CopyIcon, copyText } from './copy-button'
 import { fileUrl, folderZipUrl } from './file-preview-store'
-import { viewedWorkspacePath } from './projects-store'
-import { StrokeIcon, downloadIconPath } from './stroke-icon'
+import { addFavoritePath, removeFavoritePaths } from './favorite-paths-store'
+import { viewedProject, viewedWorkspacePath } from './projects-store'
+import { StrokeIcon, downloadIconPath, favoriteIconPath } from './stroke-icon'
 
 const copiedNoticeMs = 900
 
@@ -22,6 +24,27 @@ function CopyPathItem({ label, path, close }: { label: string; path: string; clo
     >
       <CopyIcon copied={copied} />
       {copied ? 'コピーしました' : label}
+    </button>
+  )
+}
+
+function FavoriteItem({ path, close }: { path: string; close: () => void }) {
+  const project = viewedProject()
+  if (!project) return null
+  const added = project.favoritePaths.some((item) => item.path === path)
+  return (
+    <button
+      type="button"
+      onClick={async () => {
+        close()
+        const error = await (added
+          ? removeFavoritePaths(project.id, [path])
+          : addFavoritePath(project.id, path))
+        if (error) showMessage(error)
+      }}
+    >
+      <StrokeIcon path={favoriteIconPath} />
+      {added ? 'よく使うパスから外す' : 'よく使うパスに追加'}
     </button>
   )
 }
@@ -50,6 +73,7 @@ export function PathActions({
           入力欄に追加
         </button>
       )}
+      {path !== absolutePath && <FavoriteItem path={path} close={close} />}
       {path !== absolutePath && <CopyPathItem label="相対パスをコピー" path={path} close={close} />}
       <CopyPathItem label="絶対パスをコピー" path={absolutePath} close={close} />
     </>

@@ -90,12 +90,15 @@ export type AgentStatus = {
 }
 export type AgentStatuses = Record<string, AgentStatus>
 
+export type FavoritePath = { path: string; worktreeIds: Worktree['id'][] }
+
 export type Project = {
   id: string
   name: string
   repository: GitRepository
   worktreeBase?: string
   worktrees: Worktree[]
+  favoritePaths: FavoritePath[]
   agents: Agent[]
 }
 

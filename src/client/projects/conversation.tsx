@@ -2,6 +2,7 @@ import { appSettings } from '../settings/app-settings-store'
 import { memo } from 'hono/jsx/dom'
 import { AgentMenu } from './agent-menu'
 import { AgentInfoDialog, showAgentInfoDialog } from './agent-info'
+import { FavoritePathButtons } from './favorite-paths'
 import { SelectionToolbar } from './selection-toolbar'
 import { FilePreview } from './file-preview'
 import { addDraftReference, draggedReference, setDraggedReference } from './references-store'
@@ -198,6 +199,7 @@ function NewConversation() {
       <ProviderIcon id={getSelectedAgent()?.provider} />
       <span class="new-conversation-title">何から始めますか？</span>
       <AgentPlace />
+      <FavoritePathButtons />
     </div>
   )
 }

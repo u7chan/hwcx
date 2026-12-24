@@ -5,6 +5,7 @@ import { githubRepositoryUrl } from '../../shared/remote'
 import { showMessage } from '../dialog-store'
 import { BranchIcon, BranchName, currentBranch } from './branch'
 import { CopyIcon, copyText } from './copy-button'
+import { openFavoritePaths } from './favorite-paths-store'
 import { openWorktreeFiles } from './file-preview-store'
 import { openGitCleanup } from './git-cleanup-store'
 import { clearPullResult, gitStates, updateGit } from './git-store'
@@ -17,6 +18,7 @@ import { Spinner } from './status-icon'
 import {
   StrokeIcon,
   externalLinkIconPath,
+  favoriteIconPath,
   fetchIconPath,
   fileIconPath,
   pullIconPath,
@@ -169,7 +171,7 @@ export function ProjectMenu({ project }: { project: Project }) {
     ),
   ]
   const rows = Math.max(
-    4 + (github ? 1 : 0),
+    5 + (github ? 1 : 0),
     3 + (hasRemote ? 2 : 0),
     viewableTrees.length + 1,
     github ? githubPages.length + 2 : 0,
@@ -315,6 +317,16 @@ export function ProjectMenu({ project }: { project: Project }) {
           >
             {submenus.branches.items}
           </Submenu>
+          <button
+            type="button"
+            onClick={() => {
+              menu.current?.hidePopover()
+              openFavoritePaths(project)
+            }}
+          >
+            <StrokeIcon path={favoriteIconPath} />
+            よく使うパス
+          </button>
           <button
             type="button"
             disabled={!projectPath}

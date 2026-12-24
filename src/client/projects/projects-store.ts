@@ -79,6 +79,12 @@ export function worktreePath({ projectId, worktreeId }: WorktreeRef) {
   return project?.worktrees.find((item) => item.id === worktreeId)?.path ?? ''
 }
 
+export function viewedProject() {
+  const projectId = (browsedWorktree.value ?? getSelectedAgent())?.projectId
+  const state = projectsState.value
+  if (state.status === 'ready') return state.projects.find((item) => item.id === projectId)
+}
+
 export function viewedWorkspacePath() {
   const place = browsedWorktree.value ?? getSelectedAgent()
   return place ? worktreePath(place) : ''
@@ -344,7 +350,7 @@ export async function unregisterProject(projectId: string) {
   }
 }
 
-function updateProjects(update: (projects: Project[]) => Project[]) {
+export function updateProjects(update: (projects: Project[]) => Project[]) {
   const state = projectsState.value
   if (state.status === 'ready')
     projectsState.value = { status: 'ready', projects: update(state.projects) }
