@@ -53,7 +53,7 @@
     }
   }
 
-  & svg {
+  & .thread-title svg {
     margin-right: 6px;
     vertical-align: -4px;
     color: var(--color-success);
@@ -81,10 +81,30 @@
   color: var(--color-text-muted);
 }
 
-.thread-stats {
+:is(.thread-origin, .thread-stats) {
   display: flex;
   flex-wrap: wrap;
   gap: 2px 14px;
+}
+
+.thread-origin {
+  color: var(--color-text-muted);
+  font-size: 12px;
+
+  & > span {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  & svg {
+    flex: none;
+  }
+}
+
+.thread-stats {
   color: var(--color-text-subtle);
   font-size: 12px;
   font-variant-numeric: tabular-nums;

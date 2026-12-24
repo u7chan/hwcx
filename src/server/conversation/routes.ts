@@ -35,6 +35,8 @@ import { uuidPattern } from '../uuid'
 import { providers } from '../providers/providers'
 import { providerLabels } from '../../shared/project'
 
+const projectThreadsUnsupported = 'このCLIでは別の作業先の会話を選べません'
+
 export function conversationRoutes(
   dir: string,
   selectAgent: ReturnType<typeof agentSelector>,
@@ -182,12 +184,35 @@ export function conversationRoutes(
   }
 
   return new Hono<{ Bindings: AuthBindings }>()
-    .get('/conversation/threads', selectAgent, async (c) => {
+    .get(
+      '/conversation/threads',
+      selectAgent,
+      validator('query', (query: { scope?: 'project' }) => query),
+      async (c) => {
+        const agent = c.env.target!
+        const { projectThreads } = providers[agent.cli]
+        try {
+          if (c.req.valid('query').scope !== 'project')
+            return c.json({ threads: await getThreads(agent) }, 200)
+          if (!projectThreads) return c.json({ error: projectThreadsUnsupported }, 400)
+          return c.json({ threads: await projectThreads.list(agent.cwd) }, 200)
+        } catch (error) {
+          console.error(c.req.path, error)
+          return c.json({ error: '履歴一覧を取得できません' }, 503)
+        }
+      },
+    )
+    .post('/conversation/threads/:threadId/copy', selectAgent, async (c) => {
+      const agent = c.env.target!
+      const { projectThreads } = providers[agent.cli]
+      if (!projectThreads) return c.json({ error: projectThreadsUnsupported }, 400)
       try {
-        return c.json({ threads: await getThreads(c.env.target!) }, 200)
+        const threadId = await projectThreads.copy(c.req.param('threadId'), agent.cwd)
+        if (!threadId) return c.json({ error: '選択した会話が見つかりません' }, 404)
+        return c.json({ threadId }, 200)
       } catch (error) {
         console.error(c.req.path, error)
-        return c.json({ error: '履歴一覧を取得できません' }, 503)
+        return c.json({ error: '会話を引き継げませんでした。もう一度お試しください' }, 503)
       }
     })
     .get('/conversation/capabilities', selectAgent, async (c) => {

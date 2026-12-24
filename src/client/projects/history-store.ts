@@ -64,6 +64,16 @@ export const delegationReservations = signal<DelegationReservation[]>([])
 
 export const currentThread = signal<string | undefined>(undefined)
 export const threads = signal<Awaited<ReturnType<typeof listThreads>> | string | null>(null)
+const chosenThreadScope = signal<'worktree' | 'project'>('worktree')
+export const canListProjectThreads = computed(() => getSelectedAgent()?.provider === 'claude')
+export const threadScope = computed(() =>
+  canListProjectThreads.value ? chosenThreadScope.value : 'worktree',
+)
+
+export function showThreadsIn(scope: 'worktree' | 'project') {
+  chosenThreadScope.value = scope
+}
+
 type MatchesThread = (prefix: string) => boolean
 let refreshHistory: ((matches?: MatchesThread) => Promise<void>) | undefined
 
@@ -71,21 +81,25 @@ function query() {
   return { agentId: selectedAgentId.peek()! }
 }
 
-let threadsAgentId: string | undefined
+let threadsSource: string | undefined
 let latestThreadsRequest = 0
 
 export function loadListedThreads() {
   const agentId = selectedAgentId.value
-  if (agentId && threadListOpen.value) void loadThreads(agentId)
+  const scope = threadScope.value
+  if (agentId && threadListOpen.value) void loadThreads(agentId, scope)
 }
 
-async function loadThreads(agentId: string) {
+async function loadThreads(agentId: string, scope: 'worktree' | 'project') {
   const request = ++latestThreadsRequest
-  if (agentId !== threadsAgentId || !Array.isArray(threads.peek())) threads.value = null
-  threadsAgentId = agentId
+  const source = agentId + '/' + scope
+  if (source !== threadsSource || !Array.isArray(threads.peek())) threads.value = null
+  threadsSource = source
   let result: typeof threads.value
   try {
-    const response = await api.conversation.threads.$get({ query: { agentId } })
+    const response = await api.conversation.threads.$get({
+      query: { agentId, scope: scope === 'project' ? scope : undefined },
+    })
     const data = await response.json()
     result = 'threads' in data ? data.threads : data.error
   } catch {
@@ -436,6 +450,30 @@ function readImage(file: File) {
     reader.onerror = () => reject(reader.error)
     reader.readAsDataURL(file)
   })
+}
+
+export async function takeOverThread(threadId: string) {
+  const view = refreshHistory
+  if (!view || sending.value) return
+  sending.value = 'resume'
+  sendError.value = ''
+  let copiedId: string | undefined
+  try {
+    const response = await api.conversation.threads[':threadId'].copy.$post({
+      param: { threadId },
+      query: query(),
+    })
+    const data = await response.json()
+    if (view !== refreshHistory) return
+    if ('error' in data) sendError.value = data.error
+    else copiedId = data.threadId
+  } catch {
+    if (view === refreshHistory)
+      sendError.value = '会話を引き継げたか確認できません。会話履歴を確認してください'
+  } finally {
+    if (view === refreshHistory) sending.value = null
+  }
+  if (copiedId) await sendMessage('/resume ' + copiedId)
 }
 
 export async function sendMessage(text: string, files: File[] = [], references: string[] = []) {

@@ -57,6 +57,23 @@ test('only listed conversation threads can be resumed by authenticated clients',
   expect(sent).toEqual(['/resume ' + id, '/new', '/resume ' + id])
 })
 
+test('project threads are refused for unknown conversations and other CLIs', async () => {
+  const app = createApi(dir)
+  const auth = await submit(app, 'register')
+  const cookie = auth.headers.get('set-cookie')!.split(';')[0]!
+  const copy = (agentId: string) =>
+    app.request(`/conversation/threads/${crypto.randomUUID()}/copy?agentId=${agentId}`, {
+      method: 'POST',
+      headers: { cookie },
+    })
+  expect((await copy('claude')).status).toBe(404)
+  expect((await copy('codex')).status).toBe(400)
+  const list = await app.request('/conversation/threads?agentId=codex&scope=project', {
+    headers: { cookie },
+  })
+  expect(list.status).toBe(400)
+})
+
 test('thread list hides Codex errors', async () => {
   const app = createApi(dir, {
     getThreads: async () => {

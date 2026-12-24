@@ -24,6 +24,7 @@ import {
   listClaudeThreads,
   readClaudeHistory,
 } from './claude'
+import { copyClaudeProjectThread, listClaudeProjectThreads } from './claude-project-threads'
 import {
   codexCapabilities,
   codexSystemPrompt,
@@ -68,6 +69,10 @@ type Definition = {
   recordedSystemPrompt?(threadPrefix: string, cwd: string): Promise<string | undefined>
   recordedCapabilities(threadPrefix: string, agent: HistoryOwner): Promise<Capabilities | undefined>
   listThreads(cwd: string): Promise<ThreadSummary[]>
+  projectThreads?: {
+    list(cwd: string): Promise<ThreadSummary[]>
+    copy(id: string, cwd: string): Promise<string | undefined>
+  }
   readHistory(
     threadPrefix: string,
     agent: HistoryOwner,
@@ -118,6 +123,7 @@ export const providers: Record<Provider, Definition> = {
     recordedSystemPrompt: claudeSystemPrompt,
     recordedCapabilities: (id, agent) => claudeCapabilities(id, agent.cwd, givenMcpServers(agent)),
     listThreads: listClaudeThreads,
+    projectThreads: { list: listClaudeProjectThreads, copy: copyClaudeProjectThread },
     readHistory: (id, agent) => readClaudeHistory(id, agent.cwd, givenMcpServers(agent)),
     resumableThread: async (id, cwd) =>
       (await readClaudeHistory(id, cwd)).messages.length ? id : undefined,
