@@ -29,6 +29,7 @@ import {
   savingNotifications,
   setNotifications,
 } from './notifications-store'
+import { PalettePage } from './palette'
 import { RegisteredMcpDetailPage, RegisteredMcpPage } from './remote-mcp'
 import { RuntimePage } from './runtime'
 import { RestartButton, SelfRestartFailure, SelfRestartPage } from './self-restart'
@@ -50,14 +51,19 @@ import {
 } from './settings-page-store'
 import { SystemPromptPage } from './system-prompt'
 import { systemPrompt } from './system-prompt-store'
-import { setTheme, theme, themes } from './theme-store'
+import { palette, palettes, setTheme, theme, themes } from './theme-store'
+import { ThreeChoices } from './three-choices'
 import './settings.css'
+import './palette.css'
 
 const gearIconPath =
   'M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z M15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0'
 
 const themeIconPath =
   'M12 8a2.83 2.83 0 0 0 4 4 4 4 0 1 1-4-4M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41'
+
+const paletteIconPath =
+  'M12 22a10 10 0 1 1 10-10c0 2.2-1.8 3.5-4 3.5h-2.2a1.8 1.8 0 0 0-1.4 2.9 2 2 0 0 1-2.4 3.6M7.5 12.5h.01M9.5 8h.01M14.5 7.5h.01M17.5 11h.01'
 
 const titleIconPath = 'M4 7V4h16v3M9 20h6M12 4v16'
 
@@ -83,31 +89,6 @@ const usageDisplays: [UsageDisplay, string][] = [
   ['remaining', '残り'],
   ['used', '使った量'],
 ]
-
-function ThreeChoices<T extends string>({
-  value,
-  options,
-  onChange,
-}: {
-  value: T
-  options: readonly (readonly [value: T, label: string])[]
-  onChange: (value: T) => void
-}) {
-  return (
-    <div class="project-modes three-choices mode-switch" role="group">
-      {options.map(([option, label]) => (
-        <button
-          type="button"
-          key={option}
-          aria-pressed={value === option ? 'true' : 'false'}
-          onClick={() => onChange(option)}
-        >
-          {label}
-        </button>
-      ))}
-    </div>
-  )
-}
 
 function ChoiceRow({
   icon,
@@ -210,6 +191,12 @@ function TopPage() {
         <ChoiceRow icon={themeIconPath} label="テーマ">
           <ThreeChoices value={theme.value} options={themes} onChange={setTheme} />
         </ChoiceRow>
+        <SettingsLink
+          icon={paletteIconPath}
+          label="配色"
+          note={palettes.find(([value]) => value === palette.value)?.[1]}
+          onOpen={() => openSettingsPage('palette')}
+        />
         <ChoiceRow icon={usageIconPath} label="利用枠">
           <ThreeChoices
             value={settings.usageDisplay}
@@ -380,6 +367,7 @@ const pages: Record<SettingsPage, () => Child> = {
   'cli-mcp/tools': McpToolsPage,
   'registered-mcp': RegisteredMcpPage,
   'registered-mcp/detail': RegisteredMcpDetailPage,
+  palette: PalettePage,
   notifications: NotificationKindsPage,
   restart: SelfRestartPage,
   runtime: RuntimePage,

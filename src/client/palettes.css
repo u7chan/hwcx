@@ -1,0 +1,221 @@
+[data-palette='github'] {
+  --palette-surface: light-dark(#ffffff, #0d1117);
+  --palette-canvas: light-dark(#f6f8fa, #010409);
+  --palette-fill: light-dark(#eff2f5, #151b23);
+  --palette-border: light-dark(#d1d9e0, #3d444d);
+  --palette-text: light-dark(#1f2328, #f0f6fc);
+  --palette-muted: light-dark(#59636e, #9198a1);
+  --palette-accent: light-dark(#0862cb, #4493f8);
+  --palette-red: light-dark(#c0212b, #f85149);
+  --palette-orange: light-dark(#aa4500, #db6d28);
+  --palette-yellow: light-dark(#8b5d00, #d29922);
+  --palette-green: light-dark(#187432, #3fb950);
+  --palette-cyan: light-dark(#187076, #39c5cf);
+  --palette-purple: light-dark(#7741dc, #ab7df8);
+  --palette-blue: light-dark(#0862cb, #4493f8);
+  --palette-keyword: light-dark(#c01f2b, #ff7b72);
+  --palette-string: light-dark(#0a3069, #a5d6ff);
+  --palette-function: light-dark(#7741dc, #d2a8ff);
+  --palette-literal: light-dark(#0550ae, #79c0ff);
+  --palette-type: light-dark(#953800, #ffa657);
+  --color-on-primary: light-dark(white, #010409);
+}
+
+[data-palette='one'] {
+  --palette-surface: light-dark(#fafafa, #282c34);
+  --palette-canvas: light-dark(#eaeaeb, #21252b);
+  --palette-fill: light-dark(#f0f0f1, #2c313a);
+  --palette-border: light-dark(#dbdbdc, #3e4452);
+  --palette-text: light-dark(#383a42, #bfc5ce);
+  --palette-muted: light-dark(#62656f, #a6adba);
+  --palette-accent: light-dark(#1054e8, #68b3f0);
+  --palette-red: light-dark(#b8291b, #e9969d);
+  --palette-orange: light-dark(#845a01, #d5a272);
+  --palette-yellow: light-dark(#845a01, #e5c07b);
+  --palette-green: light-dark(#376f37, #98c379);
+  --palette-cyan: light-dark(#016996, #5fbac5);
+  --palette-purple: light-dark(#a626a4, #d397e5);
+  --palette-blue: light-dark(#1054e8, #68b3f0);
+  --palette-keyword: light-dark(#a626a4, #d397e5);
+  --palette-string: light-dark(#376f37, #98c379);
+  --palette-function: light-dark(#1054e8, #68b3f0);
+  --palette-literal: light-dark(#845a01, #d5a272);
+  --palette-type: light-dark(#845a01, #e5c07b);
+  --color-on-primary: light-dark(white, #21252b);
+}
+
+[data-palette='dracula'] {
+  --palette-surface: light-dark(#fffbeb, #282a36);
+  --palette-canvas: light-dark(#f5f0dc, #21222c);
+  --palette-fill: light-dark(#efead6, #343746);
+  --palette-border: light-dark(#cfcfde, #44475a);
+  --palette-text: light-dark(#1f1f1f, #f8f8f2);
+  --palette-muted: light-dark(#696349, #a4aed0);
+  --palette-accent: light-dark(#644ac9, #c098f9);
+  --palette-red: light-dark(#b43325, #ff8383);
+  --palette-orange: light-dark(#9e4b13, #ffb86c);
+  --palette-yellow: light-dark(#776313, #f1fa8c);
+  --palette-green: light-dark(#14710a, #50fa7b);
+  --palette-cyan: light-dark(#036a96, #8be9fd);
+  --palette-purple: light-dark(#644ac9, #c098f9);
+  --palette-blue: light-dark(#036a96, #8be9fd);
+  --palette-keyword: light-dark(#a3144d, #ff7cc7);
+  --palette-string: light-dark(#776313, #f1fa8c);
+  --palette-function: light-dark(#14710a, #50fa7b);
+  --palette-literal: light-dark(#644ac9, #c098f9);
+  --palette-type: light-dark(#036a96, #8be9fd);
+  --color-on-primary: light-dark(white, #21222c);
+}
+
+[data-palette='tokyo-night'] {
+  --palette-surface: light-dark(#e1e2e7, #1a1b26);
+  --palette-canvas: light-dark(#d0d5e3, #16161e);
+  --palette-fill: light-dark(#d5d9e5, #292e42);
+  --palette-border: light-dark(#a8aecb, #3b4261);
+  --palette-text: light-dark(#274488, #c0caf5);
+  --palette-muted: light-dark(#47568d, #a9b1d6);
+  --palette-accent: light-dark(#1252a9, #7aa2f7);
+  --palette-red: light-dark(#a20835, #f7768e);
+  --palette-orange: light-dark(#834400, #ff9e64);
+  --palette-yellow: light-dark(#6a522f, #e0af68);
+  --palette-green: light-dark(#465d2d, #9ece6a);
+  --palette-cyan: light-dark(#0b5f4e, #7dcfff);
+  --palette-purple: light-dark(#6812da, #bb9af7);
+  --palette-blue: light-dark(#1252a9, #7aa2f7);
+  --palette-keyword: light-dark(#6812da, #bb9af7);
+  --palette-string: light-dark(#465d2d, #9ece6a);
+  --palette-function: light-dark(#1252a9, #7aa2f7);
+  --palette-literal: light-dark(#834400, #ff9e64);
+  --palette-type: light-dark(#005c7b, #7dcfff);
+  --color-on-primary: light-dark(white, #16161e);
+}
+
+[data-palette='catppuccin'] {
+  --palette-surface: light-dark(#eff1f5, #1e1e2e);
+  --palette-canvas: light-dark(#e6e9ef, #181825);
+  --palette-fill: light-dark(#dce0e8, #313244);
+  --palette-border: light-dark(#bcc0cc, #45475a);
+  --palette-text: light-dark(#484b63, #cdd6f4);
+  --palette-muted: light-dark(#5a5d74, #a6adc8);
+  --palette-accent: light-dark(#7418ec, #cba6f7);
+  --palette-red: light-dark(#b50d31, #f38ba8);
+  --palette-orange: light-dark(#a23c01, #fab387);
+  --palette-yellow: light-dark(#825311, #f9e2af);
+  --palette-green: light-dark(#2a6a1c, #a6e3a1);
+  --palette-cyan: light-dark(#10686d, #94e2d5);
+  --palette-purple: light-dark(#7418ec, #cba6f7);
+  --palette-blue: light-dark(#0a50db, #89b4fa);
+  --palette-keyword: light-dark(#7418ec, #cba6f7);
+  --palette-string: light-dark(#2a6a1c, #a6e3a1);
+  --palette-function: light-dark(#0a50db, #89b4fa);
+  --palette-literal: light-dark(#a23c01, #fab387);
+  --palette-type: light-dark(#825311, #f9e2af);
+  --color-on-primary: light-dark(white, #181825);
+}
+
+[data-palette]:not([data-palette='standard']) {
+  --color-surface: var(--palette-surface);
+  --color-canvas: var(--palette-canvas);
+  --color-text: var(--palette-text);
+  --color-text-strong: var(--palette-text);
+  --color-text-muted: var(--palette-muted);
+  --color-text-subtle: var(--palette-muted);
+  --color-border: var(--palette-border);
+  --color-divider: color-mix(in srgb, var(--palette-border) 65%, var(--palette-surface));
+  --color-fill: var(--palette-fill);
+  --color-fill-strong: color-mix(in srgb, var(--palette-border) 38%, var(--palette-surface));
+  --color-fill-focus: color-mix(in srgb, var(--palette-accent) 7%, var(--palette-surface));
+  --color-hover: color-mix(in srgb, var(--palette-accent) 9%, var(--palette-surface));
+  --color-active: color-mix(in srgb, var(--palette-accent) 12%, var(--palette-surface));
+  --color-primary: var(--palette-accent);
+  --color-primary-pressed: color-mix(in srgb, var(--palette-accent) 88%, black);
+  --color-link: var(--palette-accent);
+  --color-success: var(--palette-green);
+  --color-danger: var(--palette-red);
+  --color-warning: var(--palette-orange);
+  --color-shell: var(--palette-purple);
+  --color-exchange-from: var(--palette-cyan);
+  --color-exchange-to: var(--palette-purple);
+  --color-scheduled: var(--palette-cyan);
+  --color-scheduled-pressed: color-mix(in srgb, var(--palette-cyan) 88%, black);
+  --color-scheduled-text: var(--palette-cyan);
+  --color-switch-track: light-dark(var(--palette-fill), var(--palette-canvas));
+  --color-mode-track: light-dark(var(--palette-fill), var(--palette-canvas));
+  --color-switch-thumb: light-dark(
+    var(--palette-surface),
+    color-mix(in srgb, var(--palette-border) 52%, var(--palette-surface))
+  );
+  --color-control-off: color-mix(in srgb, var(--palette-muted) 60%, var(--palette-surface));
+  --color-text-soft: var(--palette-text);
+  --color-text-meta: var(--palette-muted);
+  --color-text-meta-strong: var(--palette-text);
+  --color-placeholder: var(--palette-muted);
+  --color-fill-soft: var(--palette-fill);
+  --color-command-fill: var(--palette-fill);
+  --color-selected: color-mix(in srgb, var(--palette-accent) 12%, var(--palette-surface));
+  --color-selected-text: var(--palette-accent);
+  --color-tree-line: color-mix(in srgb, var(--palette-border) 65%, var(--palette-surface));
+  --color-success-fill: color-mix(in srgb, var(--palette-green) 16%, var(--palette-surface));
+  --color-warning-fill: color-mix(in srgb, var(--palette-orange) 16%, var(--palette-surface));
+  --color-danger-fill: color-mix(in srgb, var(--palette-red) 16%, var(--palette-surface));
+  --color-danger-fill-soft: color-mix(in srgb, var(--palette-red) 10%, var(--palette-surface));
+  --color-info-fill: color-mix(in srgb, var(--palette-blue) 16%, var(--palette-surface));
+  --color-info-fill-soft: color-mix(in srgb, var(--palette-blue) 10%, var(--palette-surface));
+  --color-alert-fill: color-mix(in srgb, var(--palette-red) 10%, var(--palette-surface));
+  --color-alert-fill-pressed: color-mix(in srgb, var(--palette-red) 15%, var(--palette-surface));
+  --color-attachment-error: var(--palette-red);
+  --color-badge-green-fill: color-mix(in srgb, var(--palette-green) 16%, var(--palette-surface));
+  --color-badge-green-text: var(--palette-green);
+  --color-badge-yellow-fill: color-mix(in srgb, var(--palette-yellow) 16%, var(--palette-surface));
+  --color-badge-yellow-text: var(--palette-yellow);
+  --color-badge-orange-fill: color-mix(in srgb, var(--palette-orange) 16%, var(--palette-surface));
+  --color-badge-orange-text: var(--palette-orange);
+  --color-badge-red-fill: color-mix(in srgb, var(--palette-red) 16%, var(--palette-surface));
+  --color-badge-red-text: var(--palette-red);
+  --color-badge-purple-fill: color-mix(in srgb, var(--palette-purple) 9%, var(--palette-surface));
+  --color-badge-purple-fill-pressed: color-mix(
+    in srgb,
+    var(--palette-purple) 15%,
+    var(--palette-surface)
+  );
+  --color-badge-purple-text: var(--palette-purple);
+  --color-port-fill: color-mix(in srgb, var(--palette-purple) 16%, var(--palette-surface));
+  --color-port-text: var(--palette-purple);
+  --color-status-working: var(--palette-accent);
+  --color-status-done: var(--palette-green);
+  --color-status-blocked: var(--palette-yellow);
+  --color-status-stopped: var(--palette-muted);
+  --color-git-behind: var(--palette-orange);
+  --color-effort-track: var(--palette-border);
+  --color-meter: var(--palette-accent);
+  --color-meter-warning: var(--palette-yellow);
+  --color-meter-danger: var(--palette-red);
+  --color-meter-track: var(--palette-border);
+  --color-diff-added: color-mix(in srgb, var(--palette-green) 11%, var(--palette-surface));
+  --color-diff-removed: color-mix(in srgb, var(--palette-red) 11%, var(--palette-surface));
+  --color-syntax-keyword: var(--palette-keyword);
+  --color-syntax-string: var(--palette-string);
+  --color-syntax-literal: var(--palette-literal);
+  --color-syntax-function: var(--palette-function);
+  --color-syntax-type: var(--palette-type);
+  --color-file-default: var(--palette-muted);
+  --color-file-folder: var(--palette-blue);
+  --color-file-blue: var(--palette-blue);
+  --color-file-cyan: var(--palette-cyan);
+  --color-file-yellow: var(--palette-yellow);
+  --color-file-orange: var(--palette-orange);
+  --color-file-purple: var(--palette-purple);
+  --color-file-green: var(--palette-green);
+  --color-file-red: var(--palette-red);
+  --color-reveal-glow: color-mix(in srgb, var(--palette-accent) 45%, transparent);
+  --color-reveal-band: color-mix(in srgb, var(--palette-accent) 17%, transparent);
+  --color-awaiting-light: var(--palette-accent);
+  --color-awaiting-light-faint: color-mix(in srgb, var(--palette-accent) 40%, transparent);
+  --color-resizer-active: color-mix(in srgb, var(--palette-muted) 32%, transparent);
+  --color-danger-solid: var(--palette-red);
+  --color-danger-solid-pressed: color-mix(in srgb, var(--palette-red) 88%, black);
+  --color-effort-progress: var(--palette-accent);
+  --color-effort-max-from: var(--palette-blue);
+  --color-effort-max-to: var(--palette-purple);
+  --color-pulse: color-mix(in srgb, var(--palette-accent) 40%, transparent);
+}
