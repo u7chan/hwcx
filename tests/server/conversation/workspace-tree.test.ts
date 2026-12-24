@@ -100,6 +100,21 @@ test('the file list marks changes and names withheld files without listing folde
   })
 })
 
+test('an untracked .claude folder opens except for its credentials', async () => {
+  await write('.claude/skills/review/SKILL.md', '.claude/.credentials.json', '.claude/.cache/a')
+  expect(await listFiles()).toEqual({
+    '.claude/.cache/': 'U hidden',
+    '.claude/.credentials.json': 'U credential',
+    '.claude/skills/review/SKILL.md': 'U',
+  })
+  const open = (path: string) =>
+    read('/conversation/workspace-files?' + new URLSearchParams({ agentId: 'codex', path }))
+  const skill = '.claude/skills/review/SKILL.md'
+  expect(await (await open(skill)).text()).toBe(skill)
+  for (const path of ['.claude/.credentials.json', '.claude/.cache/a'])
+    expect((await open(path)).status).toBe(404)
+})
+
 test('the file list marks conflicts once and leaves out nested repositories', async () => {
   await write('shared.ts')
   await git('add', '-A')

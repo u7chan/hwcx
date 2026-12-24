@@ -2,7 +2,7 @@
 
 - `git status` はインデックスを更新するためにロックを取ることがあり、エージェントの Git 操作と競合する。そのため、ファイル一覧やワークツリー整理の一覧では `--no-optional-locks` を付ける（`src/server/conversation/workspace-tree.ts`、`src/server/projects/repositories.ts`）。
 - `git diff` は `@@` の行に直前の見出しや関数名を添えるが、80バイトで切り詰めるため日本語が途中で壊れ、文字コードを判定できなくなる。そのため、差分を返すときにこの部分を取り除く（`src/server/conversation/workspace-tree.ts`）。
-- `.env` などを誤って表示しないよう、隠しファイルは Git に登録済みのものだけを一覧に出し、中身もその対象に限って返す（`src/server/conversation/workspace-tree.ts`、`src/server/conversation/linked-files.ts`）。
+- `.env` などを誤って表示しないよう、未登録の隠しフォルダー（`.github/` と `.claude/` を除く）と認証情報らしい名前のファイルは、中身を返さない（`src/server/conversation/workspace-tree.ts`、`src/server/conversation/linked-files.ts`）。
 - ワークツリー間でリモート追跡ブランチを共有するため、Fetch はリポジトリ単位で実行する。Pull は作業ファイルも更新するため、選択したワークツリーでのみ実行する。
 - ワークツリー削除後の Fetch は裏で走るため、続けて作るワークツリーがマージ前の `origin/<デフォルトブランチ>` から始まることがある。そのため、作成時は実行中の Git 操作を待ってから Fetch し直す（`src/server/projects/sync.ts`）。
 - `git fetch --all` は、`remote.origin.skipFetchAll` が有効だと origin を取得しなくても成功し、ほかのリモートだけが失敗しても失敗になる。そのため、ワークツリーの作成時は origin の対象ブランチだけを指定して取得する（`src/server/projects/sync.ts`）。

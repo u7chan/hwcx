@@ -75,8 +75,10 @@ export async function workspaceDiff(cwd: string, path: string) {
   )
 }
 
+const visibleDotFolders = new Set(['.github', '.claude'])
+
 function isHiddenName(name: string) {
-  return name.startsWith('.') && name !== '.github'
+  return name.startsWith('.') && !visibleDotFolders.has(name)
 }
 
 export function isHidden(path: string) {
