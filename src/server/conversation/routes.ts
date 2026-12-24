@@ -33,6 +33,7 @@ import { NotInstalledError } from '../terminal/installation'
 import { repositoryRoot } from '../projects/repositories'
 import { uuidPattern } from '../uuid'
 import { providers } from '../providers/providers'
+import { readAgentSession } from '../projects/sessions'
 import { providerLabels } from '../../shared/project'
 
 export function conversationRoutes(
@@ -188,6 +189,17 @@ export function conversationRoutes(
       } catch (error) {
         console.error(c.req.path, error)
         return c.json({ error: '履歴一覧を取得できません' }, 503)
+      }
+    })
+    .get('/conversation/capabilities', selectAgent, async (c) => {
+      const { id, cli, cwd } = c.env.target!
+      try {
+        const session = (await messages.currentSession(id)) ?? readAgentSession(dir, id)
+        const capabilities = session && (await providers[cli].recordedCapabilities(session, cwd))
+        return c.json({ capabilities: capabilities || null }, 200)
+      } catch (error) {
+        console.error(c.req.path, error)
+        return c.json({ error: 'スキルと MCP を取得できません' }, 503)
       }
     })
     .get(

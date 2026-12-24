@@ -19,3 +19,4 @@
 - 利用上限などの API エラーは、`isApiErrorMessage` の付いた通常の返答として会話の記録に残る。失敗として扱わないと正常に終わったように見え、完了を待つ依頼の予約が送られる（`src/server/providers/claude.ts`）。
 - 権限の確認待ちの間は実行前のツール呼び出しが会話の記録に書かれないため、内容は `classic.PermissionRequest` で保存する。フックが返事をすると TUI の確認に代わって決まるため、必ず `next` に渡す（`claude-mod/hooks/register.mjs`、#30）。
 - 保存した確認の内容は消さないため、確認待ちになった時刻より前のものは使わない（`src/server/conversation/permission-request.ts`、#30）。
+- 使えるスキルと MCP は会話の記録から求める。`skill_listing` は `isInitial` が付いた行だけが全件で、以降は追加分だけになる。MCP のツールは、後から読み込むものが `deferred_tools_delta` に差分で、最初から読み込むものが `prompt_snapshot` に分かれて残るため、両方を合わせる（`src/server/providers/claude.ts`）。

@@ -1,4 +1,6 @@
+import { Database } from 'bun:sqlite'
 import { appendFile, readdir, readlink } from 'node:fs/promises'
+import type { Capabilities } from '../../shared/capabilities'
 import type { Message } from '../conversation/history'
 import { contextUsage, type ContextUsage } from '../conversation/context'
 import { generatedImageUrl } from '../conversation/generated-images'
@@ -332,6 +334,34 @@ export async function readAgyHistory(
     messages: insertByTime(messages, commands),
     context: contextPending ? null : context,
     modelId: null,
+  }
+}
+
+export function parseAgyCapabilities(prompt: string): Capabilities | undefined {
+  const [, instructions, skills] = /^(.*?)<skills>(.*?)<\/skills>/s.exec(prompt) ?? []
+  if (instructions === undefined || skills === undefined) return
+  const [, servers = ''] = /<mcp_servers>(.*?)<\/mcp_servers>/s.exec(instructions) ?? []
+  return {
+    skills: Array.from(skills.matchAll(/^- (\S+) \(/gm), (match) => match[1]!),
+    mcpServers: Array.from(servers.matchAll(/^# (?:hwcx_)?([^<\n]+)$/gm), (match) => match[1]!),
+  }
+}
+
+export async function agyCapabilities(id: string, base = agyHome) {
+  if (!uuid.test(id)) throw new Error('Invalid session')
+  const path = base + '/conversations/' + id + '.db'
+  if (!(await Bun.file(path).exists())) return
+  const db = new Database(path, { readonly: true })
+  try {
+    const row = db
+      .query<{ data: Uint8Array }, []>(
+        `select data from gen_metadata
+         where instr(data, cast('</skills>' as blob)) order by idx desc limit 1`,
+      )
+      .get()
+    return row ? parseAgyCapabilities(new TextDecoder().decode(row.data)) : undefined
+  } finally {
+    db.close()
   }
 }
 

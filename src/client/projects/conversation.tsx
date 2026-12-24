@@ -384,7 +384,7 @@ export function Conversation({ agent }: { agent: Agent & { projectId: string } }
           <button
             type="button"
             class="conversation-name"
-            onClick={() => showAgentInfoDialog(infoDialog.current, name)}
+            onClick={() => showAgentInfoDialog(infoDialog.current, agent.id, name)}
           >
             {name}
           </button>

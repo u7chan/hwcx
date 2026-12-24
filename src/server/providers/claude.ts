@@ -2,6 +2,7 @@ import { contextUsage } from '../conversation/context'
 import { homedir } from 'node:os'
 import { readdir, stat } from 'node:fs/promises'
 import { basename } from 'node:path'
+import type { Capabilities } from '../../shared/capabilities'
 import type { Message } from '../conversation/history'
 import { unwrapPastedContent } from '../conversation/pasted-content'
 import { claudeHome } from './cli-homes'
@@ -423,6 +424,42 @@ const readClaudeSystemPrompt = fileReaderCachedByMtime(parseClaudeSystemPrompt)
 
 export function claudeSystemPrompt(id: string, cwd: string) {
   return readClaudeSystemPrompt(transcriptPath(id, cwd))
+}
+
+const capabilityRecord = /"(?:skill_listing|deferred_tools_delta|prompt_snapshot)"/
+
+export function parseClaudeCapabilities(content: string): Capabilities | undefined {
+  let recorded = false
+  let skills: string[] = []
+  let loadedTools: string[] = []
+  const deferredTools = new Set<string>()
+  for (const line of content.split('\n')) {
+    if (!capabilityRecord.test(line)) continue
+    for (const { isSidechain, attachment } of completeRecords(line)) {
+      if (isSidechain) continue
+      if (attachment?.type === 'skill_listing')
+        skills = [...(attachment.isInitial ? [] : skills), ...(attachment.names ?? [])]
+      else if (attachment?.type === 'deferred_tools_delta') {
+        for (const name of attachment.removedNames ?? []) deferredTools.delete(name)
+        for (const name of attachment.addedNames ?? []) deferredTools.add(name)
+      } else if (attachment?.type === 'prompt_snapshot') {
+        const tools: { name: string }[] = attachment.tools ?? []
+        loadedTools = [...(attachment.leadingTools ?? []), ...tools.map(({ name }) => name)]
+      } else continue
+      recorded = true
+    }
+  }
+  if (!recorded) return
+  const servers = [...loadedTools, ...deferredTools].flatMap(
+    (name) => /^mcp__(.+?)__/.exec(name)?.[1] ?? [],
+  )
+  return { skills: [...new Set(skills)], mcpServers: [...new Set(servers)] }
+}
+
+const readClaudeCapabilities = fileReaderCachedByMtime(parseClaudeCapabilities)
+
+export function claudeCapabilities(id: string, cwd: string) {
+  return readClaudeCapabilities(transcriptPath(id, cwd))
 }
 
 const titleTailBytes = 256 * 1024

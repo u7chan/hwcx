@@ -54,6 +54,27 @@
     }
   }
 
+  & .picker-row {
+    font-size: 14px;
+
+    & .picker-label {
+      color: var(--color-text-muted);
+      font-size: inherit;
+    }
+
+    & .picker-selection {
+      color: var(--color-text);
+    }
+  }
+
+  & .capability-names {
+    gap: 12px;
+    margin: 0;
+    list-style: none;
+    font-family: var(--font-mono);
+    font-size: 14px;
+  }
+
   & .copy-button {
     flex: none;
     display: grid;

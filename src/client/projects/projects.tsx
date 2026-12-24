@@ -182,7 +182,7 @@ function AgentRow({
         primaryAction={{
           label: 'エージェント情報',
           iconPath: infoIconPath,
-          onSelect: () => showAgentInfoDialog(infoDialog.current, name),
+          onSelect: () => showAgentInfoDialog(infoDialog.current, agent.id, name),
         }}
         first={first}
         last={last}
