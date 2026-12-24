@@ -7,7 +7,6 @@ const maxChoiceLength = 4096
 const sharedKeys = [
   'add-agent-after-removal',
   'delegation-prompt',
-  'delegation-timing',
   'delegation-trigger',
   'project-folder',
 ]
