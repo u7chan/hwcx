@@ -59,7 +59,7 @@
 }
 
 .active-band {
-  --line: 1px solid light-dark(#dfe7f3, #1e293b);
+  --line: 1px solid var(--color-tree-line);
 }
 
 .agents {
@@ -399,8 +399,8 @@
   gap: 4px;
   padding: 1px 7px;
   border-radius: 999px;
-  color: light-dark(#6d28d9, #c4b5fd);
-  background: light-dark(#ede9fe, #2e1f5e);
+  color: var(--color-port-text);
+  background: var(--color-port-fill);
   font-family: var(--font-mono);
   font-size: 12px;
   font-variant-numeric: tabular-nums;
@@ -422,11 +422,11 @@
   font-variant-numeric: tabular-nums;
 
   &[data-status='working'] {
-    color: light-dark(#2563eb, #60a5fa);
+    color: var(--color-status-working);
   }
 
   &[data-status='done'] {
-    color: light-dark(#08783d, #4ade80);
+    color: var(--color-status-done);
   }
 
   @container (width < 200px) {
@@ -449,7 +449,7 @@
   }
 
   &[data-status='working'] {
-    color: light-dark(#2563eb, #60a5fa);
+    color: var(--color-status-working);
     &::before {
       display: none;
     }
@@ -460,8 +460,8 @@
     flex: none;
     min-width: calc(14px + 6px + 4em);
     line-height: 1;
-    background: light-dark(#fef3c7, #3d2e0a);
-    color: light-dark(#a83d00, #fbbf24);
+    background: var(--color-badge-yellow-fill);
+    color: var(--color-status-blocked);
     padding: 3px 8px;
     border-radius: 5px;
     &::before {
@@ -482,7 +482,7 @@
   }
 
   &[data-status='stopped'] {
-    color: light-dark(#586779, #94a3b8);
+    color: var(--color-status-stopped);
     &::before {
       display: none;
     }
@@ -501,7 +501,7 @@
   }
 
   &[data-status='done'] {
-    color: light-dark(#08783d, #4ade80);
+    color: var(--color-status-done);
     &::before {
       width: 12px;
       height: 6px;
@@ -532,10 +532,10 @@
 }
 
 .agents li:has(> .agent[aria-current='page']) {
-  background: light-dark(#e8f0fe, #1a2a48);
+  background: var(--color-selected);
 
   & .agent-name {
-    color: light-dark(#1e40af, #93b4ff);
+    color: var(--color-selected-text);
   }
 }
 
@@ -591,5 +591,5 @@ button > .spinner {
 }
 
 .git-behind {
-  color: light-dark(#a34a00, #ffb366);
+  color: var(--color-git-behind);
 }

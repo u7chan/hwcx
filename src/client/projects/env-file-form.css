@@ -217,7 +217,7 @@
     border: 0;
     border-radius: var(--radius-md);
     background: var(--color-primary);
-    color: white;
+    color: var(--color-on-primary);
     font-size: 16px;
     font-weight: 600;
     cursor: pointer;

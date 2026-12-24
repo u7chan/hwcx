@@ -79,7 +79,7 @@
     border: none;
     border-radius: 50%;
     background: var(--color-primary);
-    color: white;
+    color: var(--color-on-primary);
     cursor: pointer;
 
     &:active {
@@ -115,7 +115,7 @@
     &[aria-pressed='true'] {
       border-color: var(--color-primary);
       background: var(--color-primary);
-      color: white;
+      color: var(--color-on-primary);
 
       &:active {
         background: var(--color-primary-pressed);

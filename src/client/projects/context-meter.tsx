@@ -19,10 +19,10 @@ export function ContextMeter() {
         : ['残り', shortTokens(Math.max(0, window - tokens))]
   const color =
     percentToCompaction >= 90
-      ? 'light-dark(#dc2626, #ff7070)'
+      ? 'var(--color-meter-danger)'
       : percentToCompaction >= 70
-        ? 'light-dark(#d97706, #fbbf24)'
-        : 'light-dark(#3976e8, #639bff)'
+        ? 'var(--color-meter-warning)'
+        : 'var(--color-meter)'
   return (
     <InfoHint
       details={(close) => (
@@ -98,7 +98,7 @@ export function ContextMeter() {
             stroke-width="3"
             aria-hidden="true"
           >
-            <circle cx="10" cy="10" r="8" style={{ stroke: 'light-dark(#d5ddea, #334155)' }} />
+            <circle cx="10" cy="10" r="8" style={{ stroke: 'var(--color-meter-track)' }} />
             <circle
               cx="10"
               cy="10"

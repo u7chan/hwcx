@@ -63,7 +63,7 @@
 .turn-notice {
   align-self: flex-start;
   margin-top: var(--space-md);
-  color: light-dark(#55647a, #8494aa);
+  color: var(--color-text-meta);
   font-size: 13px;
 }
 
@@ -93,7 +93,7 @@
     padding: var(--space-md) 0.875rem;
     border-radius: 1.125rem 1.125rem var(--radius-md) 1.125rem;
     background: var(--color-primary);
-    color: white;
+    color: var(--color-on-primary);
   }
 
   & .agent-id-link {
@@ -123,8 +123,8 @@
       background: conic-gradient(
         from var(--awaiting-light-angle),
         transparent 0deg 250deg,
-        light-dark(rgb(147 197 253 / 40%), rgb(124 172 255 / 40%)) 310deg,
-        light-dark(#93c5fd, #7cacff) 350deg,
+        var(--color-awaiting-light-faint) 310deg,
+        var(--color-awaiting-light) 350deg,
         transparent 360deg
       );
       mask:
@@ -161,7 +161,7 @@
   & details[open],
   &.user-command details {
     border-color: var(--color-divider);
-    background: light-dark(#f8fafc, #131d33);
+    background: var(--color-command-fill);
   }
 
   & summary {
@@ -196,7 +196,7 @@
 
   & details[open] summary,
   &.user-command summary {
-    color: light-dark(#334155, #cbd5e1);
+    color: var(--color-text-soft);
   }
 
   & .command-text {
@@ -297,7 +297,7 @@
   box-sizing: border-box;
   padding-inline: 12px;
   border-radius: 12px;
-  color: light-dark(#334155, #cbd5e1);
+  color: var(--color-text-soft);
   font-size: 14px;
 
   & svg {
@@ -393,7 +393,7 @@
   position: relative;
   border-radius: 12px;
   border: 1px solid var(--color-divider);
-  background: light-dark(#f3f5f8, #172033);
+  background: var(--color-fill-soft);
   padding: 0 14px;
   &[data-direction='to'] {
     --accent: var(--color-exchange-to);
