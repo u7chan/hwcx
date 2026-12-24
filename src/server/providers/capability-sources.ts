@@ -41,14 +41,20 @@ export function selfAndAncestors(directory: string) {
 
 export type SkillFile = { name: string; path: string }
 
+function pluginHolding(path: string, pluginsDir: string) {
+  if (path.startsWith(pluginsDir + '/'))
+    return /^(?:cache\/[^/]+\/)?([^/]+)\//.exec(path.slice(pluginsDir.length + 1))?.[1]
+  return /\/\.agents\/plugins\/([^/]+)\//.exec(path)?.[1]
+}
+
 export function skillFileOrigin(
   path: string,
   cwd: string,
-  builtinDir: string,
+  { builtinDir, pluginsDir }: { builtinDir: string; pluginsDir: string },
   home = homedir(),
 ): CapabilityOrigin {
   if (path.startsWith(builtinDir + '/')) return { source: 'builtin' }
-  const plugin = /\/plugins\/(?:cache\/[^/]+\/)?([^/]+)\//.exec(path)?.[1]
+  const plugin = pluginHolding(path, pluginsDir)
   if (plugin) return { source: 'plugin', plugin }
   const owner = /^(.*?)\/\.(?:agents|codex|gemini)\//.exec(path)?.[1]
   if (owner === home) return { source: 'user' }

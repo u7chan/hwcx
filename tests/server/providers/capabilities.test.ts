@@ -157,8 +157,12 @@ test('groups follow the source order and keep each plugin apart', () => {
 })
 
 test('skill files are attributed by where they are stored', () => {
-  const originOf = (path: string) =>
-    skillFileOrigin(path, '/home/me/repo/app', '/home/me/.codex/skills/.system', '/home/me')
+  const codex = {
+    builtinDir: '/home/me/.codex/skills/.system',
+    pluginsDir: '/home/me/.codex/plugins',
+  }
+  const originOf = (path: string, cwd = '/home/me/repo/app') =>
+    skillFileOrigin(path, cwd, codex, '/home/me')
   expect(originOf('/home/me/.codex/skills/.system/a/SKILL.md')).toEqual({ source: 'builtin' })
   expect(originOf('/home/me/.codex/plugins/cache/market/pages/1.0/skills/a/SKILL.md')).toEqual({
     source: 'plugin',
@@ -166,6 +170,13 @@ test('skill files are attributed by where they are stored', () => {
   })
   expect(originOf('/home/me/.agents/skills/a/SKILL.md')).toEqual({ source: 'user' })
   expect(originOf('/home/me/repo/.agents/skills/a/SKILL.md')).toEqual({ source: 'project' })
+  expect(originOf('/work/plugins/foo/.agents/skills/a/SKILL.md', '/work/plugins/foo')).toEqual({
+    source: 'project',
+  })
+  expect(originOf('/home/me/repo/.agents/plugins/kit/skills/a/SKILL.md')).toEqual({
+    source: 'plugin',
+    plugin: 'kit',
+  })
   expect(originOf('/etc/codex/skills/a/SKILL.md')).toEqual({ source: 'other' })
 })
 
@@ -207,12 +218,19 @@ test('Claude Code and Codex names are attributed with the current files and sett
     expect(claudeSource('memory')).toEqual({ source: 'builtin' })
     expect(claudeSource('removed')).toEqual({ source: 'other' })
 
-    await Bun.write(home + '/config.toml', '[mcp_servers.my-docs]\nurl = "x"\n')
+    const codexHome = base + '/.codex'
+    await Bun.write(
+      codexHome + '/config.toml',
+      '[mcp_servers.my-docs]\nurl = "x"\n[mcp_servers.codex_apps_demo]\nurl = "x"\n',
+    )
+    await Bun.write(repo + '/.codex/config.toml', '[mcp_servers.parent]\nurl = "x"\n')
     await Bun.write(cwd + '/.codex/config.toml', '[mcp_servers.shared]\nurl = "x"\n')
-    const codexSource = await codexMcpOrigins(cwd, ['demo-calc'], home)
+    const codexSource = await codexMcpOrigins(cwd, ['demo-calc'], codexHome)
     expect(codexSource('demo_calc')).toEqual({ source: 'hwcx' })
     expect(codexSource('codex_apps__github')).toEqual({ source: 'connector' })
     expect(codexSource('my_docs')).toEqual({ source: 'user' })
+    expect(codexSource('codex_apps_demo')).toEqual({ source: 'user' })
+    expect(codexSource('parent')).toEqual({ source: 'project' })
     expect(codexSource('shared')).toEqual({ source: 'project' })
     expect(codexSource('codex_tui')).toEqual({ source: 'builtin' })
     expect(codexSource('removed')).toEqual({ source: 'other' })

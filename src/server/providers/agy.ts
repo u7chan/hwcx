@@ -387,7 +387,10 @@ export async function agyCapabilities(
   )
   return {
     skills: groupByOrigin(recorded.skills, ({ path }) =>
-      skillFileOrigin(path, cwd, base + '/builtin'),
+      skillFileOrigin(path, cwd, {
+        builtinDir: base + '/builtin',
+        pluginsDir: configDir + '/plugins',
+      }),
     ),
     mcpServers: groupByOrigin(recorded.mcpServers, ({ name, givenByHwcx }) => ({
       source: givenByHwcx ? 'hwcx' : userServers.includes(name) ? 'user' : 'other',

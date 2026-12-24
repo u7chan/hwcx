@@ -1,3 +1,4 @@
+import { join } from 'node:path'
 import type { Capabilities } from '../../shared/capabilities'
 import type { Message } from '../conversation/history'
 import { contextUsage } from '../conversation/context'
@@ -6,6 +7,7 @@ import { maxThreads, replyExcerpt, threadTitle } from '../conversation/threads'
 import {
   configuredServerNames,
   groupByOrigin,
+  selfAndAncestors,
   skillFileOrigin,
   type CapabilityOrigin,
   type SkillFile,
@@ -490,22 +492,26 @@ export function parseCodexCapabilities(content: string) {
 const readCodexCapabilities = fileReaderCachedByMtime(parseCodexCapabilities)
 
 export async function codexMcpOrigins(cwd: string, givenServers: string[], home = codexHome) {
-  const [user, project] = await Promise.all(
-    [home, cwd + '/.codex'].map((directory) =>
-      configuredServerNames(
-        directory + '/config.toml',
-        Bun.TOML.parse,
-        (config) => config.mcp_servers,
-      ),
-    ),
-  )
+  const serversIn = (directory: string) =>
+    configuredServerNames(
+      directory + '/config.toml',
+      Bun.TOML.parse,
+      (config) => config.mcp_servers,
+    )
+  const projectDirectories = selfAndAncestors(cwd)
+    .map((directory) => join(directory, '.codex'))
+    .filter((directory) => directory !== home)
+  const [user, project] = await Promise.all([
+    serversIn(home),
+    Promise.all(projectDirectories.map(serversIn)).then((names) => names.flat()),
+  ])
   const isNamedIn = (servers: string[], name: string) =>
     servers.some((server) => server.replace(/[^a-zA-Z0-9_]/g, '_') === name.replaceAll('-', '_'))
   return (name: string): CapabilityOrigin => {
     if (isNamedIn(['hwcx', ...givenServers], name)) return { source: 'hwcx' }
-    if (name.startsWith('codex_apps')) return { source: 'connector' }
-    if (isNamedIn(project!, name)) return { source: 'project' }
-    if (isNamedIn(user!, name)) return { source: 'user' }
+    if (/^codex_apps(?:__|$)/.test(name)) return { source: 'connector' }
+    if (isNamedIn(project, name)) return { source: 'project' }
+    if (isNamedIn(user, name)) return { source: 'user' }
     return { source: name === 'codex_tui' ? 'builtin' : 'other' }
   }
 }
@@ -521,7 +527,10 @@ export async function codexCapabilities(
   const mcpOriginOf = await codexMcpOrigins(cwd, givenServers)
   return {
     skills: groupByOrigin(recorded.skills, ({ path }) =>
-      skillFileOrigin(path, cwd, codexHome + '/skills/.system'),
+      skillFileOrigin(path, cwd, {
+        builtinDir: codexHome + '/skills/.system',
+        pluginsDir: codexHome + '/plugins',
+      }),
     ),
     mcpServers: groupByOrigin(
       recorded.mcpServers.map((name) => ({ name })),
