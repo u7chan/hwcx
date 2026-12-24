@@ -285,7 +285,7 @@ export class Notifier {
     try {
       for (const lookUp of this.pullRequestLookups(agentId)) {
         const current = await lookUp()
-        if (!current || current.merged) continue
+        if (!current || current.mergedAtMs !== null) continue
         const known = await turn?.pullRequestsBefore
         if (!known) return completedWithUnknownPullRequest
         const before = known.find(({ number }) => number === current.number)

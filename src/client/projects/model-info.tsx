@@ -71,10 +71,11 @@ function CacheTimer() {
 function PullRequestLink() {
   const shown = pullRequest.value
   if (!shown) return null
+  const merged = shown.mergedAtMs !== null
   return (
     <a
       class="pull-request"
-      data-merged={String(shown.merged)}
+      data-merged={String(merged)}
       href={shown.url}
       target="_blank"
       rel="noreferrer"
@@ -83,7 +84,7 @@ function PullRequestLink() {
         <StrokeIcon
           size={14}
           strokeWidth={2.2}
-          path={shown.merged ? mergedPullRequestIconPath : pullRequestIconPath}
+          path={merged ? mergedPullRequestIconPath : pullRequestIconPath}
         />
         #{shown.number}
       </span>

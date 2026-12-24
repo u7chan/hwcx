@@ -42,9 +42,12 @@ function fakeGitHub(
   return { pullRequests, asked, find }
 }
 
+const mergedAt = '2026-01-02T03:04:05Z'
+
 const item = (number: number, state = 'OPEN', isCrossRepository = false) => ({
   number,
   state,
+  mergedAt: state === 'MERGED' ? mergedAt : null,
   isCrossRepository,
   headRefOid: 'commit-' + number,
 })
@@ -59,7 +62,7 @@ test('the pushed branch name is looked up before the local one, skipping closed 
   expect(await find()).toEqual({
     number: 7,
     url: repository + '/pull/7',
-    merged: true,
+    mergedAtMs: Date.parse(mergedAt),
     headCommit: 'commit-7',
   })
   expect(asked).toEqual(['feat/pushed'])
@@ -75,7 +78,7 @@ test('the default branch is never looked up and the last mention in a reply is u
   expect(await find()).toEqual({
     number: 5,
     url: repository + '/pull/5',
-    merged: false,
+    mergedAtMs: null,
     headCommit: 'commit-5',
   })
   expect(asked).toEqual(['5'])
@@ -116,7 +119,7 @@ test('GET /conversation/pull-request caches results until refreshed and reports 
     pullRequest: {
       number: 3,
       url: repository + '/pull/3',
-      merged: false,
+      mergedAtMs: null,
       headCommit: 'commit-3',
     },
   }
@@ -124,7 +127,7 @@ test('GET /conversation/pull-request caches results until refreshed and reports 
   branches.topic = [item(3, 'MERGED')]
   expect(await (await request()).json()).toEqual(open)
   expect(await (await request('&refresh=1')).json()).toMatchObject({
-    pullRequest: { merged: true },
+    pullRequest: { mergedAtMs: Date.parse(mergedAt) },
   })
   expect(asked).toEqual(['topic', 'topic'])
   branches.topic = []
