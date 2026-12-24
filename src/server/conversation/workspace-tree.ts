@@ -75,12 +75,18 @@ export async function workspaceDiff(cwd: string, path: string) {
   )
 }
 
+const visibleDotFolders = new Set(['.github', '.claude'])
+
 function isHiddenName(name: string) {
-  return name.startsWith('.') && name !== '.github'
+  return name.startsWith('.') && !visibleDotFolders.has(name)
 }
 
 export function isHidden(path: string) {
   return path.split('/').some(isHiddenName)
+}
+
+export function hasDotName(path: string) {
+  return path.split('/').some((name) => name.startsWith('.'))
 }
 
 function topHiddenFolder(path: string) {
@@ -100,6 +106,10 @@ export function isTracked(cwd: string, path: string) {
     stdout: 'ignore',
     stderr: 'ignore',
   }).success
+}
+
+export function isWithheld(cwd: string, path: string) {
+  return !!withheldReason(path) && !isTracked(cwd, path)
 }
 
 function changeOf(status: string): FileChange {

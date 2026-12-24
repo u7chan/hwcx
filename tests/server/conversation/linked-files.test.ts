@@ -3,6 +3,7 @@ import { afterEach, beforeEach, expect, test } from 'bun:test'
 import { createApi } from '../../../src/server/api'
 import { linkedFile, linkedFileResponse } from '../../../src/server/conversation/linked-files'
 import { withMentionedFiles } from '../../../src/server/conversation/mentioned-files'
+import { workspacePage } from '../../../src/server/conversation/page-previews'
 import { createSandbox, submit } from '../../helpers'
 
 let dir: string
@@ -83,6 +84,33 @@ test('workspace files download with their name only for a signed-in user', async
     '',
   ])
     expect((await app.request(url(path), { headers })).status).toBe(404)
+})
+
+test('credentials in an untracked .claude folder are neither linked, previewed nor served', async () => {
+  const names = ['credentials.json', 'token.html', 'settings.json', 'page.html']
+  for (const name of names) await Bun.write(cwd + '/.claude/' + name, name)
+  const app = createApi(dir)
+  const register = await submit(app, 'register')
+  const headers = { cookie: register.headers.get('set-cookie')!.split(';')[0]! }
+  const status = async (name: string) =>
+    (
+      await app.request(
+        '/conversation/workspace-files?' +
+          new URLSearchParams({ agentId: 'codex', path: '.claude/' + name }),
+        { headers },
+      )
+    ).status
+  for (const name of ['credentials.json', 'token.html']) {
+    expect(await linkedFile(cwd, '.claude/' + name)).toBeNull()
+    expect(await workspacePage(cwd, '.claude/' + name)).toBeNull()
+    expect(await status(name)).toBe(404)
+  }
+  expect(await linkedFile(cwd, '.claude/settings.json')).toMatchObject({ view: 'text' })
+  expect(await workspacePage(cwd, '.claude/page.html')).not.toBeNull()
+  expect(await status('settings.json')).toBe(200)
+  await Bun.$`git -C ${cwd} add .claude/credentials.json`
+  expect(await linkedFile(cwd, '.claude/credentials.json')).toMatchObject({ view: 'text' })
+  expect(await status('credentials.json')).toBe(200)
 })
 
 test('replies link audio that plays from any position', async () => {

@@ -1,6 +1,6 @@
 import { realpath, stat } from 'node:fs/promises'
 import { relative, resolve, sep } from 'node:path'
-import { isHidden } from './workspace-tree'
+import { hasDotName, isHidden, isWithheld } from './workspace-tree'
 
 export function localPath(reference: string) {
   if (!reference.startsWith('file://')) return reference
@@ -49,5 +49,6 @@ export async function visibleWorkspaceFile(
   temporaryPaths?: ReadonlySet<string>,
 ) {
   const found = await workspaceFile(cwd, path, extensions, temporaryPaths)
-  return found && isHidden(found.path) ? null : found
+  if (!found || isHidden(found.path)) return null
+  return hasDotName(found.path) && isWithheld(cwd, found.path) ? null : found
 }

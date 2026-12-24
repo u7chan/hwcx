@@ -4,9 +4,8 @@ import {
   gitOutput,
   gitRecords,
   hunksOnly,
-  isTracked,
+  isWithheld,
   plainDiff,
-  withheldReason,
 } from './workspace-tree'
 
 export const commitHashPattern = /^[0-9a-f]{7,40}$/
@@ -54,7 +53,7 @@ async function parentOf(cwd: string, commit: string) {
 }
 
 function isVisible(cwd: string, path: string) {
-  return !withheldReason(path) || isTracked(cwd, path)
+  return !isWithheld(cwd, path)
 }
 
 function changeOf(status: string): FileChange {
