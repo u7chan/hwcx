@@ -17,6 +17,7 @@ import {
   openedDelegationRequest,
   openedRequestSide,
   retryDelegationReservation,
+  selectRequestSide,
   updatingReservation,
 } from './delegation-reservation-store'
 import { DelegationTriggerIcon, triggerLabels } from './delegation-trigger'
@@ -101,7 +102,7 @@ function DelegationRequestDialog({
                     </>,
                   ],
                 ]}
-                onChange={(next) => (openedRequestSide.value = next)}
+                onChange={selectRequestSide}
               />
               <RouteArrow />
             </div>
@@ -160,7 +161,7 @@ export function DelegationReservations() {
     if (!(await loadDelegationRequest(reservation))) return
     showDialog(dialog.current)
     dialog.current
-      ?.querySelectorAll('.request-scroll, .request-message p')
+      ?.querySelectorAll('.request-content, .request-scroll, .request-message p')
       .forEach((scrollArea) => scrollArea.scrollTo(0, 0))
   }
   return (

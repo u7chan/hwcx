@@ -10,7 +10,12 @@ export const updatingReservation = signal(false)
 export const openedDelegationRequest = signal<(DelegationReservation & DelegationRequest) | null>(
   null,
 )
-export const openedRequestSide = signal<'source' | 'recipient'>('recipient')
+type RequestSide = 'source' | 'recipient'
+export const openedRequestSide = signal<RequestSide>('recipient')
+
+export function selectRequestSide(side: RequestSide) {
+  openedRequestSide.value = side
+}
 
 async function requestReservation<Result extends object>(
   request: (agentId: string) => Promise<{ json(): Promise<Result | { error: string }> }>,

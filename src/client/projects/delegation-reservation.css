@@ -204,6 +204,25 @@
     line-height: 1.7;
     white-space: pre-wrap;
   }
+
+  @media (height < 600px) {
+    & .request-content {
+      overflow: hidden auto;
+      overscroll-behavior: contain;
+      scrollbar-width: thin;
+    }
+
+    & .request-sides,
+    & .request-scroll {
+      flex: none;
+    }
+
+    & .request-scroll,
+    & .request-message p {
+      max-height: none;
+      overflow: visible;
+    }
+  }
 }
 
 .delegation-reservation .reservation-actions {
