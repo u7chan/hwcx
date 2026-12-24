@@ -383,7 +383,7 @@ export async function closeFilePreview(slideOut?: Promise<unknown>) {
   leaveBrowsedWorktree()
 }
 
-function leaveBrowsedWorktree() {
+export function leaveBrowsedWorktree() {
   if (!browsedWorktree.peek()) return
   rememberListPreview()
   filePreviewShown.value = false
