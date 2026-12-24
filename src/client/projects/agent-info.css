@@ -67,12 +67,64 @@
     }
   }
 
-  & .capability-names {
-    gap: 12px;
-    margin: 0;
-    list-style: none;
-    font-family: var(--font-mono);
+  & .capability-title {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+
+    & > span {
+      color: var(--color-text-muted);
+      font-size: 14px;
+      font-weight: normal;
+    }
+  }
+
+  & .capability-groups {
+    gap: 20px;
     font-size: 14px;
+
+    & h3 {
+      display: flex;
+      align-items: baseline;
+      gap: 8px;
+      margin: 0;
+      padding-bottom: 6px;
+      border-bottom: 1px solid var(--color-border);
+      color: var(--color-text-muted);
+      font-size: 13px;
+    }
+
+    & h3 > span {
+      flex: none;
+    }
+
+    & h3 > code {
+      min-width: 0;
+      overflow-wrap: anywhere;
+      color: var(--color-text);
+      font-family: var(--font-mono);
+    }
+
+    & .capability-count {
+      margin-left: auto;
+      font-weight: normal;
+    }
+
+    & ul {
+      margin: 0;
+      padding: 0;
+      list-style: none;
+      font-family: var(--font-mono);
+    }
+
+    & li {
+      padding-block: 10px;
+      overflow-wrap: anywhere;
+    }
+
+    & li + li {
+      border-top: 1px solid var(--color-divider);
+    }
   }
 
   & .copy-button {

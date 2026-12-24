@@ -2,10 +2,17 @@ import { contextUsage } from '../conversation/context'
 import { homedir } from 'node:os'
 import { readdir, stat } from 'node:fs/promises'
 import { basename } from 'node:path'
+import { existsSync } from 'node:fs'
 import type { Capabilities } from '../../shared/capabilities'
 import type { Message } from '../conversation/history'
 import { unwrapPastedContent } from '../conversation/pasted-content'
-import { claudeHome } from './cli-homes'
+import {
+  configuredServerNames,
+  groupByOrigin,
+  selfAndAncestors,
+  type CapabilityOrigin,
+} from './capability-sources'
+import { claudeConfigFile, claudeHome } from './cli-homes'
 import { completeRecords, fileReaderCachedByMtime } from './records'
 import { untaggedSystemPrompt } from '../system-prompt/system-prompt'
 import { promptCacheTracker } from './claude-cache'
@@ -480,14 +487,83 @@ export function mcpServersOf(tools: string[], givenServers: string[]) {
 
 const readClaudeCapabilities = fileReaderCachedByMtime(parseClaudeCapabilities)
 
+const builtinMcpServers = [
+  'claude-artifacts',
+  'claude-code-remote',
+  'claude-in-chrome',
+  'computer-use',
+  'easel',
+  'memory',
+  'plugin-authoring',
+]
+
+export function claudeSkillOrigin(name: string, cwd: string, home = claudeHome): CapabilityOrigin {
+  const path = name.replaceAll(':', '/')
+  const definedIn = (directory: string) =>
+    existsSync(`${directory}/skills/${path}/SKILL.md`) ||
+    existsSync(`${directory}/commands/${path}.md`)
+  if (definedIn(home)) return { source: 'user' }
+  if (selfAndAncestors(cwd).some((directory) => definedIn(directory + '/.claude')))
+    return { source: 'project' }
+  const [prefix, skill] = name.split(':')
+  if (!skill) return { source: 'builtin' }
+  if (prefix === 'anthropic-skills') return { source: 'claude-ai' }
+  if (prefix!.includes('/')) return { source: 'project' }
+  return { source: 'plugin', plugin: prefix }
+}
+
+export async function claudeMcpOrigins(
+  cwd: string,
+  givenServers: string[],
+  configFile = claudeConfigFile,
+) {
+  const directories = selfAndAncestors(cwd)
+  const [user, local, shared] = await Promise.all([
+    configuredServerNames(configFile, JSON.parse, (config) => config.mcpServers),
+    configuredServerNames(configFile, JSON.parse, (config) =>
+      Object.assign(
+        {},
+        ...directories.map((directory) => config.projects?.[directory]?.mcpServers),
+      ),
+    ),
+    Promise.all(
+      directories.map((directory) =>
+        configuredServerNames(directory + '/.mcp.json', JSON.parse, (config) => config.mcpServers),
+      ),
+    ),
+  ])
+  const nameInTools = (name: string) => name.replace(/[^a-zA-Z0-9_-]/g, '_')
+  const userServers = new Set(user.map(nameInTools))
+  const projectServers = new Set([...local, ...shared.flat()].map(nameInTools))
+  return (name: string): CapabilityOrigin => {
+    if (name === 'hwcx' || givenServers.includes(name)) return { source: 'hwcx' }
+    if (name.startsWith('claude_ai_')) return { source: 'connector' }
+    const plugin = /^plugin_([^_]+)_/.exec(name)?.[1]
+    if (plugin) return { source: 'plugin', plugin }
+    if (projectServers.has(name)) return { source: 'project' }
+    if (userServers.has(name)) return { source: 'user' }
+    return { source: builtinMcpServers.includes(name) ? 'builtin' : 'other' }
+  }
+}
+
 export async function claudeCapabilities(
   id: string,
   cwd: string,
   givenServers: string[],
 ): Promise<Capabilities | undefined> {
   const recorded = await readClaudeCapabilities(transcriptPath(id, cwd))
-  if (recorded)
-    return { skills: recorded.skills, mcpServers: mcpServersOf(recorded.tools, givenServers) }
+  if (!recorded) return
+  const mcpOriginOf = await claudeMcpOrigins(cwd, givenServers)
+  return {
+    skills: groupByOrigin(
+      recorded.skills.map((name) => ({ name })),
+      ({ name }) => claudeSkillOrigin(name, cwd),
+    ),
+    mcpServers: groupByOrigin(
+      mcpServersOf(recorded.tools, givenServers).map((name) => ({ name })),
+      ({ name }) => mcpOriginOf(name),
+    ),
+  }
 }
 
 const titleTailBytes = 256 * 1024

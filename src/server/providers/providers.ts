@@ -96,7 +96,7 @@ export const providers: Record<Provider, Definition> = {
     readHistory: (id, { cwd }, active) => readCodexHistory(id, cwd, active),
     resumableThread: resumableCodexThread,
     recordedSystemPrompt: codexSystemPrompt,
-    recordedCapabilities: codexCapabilities,
+    recordedCapabilities: (id, agent) => codexCapabilities(id, agent.cwd, givenMcpServers(agent)),
   },
   claude: {
     statusApp: 'claude-code',
@@ -139,7 +139,7 @@ export const providers: Record<Provider, Definition> = {
     session: (info, cwd) => agySession(info.pid, cwd),
     context: agyContext,
     modelFromTitle: agyModel,
-    recordedCapabilities: (id) => agyCapabilities(id),
+    recordedCapabilities: (id, { cwd }) => agyCapabilities(id, cwd),
     listThreads: listAgyThreads,
     readHistory: (id, _agent, _active, context) => readAgyHistory(id, context),
     resumableThread: async (id) => ((await readAgyHistory(id)).messages.length ? id : undefined),

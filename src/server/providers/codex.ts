@@ -1,8 +1,17 @@
+import { join } from 'node:path'
 import type { Capabilities } from '../../shared/capabilities'
 import type { Message } from '../conversation/history'
 import { contextUsage } from '../conversation/context'
 import { generatedImageUrl } from '../conversation/generated-images'
 import { maxThreads, replyExcerpt, threadTitle } from '../conversation/threads'
+import {
+  configuredServerNames,
+  directoriesUpToProjectRoot,
+  groupByOrigin,
+  skillFileOrigin,
+  type CapabilityOrigin,
+  type SkillFile,
+} from './capability-sources'
 import { codexHome } from './cli-homes'
 import { completeRecords, fileReaderCachedByMtime } from './records'
 import { untaggedSystemPrompt } from '../system-prompt/system-prompt'
@@ -447,15 +456,24 @@ function applyToolNamespaces(mcpServers: Set<string>, announcement: string) {
   }
 }
 
-export function parseCodexCapabilities(content: string): Capabilities | undefined {
+function listedSkillFiles(instructions: string): SkillFile[] {
+  const roots = new Map(
+    Array.from(instructions.matchAll(/^- `(\w+)` = `(.+)`$/gm), (match) => [match[1]!, match[2]!]),
+  )
+  return Array.from(instructions.matchAll(/^- (\S+): .*\(file: (.+)\)$/gm), (match) => ({
+    name: match[1]!,
+    path: match[2]!.replace(/^\w+(?=\/)/, (alias) => roots.get(alias) ?? alias),
+  }))
+}
+
+export function parseCodexCapabilities(content: string) {
   let recorded = false
-  let skills = new Set<string>()
+  let skills: SkillFile[] = []
   const mcpServers = new Set<string>()
   function read(message: DeveloperMessage) {
     if (message.type !== 'message' || message.role !== 'developer') return
     for (const { text = '' } of message.content ?? []) {
-      if (text.startsWith('<skills_instructions>'))
-        skills = new Set(Array.from(text.matchAll(/^- (\S+): .*\(file: /gm), (match) => match[1]!))
+      if (text.startsWith('<skills_instructions>')) skills = listedSkillFiles(text)
       else if (text.startsWith('<tools>')) applyToolNamespaces(mcpServers, text)
       else continue
       recorded = true
@@ -468,14 +486,57 @@ export function parseCodexCapabilities(content: string): Capabilities | undefine
       if (type === 'compacted') payload.replacement_history?.forEach(read)
     }
   }
-  if (recorded) return { skills: [...skills], mcpServers: [...mcpServers] }
+  if (recorded) return { skills, mcpServers: [...mcpServers] }
 }
 
 const readCodexCapabilities = fileReaderCachedByMtime(parseCodexCapabilities)
 
-export async function codexCapabilities(threadPrefix: string) {
+export async function codexMcpOrigins(cwd: string, givenServers: string[], home = codexHome) {
+  const serversIn = (directory: string) =>
+    configuredServerNames(
+      directory + '/config.toml',
+      Bun.TOML.parse,
+      (config) => config.mcp_servers,
+    )
+  const projectDirectories = directoriesUpToProjectRoot(cwd)
+    .map((directory) => join(directory, '.codex'))
+    .filter((directory) => directory !== home)
+  const [user, project] = await Promise.all([
+    serversIn(home),
+    Promise.all(projectDirectories.map(serversIn)).then((names) => names.flat()),
+  ])
+  const isNamedIn = (servers: string[], name: string) =>
+    servers.some((server) => server.replace(/[^a-zA-Z0-9_]/g, '_') === name.replaceAll('-', '_'))
+  return (name: string): CapabilityOrigin => {
+    if (isNamedIn(['hwcx', ...givenServers], name)) return { source: 'hwcx' }
+    if (/^codex_apps(?:__|$)/.test(name)) return { source: 'connector' }
+    if (isNamedIn(project, name)) return { source: 'project' }
+    if (isNamedIn(user, name)) return { source: 'user' }
+    return { source: name === 'codex_tui' ? 'builtin' : 'other' }
+  }
+}
+
+export async function codexCapabilities(
+  threadPrefix: string,
+  cwd: string,
+  givenServers: string[],
+): Promise<Capabilities | undefined> {
   const path = await findRollout(threadPrefix)
-  return path ? readCodexCapabilities(path) : undefined
+  const recorded = path && (await readCodexCapabilities(path))
+  if (!recorded) return
+  const mcpOriginOf = await codexMcpOrigins(cwd, givenServers)
+  return {
+    skills: groupByOrigin(recorded.skills, ({ path }) =>
+      skillFileOrigin(path, cwd, {
+        builtinDir: codexHome + '/skills/.system',
+        pluginsDir: codexHome + '/plugins',
+      }),
+    ),
+    mcpServers: groupByOrigin(
+      recorded.mcpServers.map((name) => ({ name })),
+      ({ name }) => mcpOriginOf(name),
+    ),
+  }
 }
 
 export function threadPrefixFromTitle(title: string) {

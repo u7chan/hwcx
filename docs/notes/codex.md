@@ -15,3 +15,6 @@
 - 「自動」（`--approve-for-me`）は、AppArmor が非特権ユーザー名前空間を制限する環境ではサンドボックスを起動できない。通常のコマンドまで審査に回って止まりやすいため、エージェント追加時の選択肢に出さない（`src/shared/project.ts`）。
 - 同じ環境では、「手動」（`workspace-write`）と「読み取り専用」（`read-only`）もサンドボックスを起動できない。選択肢には残しているが、コマンドの実行も作業フォルダー内の編集も承認なしではできない（codex-cli 0.179.0 の `codex exec` で確認、#25）。
 - 使える MCP は、developer メッセージの `<tools>` に名前空間として載る。全件は `Deferred tool namespaces:` のときだけで、会話の途中では `Added` や `Removed` で始まる差分が届くため、最後の1件だけを読むと元の一覧が消える（`src/server/providers/codex.ts`）。
+- スキルのパスは `r0/…` のように、同じ本文の `Skill roots` で定義した略称で始まる。展開しないと保存場所が分からない（`src/server/providers/codex.ts`）。
+- プロジェクトの `.codex/config.toml` は、作業先から `.git` のあるフォルダーまでの分だけが読まれる。その外まで調べると、ユーザー設定の MCP をプロジェクトのものと誤る（`src/server/providers/capability-sources.ts`）。
+- MCP の名前空間では、設定の名前の `-` が `_` に置き換わる。そのまま比べると、設定した MCP と一致しない（`src/server/providers/codex.ts`）。
