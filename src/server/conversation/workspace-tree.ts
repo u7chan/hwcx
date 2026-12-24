@@ -85,6 +85,10 @@ export function isHidden(path: string) {
   return path.split('/').some(isHiddenName)
 }
 
+export function hasDotName(path: string) {
+  return path.split('/').some((name) => name.startsWith('.'))
+}
+
 function topHiddenFolder(path: string) {
   const folders = path.split('/').slice(0, -1)
   const top = folders.findIndex(isHiddenName)
@@ -102,6 +106,10 @@ export function isTracked(cwd: string, path: string) {
     stdout: 'ignore',
     stderr: 'ignore',
   }).success
+}
+
+export function isWithheld(cwd: string, path: string) {
+  return !!withheldReason(path) && !isTracked(cwd, path)
 }
 
 function changeOf(status: string): FileChange {
