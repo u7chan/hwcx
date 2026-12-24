@@ -14,7 +14,7 @@
   }
 
   &[data-kind='added'] {
-    background: light-dark(#dcfce7, #12321f);
+    background: var(--color-diff-added);
 
     &::after {
       color: var(--color-success);
@@ -22,7 +22,7 @@
   }
 
   &[data-kind='removed'] {
-    background: light-dark(#fee2e2, #3d1a20);
+    background: var(--color-diff-removed);
 
     &::after {
       color: var(--color-danger);

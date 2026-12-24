@@ -16,7 +16,7 @@
   background-color: var(--color-surface);
   overscroll-behavior: none;
   -webkit-tap-highlight-color: transparent;
-  scrollbar-color: light-dark(#94a3b8, #475569) transparent;
+  scrollbar-color: var(--color-control-off) transparent;
   --color-surface: light-dark(white, #0f172a);
   --color-canvas: light-dark(#f6f8fb, #0a1020);
   --color-text: light-dark(#1e293b, #e2e8f0);
@@ -43,6 +43,77 @@
   --color-scheduled: light-dark(#0f766e, #0d9488);
   --color-scheduled-pressed: light-dark(#115e59, #0f766e);
   --color-scheduled-text: light-dark(#0f766e, #5eead4);
+  --color-switch-track: light-dark(#e2e8f0, #1e293b);
+  --color-switch-thumb: light-dark(white, #334155);
+  --color-control-off: light-dark(#94a3b8, #475569);
+  --color-text-soft: light-dark(#334155, #cbd5e1);
+  --color-text-meta: light-dark(#55647a, #8494aa);
+  --color-text-meta-strong: light-dark(#384860, #b4c0d0);
+  --color-placeholder: light-dark(#606c80, #8494aa);
+  --color-fill-soft: light-dark(#f3f5f8, #172033);
+  --color-command-fill: light-dark(#f8fafc, #131d33);
+  --color-selected: light-dark(#e8f0fe, #1a2a48);
+  --color-selected-text: light-dark(#1e40af, #93b4ff);
+  --color-tree-line: light-dark(#dfe7f3, #1e293b);
+  --color-success-fill: light-dark(#dcfce7, #14532d);
+  --color-warning-fill: light-dark(#fef3c7, #451a03);
+  --color-danger-fill: light-dark(#fee2e2, #450a0a);
+  --color-danger-fill-soft: light-dark(#fef2f2, #3b1318);
+  --color-info-fill: light-dark(#dbeafe, #172554);
+  --color-info-fill-soft: light-dark(#eff6ff, #172554);
+  --color-alert-fill: light-dark(#fef2f2, #301c29);
+  --color-alert-fill-pressed: light-dark(#fee2e2, #4a2634);
+  --color-attachment-error: light-dark(#a12626, #f87171);
+  --color-badge-green-fill: light-dark(#dcfce7, #123d26);
+  --color-badge-green-text: light-dark(#166534, #86efac);
+  --color-badge-yellow-fill: light-dark(#fef3c7, #3d2e0a);
+  --color-badge-yellow-text: light-dark(#92400e, #fcd34d);
+  --color-badge-orange-fill: light-dark(#ffedd5, #431d0a);
+  --color-badge-orange-text: light-dark(#c2410c, #fdba74);
+  --color-badge-red-fill: light-dark(#fee2e2, #450f0f);
+  --color-badge-red-text: light-dark(#b91c1c, #fca5a5);
+  --color-badge-purple-fill: light-dark(#f3e8ff, #2e1650);
+  --color-badge-purple-fill-pressed: light-dark(#e9d5ff, #43206f);
+  --color-badge-purple-text: light-dark(#7e22ce, #d8b4fe);
+  --color-port-fill: light-dark(#ede9fe, #2e1f5e);
+  --color-port-text: light-dark(#6d28d9, #c4b5fd);
+  --color-status-working: light-dark(#2563eb, #60a5fa);
+  --color-status-done: light-dark(#08783d, #4ade80);
+  --color-status-blocked: light-dark(#a83d00, #fbbf24);
+  --color-status-stopped: light-dark(#586779, #94a3b8);
+  --color-git-behind: light-dark(#a34a00, #ffb366);
+  --color-effort-track: light-dark(#e3e3e7, #334155);
+  --color-meter: light-dark(#3976e8, #639bff);
+  --color-meter-warning: light-dark(#d97706, #fbbf24);
+  --color-meter-danger: light-dark(#dc2626, #ff7070);
+  --color-meter-track: light-dark(#d5ddea, #334155);
+  --color-diff-added: light-dark(#dcfce7, #12321f);
+  --color-diff-removed: light-dark(#fee2e2, #3d1a20);
+  --color-syntax-string: light-dark(#15703a, #86d9a0);
+  --color-syntax-literal: light-dark(#a3360b, #f5a96b);
+  --color-syntax-function: light-dark(#1d4ed8, #7cacff);
+  --color-syntax-type: light-dark(#0b6579, #6fd3e3);
+  --color-file-default: light-dark(#64748b, #94a3b8);
+  --color-file-folder: light-dark(#6b8ac4, #7f9fd6);
+  --color-file-blue: light-dark(#2563eb, #60a5fa);
+  --color-file-cyan: light-dark(#0e7490, #22d3ee);
+  --color-file-yellow: light-dark(#a16207, #facc15);
+  --color-file-orange: light-dark(#c2410c, #fb923c);
+  --color-file-purple: light-dark(#7e22ce, #c084fc);
+  --color-file-green: light-dark(#15803d, #4ade80);
+  --color-file-red: light-dark(#b91c1c, #f87171);
+  --color-reveal-glow: light-dark(rgb(29 78 216 / 0.35), rgb(124 172 255 / 0.55));
+  --color-reveal-band: light-dark(rgb(29 78 216 / 0.14), rgb(124 172 255 / 0.2));
+  --color-awaiting-light: light-dark(#93c5fd, #7cacff);
+  --color-awaiting-light-faint: light-dark(rgb(147 197 253 / 40%), rgb(124 172 255 / 40%));
+  --color-resizer-active: light-dark(rgb(30 41 59 / 28%), rgb(148 163 184 / 35%));
+  --color-on-primary: white;
+  --color-danger-solid: #c62828;
+  --color-danger-solid-pressed: #991b1b;
+  --color-effort-progress: #0874df;
+  --color-effort-max-from: #315edf;
+  --color-effort-max-to: #996aff;
+  --color-pulse: #1d4ed866;
 
   --space-sm: 6px;
   --space-md: 8px;
@@ -225,12 +296,12 @@ pre code {
     border-left: 1px solid var(--color-border);
 
     &:active {
-      border-left: 8px solid light-dark(rgb(30 41 59 / 28%), rgb(148 163 184 / 35%));
+      border-left: 8px solid var(--color-resizer-active);
     }
 
     @media (hover: hover) and (pointer: fine) {
       &:hover {
-        border-left: 8px solid light-dark(rgb(30 41 59 / 28%), rgb(148 163 184 / 35%));
+        border-left: 8px solid var(--color-resizer-active);
       }
     }
   }

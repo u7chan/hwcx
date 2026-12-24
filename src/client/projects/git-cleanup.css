@@ -96,12 +96,12 @@
     gap: 6px;
     padding: 10px 12px;
     border-radius: var(--radius-md);
-    background: light-dark(#eff6ff, #172554);
+    background: var(--color-info-fill-soft);
     color: var(--color-text);
     font-size: 13px;
 
     &[data-tone='error'] {
-      background: light-dark(#fef2f2, #3b1318);
+      background: var(--color-danger-fill-soft);
       color: var(--color-danger);
     }
 
@@ -177,7 +177,7 @@
     border-radius: 6px;
     border: 1.5px solid var(--color-border);
     background: var(--color-surface);
-    color: white;
+    color: var(--color-on-primary);
 
     &[data-checked='true'] {
       border-color: var(--color-primary);
@@ -263,7 +263,7 @@
     gap: 8px;
     padding: 10px 12px;
     border-radius: var(--radius-md);
-    background: light-dark(#fef2f2, #3b1318);
+    background: var(--color-danger-fill-soft);
     color: var(--color-danger);
     font-size: 13px;
     line-height: 1.5;
@@ -349,23 +349,23 @@
 
   &[data-tone='merged'],
   &[data-tone='clean'] {
-    background: light-dark(#dcfce7, #14532d);
+    background: var(--color-success-fill);
     color: var(--color-success);
   }
 
   &[data-tone='unmerged'],
   &[data-tone='warning'] {
-    background: light-dark(#fef3c7, #451a03);
+    background: var(--color-warning-fill);
     color: var(--color-warning);
   }
 
   &[data-tone='dirty'] {
-    background: light-dark(#fee2e2, #450a0a);
+    background: var(--color-danger-fill);
     color: var(--color-danger);
   }
 
   &[data-tone='active'] {
-    background: light-dark(#dbeafe, #172554);
+    background: var(--color-info-fill);
     color: var(--color-link);
   }
 }

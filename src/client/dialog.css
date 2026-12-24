@@ -149,16 +149,16 @@
   & footer button:last-child,
   & button.primary {
     background: var(--color-primary);
-    color: white;
+    color: var(--color-on-primary);
 
     &:enabled:active {
       background: var(--color-primary-pressed);
     }
 
     &.danger {
-      background: #c62828;
+      background: var(--color-danger-solid);
       &:enabled:active {
-        background: #991b1b;
+        background: var(--color-danger-solid-pressed);
       }
     }
 
@@ -168,7 +168,7 @@
       }
 
       &.danger:enabled:hover {
-        background: #991b1b;
+        background: var(--color-danger-solid-pressed);
       }
     }
   }

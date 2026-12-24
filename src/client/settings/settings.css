@@ -70,7 +70,7 @@
   padding-inline: 18px;
   border-radius: var(--radius-md);
   background: var(--color-primary);
-  color: white;
+  color: var(--color-on-primary);
   font-weight: 600;
 
   &:disabled {
@@ -582,7 +582,7 @@
   gap: 8px;
   padding: 10px 12px;
   border-radius: var(--radius-md);
-  background: light-dark(#fef2f2, #3b1318);
+  background: var(--color-danger-fill-soft);
   font-size: 13px;
   line-height: 1.5;
   white-space: pre-line;
@@ -676,17 +676,17 @@
   color: var(--color-text-muted);
 
   &[data-tone='ok'] {
-    background: light-dark(#dcfce7, #14532d);
+    background: var(--color-success-fill);
     color: var(--color-success);
   }
 
   &[data-tone='warning'] {
-    background: light-dark(#fef3c7, #451a03);
+    background: var(--color-warning-fill);
     color: var(--color-warning);
   }
 
   &[data-tone='danger'] {
-    background: light-dark(#fee2e2, #450a0a);
+    background: var(--color-danger-fill);
     color: var(--color-danger);
   }
 }

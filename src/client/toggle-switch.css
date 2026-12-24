@@ -20,7 +20,7 @@
   height: 28px;
   padding: 3px;
   border-radius: 14px;
-  background: light-dark(#94a3b8, #475569);
+  background: var(--color-control-off);
 
   &::before {
     content: '';

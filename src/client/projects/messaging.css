@@ -59,7 +59,7 @@
   & button:last-child {
     border-color: transparent;
     background: var(--color-primary);
-    color: light-dark(white, white);
+    color: var(--color-on-primary);
   }
   & button:last-child:active {
     background: var(--color-primary-pressed);

@@ -1,7 +1,7 @@
 .file-icon {
   flex: none;
   width: 20px;
-  color: light-dark(#64748b, #94a3b8);
+  color: var(--color-file-default);
   font-family: 'JetBrainsMono Nerd Font Mono';
   font-size: 28px;
   font-weight: 400;
@@ -9,34 +9,34 @@
   text-align: center;
 
   &[data-tint='folder'] {
-    color: light-dark(#6b8ac4, #7f9fd6);
+    color: var(--color-file-folder);
   }
 
   &[data-tint='blue'] {
-    color: light-dark(#2563eb, #60a5fa);
+    color: var(--color-file-blue);
   }
 
   &[data-tint='cyan'] {
-    color: light-dark(#0e7490, #22d3ee);
+    color: var(--color-file-cyan);
   }
 
   &[data-tint='yellow'] {
-    color: light-dark(#a16207, #facc15);
+    color: var(--color-file-yellow);
   }
 
   &[data-tint='orange'] {
-    color: light-dark(#c2410c, #fb923c);
+    color: var(--color-file-orange);
   }
 
   &[data-tint='purple'] {
-    color: light-dark(#7e22ce, #c084fc);
+    color: var(--color-file-purple);
   }
 
   &[data-tint='green'] {
-    color: light-dark(#15803d, #4ade80);
+    color: var(--color-file-green);
   }
 
   &[data-tint='red'] {
-    color: light-dark(#b91c1c, #f87171);
+    color: var(--color-file-red);
   }
 }

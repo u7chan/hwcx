@@ -8,27 +8,27 @@
   line-height: 18px;
 
   &[data-effort='low'] {
-    background: light-dark(#dcfce7, #123d26);
-    color: light-dark(#166534, #86efac);
+    background: var(--color-badge-green-fill);
+    color: var(--color-badge-green-text);
   }
 
   &[data-effort='medium'] {
-    background: light-dark(#fef3c7, #3d2e0a);
-    color: light-dark(#92400e, #fcd34d);
+    background: var(--color-badge-yellow-fill);
+    color: var(--color-badge-yellow-text);
   }
 
   &[data-effort='high'] {
-    background: light-dark(#ffedd5, #431d0a);
-    color: light-dark(#c2410c, #fdba74);
+    background: var(--color-badge-orange-fill);
+    color: var(--color-badge-orange-text);
   }
 
   &[data-effort='xhigh'] {
-    background: light-dark(#fee2e2, #450f0f);
-    color: light-dark(#b91c1c, #fca5a5);
+    background: var(--color-badge-red-fill);
+    color: var(--color-badge-red-text);
   }
 
   &:is([data-effort='max'], [data-effort='ultra'], [data-effort='persistent']) {
-    background: light-dark(#f3e8ff, #2e1650);
-    color: light-dark(#7e22ce, #d8b4fe);
+    background: var(--color-badge-purple-fill);
+    color: var(--color-badge-purple-text);
   }
 }
