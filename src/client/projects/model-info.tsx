@@ -1,13 +1,13 @@
 import { computed } from 'hono/jsx/signal'
-import { permissionLabels, type Agent } from '../../shared/project'
+import { permissionLabels, providerLabels, type Agent } from '../../shared/project'
 import { now } from '../now-store'
-import { agentDisplayName, agentStatuses } from './agent-status-store'
+import { agentStatuses } from './agent-status-store'
 import { CachePie, cacheRemaining } from './cache-pie'
 import { formatClock, formatScheduledDay } from './clock'
 import { EffortBadge } from './effort-badge'
 import { cacheExpiresAt, modelInfo, scheduledMessage } from './history-store'
 import { InfoHint } from './info-hint'
-import { claudeAliasName } from './models-store'
+import { claudeAliasName, startupModelName } from './models-store'
 import { ProviderIcon } from './provider-icons'
 import { pullRequest } from './pull-request-store'
 import { scheduleDueAtMs, schedulingOn } from './scheduled-store'
@@ -171,7 +171,9 @@ export function ModelInfo({ agent }: { agent: Agent }) {
       ) : (
         <span>
           <ProviderIcon id={agent.provider} />
-          <span class="model-name">{agentDisplayName(agent)}</span>
+          <span class="model-name">
+            {startupModelName(agent) ?? agent.model ?? providerLabels[agent.provider]}
+          </span>
         </span>
       )}
       <PullRequestLink />

@@ -382,6 +382,9 @@ export function projectRoutes(
         const settings = {
           ...input,
           ...(remoteMcpServers.length ? { remoteMcpServers } : {}),
+          ...(delegation && prompt
+            ? { delegatedFrom: { agentId: delegation.sourceAgentId, promptName: prompt.name } }
+            : {}),
         }
         const request = delegation &&
           prompt && {

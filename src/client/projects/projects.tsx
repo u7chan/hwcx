@@ -24,7 +24,13 @@ import './projects.css'
 import { agentHash, type Agent, type GitRepository, type Project } from '../../shared/project'
 import { agentDisplayName, agentStatuses } from './agent-status-store'
 import { chatHash } from './navigation-store'
-import { projectsState, reorderAgents, reorderProjects } from './projects-store'
+import {
+  agentFamiliesByWorktree,
+  projectsState,
+  reorderAgents,
+  reorderProjects,
+  type AgentFamily,
+} from './projects-store'
 
 const visibleStatuses = new Set(['working', 'blocked', 'confirm', 'stopped', 'done'])
 const unrestartableStatuses = new Set(['working', 'blocked', 'starting'])
@@ -93,12 +99,14 @@ function AgentRow({
   branch,
   first,
   last,
+  delegated = false,
 }: {
   agent: Agent
   projectId: string
   branch?: string
   first: boolean
   last: boolean
+  delegated?: boolean
 }) {
   const href = agentHash(projectId, agent.id)
   const name = agentDisplayName(agent)
@@ -118,8 +126,8 @@ function AgentRow({
     ),
   ]).value
   return (
-    <li
-      data-drag-id={agent.id}
+    <div
+      class="agent-row"
       onPointerDown={(event: PointerEvent) =>
         pressRow(event, (ids) => reorderAgents(projectId, ids))
       }
@@ -156,7 +164,7 @@ function AgentRow({
         )}
         {status && visibleStatuses.has(status) && (
           <span class="agent-status" data-status={status}>
-            {status === 'working' && <Spinner size={14} />}
+            {status === 'working' && <Spinner size={delegated ? 12 : 14} />}
             {(status === 'blocked' || status === 'confirm') && <AttentionIcon />}
             {statusLabels[status] && <span class="agent-status-label">{statusLabels[status]}</span>}
           </span>
@@ -193,6 +201,41 @@ function AgentRow({
         agentId={agent.id}
         worktreeId={agent.worktreeId}
       />
+    </div>
+  )
+}
+
+function AgentFamilyItem({
+  family: { root, delegated },
+  projectId,
+  branch,
+  first,
+  last,
+}: {
+  family: AgentFamily
+  projectId: string
+  branch?: string
+  first: boolean
+  last: boolean
+}) {
+  return (
+    <li data-drag-id={root.id}>
+      <AgentRow agent={root} projectId={projectId} branch={branch} first={first} last={last} />
+      {delegated.length > 0 && (
+        <ul class="delegated-agents">
+          {delegated.map((agent, index) => (
+            <li key={agent.id} data-drag-id={agent.id}>
+              <AgentRow
+                agent={agent}
+                projectId={projectId}
+                first={index === 0}
+                last={index === delegated.length - 1}
+                delegated
+              />
+            </li>
+          ))}
+        </ul>
+      )}
     </li>
   )
 }
@@ -257,6 +300,7 @@ function ActiveList({ projects }: { projects: Project[] }) {
           const branchOf = (treeId: string) => worktrees.find((tree) => tree.id === treeId)?.branch
           const allOnMain = agents.every((agent) => agent.worktreeId === 'main')
           const headingBranch = allOnMain ? branchOf('main') : undefined
+          const families = agentFamiliesByWorktree(agents).flat()
           const git = gitStates.value[id]
           const showsProjectCount =
             !!git?.error ||
@@ -285,18 +329,16 @@ function ActiveList({ projects }: { projects: Project[] }) {
                 <ProjectMenu project={project} />
               </div>
               <ul class="agents">
-                {[...Map.groupBy(agents, (agent) => agent.worktreeId).values()]
-                  .flat()
-                  .map((agent, index) => (
-                    <AgentRow
-                      key={agent.id}
-                      agent={agent}
-                      projectId={id}
-                      branch={headingBranch ? undefined : branchOf(agent.worktreeId)}
-                      first={index === 0}
-                      last={index === agents.length - 1}
-                    />
-                  ))}
+                {families.map((family, index) => (
+                  <AgentFamilyItem
+                    key={family.root.id}
+                    family={family}
+                    projectId={id}
+                    branch={headingBranch ? undefined : branchOf(family.root.worktreeId)}
+                    first={index === 0}
+                    last={index === families.length - 1}
+                  />
+                ))}
               </ul>
             </section>
           )

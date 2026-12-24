@@ -314,7 +314,7 @@ export class Notifier {
     if (!project || !agent || agent.notificationsDisabled) return
     const named = agent.name !== providerLabels[agent.provider]
     const message = {
-      title: named ? agent.name : title || agent.name,
+      title: named ? agent.name : agent.delegatedFrom?.promptName || title || agent.name,
       body: `${project.name} ${text}`,
       agentId,
       hash: agentHash(project.id, agentId),

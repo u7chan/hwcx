@@ -10,7 +10,7 @@ import { Exchanges } from '../../../src/server/messaging/exchanges'
 import { Notifier } from '../../../src/server/notifications/notifier'
 import { activeSubscriptions } from '../../../src/server/notifications/subscriptions'
 import type { NotificationKind, PushMessage, PushTarget } from '../../../src/shared/notifications'
-import type { AgentStatuses } from '../../../src/shared/project'
+import type { Agent, AgentStatuses } from '../../../src/shared/project'
 import { createSandbox, submit } from '../../helpers'
 
 let dir: string
@@ -174,6 +174,25 @@ test('a finished or waiting agent is announced once, and never for the state fou
       ({ message }) => [message.title, message.body],
     ),
   ).toEqual([['題名', 'sandbox 入力待ちです']])
+})
+
+test('a delegated agent without a name is announced by the request it was started for', async () => {
+  const path = dir + '/agents.json'
+  const agents: Agent[] = await Bun.file(path).json()
+  await Bun.write(
+    path,
+    JSON.stringify(
+      agents.map((agent) => ({
+        ...agent,
+        delegatedFrom: { agentId: 'agy', promptName: 'レビュー依頼' },
+      })),
+    ),
+  )
+  const { start, login, change } = setup()
+  start({ codex: { state: 'working', title: '題名' }, claude: { state: 'working' } })
+  await login('phone', 'register')
+  const sent = await change({ codex: { state: 'done', title: '題名' }, claude: { state: 'done' } })
+  expect(sent.map(({ message }) => message.title).toSorted()).toEqual(['claude', 'レビュー依頼'])
 })
 
 function recordExchange(
