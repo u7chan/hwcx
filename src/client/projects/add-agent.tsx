@@ -526,7 +526,9 @@ function AddAgentForm({
             エージェント名
             <input
               maxLength={64}
-              placeholder="未入力の場合はモデル名を使用"
+              placeholder={
+                delegation ? '未入力の場合は依頼の名前を使用' : '未入力の場合はモデル名を使用'
+              }
               value={name}
               disabled={saving}
               onInput={(event) => setName((event.target as HTMLInputElement).value)}

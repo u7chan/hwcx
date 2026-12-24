@@ -2,9 +2,14 @@ import { itemTops, slideItems } from './slide-items'
 
 type Reorder = (ids: string[]) => Promise<void>
 
+function hasSiblings(handle: HTMLElement) {
+  return handle.closest('[data-drag-id]')!.parentElement!.children.length > 1
+}
+
 export function pressHeading(event: PointerEvent, reorder: Reorder) {
   if (event.button !== 0 || (event.target as Element).closest('button, dialog')) return
   const handle = event.currentTarget as HTMLElement
+  if (!hasSiblings(handle)) return
   if (event.pointerType !== 'touch') {
     event.preventDefault()
     dragItem(handle, event.pointerId, event.clientY, reorder)
@@ -28,6 +33,7 @@ export function pressRow(event: PointerEvent, reorder: Reorder) {
   if ((event.target as Element).closest('button, dialog')) return
   event.preventDefault()
   const handle = event.currentTarget as HTMLElement
+  if (!hasSiblings(handle)) return
   const startY = event.clientY
   handle.onpointermove = (move) => {
     if (Math.abs(move.clientY - startY) < rowDragThreshold) return
