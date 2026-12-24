@@ -1,0 +1,77 @@
+import { existsSync } from 'node:fs'
+import { homedir } from 'node:os'
+import { dirname } from 'node:path'
+import type { CapabilityGroup, CapabilitySource } from '../../shared/capabilities'
+
+export type CapabilityOrigin = { source: CapabilitySource; plugin?: string }
+
+const sourceOrder: CapabilitySource[] = [
+  'project',
+  'user',
+  'hwcx',
+  'plugin',
+  'connector',
+  'claude-ai',
+  'builtin',
+  'other',
+]
+
+export function groupByOrigin<T extends { name: string }>(
+  items: T[],
+  originOf: (item: T) => CapabilityOrigin,
+): CapabilityGroup[] {
+  const groups = new Map<string, CapabilityGroup>()
+  for (const item of items) {
+    const { source, plugin } = originOf(item)
+    const key = source + ':' + (plugin ?? '')
+    const group = groups.get(key) ?? { source, ...(plugin ? { plugin } : {}), names: [] }
+    group.names.push(item.name)
+    groups.set(key, group)
+  }
+  return [...groups.values()].sort(
+    (a, b) => sourceOrder.indexOf(a.source) - sourceOrder.indexOf(b.source),
+  )
+}
+
+export function selfAndAncestors(directory: string) {
+  const directories = [directory]
+  while (dirname(directory) !== directory) directories.push((directory = dirname(directory)))
+  return directories
+}
+
+export type SkillFile = { name: string; path: string }
+
+export function skillFileOrigin(
+  path: string,
+  cwd: string,
+  builtinDir: string,
+  home = homedir(),
+): CapabilityOrigin {
+  if (path.startsWith(builtinDir + '/')) return { source: 'builtin' }
+  const plugin = /\/plugins\/(?:cache\/[^/]+\/)?([^/]+)\//.exec(path)?.[1]
+  if (plugin) return { source: 'plugin', plugin }
+  const owner = /^(.*?)\/\.(?:agents|codex|gemini)\//.exec(path)?.[1]
+  if (owner === home) return { source: 'user' }
+  if (owner !== undefined && selfAndAncestors(cwd).includes(owner || '/'))
+    return { source: 'project' }
+  return { source: 'other' }
+}
+
+type McpConfig = {
+  mcpServers?: object
+  mcp_servers?: object
+  projects?: Record<string, { mcpServers?: object }>
+}
+
+export async function configuredServerNames(
+  path: string,
+  parse: (content: string) => unknown,
+  serversIn: (config: McpConfig) => object | undefined,
+) {
+  if (!existsSync(path)) return []
+  try {
+    return Object.keys(serversIn(parse(await Bun.file(path).text()) as McpConfig) ?? {})
+  } catch {
+    return []
+  }
+}

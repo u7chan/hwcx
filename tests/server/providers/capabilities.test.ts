@@ -3,8 +3,14 @@ import { expect, test } from 'bun:test'
 import { mkdir, mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { agyCapabilities } from '../../../src/server/providers/agy'
-import { mcpServersOf, parseClaudeCapabilities } from '../../../src/server/providers/claude'
-import { parseCodexCapabilities } from '../../../src/server/providers/codex'
+import { groupByOrigin, skillFileOrigin } from '../../../src/server/providers/capability-sources'
+import {
+  claudeMcpOrigins,
+  claudeSkillOrigin,
+  mcpServersOf,
+  parseClaudeCapabilities,
+} from '../../../src/server/providers/claude'
+import { codexMcpOrigins, parseCodexCapabilities } from '../../../src/server/providers/codex'
 
 const lines = (...rows: object[]) => rows.map((row) => JSON.stringify(row)).join('\n') + '\n'
 
@@ -78,7 +84,10 @@ test('Codex applies tool namespace changes to the announced list', () => {
   const servers = (...rows: object[]) => parseCodexCapabilities(lines(...rows))?.mcpServers
   expect(parseCodexCapabilities(lines(item('<permissions>')))).toBeUndefined()
   expect(parseCodexCapabilities(lines(item(skills, listed)))).toEqual({
-    skills: ['pages:write', 'imagegen'],
+    skills: [
+      { name: 'pages:write', path: '/skills/write/SKILL.md' },
+      { name: 'imagegen', path: '/skills/imagegen/SKILL.md' },
+    ],
     mcpServers: ['docs'],
   })
   expect(servers(item(listed), item(added))).toEqual(['docs', 'hwcx'])
@@ -101,24 +110,113 @@ test('Antigravity reads the lists from its prompt and not from the conversation'
   db.run('create table gen_metadata (idx integer primary key, data blob)')
   const save = (idx: number, text: string) =>
     db.run('insert into gen_metadata values (?, ?)', [idx, new TextEncoder().encode(text)])
-  const skills = '<skills>\n- pdf (/skills/pdf/SKILL.md): Reads (files)\n</skills>'
+  const skills = '<skills>\n- pdf (/work/.agents/skills/pdf/SKILL.md): Reads (files)\n</skills>'
   const conversation = '<mcp_servers>\n# fake\n</mcp_servers>\n<skills>\n- fake (/x)\n</skills>'
   try {
-    expect(await agyCapabilities(crypto.randomUUID(), base)).toBeUndefined()
+    expect(await agyCapabilities(crypto.randomUUID(), '/work', base, base)).toBeUndefined()
     save(0, 'summary')
-    expect(await agyCapabilities(id, base)).toBeUndefined()
+    expect(await agyCapabilities(id, '/work', base, base)).toBeUndefined()
     save(1, skills + conversation)
-    expect(await agyCapabilities(id, base)).toEqual({ skills: ['pdf'], mcpServers: [] })
+    expect(await agyCapabilities(id, '/work', base, base)).toEqual({
+      skills: [{ source: 'project', names: ['pdf'] }],
+      mcpServers: [],
+    })
     const servers =
       '<mcp_servers>\n# <serverName>\n# hwcx_docs\nLazy:\nread\n# mine\n</mcp_servers>'
+    await Bun.write(base + '/mcp_config.json', '{"mcpServers":{"mine":{}}}')
     save(2, servers + skills + conversation)
     save(3, 'summary')
-    expect(await agyCapabilities(id, base)).toEqual({
-      skills: ['pdf'],
-      mcpServers: ['docs', 'mine'],
+    expect(await agyCapabilities(id, '/work', base, base)).toEqual({
+      skills: [{ source: 'project', names: ['pdf'] }],
+      mcpServers: [
+        { source: 'user', names: ['mine'] },
+        { source: 'hwcx', names: ['docs'] },
+      ],
     })
   } finally {
     db.close()
+    await rm(base, { recursive: true, force: true })
+  }
+})
+
+test('groups follow the source order and keep each plugin apart', () => {
+  const origins = {
+    a: { source: 'builtin' },
+    b: { source: 'plugin', plugin: 'x' },
+    c: { source: 'plugin', plugin: 'y' },
+    d: { source: 'plugin', plugin: 'x' },
+    e: { source: 'user' },
+  } as const
+  const items = (['a', 'b', 'c', 'd', 'e'] as const).map((name) => ({ name }))
+  expect(groupByOrigin(items, ({ name }) => origins[name])).toEqual([
+    { source: 'user', names: ['e'] },
+    { source: 'plugin', plugin: 'x', names: ['b', 'd'] },
+    { source: 'plugin', plugin: 'y', names: ['c'] },
+    { source: 'builtin', names: ['a'] },
+  ])
+})
+
+test('skill files are attributed by where they are stored', () => {
+  const originOf = (path: string) =>
+    skillFileOrigin(path, '/home/me/repo/app', '/home/me/.codex/skills/.system', '/home/me')
+  expect(originOf('/home/me/.codex/skills/.system/a/SKILL.md')).toEqual({ source: 'builtin' })
+  expect(originOf('/home/me/.codex/plugins/cache/market/pages/1.0/skills/a/SKILL.md')).toEqual({
+    source: 'plugin',
+    plugin: 'pages',
+  })
+  expect(originOf('/home/me/.agents/skills/a/SKILL.md')).toEqual({ source: 'user' })
+  expect(originOf('/home/me/repo/.agents/skills/a/SKILL.md')).toEqual({ source: 'project' })
+  expect(originOf('/etc/codex/skills/a/SKILL.md')).toEqual({ source: 'other' })
+})
+
+test('Claude Code and Codex names are attributed with the current files and settings', async () => {
+  const base = await mkdtemp(tmpdir() + '/hwcx-origins-')
+  const home = base + '/home'
+  const repo = base + '/repo'
+  const cwd = repo + '/app'
+  try {
+    await Bun.write(home + '/skills/mine/SKILL.md', '')
+    await Bun.write(home + '/commands/team/deploy.md', '')
+    await Bun.write(repo + '/.claude/skills/ours/SKILL.md', '')
+    const skillSource = (name: string) => claudeSkillOrigin(name, cwd, home)
+    expect(skillSource('mine')).toEqual({ source: 'user' })
+    expect(skillSource('team:deploy')).toEqual({ source: 'user' })
+    expect(skillSource('ours')).toEqual({ source: 'project' })
+    expect(skillSource('apps/web:deploy')).toEqual({ source: 'project' })
+    expect(skillSource('anthropic-skills:pdf')).toEqual({ source: 'claude-ai' })
+    expect(skillSource('pages:write')).toEqual({ source: 'plugin', plugin: 'pages' })
+    expect(skillSource('simplify')).toEqual({ source: 'builtin' })
+
+    const configFile = home + '/.claude.json'
+    await Bun.write(
+      configFile,
+      JSON.stringify({
+        mcpServers: { 'my.docs': {} },
+        projects: { [repo]: { mcpServers: { local: {} } } },
+      }),
+    )
+    await Bun.write(repo + '/.mcp.json', '{"mcpServers":{"shared":{}}}')
+    const claudeSource = await claudeMcpOrigins(cwd, ['given'], configFile)
+    expect(claudeSource('hwcx')).toEqual({ source: 'hwcx' })
+    expect(claudeSource('given')).toEqual({ source: 'hwcx' })
+    expect(claudeSource('claude_ai_Gmail')).toEqual({ source: 'connector' })
+    expect(claudeSource('plugin_my-kit_docs')).toEqual({ source: 'plugin', plugin: 'my-kit' })
+    expect(claudeSource('my_docs')).toEqual({ source: 'user' })
+    expect(claudeSource('local')).toEqual({ source: 'project' })
+    expect(claudeSource('shared')).toEqual({ source: 'project' })
+    expect(claudeSource('memory')).toEqual({ source: 'builtin' })
+    expect(claudeSource('removed')).toEqual({ source: 'other' })
+
+    await Bun.write(home + '/config.toml', '[mcp_servers.my-docs]\nurl = "x"\n')
+    await Bun.write(cwd + '/.codex/config.toml', '[mcp_servers.shared]\nurl = "x"\n')
+    const codexSource = await codexMcpOrigins(cwd, ['demo-calc'], home)
+    expect(codexSource('demo_calc')).toEqual({ source: 'hwcx' })
+    expect(codexSource('codex_apps__github')).toEqual({ source: 'connector' })
+    expect(codexSource('my_docs')).toEqual({ source: 'user' })
+    expect(codexSource('shared')).toEqual({ source: 'project' })
+    expect(codexSource('codex_tui')).toEqual({ source: 'builtin' })
+    expect(codexSource('removed')).toEqual({ source: 'other' })
+  } finally {
     await rm(base, { recursive: true, force: true })
   }
 })

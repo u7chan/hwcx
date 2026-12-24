@@ -6,7 +6,8 @@ import { contextUsage, type ContextUsage } from '../conversation/context'
 import { generatedImageUrl } from '../conversation/generated-images'
 import { uuidPattern as uuid } from '../uuid'
 import { maxThreads, replyExcerpt, threadTitle, type ThreadSummary } from '../conversation/threads'
-import { agyHome } from './cli-homes'
+import { configuredServerNames, groupByOrigin, skillFileOrigin } from './capability-sources'
+import { agyConfigDir, agyHome } from './cli-homes'
 import { completeRecords } from './records'
 import { mcpCallMessage } from './mcp-call'
 
@@ -337,17 +338,23 @@ export async function readAgyHistory(
   }
 }
 
-export function parseAgyCapabilities(prompt: string): Capabilities | undefined {
+function parseAgyCapabilities(prompt: string) {
   const [, instructions, skills] = /^(.*?)<skills>(.*?)<\/skills>/s.exec(prompt) ?? []
   if (instructions === undefined || skills === undefined) return
   const [, servers = ''] = /<mcp_servers>(.*?)<\/mcp_servers>/s.exec(instructions) ?? []
   return {
-    skills: Array.from(skills.matchAll(/^- (\S+) \(/gm), (match) => match[1]!),
-    mcpServers: Array.from(servers.matchAll(/^# (?:hwcx_)?([^<\n]+)$/gm), (match) => match[1]!),
+    skills: Array.from(skills.matchAll(/^- (\S+) \((.+?)\):/gm), (match) => ({
+      name: match[1]!,
+      path: match[2]!,
+    })),
+    mcpServers: Array.from(servers.matchAll(/^# (hwcx_)?([^<\n]+)$/gm), (match) => ({
+      name: match[2]!,
+      givenByHwcx: !!match[1],
+    })),
   }
 }
 
-export async function agyCapabilities(id: string, base = agyHome) {
+async function readAgyCapabilities(id: string, base: string) {
   if (!uuid.test(id)) throw new Error('Invalid session')
   const path = base + '/conversations/' + id + '.db'
   if (!(await Bun.file(path).exists())) return
@@ -362,6 +369,29 @@ export async function agyCapabilities(id: string, base = agyHome) {
     return row ? parseAgyCapabilities(new TextDecoder().decode(row.data)) : undefined
   } finally {
     db.close()
+  }
+}
+
+export async function agyCapabilities(
+  id: string,
+  cwd: string,
+  base = agyHome,
+  configDir = agyConfigDir,
+): Promise<Capabilities | undefined> {
+  const recorded = await readAgyCapabilities(id, base)
+  if (!recorded) return
+  const userServers = await configuredServerNames(
+    configDir + '/mcp_config.json',
+    JSON.parse,
+    (config) => config.mcpServers,
+  )
+  return {
+    skills: groupByOrigin(recorded.skills, ({ path }) =>
+      skillFileOrigin(path, cwd, base + '/builtin'),
+    ),
+    mcpServers: groupByOrigin(recorded.mcpServers, ({ name, givenByHwcx }) => ({
+      source: givenByHwcx ? 'hwcx' : userServers.includes(name) ? 'user' : 'other',
+    })),
   }
 }
 

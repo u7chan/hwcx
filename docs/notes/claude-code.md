@@ -22,3 +22,5 @@
 - `skill_listing` は `isInitial` が付いた行だけがスキルの全件で、以降の行は追加分だけになる。最後の行だけを読むと、元の一覧が消える（`src/server/providers/claude.ts`）。
 - MCP のツールは、後から読み込むものが `deferred_tools_delta` に差分で、最初から読み込むものが `prompt_snapshot` に分かれて残る。片方だけを読むと、使える MCP が欠ける（`src/server/providers/claude.ts`）。
 - MCP のツール名 `mcp__<サーバー>__<ツール>` は、サーバー名にも `__` を使えるため、名前だけでは区切りが決まらない。エージェントに渡したサーバー名との最長一致を優先する（`src/server/providers/claude.ts`）。
+- 会話の記録にはスキルの名前だけが残り、保存場所は残らない。どこにもファイルがなく、プラグインの接頭辞も付かない名前はビルトインとみなす。claude.ai から同期したスキルには、プラグインと同じ形の `anthropic-skills:` が付く（`src/server/providers/claude.ts`）。
+- ビルトインの MCP は、設定ファイルにも記録にも出どころが残らないため、名前の一覧で判定する。一覧にない名前は、設定から消された MCP と区別できないため「その他」にする（`src/server/providers/claude.ts`）。
