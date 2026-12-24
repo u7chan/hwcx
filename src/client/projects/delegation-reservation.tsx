@@ -6,6 +6,7 @@ import {
 } from '../../shared/delegation'
 import { publicAgentId } from '../../shared/messaging'
 import { DialogFrame, showDialog } from '../dialog'
+import { ModeSwitch } from '../mode-switch'
 import { agentPage } from './agent-id-link'
 import { agentStatuses } from './agent-status-store'
 import { providerLabels } from '../../shared/project'
@@ -14,6 +15,7 @@ import {
   cancelDelegationReservation,
   loadDelegationRequest,
   openedDelegationRequest,
+  openedRequestSide,
   retryDelegationReservation,
   updatingReservation,
 } from './delegation-reservation-store'
@@ -40,17 +42,23 @@ function reservationStatus({ state, trigger, failure }: Reservation) {
   return (state === 'nextTurn' ? nextWorkLabels : triggerLabels)[trigger] + '送信'
 }
 
-function ReservedAgent({ agentName, provider, model, effort }: Reservation) {
+function ReservedAgentDetails({ agentName, provider, model, effort }: Reservation) {
+  return (
+    <span class="reserved-agent-details">
+      {agentName !== providerLabels[provider] && (
+        <span class="reserved-agent-name">{agentName}</span>
+      )}
+      <span>{reservedModelName(provider, model)}</span>
+      {effort && <EffortBadge effort={effort} />}
+    </span>
+  )
+}
+
+function ReservedAgent(reservation: Reservation) {
   return (
     <small class="reserved-agent">
-      <ProviderIcon id={provider} />
-      <span>
-        {agentName !== providerLabels[provider] && (
-          <span class="reserved-agent-name">{agentName}</span>
-        )}
-        <span>{reservedModelName(provider, model)}</span>
-        {effort && <EffortBadge effort={effort} />}
-      </span>
+      <ProviderIcon id={reservation.provider} />
+      <ReservedAgentDetails {...reservation} />
     </small>
   )
 }
@@ -61,21 +69,64 @@ function DelegationRequestDialog({
   dialogRef: { current: HTMLDialogElement | null }
 }) {
   const request = openedDelegationRequest.value
+  const side = openedRequestSide.value
   return (
     <DialogFrame dialogRef={dialogRef} className="delegation-request" closesOnOutsideTap>
       {request && (
         <form method="dialog">
-          <strong>
-            <span class="request-name">
-              <DelegationIcon name={request.icon} size={18} />
-              {request.promptName}
-            </span>
-            <ReservedAgent {...request} />
+          <strong class="request-name">
+            <DelegationIcon name={request.icon} size={18} />
+            {request.promptName}
           </strong>
-          <div class="dialog-body">
-            <RequestText direction="to" label="依頼先への本文" text={request.text} />
-            <RequestText direction="to" label="依頼先への追加メッセージ" text={request.message} />
-            <RequestText direction="from" label="依頼元への指示" text={request.sourceInstruction} />
+          <div class="request-content">
+            <div class="request-route">
+              <ModeSwitch
+                value={side}
+                options={[
+                  [
+                    'source',
+                    <>
+                      <strong>依頼元</strong>
+                      <small>{request.sourceInstruction ? '今の会話' : '指示なし'}</small>
+                    </>,
+                    !request.sourceInstruction,
+                  ],
+                  [
+                    'recipient',
+                    <>
+                      <strong>依頼先</strong>
+                      <small>
+                        <ReservedAgentDetails {...request} />
+                      </small>
+                    </>,
+                  ],
+                ]}
+                onChange={(next) => (openedRequestSide.value = next)}
+              />
+              <RouteArrow />
+            </div>
+            <div class="request-sides" data-side={side}>
+              <section inert={side !== 'source'}>
+                {request.sourceInstruction && (
+                  <div class="request-scroll">
+                    <small>今の会話に、あなたの発言として送る指示</small>
+                    <p>{request.sourceInstruction}</p>
+                  </div>
+                )}
+              </section>
+              <section inert={side !== 'recipient'}>
+                <div class="request-scroll">
+                  <small>追加するエージェントに送る本文</small>
+                  <p>{request.text}</p>
+                </div>
+                {request.message && (
+                  <div class="request-message">
+                    <small>追加メッセージ</small>
+                    <p>{request.message}</p>
+                  </div>
+                )}
+              </section>
+            </div>
           </div>
           <footer>
             <button>閉じる</button>
@@ -86,28 +137,31 @@ function DelegationRequestDialog({
   )
 }
 
-function RequestText({
-  direction,
-  label,
-  text,
-}: {
-  direction: 'from' | 'to'
-  label: string
-  text: string
-}) {
-  if (!text) return null
+function RouteArrow() {
   return (
-    <section data-direction={direction}>
-      <strong>{label}</strong>
-      <p>{text}</p>
-    </section>
+    <svg
+      width="20"
+      height="20"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      stroke-width="2"
+      stroke-linecap="round"
+      stroke-linejoin="round"
+    >
+      <path d="M4 12h16M14 6l6 6-6 6" />
+    </svg>
   )
 }
 
 export function DelegationReservations() {
   const dialog = useRef<HTMLDialogElement>(null)
   const openRequest = async (reservation: Reservation) => {
-    if (await loadDelegationRequest(reservation)) showDialog(dialog.current)
+    if (!(await loadDelegationRequest(reservation))) return
+    showDialog(dialog.current)
+    dialog.current
+      ?.querySelectorAll('.request-scroll, .request-message p')
+      .forEach((scrollArea) => scrollArea.scrollTo(0, 0))
   }
   return (
     <>
