@@ -1,7 +1,7 @@
 import { agentWorktreeBranch, cleanupProject, projectCleanupInfo } from './cleanup'
 import { closeAgent, type CloseRequest } from './close-agent'
 import { fetchOriginBranch, syncProject } from './sync'
-import { createWorktree } from './repositories'
+import { createWorktree, uncommittedChanges } from './repositories'
 import { cloneProject } from './clone'
 import { initializeProject } from './initialize'
 import { browse } from './directories'
@@ -462,6 +462,13 @@ export function projectRoutes(
       if (!info) return c.json({ error: 'エージェントが見つかりません' }, 404)
       return c.json(info, 200)
     })
+    .get('/agents/:id/worktree-changes', async (c) => {
+      const agent = findTarget(dir, c.req.param('id'))
+      if (!agent) return c.json({ error: 'エージェントが見つかりません' }, 404)
+      const changes = await uncommittedChanges(agent.cwd)
+      if (!changes) return c.json({ error: '作業先の状態を確認できませんでした' }, 503)
+      return c.json(changes, 200)
+    })
     .post(
       '/agents/:id/close',
       validator('json', (body: CloseRequest, c) => {
@@ -476,6 +483,11 @@ export function projectRoutes(
           return c.json({ error: '削除するブランチを確認してください' }, 400)
         if (body.forceDeleteBranch !== undefined && typeof body.forceDeleteBranch !== 'boolean')
           return c.json({ error: '操作を確認してください' }, 400)
+        if (
+          body.discardChanges !== undefined &&
+          (typeof body.discardChanges !== 'string' || body.deleteWorktree === undefined)
+        )
+          return c.json({ error: '破棄する変更を確認してください' }, 400)
         if (
           body.sharingAgentIds !== undefined &&
           (!Array.isArray(body.sharingAgentIds) || body.deleteWorktree === undefined)

@@ -1,7 +1,7 @@
-import { realpathSync, statSync } from 'node:fs'
+import { lstatSync, realpathSync, statSync } from 'node:fs'
 import { isAbsolute } from 'node:path'
 import { remoteName } from '../../shared/remote'
-import { detachedHead, type Worktree } from '../../shared/project'
+import { detachedHead, type UncommittedChanges, type Worktree } from '../../shared/project'
 
 export type DetailedWorktree = Worktree & {
   available: boolean
@@ -85,7 +85,7 @@ export function worktreeBase(path: string) {
   if (gitSync(path, 'rev-parse', '--verify', '--quiet', 'HEAD').success) return 'HEAD'
 }
 
-export async function isClean(path: string) {
+async function gitStatus(path: string, ...args: string[]) {
   const status = Bun.spawn(
     [
       'git',
@@ -94,13 +94,36 @@ export async function isClean(path: string) {
       path,
       'status',
       '--porcelain',
-      '--untracked-files=normal',
       '--ignore-submodules=none',
+      ...args,
     ],
     { stdin: 'ignore', stdout: 'pipe', stderr: 'ignore' },
   )
-  const [changes, exitCode] = await Promise.all([new Response(status.stdout).text(), status.exited])
-  return exitCode === 0 && !changes
+  const [output, exitCode] = await Promise.all([new Response(status.stdout).text(), status.exited])
+  if (exitCode === 0) return output
+}
+
+export async function isClean(path: string) {
+  return (await gitStatus(path, '--untracked-files=normal')) === ''
+}
+
+const maxListedChanges = 100
+
+export async function uncommittedChanges(path: string): Promise<UncommittedChanges | undefined> {
+  const output = await gitStatus(path, '--untracked-files=all', '--no-renames', '-z')
+  if (output === undefined) return
+  const entries = output.split('\0').filter(Boolean)
+  const paths = entries.map((entry) => entry.slice('XY '.length))
+  const hash = new Bun.CryptoHasher('sha256')
+  for (const [index, entry] of entries.entries()) {
+    const file = lstatSync(path + '/' + paths[index], { throwIfNoEntry: false })
+    hash.update(JSON.stringify([entry, file?.size, file?.ctimeMs]))
+  }
+  return {
+    count: paths.length,
+    paths: paths.slice(0, maxListedChanges),
+    fingerprint: hash.digest('hex'),
+  }
 }
 
 export async function runNetworkGit(
@@ -124,8 +147,8 @@ export async function runNetworkGit(
   return (await git.exited) === 0
 }
 
-export function removeWorktree(root: string, path: string) {
-  return gitSync(root, 'worktree', 'remove', '--', path).success
+export function removeWorktree(root: string, path: string, { force = false } = {}) {
+  return gitSync(root, 'worktree', 'remove', ...(force ? ['--force'] : []), '--', path).success
 }
 
 export async function createWorktree(path: string, base: string) {
