@@ -25,6 +25,7 @@ test('Claude keeps working while a turn runs or a subagent is awaited', async ()
     expect(await currentTurn('claude', reportedWorking(msg))).toEqual({
       state: 'working',
       sinceMs: 1000,
+      repliedAtMs: undefined,
       onlyBackgroundTasks: false,
     })
 })

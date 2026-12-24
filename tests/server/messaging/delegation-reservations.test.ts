@@ -66,6 +66,7 @@ function setup() {
     threadPrefix,
     completedTurns: 3,
     onlyBackgroundTasks: false,
+    repliedAtMs: undefined as number | undefined,
     last: reply(),
     pullRequest: null as PullRequest | null,
   }
@@ -140,6 +141,7 @@ function setup() {
                 address: source.address,
                 threadPrefix: source.threadPrefix,
                 completedTurns: source.completedTurns,
+                repliedAtMs: source.repliedAtMs,
                 ...(source.onlyBackgroundTasks ? { onlyBackgroundTasks: true as const } : {}),
                 starting: false,
                 selection: undefined,
@@ -292,14 +294,53 @@ test('a request reserved while idle waits for the next work', async () => {
   expect(deliveries).toHaveLength(1)
 })
 
+const leavingBackgroundTasks = (repliedAtMs: number) => ({
+  status: 'done',
+  onlyBackgroundTasks: true,
+  repliedAtMs,
+})
+
 test('work that leaves only background tasks counts as finished before its turn is counted', async () => {
-  const { source, deliveries, reserve, change } = setup()
-  Object.assign(source, { status: 'done', onlyBackgroundTasks: true })
+  const { deliveries, reserve, change } = setup()
+  await reserve('completed')
+  await change(leavingBackgroundTasks(1))
+  expect(deliveries).toHaveLength(1)
+})
+
+test('background tasks ending without a new reply do not finish the next work', async () => {
+  const { source, reservations, deliveries, reserve, change } = setup()
+  Object.assign(source, leavingBackgroundTasks(1))
   await reserve('completed')
   await change({})
+  await change({ onlyBackgroundTasks: false, completedTurns: 4 })
   expect(deliveries).toEqual([])
-  await change({ status: 'working', onlyBackgroundTasks: false })
-  await change({ status: 'done', onlyBackgroundTasks: true })
+  expect(reservations.view('claude')[0]?.state).toBe('nextTurn')
+  await change({ completedTurns: 5, repliedAtMs: 2 })
+  expect(deliveries).toHaveLength(1)
+})
+
+test('a new reply finishes the next work even when it was never seen working', async () => {
+  for (const next of [
+    leavingBackgroundTasks(2),
+    { onlyBackgroundTasks: false, completedTurns: 4 },
+  ]) {
+    const { source, deliveries, reserve, change, reservations } = setup()
+    Object.assign(source, leavingBackgroundTasks(1))
+    await reserve('completed')
+    await change({ ...next, repliedAtMs: 2 })
+    expect(deliveries).toHaveLength(1)
+    expect(reservations.view('claude')).toEqual([])
+  }
+})
+
+test('a reply without a pull request is not checked again when its background tasks end', async () => {
+  const { reservations, deliveries, reserve, change } = setup()
+  await reserve('pullRequest')
+  await change(leavingBackgroundTasks(1))
+  await change({ onlyBackgroundTasks: false, completedTurns: 4, pullRequest: pullRequest(2) })
+  expect(deliveries).toEqual([])
+  expect(reservations.view('claude')[0]?.state).toBe('newPullRequest')
+  await change({ completedTurns: 5, repliedAtMs: 2 })
   expect(deliveries).toHaveLength(1)
 })
 

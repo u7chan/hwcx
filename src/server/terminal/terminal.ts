@@ -62,12 +62,18 @@ type ReportedStatus = {
 
 export async function currentTurn(provider: Provider, info: ReportedStatus, session?: string) {
   const { state = null, msg = '' } = info.status ?? {}
-  const reported = { state, sinceMs: info.status_ms ?? undefined, onlyBackgroundTasks: false }
-  if (state !== 'working') return reported
   const { runsOnlyBackgroundTasks, turnTimes } = providers[provider]
   const times = session ? await turnTimes?.(session, info.cwd) : undefined
+  const repliedAtMs = times?.repliedAtMs
+  const reported = {
+    state,
+    sinceMs: info.status_ms ?? undefined,
+    repliedAtMs,
+    onlyBackgroundTasks: false,
+  }
+  if (state !== 'working') return reported
   if (runsOnlyBackgroundTasks?.(msg))
-    return { state: 'done', sinceMs: times?.repliedAtMs, onlyBackgroundTasks: true }
+    return { state: 'done', sinceMs: repliedAtMs, repliedAtMs, onlyBackgroundTasks: true }
   const sinceMs =
     reported.sinceMs && Math.max(reported.sinceMs, times?.promptedAtMs ?? reported.sinceMs)
   return { ...reported, sinceMs }
@@ -159,10 +165,15 @@ export async function findTerminal(agent: Target) {
       throw new Error('Unexpected terminal')
     const provider = providers[cli]
     const threadPrefix = await provider.session(info, cwd)
-    const { state, sinceMs, onlyBackgroundTasks } = await providerTurn(agent, info, threadPrefix)
+    const { state, sinceMs, repliedAtMs, onlyBackgroundTasks } = await providerTurn(
+      agent,
+      info,
+      threadPrefix,
+    )
     return {
       address: current.address,
       ...(sinceMs ? { statusSinceMs: sinceMs } : {}),
+      ...(repliedAtMs ? { repliedAtMs } : {}),
       ...(onlyBackgroundTasks ? { onlyBackgroundTasks } : {}),
       ...(typeof info.turn === 'number' ? { completedTurns: Number(info.turn) } : {}),
       threadPrefix,
