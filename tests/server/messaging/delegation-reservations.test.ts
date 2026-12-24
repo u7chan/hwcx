@@ -8,7 +8,11 @@ import { AgentMessages } from '../../../src/server/messaging/messages'
 import { DelegationReservations } from '../../../src/server/messaging/delegation-reservations'
 import { removeAgent } from '../../../src/server/projects/agents'
 import { createLauncher, type LaunchDelegation } from '../../../src/server/projects/launch'
-import type { DelegationResult, DelegationTrigger } from '../../../src/shared/delegation'
+import {
+  reviewPrompt,
+  type DelegationResult,
+  type DelegationTrigger,
+} from '../../../src/shared/delegation'
 import { createSandbox, submit } from '../../helpers'
 
 const threadPrefix = '11111111-1111-4111-8111-111111111111'
@@ -683,7 +687,7 @@ test('the API reserves a request and starts an agent and takes it back', async (
         provider: 'codex',
         name: 'Codex',
         worktreeId,
-        delegation: { sourceAgentId: 'claude', promptId: 'review', trigger },
+        delegation: { sourceAgentId: 'claude', promptId: 'review', message: '補足', trigger },
       }),
     })
   const requestsFile = dir + '/delegation-reservations.json'
@@ -696,6 +700,14 @@ test('the API reserves a request and starts an agent and takes it back', async (
   expect((await reserve('completed')).status).toBe(409)
   expect(await Bun.file(dir + '/agents.json').json()).toHaveLength(4)
   const { id } = reservations.view('claude')[0]!
+  const read = (agentId: string) =>
+    app.request(`/conversation/delegation-reservation?agentId=${agentId}&id=${id}`, { headers })
+  expect(await (await read('claude')).json()).toEqual({
+    text: reviewPrompt.text,
+    message: '補足',
+    sourceInstruction: reviewPrompt.sourceInstruction,
+  })
+  expect((await read('codex')).status).toBe(404)
   const cancel = () =>
     app.request('/conversation/delegation-reservation?agentId=claude&id=' + id, {
       method: 'DELETE',

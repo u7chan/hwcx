@@ -1,16 +1,47 @@
 .delegation-reservation p {
+  position: relative;
   display: grid;
   gap: 4px;
 
+  @media (hover: hover) and (pointer: fine) {
+    &:has(.request-name:enabled:hover) {
+      background: var(--color-hover);
+    }
+  }
+
+  &:has(.request-name:enabled:active) {
+    background: var(--color-active);
+  }
+
   & > * {
-    display: flex;
-    align-items: center;
-    gap: 8px;
     min-width: 0;
     overflow-wrap: anywhere;
   }
 
+  & .request-name {
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+
+    &:disabled {
+      cursor: default;
+    }
+
+    &::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+    }
+  }
+
   & .recipient-attention {
+    position: relative;
+    display: flex;
+    align-items: center;
     min-height: 44px;
     color: var(--color-link);
     font-size: 13px;
@@ -18,22 +49,30 @@
       background: var(--color-active);
     }
   }
+}
 
-  & small {
-    color: var(--color-text-muted);
-  }
+.request-name,
+.reserved-agent {
+  display: flex;
+  align-items: center;
+  gap: 8px;
 
   & svg {
     flex: none;
   }
+}
 
-  & small svg {
+.reserved-agent {
+  color: var(--color-text-muted);
+  font-weight: normal;
+
+  & svg {
     width: 16px;
     height: 16px;
     margin-inline: 1px;
   }
 
-  & .reserved-agent {
+  & > span {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
@@ -43,6 +82,39 @@
 
   & .reserved-agent-name {
     color: var(--color-text);
+  }
+}
+
+.delegation-request {
+  width: 600px;
+
+  & form > strong {
+    display: grid;
+    gap: 4px;
+  }
+
+  & section {
+    display: grid;
+    gap: 6px;
+
+    & > strong {
+      color: var(--color-exchange-from);
+      font-size: 13px;
+    }
+
+    &[data-direction='to'] > strong {
+      color: var(--color-exchange-to);
+    }
+  }
+
+  & p {
+    margin: 0;
+    padding: 12px;
+    border-radius: var(--radius-md);
+    background: var(--color-fill);
+    font-size: 15px;
+    line-height: 1.7;
+    white-space: pre-wrap;
   }
 }
 

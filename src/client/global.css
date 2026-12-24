@@ -38,6 +38,8 @@
   --color-danger: light-dark(#b91c1c, #f87171);
   --color-warning: light-dark(#a34c0a, #f5a524);
   --color-shell: light-dark(#7e22ce, #d8b4fe);
+  --color-exchange-from: light-dark(#08685d, #81e1cd);
+  --color-exchange-to: light-dark(#6740a5, #ceafff);
   --color-scheduled: light-dark(#0f766e, #0d9488);
   --color-scheduled-pressed: light-dark(#115e59, #0f766e);
   --color-scheduled-text: light-dark(#0f766e, #5eead4);

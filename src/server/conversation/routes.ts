@@ -361,6 +361,16 @@ export function conversationRoutes(
       events.changed()
       return c.json({ text: result }, 200)
     })
+    .get(
+      '/conversation/delegation-reservation',
+      selectAgent,
+      validator('query', ({ id }: { id?: string }) => ({ id })),
+      (c) => {
+        const request = reservations.request(c.env.target!.id, c.req.valid('query').id)
+        if (!request) return c.json({ error: '依頼の予約が見つかりません' }, 404)
+        return c.json(request, 200)
+      },
+    )
     .delete(
       '/conversation/delegation-reservation',
       selectAgent,

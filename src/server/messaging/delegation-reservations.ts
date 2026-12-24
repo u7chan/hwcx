@@ -153,6 +153,13 @@ export class DelegationReservations {
     })
   }
 
+  request(sourceAgentId: string, id?: string) {
+    const request = this.requestsFrom(sourceAgentId).find((item) => item.id === id)
+    if (!request) return
+    const { prompt, message } = request.delegation
+    return { text: prompt.text, message, sourceInstruction: prompt.sourceInstruction }
+  }
+
   sendNow(projectId: string, agent: NewAgentSettings, delegation: LaunchDelegation) {
     const id = crypto.randomUUID()
     const request = { id, projectId, agent, delegation, failure: interruptedLaunch }

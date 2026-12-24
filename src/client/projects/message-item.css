@@ -389,14 +389,14 @@
 }
 
 .agent-message {
-  --accent: light-dark(#08685d,#81e1cd);
+  --accent: var(--color-exchange-from);
   position: relative;
   border-radius: 12px;
   border: 1px solid var(--color-divider);
   background: light-dark(#f3f5f8, #172033);
   padding: 0 14px;
   &[data-direction='to'] {
-    --accent: light-dark(#6740a5,#ceafff);
+    --accent: var(--color-exchange-to);
   }
   & summary {
     list-style: none;
