@@ -2,7 +2,12 @@ import { githubRepositoryUrl } from '../../shared/remote'
 import { gitSync, originUrl, worktreeBase } from '../projects/repositories'
 import type { Message } from './history'
 
-export type PullRequest = { number: number; url: string; merged: boolean; headCommit: string }
+export type PullRequest = {
+  number: number
+  url: string
+  mergedAtMs: number | null
+  headCommit: string
+}
 
 export function isNewOrUpdated(
   current: PullRequest | null,
@@ -10,7 +15,7 @@ export function isNewOrUpdated(
 ): current is PullRequest {
   return (
     !!current &&
-    !current.merged &&
+    current.mergedAtMs === null &&
     (current.number !== known?.number || current.headCommit !== known.headCommit)
   )
 }
@@ -18,12 +23,13 @@ export function isNewOrUpdated(
 type GitHubPullRequest = {
   number: number
   state: 'OPEN' | 'MERGED' | 'CLOSED'
+  mergedAt: string | null
   isCrossRepository: boolean
   headRefOid: string
 }
 
 const cacheMs = 60_000
-const jsonFields = ['--json', 'number,state,isCrossRepository,headRefOid']
+const jsonFields = ['--json', 'number,state,mergedAt,isCrossRepository,headRefOid']
 
 async function runGh(args: string[]): Promise<unknown> {
   const gh = Bun.spawn(['gh', ...args], {
@@ -60,13 +66,13 @@ function lastMentionedPullRequest(messages: Message[], repositoryUrl: string) {
 }
 
 function shown(
-  { number, state, headRefOid }: GitHubPullRequest,
+  { number, mergedAt, headRefOid }: GitHubPullRequest,
   repositoryUrl: string,
 ): PullRequest {
   return {
     number,
     url: `${repositoryUrl}/pull/${number}`,
-    merged: state === 'MERGED',
+    mergedAtMs: mergedAt ? Date.parse(mergedAt) : null,
     headCommit: headRefOid,
   }
 }

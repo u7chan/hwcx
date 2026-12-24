@@ -38,7 +38,7 @@ function target(name: string): PushTarget {
 const pullRequest = (number: number, headCommit = 'a', merged = false): PullRequest => ({
   number,
   headCommit,
-  merged,
+  mergedAtMs: merged ? 1 : null,
   url: 'https://github.com/example/acme/pull/' + number,
 })
 
