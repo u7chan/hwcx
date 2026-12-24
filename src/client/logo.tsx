@@ -2,9 +2,9 @@ import { hasWorkingAgent } from './projects/agent-status-store'
 import { appTitle } from './settings/app-settings-store'
 import './logo.css'
 
-export function Logo() {
-  return (
-    <h1 class="logo">
+export function Logo({ onClick }: { onClick?: () => void }) {
+  const mark = (
+    <>
       <svg viewBox="0 0 32 32" aria-hidden="true" data-looking={String(hasWorkingAgent.value)}>
         <rect width="32" height="32" rx="8" fill="#18212f" />
         <rect x="4" y="5" width="19" height="16" rx="5" fill="white" />
@@ -16,6 +16,17 @@ export function Logo() {
         </g>
       </svg>
       <span>{appTitle.value}</span>
+    </>
+  )
+  return (
+    <h1 class="logo">
+      {onClick ? (
+        <button type="button" onClick={onClick}>
+          {mark}
+        </button>
+      ) : (
+        mark
+      )}
     </h1>
   )
 }

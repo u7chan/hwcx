@@ -12,6 +12,7 @@ let destinationHash = location.hash
 let hasUnsavedChanges = () => false
 let backRequestedInApp = false
 let browserAnimatesMove = false
+let onTopShown: (() => void) | undefined
 
 export function confirmLeaveWhen(check: () => boolean) {
   hasUnsavedChanges = check
@@ -23,8 +24,10 @@ window.addEventListener('popstate', (event) => {
 })
 
 window.addEventListener('hashchange', () => {
-  if (destinationHash === location.hash) confirmingLeave.value = false
-  else navigate(location.hash, 'GUI', browserAnimatesMove)
+  if (destinationHash === location.hash) {
+    confirmingLeave.value = false
+    onTopShown = undefined
+  } else navigate(location.hash, 'GUI', browserAnimatesMove)
 })
 
 function show(hash: string, still = false, mode = conversationMode.value) {
@@ -34,6 +37,8 @@ function show(hash: string, still = false, mode = conversationMode.value) {
     currentHash.value = hash
     conversationMode.value = mode
   })
+  if (!hash) onTopShown?.()
+  onTopShown = undefined
 }
 
 export function setConversationMode(mode: 'GUI' | 'TUI') {
@@ -47,6 +52,11 @@ export function navigate(hash: string, mode: 'GUI' | 'TUI', still = false) {
     return
   }
   show(location.hash, still, mode)
+}
+
+export function navigateToTop(onShown: () => void) {
+  onTopShown = onShown
+  navigate('', 'GUI')
 }
 
 export function openPage(hash: string) {

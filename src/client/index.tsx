@@ -11,6 +11,7 @@ import { AuthGate } from './auth/auth-gate'
 import { checkSession } from './auth/auth-store'
 import { effect } from 'hono/jsx/signal'
 import {
+  leaveBrowsedWorktree,
   leaveBrowsedWorktreeOnAgentSwitch,
   switchFilePreviewWithWorkspace,
   refreshFileListAfterWork,
@@ -43,7 +44,7 @@ import { watchNow } from './now-store'
 import { watchUsage } from './usage/usage-store'
 import { HostLoadMeter } from './host-load/host-load'
 import { watchHostLoad } from './host-load/host-load-store'
-import { chatHash, threadListOpen } from './projects/navigation-store'
+import { chatHash, navigateToTop, threadListOpen } from './projects/navigation-store'
 import { browsedWorktree, getSelectedAgent, loadProjects } from './projects/projects-store'
 import { FilePreview } from './projects/file-preview'
 import { loadModels } from './projects/models-store'
@@ -68,7 +69,7 @@ function App() {
       <NextAgentDialog />
       <aside class="sidebar">
         <header class="app-header">
-          <Logo />
+          <Logo onClick={() => navigateToTop(leaveBrowsedWorktree)} />
           {appSettings.value.showHostLoad && <HostLoadMeter />}
           <Ports />
           <AddProject />
