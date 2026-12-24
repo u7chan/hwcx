@@ -21,7 +21,12 @@ export const agentStatuses = computed(() => {
 
 export function agentDisplayName(agent: Agent) {
   if (agent.name !== providerLabels[agent.provider]) return agent.name
-  return agentStatuses.value[agent.id]?.title || startupModelName(agent) || agent.name
+  return (
+    agent.delegatedFrom?.promptName ||
+    agentStatuses.value[agent.id]?.title ||
+    startupModelName(agent) ||
+    agent.name
+  )
 }
 
 export const hasWorkingAgent = computed(() =>

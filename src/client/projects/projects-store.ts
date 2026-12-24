@@ -343,12 +343,31 @@ function inOrder<T extends { id: string }>(items: T[], ids: string[]) {
   return items.toSorted((a, b) => rank(a) - rank(b))
 }
 
-export async function reorderAgents(projectId: string, movedIds: string[]) {
+function delegationRoot(agent: Agent, agents: Agent[]): Agent {
+  const source = agents.find(({ id }) => id === agent.delegatedFrom?.agentId)
+  return source ? delegationRoot(source, agents) : agent
+}
+
+export type AgentFamily = { root: Agent; delegated: Agent[] }
+
+export function agentFamiliesByWorktree(agents: Agent[]): AgentFamily[][] {
+  const families = [...Map.groupBy(agents, (agent) => delegationRoot(agent, agents))].map(
+    ([root, members]) => ({ root, delegated: members.filter((agent) => agent !== root) }),
+  )
+  return [...Map.groupBy(families, ({ root }) => root.worktreeId).values()]
+}
+
+export async function reorderAgents(projectId: string, listedIds: string[]) {
   const state = projectsState.value
   if (state.status !== 'ready') return
   const project = state.projects.find((item) => item.id === projectId)
   if (!project) return
   const previousIds = project.agents.map((agent) => agent.id)
+  const families = agentFamiliesByWorktree(project.agents).flat()
+  const movedIds = listedIds.flatMap((id) => [
+    id,
+    ...(families.find(({ root }) => root.id === id)?.delegated.map((agent) => agent.id) ?? []),
+  ])
   const moved = movedIds.filter((id) => previousIds.includes(id))
   const ids = previousIds.map((id) => (movedIds.includes(id) ? moved.shift()! : id))
   const showInOrder = (order: string[]) =>
@@ -383,19 +402,29 @@ export async function moveAgent(projectId: string, agentId: string, destination:
   const state = projectsState.value
   if (state.status !== 'ready') return
   const agents = state.projects.find((item) => item.id === projectId)?.agents ?? []
-  const groups = [...Map.groupBy(agents, (agent) => agent.worktreeId).values()]
-  const group = groups.find((item) => item.some((agent) => agent.id === agentId))
+  const groups = agentFamiliesByWorktree(agents)
+  for (const { delegated } of groups.flat()) {
+    const agent = delegated.find((item) => item.id === agentId)
+    if (agent)
+      return reorderAgents(
+        projectId,
+        moved(delegated, agent, destination).map(({ id }) => id),
+      )
+  }
+  const group = groups.find((item) => item.some(({ root }) => root.id === agentId))
   if (!group) return
-  const agent = group.find((item) => item.id === agentId)!
+  const family = group.find(({ root }) => root.id === agentId)!
   const toEnd = destination === 'top' || destination === 'bottom'
-  const hasNeighbor = destination === 'up' ? group[0] !== agent : group.at(-1) !== agent
+  const hasNeighbor = destination === 'up' ? group[0] !== family : group.at(-1) !== family
   const movesWithinGroup = toEnd || hasNeighbor
   const movesGroup = toEnd || !hasNeighbor
-  const orderedGroup = movesWithinGroup ? moved(group, agent, destination) : group
+  const orderedGroup = movesWithinGroup ? moved(group, family, destination) : group
   const orderedGroups = movesGroup ? moved(groups, group, destination) : groups
   await reorderAgents(
     projectId,
-    orderedGroups.flatMap((item) => (item === group ? orderedGroup : item)).map((item) => item.id),
+    orderedGroups
+      .flatMap((item) => (item === group ? orderedGroup : item))
+      .map(({ root }) => root.id),
   )
 }
 

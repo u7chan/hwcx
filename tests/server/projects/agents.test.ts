@@ -256,11 +256,14 @@ test('a request from an active conversation is accepted before the new agent rec
   const reviewer = savedAgents(dir).at(-1)!
   expect(savedAgents(dir)).toHaveLength(4)
   expect(reviewer).not.toHaveProperty('delegation')
+  expect(reviewer.delegatedFrom).toEqual({ agentId: 'claude', promptName: 'レビュー依頼' })
   expect(delegated).toEqual([
     ['claude', reviewer.id, 'review', '互換性を\n重点的に', 'claude-session'],
   ])
   delivery.resolve()
-  expect(await (await post()).json()).toMatchObject({ provider: 'codex', name: '開発' })
+  const undelegated = await (await post()).json()
+  expect(undelegated).toMatchObject({ provider: 'codex', name: '開発' })
+  expect(undelegated).not.toHaveProperty('delegatedFrom')
   expect(delegated).toHaveLength(1)
 })
 

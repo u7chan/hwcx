@@ -7,7 +7,7 @@ import { formatClock, formatScheduledDay } from './clock'
 import { EffortBadge } from './effort-badge'
 import { cacheExpiresAt, modelInfo, scheduledMessage } from './history-store'
 import { InfoHint } from './info-hint'
-import { claudeAliasName } from './models-store'
+import { claudeAliasName, startupModelName } from './models-store'
 import { ProviderIcon } from './provider-icons'
 import { pullRequest } from './pull-request-store'
 import { scheduleDueAtMs, schedulingOn } from './scheduled-store'
@@ -171,7 +171,7 @@ export function ModelInfo({ agent }: { agent: Agent }) {
       ) : (
         <span>
           <ProviderIcon id={agent.provider} />
-          <span class="model-name">{agentDisplayName(agent)}</span>
+          <span class="model-name">{startupModelName(agent) ?? agentDisplayName(agent)}</span>
         </span>
       )}
       <PullRequestLink />

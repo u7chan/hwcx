@@ -62,6 +62,7 @@ export type Agent = {
   compactionPostponed?: boolean
   remoteMcpServers?: RemoteMcpServer[]
   notificationsDisabled?: boolean
+  delegatedFrom?: { agentId: string; promptName: string }
   provider: Provider
   model?: string
   effort?: string
@@ -70,7 +71,7 @@ export type Agent = {
   worktreeId: Worktree['id']
 }
 
-export type NewAgent = Omit<Agent, 'id' | 'remoteMcpServers'> & {
+export type NewAgent = Omit<Agent, 'id' | 'remoteMcpServers' | 'delegatedFrom'> & {
   remoteMcpNames?: string[]
   delegation?: Delegation
 }
