@@ -3,6 +3,7 @@ import { providerLabels, type Provider } from '../../shared/project'
 import type { ContextUsage } from '../conversation/context'
 import type { Message } from '../conversation/history'
 import type { ThreadSummary } from '../conversation/threads'
+import type { Target } from '../projects/agents'
 import {
   agyCapabilities,
   agyContext,
@@ -63,7 +64,10 @@ type Definition = {
   cacheExpiry?(threadPrefix: string, cwd: string): Promise<number | null>
   title?(threadPrefix: string, cwd: string): Promise<string | null>
   recordedSystemPrompt?(threadPrefix: string, cwd: string): Promise<string | undefined>
-  recordedCapabilities(threadPrefix: string, cwd: string): Promise<Capabilities | undefined>
+  recordedCapabilities(
+    threadPrefix: string,
+    agent: Pick<Target, 'cwd' | 'remoteMcpServers'>,
+  ): Promise<Capabilities | undefined>
   listThreads(cwd: string): Promise<ThreadSummary[]>
   readHistory(
     threadPrefix: string,
@@ -109,7 +113,12 @@ export const providers: Record<Provider, Definition> = {
     cacheExpiry: claudeCacheExpiry,
     title: claudeTitle,
     recordedSystemPrompt: claudeSystemPrompt,
-    recordedCapabilities: claudeCapabilities,
+    recordedCapabilities: (id, { cwd, remoteMcpServers = [] }) =>
+      claudeCapabilities(
+        id,
+        cwd,
+        remoteMcpServers.map(({ name }) => name),
+      ),
     listThreads: listClaudeThreads,
     readHistory: readClaudeHistory,
     resumableThread: async (id, cwd) =>

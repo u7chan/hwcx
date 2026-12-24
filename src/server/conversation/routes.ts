@@ -33,7 +33,6 @@ import { NotInstalledError } from '../terminal/installation'
 import { repositoryRoot } from '../projects/repositories'
 import { uuidPattern } from '../uuid'
 import { providers } from '../providers/providers'
-import { readAgentSession } from '../projects/sessions'
 import { providerLabels } from '../../shared/project'
 
 export function conversationRoutes(
@@ -59,7 +58,7 @@ export function conversationRoutes(
     queues: MessageQueues
     scheduled: ScheduledMessages
     reservations: DelegationReservations
-    messages: Pick<AgentMessages, 'currentSession'>
+    messages: Pick<AgentMessages, 'currentSession' | 'recordedSession'>
     events: HistoryEvents
     getHistory: typeof readConversation
     send: typeof sendMessage
@@ -192,10 +191,11 @@ export function conversationRoutes(
       }
     })
     .get('/conversation/capabilities', selectAgent, async (c) => {
-      const { id, cli, cwd } = c.env.target!
+      const agent = c.env.target!
       try {
-        const session = (await messages.currentSession(id)) ?? readAgentSession(dir, id)
-        const capabilities = session && (await providers[cli].recordedCapabilities(session, cwd))
+        const session = await messages.recordedSession(agent)
+        const capabilities =
+          session && (await providers[agent.cli].recordedCapabilities(session, agent))
         return c.json({ capabilities: capabilities || null }, 200)
       } catch (error) {
         console.error(c.req.path, error)

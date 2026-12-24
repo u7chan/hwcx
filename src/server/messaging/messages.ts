@@ -8,7 +8,8 @@ import type { Target } from '../projects/agents'
 import { publicAgentId, type SendApproval } from '../../shared/messaging'
 import { findTarget, projectList } from '../projects/agents'
 import type { HistoryEvents } from '../conversation/events'
-import { findTerminal } from '../terminal/terminal'
+import { readAgentSession } from '../projects/sessions'
+import { findTerminal, isStartingTerminal } from '../terminal/terminal'
 import { sendMessage, startAgyConversation } from '../terminal/messages'
 import {
   delegationWaitMinutes,
@@ -108,6 +109,12 @@ export class AgentMessages {
   async currentSession(agentId: string) {
     const agent = findTarget(this.dir, agentId)
     return (agent && (await this.sessionId(agent))) || undefined
+  }
+
+  async recordedSession(agent: Target) {
+    if (isStartingTerminal(agent.id)) return
+    const terminal = await this.find(agent)
+    return terminal ? terminal.threadPrefix : readAgentSession(this.dir, agent.id)
   }
 
   private async instructSource(

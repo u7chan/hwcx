@@ -3,7 +3,7 @@ import { expect, test } from 'bun:test'
 import { mkdir, mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { agyCapabilities } from '../../../src/server/providers/agy'
-import { parseClaudeCapabilities } from '../../../src/server/providers/claude'
+import { mcpServersOf, parseClaudeCapabilities } from '../../../src/server/providers/claude'
 import { parseCodexCapabilities } from '../../../src/server/providers/codex'
 
 const lines = (...rows: object[]) => rows.map((row) => JSON.stringify(row)).join('\n') + '\n'
@@ -25,7 +25,11 @@ test('Claude Code combines loaded and deferred tools and follows later changes',
     }),
   ]
   expect(parseClaudeCapabilities(lines({ type: 'user' }))).toBeUndefined()
-  expect(parseClaudeCapabilities(lines(...started))).toEqual({
+  const read = (...rows: object[]) => {
+    const { skills, tools } = parseClaudeCapabilities(lines(...rows))!
+    return { skills, mcpServers: mcpServersOf(tools, []) }
+  }
+  expect(read(...started)).toEqual({
     skills: ['review', 'pdf'],
     mcpServers: ['hwcx', 'memory', 'docs', 'old'],
   })
@@ -34,12 +38,22 @@ test('Claude Code combines loaded and deferred tools and follows later changes',
     attachment('skill_listing', { isInitial: true, names: ['x'] }, { isSidechain: true }),
     attachment('deferred_tools_delta', { addedNames: [], removedNames: ['mcp__old__run'] }),
   ]
-  expect(parseClaudeCapabilities(lines(...started, ...changed))).toEqual({
+  expect(read(...started, ...changed)).toEqual({
     skills: ['review', 'pdf', 'added'],
     mcpServers: ['hwcx', 'memory', 'docs'],
   })
   const relisted = attachment('skill_listing', { isInitial: true, names: ['pdf'] })
-  expect(parseClaudeCapabilities(lines(...started, relisted))?.skills).toEqual(['pdf'])
+  expect(read(...started, relisted).skills).toEqual(['pdf'])
+})
+
+test('MCP server names containing the separator are matched with the given servers', () => {
+  const tools = ['mcp__team__docs__read', 'mcp__team__ci__run', 'mcp__team__list', 'mcp__a__b__c']
+  expect(mcpServersOf(tools, ['team', 'team__docs', 'team__ci'])).toEqual([
+    'team__docs',
+    'team__ci',
+    'team',
+    'a',
+  ])
 })
 
 test('Codex applies tool namespace changes to the announced list', () => {
