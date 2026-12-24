@@ -2,6 +2,7 @@ import { contextUsage } from '../conversation/context'
 import { homedir } from 'node:os'
 import { readdir, stat } from 'node:fs/promises'
 import { basename } from 'node:path'
+import type { Capabilities } from '../../shared/capabilities'
 import type { Message } from '../conversation/history'
 import { unwrapPastedContent } from '../conversation/pasted-content'
 import { claudeHome } from './cli-homes'
@@ -423,6 +424,55 @@ const readClaudeSystemPrompt = fileReaderCachedByMtime(parseClaudeSystemPrompt)
 
 export function claudeSystemPrompt(id: string, cwd: string) {
   return readClaudeSystemPrompt(transcriptPath(id, cwd))
+}
+
+const capabilityRecord = /"(?:skill_listing|deferred_tools_delta|prompt_snapshot)"/
+
+export function parseClaudeCapabilities(content: string) {
+  let recorded = false
+  let skills: string[] = []
+  let loadedTools: string[] = []
+  const deferredTools = new Set<string>()
+  for (const line of content.split('\n')) {
+    if (!capabilityRecord.test(line)) continue
+    for (const { isSidechain, attachment } of completeRecords(line)) {
+      if (isSidechain) continue
+      if (attachment?.type === 'skill_listing')
+        skills = [...(attachment.isInitial ? [] : skills), ...(attachment.names ?? [])]
+      else if (attachment?.type === 'deferred_tools_delta') {
+        for (const name of attachment.removedNames ?? []) deferredTools.delete(name)
+        for (const name of attachment.addedNames ?? []) deferredTools.add(name)
+      } else if (attachment?.type === 'prompt_snapshot') {
+        const tools: { name: string }[] = attachment.tools ?? []
+        loadedTools = [...(attachment.leadingTools ?? []), ...tools.map(({ name }) => name)]
+      } else continue
+      recorded = true
+    }
+  }
+  if (recorded) return { skills: [...new Set(skills)], tools: [...loadedTools, ...deferredTools] }
+}
+
+export function mcpServersOf(tools: string[], givenServers: string[]) {
+  const longestFirst = givenServers.toSorted((a, b) => b.length - a.length)
+  const servers = tools.flatMap(
+    (tool) =>
+      longestFirst.find((server) => tool.startsWith(`mcp__${server}__`)) ??
+      /^mcp__(.+?)__/.exec(tool)?.[1] ??
+      [],
+  )
+  return [...new Set(servers)]
+}
+
+const readClaudeCapabilities = fileReaderCachedByMtime(parseClaudeCapabilities)
+
+export async function claudeCapabilities(
+  id: string,
+  cwd: string,
+  givenServers: string[],
+): Promise<Capabilities | undefined> {
+  const recorded = await readClaudeCapabilities(transcriptPath(id, cwd))
+  if (recorded)
+    return { skills: recorded.skills, mcpServers: mcpServersOf(recorded.tools, givenServers) }
 }
 
 const titleTailBytes = 256 * 1024

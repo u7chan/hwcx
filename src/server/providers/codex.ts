@@ -1,3 +1,4 @@
+import type { Capabilities } from '../../shared/capabilities'
 import type { Message } from '../conversation/history'
 import { contextUsage } from '../conversation/context'
 import { generatedImageUrl } from '../conversation/generated-images'
@@ -432,6 +433,49 @@ async function findRollout(threadPrefix: string) {
 export async function codexSystemPrompt(threadPrefix: string) {
   const path = await findRollout(threadPrefix)
   return path ? readCodexSystemPrompt(path) : undefined
+}
+
+function applyToolNamespaces(mcpServers: Set<string>, announcement: string) {
+  let removing = false
+  for (const line of announcement.split('\n')) {
+    if (/^(?:Deferred|No deferred) tool namespaces/.test(line)) mcpServers.clear()
+    if (line.endsWith(' tool namespaces:')) removing = line.startsWith('Removed')
+    const name = /^- mcp__([^:]+)/.exec(line)?.[1]
+    if (!name) continue
+    if (removing) mcpServers.delete(name)
+    else mcpServers.add(name)
+  }
+}
+
+export function parseCodexCapabilities(content: string): Capabilities | undefined {
+  let recorded = false
+  let skills = new Set<string>()
+  const mcpServers = new Set<string>()
+  function read(message: DeveloperMessage) {
+    if (message.type !== 'message' || message.role !== 'developer') return
+    for (const { text = '' } of message.content ?? []) {
+      if (text.startsWith('<skills_instructions>'))
+        skills = new Set(Array.from(text.matchAll(/^- (\S+): .*\(file: /gm), (match) => match[1]!))
+      else if (text.startsWith('<tools>')) applyToolNamespaces(mcpServers, text)
+      else continue
+      recorded = true
+    }
+  }
+  for (const line of content.split('\n')) {
+    if (!line.includes('"developer"')) continue
+    for (const { type, payload } of completeRecords(line)) {
+      if (type === 'response_item') read(payload)
+      if (type === 'compacted') payload.replacement_history?.forEach(read)
+    }
+  }
+  if (recorded) return { skills: [...skills], mcpServers: [...mcpServers] }
+}
+
+const readCodexCapabilities = fileReaderCachedByMtime(parseCodexCapabilities)
+
+export async function codexCapabilities(threadPrefix: string) {
+  const path = await findRollout(threadPrefix)
+  return path ? readCodexCapabilities(path) : undefined
 }
 
 export function threadPrefixFromTitle(title: string) {

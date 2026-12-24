@@ -1,8 +1,11 @@
+import type { Capabilities } from '../../shared/capabilities'
 import { providerLabels, type Provider } from '../../shared/project'
 import type { ContextUsage } from '../conversation/context'
 import type { Message } from '../conversation/history'
 import type { ThreadSummary } from '../conversation/threads'
+import type { Target } from '../projects/agents'
 import {
+  agyCapabilities,
   agyContext,
   agyModel,
   agySession,
@@ -13,6 +16,7 @@ import {
 } from './agy'
 import {
   claudeCacheExpiry,
+  claudeCapabilities,
   claudeTitle,
   claudeReturnedPrompt,
   claudeSession,
@@ -21,6 +25,7 @@ import {
   readClaudeHistory,
 } from './claude'
 import {
+  codexCapabilities,
   codexSystemPrompt,
   listCodexThreads,
   readCodexHistory,
@@ -59,6 +64,10 @@ type Definition = {
   cacheExpiry?(threadPrefix: string, cwd: string): Promise<number | null>
   title?(threadPrefix: string, cwd: string): Promise<string | null>
   recordedSystemPrompt?(threadPrefix: string, cwd: string): Promise<string | undefined>
+  recordedCapabilities(
+    threadPrefix: string,
+    agent: Pick<Target, 'cwd' | 'remoteMcpServers'>,
+  ): Promise<Capabilities | undefined>
   listThreads(cwd: string): Promise<ThreadSummary[]>
   readHistory(
     threadPrefix: string,
@@ -84,6 +93,7 @@ export const providers: Record<Provider, Definition> = {
     readHistory: readCodexHistory,
     resumableThread: resumableCodexThread,
     recordedSystemPrompt: codexSystemPrompt,
+    recordedCapabilities: codexCapabilities,
   },
   claude: {
     statusApp: 'claude-code',
@@ -103,6 +113,12 @@ export const providers: Record<Provider, Definition> = {
     cacheExpiry: claudeCacheExpiry,
     title: claudeTitle,
     recordedSystemPrompt: claudeSystemPrompt,
+    recordedCapabilities: (id, { cwd, remoteMcpServers = [] }) =>
+      claudeCapabilities(
+        id,
+        cwd,
+        remoteMcpServers.map(({ name }) => name),
+      ),
     listThreads: listClaudeThreads,
     readHistory: readClaudeHistory,
     resumableThread: async (id, cwd) =>
@@ -125,6 +141,7 @@ export const providers: Record<Provider, Definition> = {
     session: (info, cwd) => agySession(info.pid, cwd),
     context: agyContext,
     modelFromTitle: agyModel,
+    recordedCapabilities: (id) => agyCapabilities(id),
     listThreads: listAgyThreads,
     readHistory: (id, _cwd, _active, context) => readAgyHistory(id, context),
     resumableThread: async (id) => ((await readAgyHistory(id)).messages.length ? id : undefined),

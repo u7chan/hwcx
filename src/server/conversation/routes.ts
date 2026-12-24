@@ -58,7 +58,7 @@ export function conversationRoutes(
     queues: MessageQueues
     scheduled: ScheduledMessages
     reservations: DelegationReservations
-    messages: Pick<AgentMessages, 'currentSession'>
+    messages: Pick<AgentMessages, 'currentSession' | 'recordedSession'>
     events: HistoryEvents
     getHistory: typeof readConversation
     send: typeof sendMessage
@@ -188,6 +188,18 @@ export function conversationRoutes(
       } catch (error) {
         console.error(c.req.path, error)
         return c.json({ error: '履歴一覧を取得できません' }, 503)
+      }
+    })
+    .get('/conversation/capabilities', selectAgent, async (c) => {
+      const agent = c.env.target!
+      try {
+        const session = await messages.recordedSession(agent)
+        const capabilities =
+          session && (await providers[agent.cli].recordedCapabilities(session, agent))
+        return c.json({ capabilities: capabilities || null }, 200)
+      } catch (error) {
+        console.error(c.req.path, error)
+        return c.json({ error: 'スキルと MCP を取得できません' }, 503)
       }
     })
     .get(

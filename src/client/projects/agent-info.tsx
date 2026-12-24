@@ -1,12 +1,20 @@
 import { useState } from 'hono/jsx'
 import { publicAgentId } from '../../shared/messaging'
 import { DialogFrame, showDialog } from '../dialog'
+import { CapabilityRows, CapabilitySubpage, type CapabilityKind } from './agent-capabilities'
+import { loadCapabilities } from './capabilities-store'
 import { CopyButton } from './copy-button'
 import { renameAgent, worktreePath } from './projects-store'
+import { slideMenu } from './slide-menu'
 import { Spinner } from './status-icon'
 import './agent-info.css'
 
-export function showAgentInfoDialog(dialog: HTMLDialogElement | null, name: string) {
+export function showAgentInfoDialog(
+  dialog: HTMLDialogElement | null,
+  agentId: string,
+  name: string,
+) {
+  void loadCapabilities(agentId)
   const input = dialog?.querySelector('input')
   if (input) input.value = name
   showDialog(dialog)
@@ -25,11 +33,20 @@ export function AgentInfoDialog({
 }) {
   const [error, setError] = useState('')
   const [saving, setSaving] = useState(false)
+  const [openedKind, setOpenedKind] = useState<CapabilityKind | null>(null)
   const id = publicAgentId(agentId)
   const path = worktreePath({ projectId, worktreeId })
   return (
-    <DialogFrame dialogRef={dialogRef} className="agent-info" onClose={() => setError('')}>
+    <DialogFrame
+      dialogRef={dialogRef}
+      className="agent-info"
+      onClose={() => {
+        setError('')
+        setOpenedKind(null)
+      }}
+    >
       <form
+        data-covered={String(!!openedKind)}
         onSubmit={async (event) => {
           event.preventDefault()
           const input = dialogRef.current?.querySelector('input')
@@ -61,6 +78,10 @@ export function AgentInfoDialog({
               <CopyButton text={path} />
             </div>
           )}
+          <CapabilityRows
+            agentId={agentId}
+            onOpen={(kind) => slideMenu(dialogRef.current!, 'submenu', () => setOpenedKind(kind))}
+          />
         </div>
         {error && <small role="alert">{error}</small>}
         <footer>
@@ -70,6 +91,13 @@ export function AgentInfoDialog({
           <button disabled={saving}>{saving && <Spinner />}保存</button>
         </footer>
       </form>
+      {openedKind && (
+        <CapabilitySubpage
+          agentId={agentId}
+          kind={openedKind}
+          onBack={() => slideMenu(dialogRef.current!, 'parent', () => setOpenedKind(null))}
+        />
+      )}
     </DialogFrame>
   )
 }

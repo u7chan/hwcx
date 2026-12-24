@@ -19,3 +19,4 @@
 - 生成した画像は `brain/<会話の ID>/` の直下に保存される。サブエージェントが作った画像も親の会話のフォルダーに入り、親の transcript には `SYSTEM_MESSAGE` の本文としてパスが届く。そのため行の種類を問わず、自分の会話のフォルダー直下を指す画像のパスが最初に出た時点で生成されたとみなし、次の返信に付ける。作業用の画像が入る `scratch/` は対象にしない（`src/server/providers/agy.ts`）。
 - `agy models` には、Gemini 4 系と Helium のほかに Orchestrator（`gemini-pro-orchestrator…`）と Claude のモデルも並ぶ。選択肢には `gemini-` の後に数字が続くモデルと `gemini-helium` だけを出す（`src/server/providers/models.ts`）。
 - 「自動」（`--mode auto`）は端末のサンドボックスを前提とし、AppArmor が非特権ユーザー名前空間を制限する環境では `sandbox unavailable` になる。そのため、エージェント追加時の選択肢に出さない（`src/shared/project.ts`）。
+- 使えるスキルと MCP は transcript に残らず、会話の DB の `gen_metadata` にあるプロンプト本文から読む。本文が残るのは新しい行だけで、後ろに会話の内容も続くため、最初の `</skills>` までを対象にする（`src/server/providers/agy.ts`）。
