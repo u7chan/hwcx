@@ -6,6 +6,7 @@ import {
   agentHash,
   type Agent,
   type AgentWorktreeBranch,
+  type UncommittedChanges,
   type Project,
   type Provider,
 } from '../../shared/project'
@@ -162,6 +163,16 @@ export async function loadAgentWorktreeBranch(id: string): Promise<AgentWorktree
   }
 }
 
+export async function loadUncommittedChanges(id: string): Promise<UncommittedChanges | null> {
+  try {
+    const response = await api.agents[':id']['worktree-changes'].$get({ param: { id } })
+    if (!response.ok) return null
+    return await response.json()
+  } catch {
+    return null
+  }
+}
+
 export const nextAgentDialog = signal<{ project: Project; open: boolean } | null>(null)
 
 function openNextAgentDialog(projectId: string) {
@@ -189,6 +200,7 @@ export async function closeAgent(
     deleteWorktree?: string
     deleteBranch?: string
     forceDeleteBranch?: boolean
+    discardChanges?: string
     sharingAgentIds?: string[]
   },
 ) {

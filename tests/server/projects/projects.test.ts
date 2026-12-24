@@ -10,11 +10,15 @@ import {
 } from '../../../src/server/projects/registry'
 import { initializeProject } from '../../../src/server/projects/initialize'
 import { findTarget, savedAgents } from '../../../src/server/projects/agents'
-import type { Project } from '../../../src/shared/project'
+import type { Project, UncommittedChanges } from '../../../src/shared/project'
 import { expect, test } from 'bun:test'
 import { mkdirSync, mkdtempSync, rmSync, symlinkSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { repositoryRoot, worktrees } from '../../../src/server/projects/repositories'
+import {
+  repositoryRoot,
+  uncommittedChanges,
+  worktrees,
+} from '../../../src/server/projects/repositories'
 
 const targets = (dir: string) =>
   savedAgents(dir).flatMap((agent) => findTarget(dir, agent.id) ?? [])
@@ -338,6 +342,74 @@ test('new worktrees start from the latest remote default branch, or the local co
   }
 })
 
+test('confirmed uncommitted changes are discarded unless they change while closing or the tree is locked', async () => {
+  const dir = mkdtempSync(tmpdir() + '/hwcx-discard-tree-')
+  try {
+    const root = dir + '/repo'
+    const linked = dir + '/linked'
+    await Bun.$`git init -q -b main ${root}`
+    await Bun.write(root + '/tracked', 'original')
+    await Bun.$`git -C ${root} add tracked`
+    await Bun.$`git -C ${root} -c user.name=test -c user.email=test@example.org commit -qm init`
+    await Bun.$`git -C ${root} worktree add -q -b topic ${linked}`
+    registerProject(dir, root)
+    let writeWhileClosing = true
+    const app = createApi(dir, {
+      open: async () => 't1',
+      close: async () => {
+        if (writeWhileClosing) await Bun.write(linked + '/late', 'late')
+        return {}
+      },
+    })
+    const cookie = (await submit(app, 'register')).headers.get('set-cookie')!.split(';')[0]!
+    const headers = { cookie, 'Content-Type': 'application/json' }
+    const project = registeredProjects(dir)[0]!
+    const { id } = (await (
+      await app.request('/projects/' + project.id + '/agents', {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({ name: 'Codex', provider: 'codex', worktreeId: linked }),
+      })
+    ).json()) as { id: string }
+    const discard = async () => {
+      const response = await app.request('/agents/' + id + '/worktree-changes', { headers })
+      const { fingerprint } = (await response.json()) as UncommittedChanges
+      return app.request('/agents/' + id + '/close', {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({ deleteWorktree: linked, discardChanges: fingerprint }),
+      })
+    }
+    await Bun.write(linked + '/tracked', 'edited')
+    await Bun.write(linked + '/folder/日本語 draft', 'draft')
+    expect((await discard()).status).toBe(409)
+    expect(await Bun.file(linked + '/late').text()).toBe('late')
+    writeWhileClosing = false
+    await Bun.$`git -C ${root} worktree lock ${linked}`
+    expect((await discard()).status).toBe(409)
+    expect(worktrees(root)).toHaveLength(2)
+    await Bun.$`git -C ${root} worktree unlock ${linked}`
+    await Bun.$`git clone -q ${root} ${dir}/library`
+    await Bun.$`git -C ${linked} -c protocol.file.allow=always submodule add -q ${dir}/library module`.quiet()
+    await Bun.$`git -C ${linked} add .`
+    await Bun.$`git -C ${linked} -c user.name=test -c user.email=test@example.org commit -qm module`
+    expect((await uncommittedChanges(linked))!.count).toBe(0)
+    expect((await discard()).status).toBe(409)
+    expect(worktrees(root)).toHaveLength(2)
+    await Bun.$`git -C ${linked} submodule deinit -q -f module`
+    expect((await discard()).status).toBe(409)
+    await Bun.write(linked + '/tracked', 'edited again')
+    await Bun.$`git init -q ${linked}/nested`
+    expect((await discard()).status).toBe(409)
+    expect(worktrees(root)).toHaveLength(2)
+    rmSync(linked + '/nested', { recursive: true })
+    expect((await discard()).status).toBe(200)
+    expect(worktrees(root)).toHaveLength(1)
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
 test('worktree deletion protects main, dirty and unconfirmed shared trees and keeps the branch', async () => {
   const dir = mkdtempSync(tmpdir() + '/hwcx-remove-tree-')
   try {
@@ -384,6 +456,16 @@ test('worktree deletion protects main, dirty and unconfirmed shared trees and ke
     await Bun.write(linked + '/draft', 'draft')
     expect((await close(id, linked)).status).toBe(409)
     expect(await Bun.file(linked + '/draft').text()).toBe('draft')
+    const readChanges = async () =>
+      (await (
+        await app.request('/agents/' + id + '/worktree-changes', { headers: { cookie } })
+      ).json()) as UncommittedChanges
+    const shown = await readChanges()
+    expect(shown).toMatchObject({ count: 1, paths: ['draft'] })
+    await Bun.write(linked + '/draft', 'edited after confirmation')
+    expect((await close(id, linked, { discardChanges: shown.fingerprint })).status).toBe(409)
+    expect((await close(id, undefined, { discardChanges: shown.fingerprint })).status).toBe(400)
+    expect(await Bun.file(linked + '/draft').text()).toBe('edited after confirmation')
     rmSync(linked + '/draft')
     const other = await add(linked)
     expect((await close(id, linked)).status).toBe(409)

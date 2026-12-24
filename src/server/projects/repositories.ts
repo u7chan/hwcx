@@ -1,7 +1,7 @@
-import { realpathSync, statSync } from 'node:fs'
+import { lstatSync, realpathSync, statSync } from 'node:fs'
 import { isAbsolute } from 'node:path'
 import { remoteName } from '../../shared/remote'
-import { detachedHead, type Worktree } from '../../shared/project'
+import { detachedHead, type UncommittedChanges, type Worktree } from '../../shared/project'
 
 export type DetailedWorktree = Worktree & {
   available: boolean
@@ -85,7 +85,7 @@ export function worktreeBase(path: string) {
   if (gitSync(path, 'rev-parse', '--verify', '--quiet', 'HEAD').success) return 'HEAD'
 }
 
-export async function isClean(path: string) {
+async function gitStatus(path: string, ...args: string[]) {
   const status = Bun.spawn(
     [
       'git',
@@ -94,13 +94,72 @@ export async function isClean(path: string) {
       path,
       'status',
       '--porcelain',
-      '--untracked-files=normal',
       '--ignore-submodules=none',
+      ...args,
     ],
     { stdin: 'ignore', stdout: 'pipe', stderr: 'ignore' },
   )
-  const [changes, exitCode] = await Promise.all([new Response(status.stdout).text(), status.exited])
-  return exitCode === 0 && !changes
+  const [output, exitCode] = await Promise.all([new Response(status.stdout).text(), status.exited])
+  if (exitCode === 0) return output
+}
+
+export async function isClean(path: string) {
+  return (await gitStatus(path, '--untracked-files=normal')) === ''
+}
+
+async function indexEntries(path: string) {
+  const list = Bun.spawn(['git', '-C', path, 'ls-files', '--stage', '-z'], {
+    stdin: 'ignore',
+    stdout: 'pipe',
+    stderr: 'ignore',
+  })
+  const [output, exitCode] = await Promise.all([new Response(list.stdout).text(), list.exited])
+  if (exitCode === 0) return output
+}
+
+function fileStats(path: string) {
+  try {
+    return lstatSync(path, { throwIfNoEntry: false })
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== 'ENOTDIR') throw error
+  }
+}
+
+function hasInitializedSubmodule(path: string, index: string) {
+  return index
+    .split('\0')
+    .filter((entry) => entry.startsWith('160000 '))
+    .some((entry) => fileStats(`${path}/${entry.slice(entry.indexOf('\t') + 1)}/.git`))
+}
+
+const maxListedChanges = 100
+
+export async function uncommittedChanges(path: string): Promise<UncommittedChanges | undefined> {
+  const [status, index] = await Promise.all([
+    gitStatus(path, '--untracked-files=all', '--no-renames', '-z'),
+    indexEntries(path),
+  ])
+  if (status === undefined || index === undefined) return
+  const changes = status
+    .split('\0')
+    .filter(Boolean)
+    .map((entry) => ({ entry, file: entry.slice('XY '.length) }))
+  const hash = new Bun.CryptoHasher('sha256').update(index)
+  try {
+    for (const { entry, file } of changes) {
+      const stats = fileStats(path + '/' + file)
+      hash.update(JSON.stringify([entry, stats?.size, stats?.ctimeMs]))
+    }
+    const hasUntrackedRepository = changes.some(({ file }) => file.endsWith('/'))
+    return {
+      count: changes.length,
+      paths: changes.slice(0, maxListedChanges).map(({ file }) => file),
+      fingerprint: hash.digest('hex'),
+      containsRepository: hasUntrackedRepository || hasInitializedSubmodule(path, index),
+    }
+  } catch (error) {
+    console.error('uncommitted changes', error)
+  }
 }
 
 export async function runNetworkGit(
@@ -124,8 +183,8 @@ export async function runNetworkGit(
   return (await git.exited) === 0
 }
 
-export function removeWorktree(root: string, path: string) {
-  return gitSync(root, 'worktree', 'remove', '--', path).success
+export function removeWorktree(root: string, path: string, { force = false } = {}) {
+  return gitSync(root, 'worktree', 'remove', ...(force ? ['--force'] : []), '--', path).success
 }
 
 export async function createWorktree(path: string, base: string) {

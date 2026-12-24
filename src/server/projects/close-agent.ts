@@ -10,13 +10,14 @@ import {
   type Target,
 } from './agents'
 import { deleteLocalBranch, prepareAgentBranchDeletion } from './cleanup'
-import { isClean, removeWorktree } from './repositories'
+import { removeWorktree, uncommittedChanges } from './repositories'
 
 export type CloseRequest = {
   confirmed?: string
   deleteWorktree?: string
   deleteBranch?: string
   forceDeleteBranch?: boolean
+  discardChanges?: string
   sharingAgentIds?: string[]
 }
 
@@ -25,19 +26,33 @@ function sharingAgentsChanged(dir: string, id: string, expectedIds: string[]) {
   return new Set(currentIds).symmetricDifference(new Set(expectedIds)).size > 0
 }
 
+async function uncommittedChangesError(cwd: string, confirmedFingerprint?: string) {
+  const changes = await uncommittedChanges(cwd)
+  if (!changes) return '作業先の状態を確認できませんでした'
+  if (confirmedFingerprint === undefined)
+    return changes.count ? '未コミットの変更があります。内容を確認してください' : undefined
+  if (!changes.count || changes.fingerprint !== confirmedFingerprint)
+    return '未コミットの変更の内容が変わりました。もう一度確認してください'
+  if (changes.containsRepository)
+    return 'サブモジュールや別の Git リポジトリを含むため、変更を破棄して削除できません'
+}
+
 async function checkWorktreeRemoval(
   dir: string,
   { id, cwd }: Target,
-  { deleteWorktree, deleteBranch, forceDeleteBranch, sharingAgentIds = [] }: CloseRequest,
+  {
+    deleteWorktree,
+    deleteBranch,
+    forceDeleteBranch,
+    discardChanges,
+    sharingAgentIds = [],
+  }: CloseRequest,
 ): Promise<{ error: string } | { removeBranch?: () => boolean }> {
   if (deleteWorktree === undefined) return {}
   if (deleteWorktree !== cwd || !removableWorktreeRoot(dir, id, cwd))
     return { error: 'メインの作業先は削除できません' }
-  if (!(await isClean(cwd)))
-    return {
-      error:
-        '作業先の状態を確認してください。未コミットの変更や未追跡ファイルがある場合は削除できません',
-    }
+  const changesError = await uncommittedChangesError(cwd, discardChanges)
+  if (changesError) return { error: changesError }
   if (sharingAgentsChanged(dir, id, sharingAgentIds))
     return {
       error:
@@ -91,9 +106,12 @@ export async function closeAgent(
       if (result.warning) return { warning: result.warning }
     }
     if (removesWorktree) {
+      const changesError = await uncommittedChangesError(agent.cwd, request.discardChanges)
+      if (changesError) return { error: changesError }
       const root = removableWorktreeRoot(dir, agent.id, agent.cwd)
       const changed = sharingAgentsChanged(dir, agent.id, sharingAgentIds)
-      if (!root || changed || !removeWorktree(root, agent.cwd))
+      const force = request.discardChanges !== undefined
+      if (!root || changed || !removeWorktree(root, agent.cwd, { force }))
         return {
           error: 'ワークツリーを削除できませんでした。使用状況やロック、変更内容を確認してください',
         }

@@ -421,3 +421,31 @@
     min-width: 0;
   }
 }
+
+.uncommitted-heading {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.uncommitted-paths {
+  display: grid;
+  gap: 6px;
+  max-height: 128px;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  list-style: none;
+  font-size: 12px;
+
+  & code {
+    overflow-wrap: anywhere;
+  }
+}
+
+.agent-dialog:has(.uncommitted-paths) footer button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}

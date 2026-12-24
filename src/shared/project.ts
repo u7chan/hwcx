@@ -168,6 +168,13 @@ export type AgentWorktreeBranch = {
   noCommits: boolean
 }
 
+export type UncommittedChanges = {
+  count: number
+  paths: string[]
+  fingerprint: string
+  containsRepository: boolean
+}
+
 export function isRemovableCleanupWorktree(tree: CleanupWorktree) {
   return !tree.isMain && !tree.inUse && !tree.locked && (!tree.available || !tree.dirty)
 }

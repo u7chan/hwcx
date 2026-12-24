@@ -2,7 +2,7 @@ import { showDialog } from '../dialog'
 import { ToggleSwitch } from '../toggle-switch'
 import { Spinner } from './status-icon'
 import { useRef, useState } from 'hono/jsx'
-import type { AgentWorktreeBranch } from '../../shared/project'
+import type { AgentWorktreeBranch, UncommittedChanges } from '../../shared/project'
 import { branchMergeStatus } from './git-cleanup'
 import { OptionsMenu, SlidSubmenu, Submenu } from './options-menu'
 import { slideAgent } from './slide-items'
@@ -17,6 +17,7 @@ import {
   agentIconPath,
   closeAgent,
   loadAgentWorktreeBranch,
+  loadUncommittedChanges,
   moveAgent,
   projectsState,
   restartAgent,
@@ -97,8 +98,10 @@ export function AgentMenu({
   const [error, setError] = useState('')
   const [deleting, setDeleting] = useState(false)
   const [branchInfo, setBranchInfo] = useState<AgentWorktreeBranch | null>(null)
-  const [loadingBranch, setLoadingBranch] = useState(false)
+  const [loadingWorktree, setLoadingWorktree] = useState(false)
   const [deleteBranch, setDeleteBranch] = useState(false)
+  const [changes, setChanges] = useState<UncommittedChanges | null>(null)
+  const [discardsChanges, setDiscardsChanges] = useState(false)
   const [prefersNextAgent, setPrefersNextAgent] = useState(false)
   const [submenu, setSubmenu] = useState<'move' | 'agent' | null>(null)
   const linked = worktreeId !== 'main'
@@ -113,10 +116,15 @@ export function AgentMenu({
   const closingBusy =
     busy ||
     (closingShared && sharingAgentIds.some((id) => agentStatuses.value[id]?.state === 'working'))
+  const [saving, setSaving] = useState(false)
+  const hasChanges = deleting && !!changes?.count
+  const submitDisabled =
+    saving ||
+    (deleting && loadingWorktree) ||
+    (hasChanges && (changes?.containsRepository || !discardsChanges))
   const movable = !first || !last
   const [warning, setWarning] = useState('')
-  const [saving, setSaving] = useState(false)
-  const branchRequest = useRef(0)
+  const worktreeRequest = useRef(0)
   const menu = useRef<HTMLDivElement>(null)
   const close = useRef<HTMLDialogElement>(null)
 
@@ -170,11 +178,11 @@ export function AgentMenu({
             type="button"
             class="danger"
             onClick={() => {
-              branchRequest.current++
+              worktreeRequest.current++
               setDeleting(false)
               setBranchInfo(null)
               setDeleteBranch(false)
-              setLoadingBranch(false)
+              setLoadingWorktree(false)
               open(close.current)
             }}
           >
@@ -254,18 +262,24 @@ export function AgentMenu({
                 type="button"
                 class="danger"
                 onClick={() => {
-                  const sequence = ++branchRequest.current
+                  const sequence = ++worktreeRequest.current
                   setDeleting(true)
                   setBranchInfo(null)
                   setDeleteBranch(false)
+                  setChanges(null)
+                  setDiscardsChanges(false)
                   setPrefersNextAgent(readLastChoice(nextAgentChoiceKey) === 'on')
-                  setLoadingBranch(true)
+                  setLoadingWorktree(true)
                   open(close.current)
-                  void loadAgentWorktreeBranch(agentId).then((info) => {
-                    if (branchRequest.current !== sequence) return
+                  void Promise.all([
+                    loadAgentWorktreeBranch(agentId),
+                    loadUncommittedChanges(agentId),
+                  ]).then(([info, uncommitted]) => {
+                    if (worktreeRequest.current !== sequence) return
                     setBranchInfo(info)
+                    setChanges(uncommitted)
                     setDeleteBranch(!!info?.branch && info.merged)
-                    setLoadingBranch(false)
+                    setLoadingWorktree(false)
                   })
                 }}
               >
@@ -280,7 +294,7 @@ export function AgentMenu({
         class="agent-dialog"
         ref={close}
         onClose={() => {
-          branchRequest.current++
+          worktreeRequest.current++
         }}
         onCancel={(event: Event) => {
           if (saving) event.preventDefault()
@@ -289,7 +303,7 @@ export function AgentMenu({
         <form
           onSubmit={async (event) => {
             event.preventDefault()
-            if (saving || (deleting && loadingBranch)) return
+            if (submitDisabled) return
             setSaving(true)
             const removingBranch =
               deleting && deleteBranch && branchInfo?.branch ? branchInfo.branch : undefined
@@ -307,10 +321,16 @@ export function AgentMenu({
                 deleteWorktree: deleting ? worktreeId : undefined,
                 deleteBranch: removingBranch,
                 forceDeleteBranch: removingBranch ? !branchInfo?.merged : undefined,
+                discardChanges: hasChanges ? changes?.fingerprint : undefined,
                 sharingAgentIds: deleting ? sharingAgentIds : undefined,
                 addsNextAgent,
               },
             )
+            if (deleting && result.error) {
+              const latest = await loadUncommittedChanges(agentId)
+              if (latest?.fingerprint !== changes?.fingerprint) setDiscardsChanges(false)
+              setChanges(latest)
+            }
             setSaving(false)
             setWarning(result.warning ?? '')
             setError(result.error)
@@ -339,7 +359,7 @@ export function AgentMenu({
                   <span>「{name}」を終了して、次のワークツリーを削除しますか？</span>
                 )}
                 <code>{worktreeId}</code>
-                {loadingBranch ? (
+                {loadingWorktree ? (
                   <small>
                     <Spinner />
                   </small>
@@ -364,8 +384,41 @@ export function AgentMenu({
                     </div>
                   )
                 )}
+                {hasChanges && changes && (
+                  <div class="close-option">
+                    <span class="uncommitted-heading">
+                      未コミットの変更
+                      <span class="cleanup-badge" data-tone="dirty">
+                        {changes.count}件
+                      </span>
+                    </span>
+                    <ul class="uncommitted-paths">
+                      {changes.paths.map((path) => (
+                        <li key={path}>
+                          <code>{path}</code>
+                        </li>
+                      ))}
+                      {changes.count > changes.paths.length && (
+                        <li>ほか {changes.count - changes.paths.length}件</li>
+                      )}
+                    </ul>
+                    {changes.containsRepository ? (
+                      <small>
+                        サブモジュールや別の Git リポジトリを含むため、変更を破棄して削除できません
+                      </small>
+                    ) : (
+                      <ToggleSwitch
+                        label="変更を破棄して削除"
+                        on={discardsChanges}
+                        disabled={saving}
+                        onChange={setDiscardsChanges}
+                      />
+                    )}
+                    {discardsChanges && <span role="alert">破棄した変更は元に戻せません</span>}
+                  </div>
+                )}
                 <small>Git 管理外のファイルも削除されます</small>
-                {leavesProjectEmpty && !loadingBranch && (
+                {leavesProjectEmpty && !loadingWorktree && (
                   <div class="close-option">
                     <ToggleSwitch
                       label="続けてエージェントを作成"
@@ -398,7 +451,7 @@ export function AgentMenu({
             <button type="button" disabled={saving} onClick={() => close.current?.close()}>
               キャンセル
             </button>
-            <button class="danger" disabled={saving || (deleting && loadingBranch)}>
+            <button class="danger" disabled={submitDisabled}>
               {saving && <Spinner />}
               {deleting ? '削除' : '終了'}
             </button>
