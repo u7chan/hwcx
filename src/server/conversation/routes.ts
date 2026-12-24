@@ -403,6 +403,8 @@ export function conversationRoutes(
           const result = reservations.retry(sourceAgentId, c.req.valid('query').id, sourceSession)
           if (result === 'missing') return c.json({ error: '依頼が見つかりません' }, 404)
           if (result === 'sending') return c.json({ error: 'すでに送信中です' }, 409)
+          if (result === 'sourceSwitched')
+            return c.json({ error: '会話が切り替わったため、依頼を送りませんでした' }, 409)
           if (result === 'notRetryable')
             return c.json({ error: 'この依頼は送り直せません。新しく依頼してください' }, 409)
           return c.json({ ok: true as const }, 200)

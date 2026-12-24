@@ -198,6 +198,7 @@ test('a reserved request is sent once when the work in progress completes', asyn
     effort: 'high',
     trigger: 'completed',
     state: 'currentTurn',
+    retryable: false,
   })
   await change({ status: 'blocked' })
   expect(deliveries).toEqual([])
@@ -312,6 +313,39 @@ test('a request waiting for a pull request ignores the known one until it gets n
     await change({ completedTurns: 6, pullRequest: next })
     expect(deliveries).toHaveLength(1)
   }
+})
+
+test('a request still waiting for a new pull request can be sent right away, only once', async () => {
+  const { source, opened, reservations, deliveries, sessions, change } = setup()
+  source.pullRequest = pullRequest(1)
+  const reserved = { ...delegation, sourceSession: 'current' }
+  await reservations.reserve('sandbox', settings, reserved, 'pullRequest')
+  const { id } = reservations.view('claude')[0]!
+  expect(reservations.retry('claude', id, 'current')).toBe('notRetryable')
+  await change({ status: 'done', completedTurns: 4 })
+  expect(reservations.view('claude')).toMatchObject([{ state: 'newPullRequest', retryable: true }])
+  const completing = change({ completedTurns: 5, pullRequest: pullRequest(2) })
+  await Bun.sleep(1)
+  expect(reservations.retry('claude', id, 'current')).toBe('accepted')
+  await completing
+  expect(deliveries).toEqual(opened)
+  expect(sessions).toEqual(['current'])
+  expect(reservations.view('claude')).toEqual([])
+})
+
+test('a waiting request is not sent right away from another conversation', async () => {
+  const { reservations, deliveries, change } = setup()
+  const reserved = { ...delegation, sourceSession: 'before' }
+  await reservations.reserve('sandbox', settings, reserved, 'pullRequest')
+  await change({ status: 'done', completedTurns: 4 })
+  const { id } = reservations.view('claude')[0]!
+  expect(reservations.retry('claude', id, 'after')).toBe('sourceSwitched')
+  expect(reservations.view('claude')).toMatchObject([
+    { failure: expect.stringContaining('会話が切り替わった'), retryable: false },
+  ])
+  expect(reservations.retry('claude', id, 'after')).toBe('notRetryable')
+  await change({ completedTurns: 5, pullRequest: pullRequest(2) })
+  expect(deliveries).toEqual([])
 })
 
 test('waiting for a pull request needs a GitHub repository', async () => {
