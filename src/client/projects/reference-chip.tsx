@@ -7,15 +7,29 @@ function lastNames(path: string, count: number) {
   return names.join('/') + (path.endsWith('/') ? '/' : '')
 }
 
+export function referenceName(path: string, among: string[]) {
+  const others = among.filter((other) => other !== path)
+  const depth = path.split('/').length
+  let count = 1
+  while (
+    count < depth &&
+    others.some((other) => lastNames(other, count) === lastNames(path, count))
+  )
+    count++
+  return lastNames(path, count)
+}
+
+export function ReferenceIcon({ path }: { path: string }) {
+  return path.endsWith('/') ? <FolderIcon open={false} /> : <FileIcon name={lastNames(path, 1)} />
+}
+
 export function ReferenceChip({ path, among }: { path: string; among: string[] }) {
-  const name = lastNames(path, 1)
-  const ambiguous = among.some((other) => other !== path && lastNames(other, 1) === name)
   return (
     <InfoHint copyValues={[path]}>
       {() => (
         <span class="file-chip">
-          {path.endsWith('/') ? <FolderIcon open={false} /> : <FileIcon name={name} />}
-          <span>{ambiguous ? lastNames(path, 2) : name}</span>
+          <ReferenceIcon path={path} />
+          <span>{referenceName(path, among)}</span>
         </span>
       )}
     </InfoHint>

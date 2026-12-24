@@ -1,10 +1,11 @@
+import { lstatSync, realpathSync } from 'node:fs'
 import { homedir } from 'node:os'
-import { basename, sep } from 'node:path'
-import type { Project } from '../../shared/project'
+import { basename, dirname, join, sep } from 'node:path'
+import type { FavoritePath, Project, Worktree } from '../../shared/project'
 import { originUrl, repositoryRoot, worktreeBase, worktrees } from './repositories'
 import { readSettings, writeSettings } from '../settings'
 
-type Registration = { id: string; path: string }
+type Registration = { id: string; path: string; favoritePaths?: string[] }
 
 function registrations(dir: string): Registration[] {
   return readSettings(dir + '/projects.json', [])
@@ -23,8 +24,30 @@ export function displayPath(path: string, home = homedir()) {
   return path === home || path.startsWith(home + sep) ? '~' + path.slice(home.length) : path
 }
 
-function toProject({ id, path }: Registration): Project {
+function isInWorktree(worktreePath: string, path: string) {
+  try {
+    const root = realpathSync(worktreePath)
+    const entry = join(root, path).replace(/\/$/, '')
+    const parent = realpathSync(dirname(entry))
+    if (parent !== root && !parent.startsWith(root + sep)) return false
+    return lstatSync(entry).isDirectory() === path.endsWith('/')
+  } catch {
+    return false
+  }
+}
+
+function locateFavoritePaths(paths: string[], trees: Worktree[]): FavoritePath[] {
+  return paths.map((path) => ({
+    path,
+    worktreeIds: trees
+      .filter((tree) => tree.available && isInWorktree(tree.path, path))
+      .map((tree) => tree.id),
+  }))
+}
+
+function toProject({ id, path, favoritePaths = [] }: Registration): Project {
   const trees = worktrees(path)
+  const ownTrees = trees[0]?.path === path ? trees : []
   const url = trees[0]?.path === path && originUrl(path)
   return {
     id,
@@ -33,7 +56,8 @@ function toProject({ id, path }: Registration): Project {
       ? { kind: 'remote', url }
       : { kind: 'local', path, displayPath: displayPath(path) },
     worktreeBase: trees[0]?.path === path ? worktreeBase(path) : undefined,
-    worktrees: trees[0]?.path === path ? trees : [],
+    worktrees: ownTrees,
+    favoritePaths: locateFavoritePaths(favoritePaths, ownTrees),
     agents: [],
   }
 }
@@ -53,6 +77,26 @@ export function isRegisteredProject(dir: string, id: string) {
 
 export function registeredPaths(dir: string) {
   return registrations(dir).map((item) => item.path)
+}
+
+function updateFavoritePaths(dir: string, id: string, update: (paths: string[]) => string[]) {
+  const entries = registrations(dir)
+  if (!entries.some((item) => item.id === id)) return
+  writeSettings(
+    dir + '/projects.json',
+    entries.map((item) =>
+      item.id === id ? { ...item, favoritePaths: update(item.favoritePaths ?? []) } : item,
+    ),
+  )
+  return registeredProject(dir, id)?.favoritePaths
+}
+
+export function addFavoritePath(dir: string, id: string, path: string) {
+  return updateFavoritePaths(dir, id, (paths) => [...new Set([...paths, path])])
+}
+
+export function removeFavoritePaths(dir: string, id: string, removed: string[]) {
+  return updateFavoritePaths(dir, id, (paths) => paths.filter((path) => !removed.includes(path)))
 }
 
 export function unregisterProject(dir: string, id: string) {

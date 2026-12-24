@@ -1,0 +1,64 @@
+.favorite-paths {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  box-sizing: border-box;
+  max-width: min(100%, 480px);
+  max-height: 160px;
+  margin-top: var(--space-sm);
+  padding: 2px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  touch-action: pan-y pinch-zoom;
+
+  & .file-chip {
+    min-height: 44px;
+    max-width: 100%;
+    border: 1px solid var(--color-border);
+    background: var(--color-surface);
+
+    @media (hover: hover) and (pointer: fine) {
+      &:hover {
+        background: var(--color-hover);
+      }
+    }
+
+    &:active {
+      background: var(--color-active);
+    }
+  }
+}
+
+.favorite-path-name {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--color-text-strong);
+
+  & > svg {
+    flex: none;
+  }
+
+  & > span:not(.cleanup-badge) {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}
+
+.favorite-path-missing {
+  gap: 4px;
+  margin-left: auto;
+}
+
+.favorite-path-full {
+  overflow-wrap: anywhere;
+  font-size: 12px;
+  color: var(--color-text-muted);
+}

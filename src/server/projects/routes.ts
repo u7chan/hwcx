@@ -7,7 +7,14 @@ import { initializeProject } from './initialize'
 import { browse } from './directories'
 import { writeSettings } from '../settings'
 import { readRemoteMcp } from '../mcp/remote-registry'
-import { registerProject, reorderProjects, unregisterProject } from './registry'
+import {
+  addFavoritePath,
+  registerProject,
+  registeredProject,
+  removeFavoritePaths,
+  reorderProjects,
+  unregisterProject,
+} from './registry'
 import { Hono } from 'hono'
 import type { AuthBindings } from '../auth/auth'
 import { forgetProjectChoices } from '../app-settings/last-choices'
@@ -66,6 +73,16 @@ const nameError = '名前は1〜64文字で入力してください'
 function agentName(value: unknown) {
   const name = typeof value === 'string' ? value.trim() : ''
   if (name && name.length <= 64 && !/[\r\n]/.test(name)) return name
+}
+
+function isWorkspacePath(path: unknown): path is string {
+  return (
+    typeof path === 'string' &&
+    !!path &&
+    !path.startsWith('/') &&
+    !path.split('/').includes('..') &&
+    !/\p{Cc}/u.test(path)
+  )
 }
 
 const orderValidator = validator('json', (body: { ids: string[] }, c) => {
@@ -197,6 +214,37 @@ export function projectRoutes(
         const { headMoved, ...state } = result
         const restarting = headMoved && selfRestart.startAfterPull(projectId, worktreeId)
         return c.json({ ...state, restarting }, 200)
+      },
+    )
+    .get('/projects/:projectId/favorite-paths', (c) => {
+      const project = registeredProject(dir, c.req.param('projectId'))
+      if (!project) return c.json({ error: 'プロジェクトが見つかりません' }, 404)
+      return c.json(project.favoritePaths, 200)
+    })
+    .post(
+      '/projects/:projectId/favorite-paths',
+      validator('json', (body: { path: string }, c) =>
+        isWorkspacePath(body?.path)
+          ? { path: body.path }
+          : c.json({ error: 'プロジェクト内のパスを指定してください' }, 400),
+      ),
+      (c) => {
+        const paths = addFavoritePath(dir, c.req.param('projectId'), c.req.valid('json').path)
+        if (!paths) return c.json({ error: 'プロジェクトが見つかりません' }, 404)
+        return c.json(paths, 200)
+      },
+    )
+    .post(
+      '/projects/:projectId/favorite-paths/remove',
+      validator('json', (body: { paths: string[] }, c) =>
+        Array.isArray(body?.paths) && body.paths.length
+          ? { paths: body.paths }
+          : c.json({ error: '外すパスを選択してください' }, 400),
+      ),
+      (c) => {
+        const paths = removeFavoritePaths(dir, c.req.param('projectId'), c.req.valid('json').paths)
+        if (!paths) return c.json({ error: 'プロジェクトが見つかりません' }, 404)
+        return c.json(paths, 200)
       },
     )
     .delete('/projects/:projectId', (c) => {

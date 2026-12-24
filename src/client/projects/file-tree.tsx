@@ -393,7 +393,7 @@ function useRowMenu() {
       button.dataset.open = 'true'
       const { path, downloadable } = button.parentElement!.dataset
       setTarget({ path: path!, downloadable: downloadable === 'true' })
-      placeMenu(menu.current, button, 232)
+      placeMenu(menu.current, button, 276)
       menu.current.showPopover()
     },
     close() {

@@ -367,7 +367,8 @@
       animation: new-conversation-title 740ms cubic-bezier(0.2, 0.8, 0.3, 1) 315ms both;
     }
 
-    & > .agent-place {
+    & > .agent-place,
+    & > .favorite-paths {
       animation: new-conversation-place 685ms cubic-bezier(0.2, 0.8, 0.3, 1) 445ms both;
     }
   }
