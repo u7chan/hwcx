@@ -14,7 +14,11 @@ import type { Project, UncommittedChanges } from '../../../src/shared/project'
 import { expect, test } from 'bun:test'
 import { mkdirSync, mkdtempSync, rmSync, symlinkSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { repositoryRoot, worktrees } from '../../../src/server/projects/repositories'
+import {
+  repositoryRoot,
+  uncommittedChanges,
+  worktrees,
+} from '../../../src/server/projects/repositories'
 
 const targets = (dir: string) =>
   savedAgents(dir).flatMap((agent) => findTarget(dir, agent.id) ?? [])
@@ -385,6 +389,16 @@ test('confirmed uncommitted changes are discarded unless they change while closi
     expect((await discard()).status).toBe(409)
     expect(worktrees(root)).toHaveLength(2)
     await Bun.$`git -C ${root} worktree unlock ${linked}`
+    await Bun.$`git clone -q ${root} ${dir}/library`
+    await Bun.$`git -C ${linked} -c protocol.file.allow=always submodule add -q ${dir}/library module`.quiet()
+    await Bun.$`git -C ${linked} add .`
+    await Bun.$`git -C ${linked} -c user.name=test -c user.email=test@example.org commit -qm module`
+    expect((await uncommittedChanges(linked))!.count).toBe(0)
+    expect((await discard()).status).toBe(409)
+    expect(worktrees(root)).toHaveLength(2)
+    await Bun.$`git -C ${linked} submodule deinit -q -f module`
+    expect((await discard()).status).toBe(409)
+    await Bun.write(linked + '/tracked', 'edited again')
     await Bun.$`git init -q ${linked}/nested`
     expect((await discard()).status).toBe(409)
     expect(worktrees(root)).toHaveLength(2)

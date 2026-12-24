@@ -29,13 +29,12 @@ function sharingAgentsChanged(dir: string, id: string, expectedIds: string[]) {
 async function uncommittedChangesError(cwd: string, confirmedFingerprint?: string) {
   const changes = await uncommittedChanges(cwd)
   if (!changes) return '作業先の状態を確認できませんでした'
-  if (!changes.count) return
+  if (confirmedFingerprint === undefined)
+    return changes.count ? '未コミットの変更があります。内容を確認してください' : undefined
+  if (!changes.count || changes.fingerprint !== confirmedFingerprint)
+    return '未コミットの変更の内容が変わりました。もう一度確認してください'
   if (changes.containsRepository)
     return 'サブモジュールや別の Git リポジトリを含むため、変更を破棄して削除できません'
-  if (changes.fingerprint === confirmedFingerprint) return
-  return confirmedFingerprint === undefined
-    ? '未コミットの変更があります。内容を確認してください'
-    : '未コミットの変更の内容が変わりました。もう一度確認してください'
 }
 
 async function checkWorktreeRemoval(
