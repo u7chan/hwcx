@@ -226,9 +226,7 @@ function AddAgentForm({
   const [message, setMessage] = useState('')
   const onGitHub =
     project.repository.kind === 'remote' && !!githubRepositoryUrl(project.repository.url)
-  const [reserving, setReserving] = useState(
-    () => readLastChoice('delegation-timing') === 'reserved',
-  )
+  const [reserving, setReserving] = useState(working.value)
   const [preferredTrigger, setPreferredTrigger] = useState(() =>
     readLastChoice('delegation-trigger'),
   )
@@ -320,7 +318,6 @@ function AddAgentForm({
                 disabled={saving}
                 onChange={(reserve) => {
                   setReserving(reserve)
-                  saveLastChoice('delegation-timing', reserve ? 'reserved' : 'immediate')
                   setError('')
                 }}
               />
