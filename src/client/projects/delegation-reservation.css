@@ -3,14 +3,14 @@
   display: grid;
   gap: 4px;
 
-  &:has(.request-name:active) {
-    background: var(--color-active);
-  }
-
   @media (hover: hover) and (pointer: fine) {
-    &:has(.request-name:hover) {
+    &:has(.request-name:enabled:hover) {
       background: var(--color-hover);
     }
+  }
+
+  &:has(.request-name:enabled:active) {
+    background: var(--color-active);
   }
 
   & > * {
@@ -26,6 +26,10 @@
     font: inherit;
     text-align: left;
     cursor: pointer;
+
+    &:disabled {
+      cursor: default;
+    }
 
     &::after {
       content: '';
