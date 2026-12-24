@@ -1,5 +1,5 @@
 import { computed, signal } from 'hono/jsx/signal'
-import type { WorkspaceFile } from '../../server/conversation/workspace-tree'
+import type { FolderLink, WorkspaceFile } from '../../server/conversation/workspace-tree'
 import { envExampleNames, isEnvPath } from '../../shared/env-file'
 import { api } from '../api'
 import { viewedWorkspaceKey, viewedWorkspaceQuery } from './projects-store'
@@ -20,6 +20,7 @@ export const fileListError = signal('')
 export const openFolders = signal<ReadonlySet<string>>(new Set())
 export const changedFolderStates = signal<ReadonlyMap<string, boolean>>(new Map())
 export const fileSearch = signal('')
+export const revealedFolder = signal<{ path: string } | null>(null)
 
 export function splitPath(path: string) {
   const nameStart = path.lastIndexOf('/') + 1
@@ -117,6 +118,26 @@ const presentFiles = computed(() => workspaceFiles.value?.filter(isPresent) ?? n
 
 export const fileTree = computed(() => presentFiles.value && folderTree(presentFiles.value))
 
+function folderRowOf(target: string, folders = fileTree.value?.folders ?? []): Folder | undefined {
+  for (const folder of folders) {
+    const path = folder.path + '/'
+    if (path.startsWith(target + '/')) return folder
+    if ((target + '/').startsWith(path))
+      return folder.withheld ? folder : folderRowOf(target, folder.folders)
+  }
+}
+
+export function linkedFolderPath(link: FolderLink) {
+  return typeof link === 'object' && link.folder ? folderRowOf(link.folder)?.path : undefined
+}
+
+export function linkProblemText(link: FolderLink) {
+  if (link === 'broken') return 'リンク先が見つかりません'
+  if (link === 'outside') return 'リンク先が作業フォルダーの外にあるため表示しません'
+  if (link !== 'unlisted' && !link.folder) return 'リンク先は作業フォルダー全体です'
+  return 'リンク先のフォルダーは一覧にありません'
+}
+
 function isNewFile({ change }: WorkspaceFile) {
   return change === 'A' || change === 'U'
 }
@@ -187,6 +208,12 @@ export function openFoldersAbove(path: string) {
   if (folders.size !== openFolders.value.size) openFolders.value = folders
 }
 
+export function revealFolder(path: string) {
+  setFileSearch('')
+  openFoldersAbove(path + '/')
+  revealedFolder.value = { path }
+}
+
 export async function loadWorkspaceFiles() {
   const key = viewedWorkspaceKey.peek()
   let error = ''
@@ -234,5 +261,6 @@ export function restoreFileTree(state?: ReturnType<typeof fileTreeState>) {
   changedFolderStates.value = state?.changedFolderStates ?? new Map()
   fileSearch.value = state?.search ?? ''
   fileListError.value = ''
+  revealedFolder.value = null
   rememberListScroll(state?.scrollTop ?? 0)
 }

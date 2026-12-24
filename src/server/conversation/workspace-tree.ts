@@ -1,19 +1,23 @@
-import { basename } from 'node:path'
+import { lstat, realpath, stat } from 'node:fs/promises'
+import { basename, relative, resolve, sep } from 'node:path'
 import { maxTextPreviewBytes } from '../../shared/previews'
 import { isCredentialFile } from './credential-files'
 
 export type FileChange = 'U' | 'A' | 'M' | 'D' | '!'
+export type FolderLink = { folder: string } | 'unlisted' | 'outside' | 'broken'
 export type WorkspaceFile = {
   path: string
   change?: FileChange
   ignored?: boolean
   withheld?: 'ignored' | 'hidden' | 'credential'
   folder?: boolean
+  link?: FolderLink
   added?: number
   removed?: number
 }
 
 const submoduleMode = '160000'
+const symlinkMode = '120000'
 
 export async function gitOutput(cwd: string, ...args: string[]) {
   const git = Bun.spawn(['git', '--no-optional-locks', '--literal-pathspecs', ...args], {
@@ -149,8 +153,30 @@ function untrackedFiles(tracked: Iterable<string>, untracked: string[], ignored:
   ]
 }
 
+async function folderLink(root: string, path: string): Promise<FolderLink | undefined> {
+  const entry = resolve(root, path)
+  const info = await lstat(entry).catch(() => null)
+  if (!info?.isSymbolicLink()) return undefined
+  try {
+    const target = await realpath(entry)
+    if (target !== root && !target.startsWith(root + sep)) return 'outside'
+    return (await stat(target)).isDirectory() ? { folder: relative(root, target) } : undefined
+  } catch {
+    return 'broken'
+  }
+}
+
+function listedFolderLink(files: WorkspaceFile[], link: FolderLink): FolderLink {
+  if (typeof link === 'string' || !link.folder) return link
+  const target = link.folder + '/'
+  const withheld = files.find((file) => file.folder && target.startsWith(file.path + '/'))
+  if (withheld) return { folder: withheld.path }
+  return files.some(({ path }) => path.startsWith(target)) ? link : 'unlisted'
+}
+
 export async function workspaceFiles(cwd: string): Promise<WorkspaceFile[]> {
-  const [tracked, statuses, ignored, lines] = await Promise.all([
+  const [root, tracked, statuses, ignored, lines] = await Promise.all([
+    realpath(cwd),
     gitRecords(cwd, 'ls-files', '--stage'),
     gitRecords(cwd, 'status', '--porcelain', '--untracked-files=all', '--no-renames'),
     gitRecords(cwd, 'ls-files', '--others', '--ignored', '--exclude-standard', '--directory'),
@@ -163,11 +189,24 @@ export async function workspaceFiles(cwd: string): Promise<WorkspaceFile[]> {
       .filter((line) => !line.startsWith(submoduleMode))
       .map((line) => line.slice(line.indexOf('\t') + 1)),
   )
+  const symlinks = new Set(
+    tracked
+      .filter((line) => line.startsWith(symlinkMode))
+      .map((line) => line.slice(line.indexOf('\t') + 1)),
+  )
   const outsideGit = untrackedFiles(paths, untracked, ignored)
   for (const [path, change] of changes) if (change === 'D') paths.add(path)
   const inGit = Array.from(paths, (path) => {
     const change = changes.get(path)
     return change ? { path, change, ...lines.get(path) } : { path }
   })
-  return [...inGit, ...outsideGit]
+  const files: WorkspaceFile[] = [...inGit, ...outsideGit]
+  return Promise.all(
+    files.map(async (file) => {
+      const mayBeLink = symlinks.has(file.path) || file.change || file.ignored
+      if (!mayBeLink || file.folder || file.withheld) return file
+      const link = await folderLink(root, file.path)
+      return link ? { ...file, link: listedFolderLink(files, link) } : file
+    }),
+  )
 }

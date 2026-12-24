@@ -115,6 +115,44 @@ test('an untracked .claude folder opens except for its credentials', async () =>
     expect((await open(path)).status).toBe(404)
 })
 
+test('the file list tells where links to folders lead', async () => {
+  await write('.agents/skills/review.md', 'docs/a.md', '.secret/key')
+  symlinkSync('../.agents/skills', cwd + '/docs/skills')
+  symlinkSync('.', cwd + '/whole')
+  symlinkSync('docs/a.md', cwd + '/file.md')
+  symlinkSync('none', cwd + '/broken')
+  symlinkSync(dir, cwd + '/outside')
+  await git('add', '.agents', 'docs')
+  await git('commit', '-qm', 'first')
+  symlinkSync('docs', cwd + '/untracked')
+  const { files } = await (await read('/conversation/workspace-tree?agentId=codex')).json()
+  const links = files.filter(({ link }: WorkspaceFile) => link)
+  expect(Object.fromEntries(links.map(({ path, link }: WorkspaceFile) => [path, link]))).toEqual({
+    'docs/skills': { folder: '.agents/skills' },
+    broken: 'broken',
+    outside: 'outside',
+    untracked: { folder: 'docs' },
+    whole: { folder: '' },
+  })
+})
+
+test('links into withheld or unlisted folders never name what the list hides', async () => {
+  await Bun.write(cwd + '/.gitignore', 'dist/\n')
+  await write('.secret/client-a/docs/key', 'dist/client-b/out.js')
+  mkdirSync(cwd + '/client-c')
+  symlinkSync('.secret/client-a/docs', cwd + '/hidden')
+  symlinkSync('dist/client-b', cwd + '/ignored')
+  symlinkSync('client-c', cwd + '/empty')
+  const body = await (await read('/conversation/workspace-tree?agentId=codex')).text()
+  const links = JSON.parse(body).files.filter(({ link }: WorkspaceFile) => link)
+  expect(Object.fromEntries(links.map(({ path, link }: WorkspaceFile) => [path, link]))).toEqual({
+    empty: 'unlisted',
+    hidden: { folder: '.secret' },
+    ignored: { folder: 'dist' },
+  })
+  expect(body).not.toContain('client-')
+})
+
 test('the file list marks conflicts once and leaves out nested repositories', async () => {
   await write('shared.ts')
   await git('add', '-A')
