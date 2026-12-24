@@ -10,6 +10,12 @@ export const updatingReservation = signal(false)
 export const openedDelegationRequest = signal<(DelegationReservation & DelegationRequest) | null>(
   null,
 )
+type RequestSide = 'source' | 'recipient'
+export const openedRequestSide = signal<RequestSide>('recipient')
+
+export function selectRequestSide(side: RequestSide) {
+  openedRequestSide.value = side
+}
 
 async function requestReservation<Result extends object>(
   request: (agentId: string) => Promise<{ json(): Promise<Result | { error: string }> }>,
@@ -37,8 +43,10 @@ export async function loadDelegationRequest(reservation: DelegationReservation) 
       api.conversation['delegation-reservation'].$get({ query: { agentId, id: reservation.id } }),
     '依頼の内容を取得できませんでした。もう一度お試しください',
   )
-  if (request) openedDelegationRequest.value = { ...reservation, ...request }
-  return !!request
+  if (!request) return false
+  openedRequestSide.value = 'recipient'
+  openedDelegationRequest.value = { ...reservation, ...request }
+  return true
 }
 
 export async function cancelDelegationReservation(id: string) {
