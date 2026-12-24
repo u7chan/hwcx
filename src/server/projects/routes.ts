@@ -46,7 +46,9 @@ import {
   projectList,
   savedAgents,
   setAgentNotifications,
+  setCompactionPostponed,
   findTarget,
+  type Target,
   findWorktreeWorkspace,
 } from './agents'
 import { startFirstAgyConversation, type Launch } from './launch'
@@ -144,6 +146,25 @@ export function projectRoutes(
     reservations: Pick<DelegationReservations, 'reserve' | 'sendNow' | 'waitingTriggers'>
   },
 ) {
+  async function restartAgent(agent: Target, updateSettings?: () => Target) {
+    if (closing.has(agent.id)) return { error: '処理中です', status: 409 } as const
+    try {
+      const result = restart(agent, undefined, dir, updateSettings)
+      events.changed()
+      if ((await result) === 'busy')
+        return {
+          error: '作業中・入力待ち・起動中のエージェントは再起動できません',
+          status: 409,
+        } as const
+    } catch (error) {
+      console.error('restart', agent.id, error)
+      const reason =
+        error instanceof NotInstalledError ? error.message : 'エージェントを再起動できませんでした'
+      return { error: reason, status: 503 } as const
+    } finally {
+      events.changed()
+    }
+  }
   return new Hono<{ Bindings: AuthBindings }>()
     .get('/models', async (c) => c.json(await getCatalog()))
     .get(
@@ -581,27 +602,41 @@ export function projectRoutes(
       }
     })
     .post('/agents/:id/restart', async (c) => {
-      const id = c.req.param('id')
-      const agent = findTarget(dir, id)
+      const agent = findTarget(dir, c.req.param('id'))
       if (!agent) return c.json({ error: 'エージェントが見つかりません' }, 404)
-      if (closing.has(id)) return c.json({ error: '処理中です' }, 409)
-      try {
-        const result = restart(agent, undefined, dir)
-        events.changed()
-        if ((await result) === 'busy')
-          return c.json({ error: '作業中・入力待ち・起動中のエージェントは再起動できません' }, 409)
-        return c.json({ ok: true }, 200)
-      } catch (error) {
-        console.error(c.req.path, error)
-        const reason =
-          error instanceof NotInstalledError
-            ? error.message
-            : 'エージェントを再起動できませんでした'
-        return c.json({ error: reason }, 503)
-      } finally {
-        events.changed()
-      }
+      const failure = await restartAgent(agent)
+      if (failure) return c.json({ error: failure.error }, failure.status)
+      return c.json({ ok: true }, 200)
     })
+    .put(
+      '/agents/:id/compaction',
+      validator('json', (body: { postponed: boolean }, c) =>
+        typeof body?.postponed === 'boolean'
+          ? { postponed: body.postponed }
+          : c.json({ error: '自動圧縮の設定を選び直してください' }, 400),
+      ),
+      async (c) => {
+        const id = c.req.param('id')
+        const { postponed } = c.req.valid('json')
+        const agent = findTarget(dir, id)
+        if (!agent) return c.json({ error: 'エージェントが見つかりません' }, 404)
+        if (!canPostponeCompaction(agent.cli))
+          return c.json({ error: 'このCLIでは自動圧縮を切り替えられません' }, 400)
+        if (!!agent.compactionPostponed === postponed) return c.json({ ok: true }, 200)
+        let saved = false
+        const failure = await restartAgent(agent, () => {
+          saved = setCompactionPostponed(dir, id, postponed)
+          return { ...agent, compactionPostponed: postponed }
+        })
+        if (failure) {
+          const error = saved
+            ? '自動圧縮の設定は保存しましたが、起動に失敗しました。' + failure.error
+            : failure.error
+          return c.json({ error }, failure.status)
+        }
+        return c.json({ ok: true }, 200)
+      },
+    )
     .get('/agents/statuses', (c) => {
       let previous: AgentStatuses | undefined
       return events.subscribe(c.env.session!, c.req.raw.signal, async () => {
@@ -610,6 +645,9 @@ export function projectRoutes(
           next = await getAgentStatuses(savedAgents(dir), dir)
           for (const [id, waitingTrigger] of reservations.waitingTriggers()) {
             if (next[id]) next[id] = { ...next[id], waitingTrigger }
+          }
+          for (const { id, compactionPostponed } of savedAgents(dir)) {
+            if (next[id] && compactionPostponed) next[id] = { ...next[id], compactionPostponed }
           }
         } catch (error) {
           console.error(c.req.path, error)

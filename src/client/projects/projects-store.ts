@@ -5,6 +5,7 @@ import { computed, signal } from 'hono/jsx/signal'
 import {
   agentHash,
   type Agent,
+  type AgentStatuses,
   type AgentWorktreeBranch,
   type UncommittedChanges,
   type Project,
@@ -31,6 +32,23 @@ export async function loadProjects() {
   } catch {
     projectsState.value = { status: 'error' }
   }
+}
+
+export function syncCompactionPostponed(statuses: AgentStatuses) {
+  const state = projectsState.peek()
+  if (state.status !== 'ready') return
+  const outdated = (agent: Agent) =>
+    !!statuses[agent.id] &&
+    !!agent.compactionPostponed !== !!statuses[agent.id]!.compactionPostponed
+  if (!state.projects.some(({ agents }) => agents.some(outdated))) return
+  updateProjects((projects) =>
+    projects.map((project) => ({
+      ...project,
+      agents: project.agents.map((agent) =>
+        outdated(agent) ? { ...agent, compactionPostponed: !agent.compactionPostponed } : agent,
+      ),
+    })),
+  )
 }
 
 let agentSyncVersion = 0
@@ -256,15 +274,31 @@ export async function startAgent(id: string) {
   startingAgentIds.value = new Set([...startingAgentIds.value].filter((item) => item !== id))
 }
 
-export async function restartAgent(id: string) {
+async function showRestarting(id: string, restart: () => Promise<void>) {
   restartingAgentIds.value = new Set([...restartingAgentIds.value, id])
   try {
-    const response = await api.agents[':id'].restart.$post({ param: { id } })
-    if (!response.ok) showMessage((await response.json()).error)
+    await restart()
   } catch {
     showMessage('再起動の結果を確認できません。TUIで状態を確認してください')
   }
   restartingAgentIds.value = new Set([...restartingAgentIds.value].filter((item) => item !== id))
+}
+
+export function restartAgent(id: string) {
+  return showRestarting(id, async () => {
+    const response = await api.agents[':id'].restart.$post({ param: { id } })
+    if (!response.ok) showMessage((await response.json()).error)
+  })
+}
+
+export function restartWithCompaction(id: string, postponed: boolean) {
+  return showRestarting(id, async () => {
+    const response = await api.agents[':id'].compaction.$put({
+      param: { id },
+      json: { postponed },
+    })
+    if (!response.ok) showMessage((await response.json()).error)
+  })
 }
 
 export async function createAgent(

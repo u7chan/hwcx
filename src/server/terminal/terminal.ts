@@ -236,6 +236,7 @@ export async function restartTerminal(
   agent: Target,
   resume?: { address: string; thread: string },
   dir?: string,
+  updateSettings: () => Target = () => agent,
 ) {
   if (isRestarting(agent.id)) return 'busy'
   restarting.add(agent.id)
@@ -253,7 +254,7 @@ export async function restartTerminal(
         : undefined
     const { warning } = await closeTerminal(agent, '')
     if (warning) return 'busy'
-    await openTerminal(agent, thread, dir)
+    await openTerminal(updateSettings(), thread, dir)
     return 'restarted'
   } finally {
     restarting.delete(agent.id)

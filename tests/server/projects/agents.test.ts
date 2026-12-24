@@ -2,7 +2,12 @@ import { rmSync } from 'node:fs'
 import { afterEach, beforeEach, expect, test } from 'bun:test'
 import { createApi } from '../../../src/server/api'
 import { writeRemoteMcp } from '../../../src/server/mcp/remote-registry'
-import { findTarget, savedAgents, type Target } from '../../../src/server/projects/agents'
+import {
+  findTarget,
+  savedAgents,
+  setCompactionPostponed,
+  type Target,
+} from '../../../src/server/projects/agents'
 import { AgentMessages } from '../../../src/server/messaging/messages'
 import { HistoryEvents } from '../../../src/server/conversation/events'
 import { authorized, createSandbox, messageForm, submit } from '../../helpers'
@@ -328,6 +333,79 @@ test('restarting keeps the agent and refuses while it is busy', async () => {
     'claude',
     'agy',
   ])
+})
+
+test('switching compaction saves the setting only when the agent is restarted', async () => {
+  let outcome: 'busy' | 'restarted' | 'failed' = 'busy'
+  let restarts = 0
+  const app = createApi(dir, {
+    getAgentStatuses: async () => ({ codex: { state: 'idle' }, claude: { state: 'idle' } }),
+    restart: async (_agent, _resume, _dir, updateSettings) => {
+      restarts++
+      if (outcome === 'busy') return 'busy'
+      updateSettings?.()
+      if (outcome === 'failed') throw new Error('failed')
+      return 'restarted'
+    },
+  })
+  const headers = { 'Content-Type': 'application/json', cookie: '' }
+  headers.cookie = (await submit(app, 'register')).headers.get('set-cookie')!.split(';')[0]!
+  const change = async (id: string, postponed: unknown) =>
+    (
+      await app.request('/agents/' + id + '/compaction', {
+        method: 'PUT',
+        headers,
+        body: JSON.stringify({ postponed }),
+      })
+    ).status
+  expect(await change('unknown', true)).toBe(404)
+  expect(await change('codex', true)).toBe(400)
+  expect(await change('claude', 'yes')).toBe(400)
+  expect(await change('claude', true)).toBe(409)
+  expect(findTarget(dir, 'claude')?.compactionPostponed).toBeUndefined()
+  outcome = 'restarted'
+  expect(await change('claude', true)).toBe(200)
+  expect(await change('claude', true)).toBe(200)
+  expect(restarts).toBe(2)
+  expect(findTarget(dir, 'claude')?.compactionPostponed).toBe(true)
+  const response = await app.request('/agents/statuses', { headers })
+  const reader = response.body!.pipeThrough(new TextDecoderStream()).getReader()
+  await reader.read()
+  expect((await reader.read()).value).toBe(
+    'data: {"codex":{"state":"idle"},"claude":{"state":"idle","compactionPostponed":true}}\n\n',
+  )
+  await reader.cancel()
+  outcome = 'failed'
+  expect(await change('claude', false)).toBe(503)
+  expect(findTarget(dir, 'claude')?.compactionPostponed).toBe(false)
+})
+
+test('an open conversation stream follows a compaction change', async () => {
+  const events = new HistoryEvents(() =>
+    Bun.spawn(['cat'], { stdin: 'pipe', stdout: 'pipe', stderr: 'ignore' }),
+  )
+  const read: (boolean | undefined)[] = []
+  let reading = Promise.withResolvers<void>()
+  const app = createApi(dir, {
+    events,
+    getHistory: async ({ compactionPostponed }) => {
+      read.push(compactionPostponed)
+      reading.resolve()
+      return null
+    },
+  })
+  const response = await authorized(app, '/conversation/events?agentId=claude')
+  const reader = response.body!.getReader()
+  try {
+    await reading.promise
+    reading = Promise.withResolvers()
+    setCompactionPostponed(dir, 'claude', true)
+    events.changed()
+    await reading.promise
+    expect(read).toEqual([undefined, true])
+  } finally {
+    await reader.cancel()
+  }
 })
 
 test('starting a stopped agent opens its terminal and reports missing agents or failures', async () => {
