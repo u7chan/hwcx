@@ -21,7 +21,9 @@ import { maxThreads, replyExcerpt, threadTitle, type ThreadSummary } from '../co
 import { mcpCallMessage } from './mcp-call'
 
 export const contextDir = homedir() + '/.local/share/hwcx/claude-context'
-const projectDir = (cwd: string) => claudeHome + '/projects/' + cwd.replace(/[^a-zA-Z0-9]/g, '-')
+export const claudeLogsDir = claudeHome + '/projects'
+export const logFolderName = (cwd: string) => cwd.replace(/[^a-zA-Z0-9]/g, '-')
+const projectDir = (cwd: string) => claudeLogsDir + '/' + logFolderName(cwd)
 const transcriptPath = (id: string, cwd: string) => projectDir(cwd) + '/' + id + '.jsonl'
 
 export async function claudeSession(pid: number, cwd: string) {
@@ -378,6 +380,13 @@ export async function readClaudeHistory(id: string, cwd: string, givenMcpServers
   return { ...history, context }
 }
 
+function lastLinkedPullRequest(content: string, id: string) {
+  const lines = content.split('\n').filter((line) => line.includes('"pr-link"'))
+  for (const row of completeRecords(lines.reverse().join('\n')))
+    if (row.type === 'pr-link' && row.sessionId === id && Number.isInteger(row.prNumber))
+      return Number(row.prNumber)
+}
+
 function summarizeThread(content: string, id: string, cwd: string): ThreadSummary | null {
   const { messages, contextTokens } = parseClaudeHistory(content, id, cwd)
   const userMessages = messages.filter((message) => message.role === 'user')
@@ -389,6 +398,7 @@ function summarizeThread(content: string, id: string, cwd: string): ThreadSummar
     turns: userMessages.filter((message) => !message.sentMidTurn).length,
     contextTokens,
     lastReply: replyExcerpt(messages.findLast((message) => message.role === 'assistant')?.text),
+    pullRequest: lastLinkedPullRequest(content, id),
   }
 }
 
@@ -403,11 +413,15 @@ async function readThreadSummary(path: string, mtimeMs: number, id: string, cwd:
   return summary
 }
 
-export async function listThreadsIn(directory: string, cwd: string) {
-  const names = await readdir(directory).catch((error) => {
+export function namesIn(directory: string) {
+  return readdir(directory).catch((error) => {
     if (error.code === 'ENOENT') return [] as string[]
     throw error
   })
+}
+
+export async function listThreadsIn(directory: string, cwd: string) {
+  const names = await namesIn(directory)
   const files = await Promise.all(
     names
       .filter((name) => name.endsWith('.jsonl') && uuid.test(name.slice(0, -6)))

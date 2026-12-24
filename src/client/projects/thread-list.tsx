@@ -1,17 +1,22 @@
 import type { ThreadSummary } from '../../server/conversation/threads'
+import { ModeSwitch } from '../mode-switch'
 import { Page } from '../page'
 import {
   blocked,
+  canListProjectThreads,
   canSwitchConversation,
   currentThread,
   sendMessage,
+  showThreadsIn,
   stopped,
+  takeOverThread,
   threads,
+  threadScope,
 } from './history-store'
 import { leaveThreadList } from './navigation-store'
 import { shortTokens } from './short-tokens'
 import { Spinner } from './status-icon'
-import { StrokeIcon } from './stroke-icon'
+import { folderIconPath, pullRequestIconPath, StrokeIcon } from './stroke-icon'
 import './thread-list.css'
 
 const timeFormat = new Intl.DateTimeFormat('ja-JP', {
@@ -44,8 +49,11 @@ function groupByDay(list: ThreadSummary[]) {
   return days
 }
 
-function switchBlockedReason() {
-  if (canSwitchConversation.value) return null
+function switchNotice() {
+  if (canSwitchConversation.value)
+    return threadScope.value === 'project'
+      ? '別の作業先の会話は、コピーしてこの作業先で続けます'
+      : null
   if (stopped.value) return '起動すると、ほかの会話に切り替えられます'
   if (blocked.value) return '確認に答えると、ほかの会話に切り替えられます'
   return '処理が終わると、ほかの会話に切り替えられます'
@@ -61,7 +69,8 @@ function ThreadRow({ thread }: { thread: ThreadSummary }) {
       aria-current={current ? 'true' : undefined}
       disabled={!current && !canSwitchConversation.value}
       onClick={() => {
-        if (!current) void sendMessage('/resume ' + thread.id)
+        if (thread.otherWorktree) void takeOverThread(thread.id)
+        else if (!current) void sendMessage('/resume ' + thread.id)
         leaveThreadList()
       }}
     >
@@ -75,6 +84,19 @@ function ThreadRow({ thread }: { thread: ThreadSummary }) {
         {thread.title}
       </span>
       {thread.lastReply && <span class="thread-reply">{thread.lastReply}</span>}
+      {thread.otherWorktree && (
+        <span class="thread-origin">
+          <span>
+            <StrokeIcon path={folderIconPath} size={14} />
+            {thread.otherWorktree}
+          </span>
+          {thread.pullRequest && (
+            <span>
+              <StrokeIcon path={pullRequestIconPath} size={14} />#{thread.pullRequest}
+            </span>
+          )}
+        </span>
+      )}
       <span class="thread-stats">
         <span>{timeFormat.format(thread.updatedAt * 1000)}</span>
         <span>{thread.turns} ターン</span>
@@ -99,10 +121,10 @@ function ThreadDays() {
       </div>
     )
   if (!list.length) return <div class="thread-placeholder">会話履歴はありません</div>
-  const reason = switchBlockedReason()
+  const notice = switchNotice()
   return (
     <>
-      {reason && <p class="thread-notice">{reason}</p>}
+      {notice && <p class="thread-notice">{notice}</p>}
       {groupByDay(list).map((day) => (
         <section key={day.label} class="thread-day">
           <h3>{day.label}</h3>
@@ -121,6 +143,17 @@ export function ThreadListScreen() {
   return (
     <main class="page">
       <Page title="会話履歴" onBack={leaveThreadList}>
+        {canListProjectThreads.value && (
+          <ModeSwitch
+            look="view-switch"
+            value={threadScope.value}
+            options={[
+              ['worktree', 'この作業先'],
+              ['project', 'プロジェクト全体'],
+            ]}
+            onChange={showThreadsIn}
+          />
+        )}
         <ThreadDays />
       </Page>
     </main>

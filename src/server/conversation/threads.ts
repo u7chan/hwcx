@@ -10,6 +10,8 @@ export type ThreadSummary = {
   turns: number
   contextTokens: number | null
   lastReply: string | null
+  pullRequest?: number
+  otherWorktree?: string
 }
 
 export function replyExcerpt(text = '') {

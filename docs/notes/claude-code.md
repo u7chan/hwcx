@@ -24,3 +24,4 @@
 - MCP のツール名 `mcp__<サーバー>__<ツール>` は、サーバー名にも `__` を使えるため、名前だけでは区切りが決まらない。エージェントに渡したサーバー名との最長一致を優先する（`src/server/providers/claude.ts`）。
 - 会話の記録にはスキルの名前だけが残り、保存場所は残らない。どこにもファイルがなく、プラグインの接頭辞も付かない名前はビルトインとみなす。claude.ai から同期したスキルには、プラグインと同じ形の `anthropic-skills:` が付く（`src/server/providers/claude.ts`）。
 - ビルトインの MCP は、設定ファイルにも記録にも出どころが残らないため、名前の一覧で判定する。一覧にない名前は、設定から消された MCP と区別できないため「その他」にする（`src/server/providers/claude.ts`）。
+- 削除したワークツリーの会話は、起動中の TUI の `/resume` では見つからない。`--fork-session` で起動し直すと最初の送信まで記録ファイルができず、空の会話に見えるため、記録の `sessionId` と `cwd` を書き換えて今の作業先に複製してから `/resume` を送る（`src/server/providers/claude-project-threads.ts`、#54）。
