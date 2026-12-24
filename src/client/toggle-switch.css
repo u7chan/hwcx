@@ -36,6 +36,7 @@
     background: var(--color-primary);
 
     &::before {
+      background: var(--color-on-primary);
       transform: translateX(20px);
     }
   }
