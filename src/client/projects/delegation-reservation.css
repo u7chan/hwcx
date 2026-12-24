@@ -206,13 +206,28 @@
   }
 
   @media (height < 600px) {
-    & .request-content {
-      overflow: hidden auto;
+    & .request-route {
+      padding-block: 8px;
+
+      & .project-modes button {
+        flex-flow: row wrap;
+        align-content: center;
+        column-gap: 8px;
+        min-height: 44px;
+        padding-block: 2px;
+      }
+
+      & > svg {
+        inset-block: 8px;
+      }
+    }
+
+    & section {
+      overflow-y: auto;
       overscroll-behavior: contain;
       scrollbar-width: thin;
     }
 
-    & .request-sides,
     & .request-scroll {
       flex: none;
     }

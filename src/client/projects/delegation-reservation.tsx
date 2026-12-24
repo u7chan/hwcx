@@ -161,7 +161,7 @@ export function DelegationReservations() {
     if (!(await loadDelegationRequest(reservation))) return
     showDialog(dialog.current)
     dialog.current
-      ?.querySelectorAll('.request-content, .request-scroll, .request-message p')
+      ?.querySelectorAll('.request-sides section, .request-scroll, .request-message p')
       .forEach((scrollArea) => scrollArea.scrollTo(0, 0))
   }
   return (
