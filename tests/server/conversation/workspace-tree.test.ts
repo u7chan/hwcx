@@ -136,6 +136,23 @@ test('the file list tells where links to folders lead', async () => {
   })
 })
 
+test('links into withheld or unlisted folders never name what the list hides', async () => {
+  await Bun.write(cwd + '/.gitignore', 'dist/\n')
+  await write('.secret/client-a/docs/key', 'dist/client-b/out.js')
+  mkdirSync(cwd + '/client-c')
+  symlinkSync('.secret/client-a/docs', cwd + '/hidden')
+  symlinkSync('dist/client-b', cwd + '/ignored')
+  symlinkSync('client-c', cwd + '/empty')
+  const body = await (await read('/conversation/workspace-tree?agentId=codex')).text()
+  const links = JSON.parse(body).files.filter(({ link }: WorkspaceFile) => link)
+  expect(Object.fromEntries(links.map(({ path, link }: WorkspaceFile) => [path, link]))).toEqual({
+    empty: 'unlisted',
+    hidden: { folder: '.secret' },
+    ignored: { folder: 'dist' },
+  })
+  expect(body).not.toContain('client-')
+})
+
 test('the file list marks conflicts once and leaves out nested repositories', async () => {
   await write('shared.ts')
   await git('add', '-A')

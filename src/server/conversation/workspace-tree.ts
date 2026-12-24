@@ -4,7 +4,7 @@ import { maxTextPreviewBytes } from '../../shared/previews'
 import { isCredentialFile } from './credential-files'
 
 export type FileChange = 'U' | 'A' | 'M' | 'D' | '!'
-export type FolderLink = { folder: string } | 'outside' | 'broken'
+export type FolderLink = { folder: string } | 'unlisted' | 'outside' | 'broken'
 export type WorkspaceFile = {
   path: string
   change?: FileChange
@@ -166,6 +166,14 @@ async function folderLink(root: string, path: string): Promise<FolderLink | unde
   }
 }
 
+function listedFolderLink(files: WorkspaceFile[], link: FolderLink): FolderLink {
+  if (typeof link === 'string' || !link.folder) return link
+  const target = link.folder + '/'
+  const withheld = files.find((file) => file.folder && target.startsWith(file.path + '/'))
+  if (withheld) return { folder: withheld.path }
+  return files.some(({ path }) => path.startsWith(target)) ? link : 'unlisted'
+}
+
 export async function workspaceFiles(cwd: string): Promise<WorkspaceFile[]> {
   const [root, tracked, statuses, ignored, lines] = await Promise.all([
     realpath(cwd),
@@ -192,12 +200,13 @@ export async function workspaceFiles(cwd: string): Promise<WorkspaceFile[]> {
     const change = changes.get(path)
     return change ? { path, change, ...lines.get(path) } : { path }
   })
+  const files: WorkspaceFile[] = [...inGit, ...outsideGit]
   return Promise.all(
-    [...inGit, ...outsideGit].map(async (file: WorkspaceFile) => {
+    files.map(async (file) => {
       const mayBeLink = symlinks.has(file.path) || file.change || file.ignored
       if (!mayBeLink || file.folder || file.withheld) return file
       const link = await folderLink(root, file.path)
-      return link ? { ...file, link } : file
+      return link ? { ...file, link: listedFolderLink(files, link) } : file
     }),
   )
 }

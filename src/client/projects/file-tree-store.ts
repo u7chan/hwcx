@@ -134,7 +134,7 @@ export function linkedFolderPath(link: FolderLink) {
 export function linkProblemText(link: FolderLink) {
   if (link === 'broken') return 'リンク先が見つかりません'
   if (link === 'outside') return 'リンク先が作業フォルダーの外にあるため表示しません'
-  if (!link.folder) return 'リンク先は作業フォルダー全体です'
+  if (link !== 'unlisted' && !link.folder) return 'リンク先は作業フォルダー全体です'
   return 'リンク先のフォルダーは一覧にありません'
 }
 
