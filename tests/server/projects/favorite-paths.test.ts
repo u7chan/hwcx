@@ -1,6 +1,7 @@
 import { expect, test } from 'bun:test'
-import { mkdirSync, rmSync } from 'node:fs'
+import { mkdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { createApi } from '../../../src/server/api'
+import { addFavoritePath } from '../../../src/server/projects/registry'
 import { createSandbox, submit } from '../../helpers'
 
 test('favorite paths are stored per project and report the worktrees that contain them', async () => {
@@ -39,6 +40,38 @@ test('favorite paths are stored per project and report the worktrees that contai
     expect(await remaining.json()).toEqual([listed[0]])
     const projects = await (await app.request('/projects', { headers })).json()
     expect(projects[0].favoritePaths).toEqual([listed[0]])
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('favorite paths behind links that leave the worktree are reported as missing', async () => {
+  const dir = await createSandbox()
+  try {
+    const root = dir + '/sandbox'
+    mkdirSync(dir + '/outside/secret', { recursive: true })
+    writeFileSync(dir + '/outside/secret.txt', '')
+    mkdirSync(root + '/apps/web', { recursive: true })
+    symlinkSync(dir + '/outside', root + '/external')
+    symlinkSync(root + '/apps', root + '/internal')
+    const located = [
+      'external/secret/',
+      'external/secret.txt',
+      'external/',
+      'external',
+      'internal/web/',
+      'apps/web',
+      'apps/web/',
+    ].map((path) => addFavoritePath(dir, 'sandbox', path)!.at(-1))
+    expect(located).toEqual([
+      { path: 'external/secret/', worktreeIds: [] },
+      { path: 'external/secret.txt', worktreeIds: [] },
+      { path: 'external/', worktreeIds: [] },
+      { path: 'external', worktreeIds: ['main'] },
+      { path: 'internal/web/', worktreeIds: ['main'] },
+      { path: 'apps/web', worktreeIds: [] },
+      { path: 'apps/web/', worktreeIds: ['main'] },
+    ])
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }

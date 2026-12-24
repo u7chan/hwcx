@@ -1,6 +1,6 @@
-import { existsSync } from 'node:fs'
+import { lstatSync, realpathSync } from 'node:fs'
 import { homedir } from 'node:os'
-import { basename, join, sep } from 'node:path'
+import { basename, dirname, join, sep } from 'node:path'
 import type { FavoritePath, Project, Worktree } from '../../shared/project'
 import { originUrl, repositoryRoot, worktreeBase, worktrees } from './repositories'
 import { readSettings, writeSettings } from '../settings'
@@ -24,11 +24,23 @@ export function displayPath(path: string, home = homedir()) {
   return path === home || path.startsWith(home + sep) ? '~' + path.slice(home.length) : path
 }
 
+function isInWorktree(worktreePath: string, path: string) {
+  try {
+    const root = realpathSync(worktreePath)
+    const entry = join(root, path.replace(/\/$/, ''))
+    const parent = realpathSync(dirname(entry))
+    if (parent !== root && !parent.startsWith(root + sep)) return false
+    return lstatSync(entry).isDirectory() === path.endsWith('/')
+  } catch {
+    return false
+  }
+}
+
 function locateFavoritePaths(paths: string[], trees: Worktree[]): FavoritePath[] {
   return paths.map((path) => ({
     path,
     worktreeIds: trees
-      .filter((tree) => tree.available && existsSync(join(tree.path, path)))
+      .filter((tree) => tree.available && isInWorktree(tree.path, path))
       .map((tree) => tree.id),
   }))
 }

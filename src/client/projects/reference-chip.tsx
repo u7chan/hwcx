@@ -8,9 +8,15 @@ function lastNames(path: string, count: number) {
 }
 
 export function referenceName(path: string, among: string[]) {
-  const name = lastNames(path, 1)
-  const ambiguous = among.some((other) => other !== path && lastNames(other, 1) === name)
-  return ambiguous ? lastNames(path, 2) : name
+  const others = among.filter((other) => other !== path)
+  const depth = path.split('/').length
+  let count = 1
+  while (
+    count < depth &&
+    others.some((other) => lastNames(other, count) === lastNames(path, count))
+  )
+    count++
+  return lastNames(path, count)
 }
 
 export function ReferenceIcon({ path }: { path: string }) {
