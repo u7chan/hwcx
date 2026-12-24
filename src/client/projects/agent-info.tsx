@@ -2,32 +2,33 @@ import { useState } from 'hono/jsx'
 import { publicAgentId } from '../../shared/messaging'
 import { DialogFrame, showDialog } from '../dialog'
 import { CopyButton } from './copy-button'
-import { renameAgent } from './projects-store'
+import { renameAgent, worktreePath } from './projects-store'
 import { Spinner } from './status-icon'
-import './rename-agent.css'
+import './agent-info.css'
 
-export const renameIconPath = 'M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z'
-
-export function showRenameAgentDialog(dialog: HTMLDialogElement | null, name: string) {
+export function showAgentInfoDialog(dialog: HTMLDialogElement | null, name: string) {
   const input = dialog?.querySelector('input')
   if (input) input.value = name
   showDialog(dialog)
 }
 
-export function RenameAgentDialog({
+export function AgentInfoDialog({
   dialogRef,
   projectId,
   agentId,
+  worktreeId,
 }: {
   dialogRef: { current: HTMLDialogElement | null }
   projectId: string
   agentId: string
+  worktreeId: string
 }) {
   const [error, setError] = useState('')
   const [saving, setSaving] = useState(false)
   const id = publicAgentId(agentId)
+  const path = worktreePath({ projectId, worktreeId })
   return (
-    <DialogFrame dialogRef={dialogRef} className="rename-agent" onClose={() => setError('')}>
+    <DialogFrame dialogRef={dialogRef} className="agent-info" onClose={() => setError('')}>
       <form
         onSubmit={async (event) => {
           event.preventDefault()
@@ -42,14 +43,24 @@ export function RenameAgentDialog({
           if (!message) dialogRef.current?.close()
         }}
       >
-        <strong>エージェント名を変更</strong>
+        <strong>エージェント情報</strong>
         <div class="dialog-body">
-          <input maxLength={64} required disabled={saving} />
+          <label>
+            エージェント名
+            <input maxLength={64} required disabled={saving} />
+          </label>
           <div class="agent-id">
             <span>エージェント ID</span>
             <code>{id}</code>
             <CopyButton text={id} />
           </div>
+          {path && (
+            <div class="agent-folder">
+              <span>作業フォルダー</span>
+              <code>{path}</code>
+              <CopyButton text={path} />
+            </div>
+          )}
         </div>
         {error && <small role="alert">{error}</small>}
         <footer>
