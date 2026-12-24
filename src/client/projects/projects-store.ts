@@ -71,12 +71,16 @@ export type WorktreeRef = { projectId: string; worktreeId: string }
 
 export const browsedWorktree = signal<WorktreeRef | null>(null)
 
+export function worktreePath({ projectId, worktreeId }: WorktreeRef) {
+  const state = projectsState.value
+  if (state.status !== 'ready') return ''
+  const project = state.projects.find((item) => item.id === projectId)
+  return project?.worktrees.find((item) => item.id === worktreeId)?.path ?? ''
+}
+
 export function viewedWorkspacePath() {
   const place = browsedWorktree.value ?? getSelectedAgent()
-  const state = projectsState.value
-  if (!place || state.status !== 'ready') return ''
-  const project = state.projects.find((item) => item.id === place.projectId)
-  return project?.worktrees.find((item) => item.id === place.worktreeId)?.path ?? ''
+  return place ? worktreePath(place) : ''
 }
 
 export const selectedAgentId = computed(() => getSelectedAgent()?.id)

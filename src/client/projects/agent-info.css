@@ -1,7 +1,19 @@
-.agent-dialog.rename-agent {
+.agent-dialog.agent-info {
   & .dialog-body {
     gap: 6px;
-    padding-bottom: 6px;
+  }
+
+  & label {
+    display: grid;
+    gap: 6px;
+    color: var(--color-text-muted);
+    font-size: 14px;
+  }
+
+  & input {
+    box-sizing: border-box;
+    width: 100%;
+    color: var(--color-text);
   }
 
   & .agent-id {
@@ -17,6 +29,28 @@
     & > code {
       margin-left: auto;
       font-family: var(--font-mono);
+    }
+  }
+
+  & .agent-folder {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 4px 8px;
+    font-size: 14px;
+
+    & > span {
+      grid-column: 1;
+      color: var(--color-text-muted);
+    }
+
+    & > code {
+      grid-column: 1;
+      font-family: var(--font-mono);
+    }
+
+    & > .copy-button {
+      grid-area: 1 / 2 / span 2;
     }
   }
 

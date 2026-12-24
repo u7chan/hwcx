@@ -1,7 +1,7 @@
 import { appSettings } from '../settings/app-settings-store'
 import { memo } from 'hono/jsx/dom'
 import { AgentMenu } from './agent-menu'
-import { RenameAgentDialog, showRenameAgentDialog } from './rename-agent'
+import { AgentInfoDialog, showAgentInfoDialog } from './agent-info'
 import { SelectionToolbar } from './selection-toolbar'
 import { FilePreview } from './file-preview'
 import { addDraftReference, draggedReference, setDraggedReference } from './references-store'
@@ -349,7 +349,7 @@ function liveStatusLabel() {
 }
 
 export function Conversation({ agent }: { agent: Agent & { projectId: string } }) {
-  const renameDialog = useRef<HTMLDialogElement>(null)
+  const infoDialog = useRef<HTMLDialogElement>(null)
   const section = useRef<HTMLElement>(null)
   const lastLoading = useRef<string | null>(null)
   useKeepAboveSoftKeyboard(section)
@@ -384,7 +384,7 @@ export function Conversation({ agent }: { agent: Agent & { projectId: string } }
           <button
             type="button"
             class="conversation-name"
-            onClick={() => showRenameAgentDialog(renameDialog.current, name)}
+            onClick={() => showAgentInfoDialog(infoDialog.current, name)}
           >
             {name}
           </button>
@@ -432,7 +432,12 @@ export function Conversation({ agent }: { agent: Agent & { projectId: string } }
           />
         </div>
       </header>
-      <RenameAgentDialog dialogRef={renameDialog} projectId={agent.projectId} agentId={agent.id} />
+      <AgentInfoDialog
+        dialogRef={infoDialog}
+        projectId={agent.projectId}
+        agentId={agent.id}
+        worktreeId={agent.worktreeId}
+      />
       <FilePreview />
       <div
         class="chat"
