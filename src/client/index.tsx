@@ -44,7 +44,7 @@ import { watchNow } from './now-store'
 import { watchUsage } from './usage/usage-store'
 import { HostLoadMeter } from './host-load/host-load'
 import { watchHostLoad } from './host-load/host-load-store'
-import { chatHash, navigate, threadListOpen } from './projects/navigation-store'
+import { chatHash, navigateToTop, threadListOpen } from './projects/navigation-store'
 import { browsedWorktree, getSelectedAgent, loadProjects } from './projects/projects-store'
 import { FilePreview } from './projects/file-preview'
 import { loadModels } from './projects/models-store'
@@ -53,11 +53,6 @@ import { watchDraftFiles } from './projects/drafts-store'
 import { refreshPullRequestAfterWork, watchPullRequest } from './projects/pull-request-store'
 
 let sidebarWidth = Number(readStorage('sidebar-width'))
-
-function showTop() {
-  navigate('', 'GUI')
-  leaveBrowsedWorktree()
-}
 
 function App() {
   const agent = getSelectedAgent()
@@ -74,7 +69,7 @@ function App() {
       <NextAgentDialog />
       <aside class="sidebar">
         <header class="app-header">
-          <Logo onClick={showTop} />
+          <Logo onClick={() => navigateToTop(leaveBrowsedWorktree)} />
           {appSettings.value.showHostLoad && <HostLoadMeter />}
           <Ports />
           <AddProject />
