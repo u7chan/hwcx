@@ -1,7 +1,7 @@
 import { promptCacheTtlMs } from '../../shared/prompt-cache'
 
 const mainThreadSource = 'repl_main_thread'
-const syntheticModel = '<synthetic>'
+export const syntheticModel = '<synthetic>'
 const cacheResettingCommandOutput = /^<local-command-stdout>Set (?:model|effort level) to /
 
 type TranscriptRow = ReturnType<typeof JSON.parse>

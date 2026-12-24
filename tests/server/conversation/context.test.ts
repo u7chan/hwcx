@@ -13,3 +13,8 @@ test('Context usage keeps the compaction point only when it fits in the window',
       window: 1000000,
     })
 })
+
+test('Context usage keeps the window while the used tokens are unknown', () => {
+  expect(contextUsage(null, 1000000, 367000)).toStrictEqual({ tokens: null, window: 1000000 })
+  expect(contextUsage(null, 0)).toBeNull()
+})
