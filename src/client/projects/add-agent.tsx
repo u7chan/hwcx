@@ -170,7 +170,6 @@ function AddAgentForm({
     return {
       permissionMode: isPermissionMode(id, mode) && mode !== 'bypass' ? mode : defaultMode,
       skillsOn: read('skills:' + id) !== 'off',
-      compactionPostponed: read('compaction:' + id) === 'postponed',
       modelId: savedModelId,
       level: read('effort:' + id + ':' + savedModelId),
       remoteMcpChoice: read('remote-mcp:' + id) ? read('remote-mcp:' + id).split(',') : undefined,
@@ -184,7 +183,7 @@ function AddAgentForm({
   const [permissionMode, setPermissionMode] = useState<PermissionMode>(initial.permissionMode)
   const permissionUnsaved = project.id + ':permission:' + provider in unsavedChoices.value
   const [skillsOn, setSkillsOn] = useState(initial.skillsOn)
-  const [compactionPostponed, setCompactionPostponed] = useState(initial.compactionPostponed)
+  const [compactionPostponed, setCompactionPostponed] = useState(false)
   const [modelId, setModelId] = useState(initial.modelId)
   const [level, setLevel] = useState(initial.level)
   const models = catalog.value?.[provider]
@@ -201,7 +200,7 @@ function AddAgentForm({
     setProvider(id)
     setPermissionMode(choices.permissionMode)
     setSkillsOn(choices.skillsOn)
-    setCompactionPostponed(choices.compactionPostponed)
+    if (id !== provider) setCompactionPostponed(false)
     setModelId(choices.modelId)
     setLevel(choices.level)
     setRemoteMcpChoice(choices.remoteMcpChoice)
@@ -587,10 +586,7 @@ function AddAgentForm({
                     [true, '長め'],
                   ]}
                   disabled={saving || !canPostponeCompaction(provider)}
-                  onChange={(postponed) => {
-                    save('compaction:' + provider, postponed ? 'postponed' : 'standard')
-                    setCompactionPostponed(postponed)
-                  }}
+                  onChange={setCompactionPostponed}
                 />
                 <small>長めは約67万トークンで圧縮（Claude Code のみ）</small>
               </div>
