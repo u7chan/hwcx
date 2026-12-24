@@ -1,12 +1,51 @@
-import { compacting, canCompact, contextUsage, sendMessage } from './history-store'
+import { compacting, canCompact, contextUsage, historyStatus, sendMessage } from './history-store'
 import { InfoHint } from './info-hint'
 import { shortTokens } from './short-tokens'
 import { Spinner } from './status-icon'
 import { StrokeIcon } from './stroke-icon'
 
+function UnknownContextMeter({ window }: { window?: number }) {
+  return (
+    <InfoHint
+      details={() => (
+        <>
+          <div>次の応答後に表示されます</div>
+          {window && (
+            <table>
+              <tbody>
+                <tr>
+                  <th>上限</th>
+                  <td>{shortTokens(window)}</td>
+                </tr>
+              </tbody>
+            </table>
+          )}
+        </>
+      )}
+    >
+      {() => (
+        <>
+          <svg
+            width="18"
+            height="18"
+            viewBox="0 0 20 20"
+            fill="none"
+            stroke-width="3"
+            aria-hidden="true"
+          >
+            <circle cx="10" cy="10" r="8" style={{ stroke: 'var(--color-meter-track)' }} />
+          </svg>
+          <span>?</span>
+        </>
+      )}
+    </InfoHint>
+  )
+}
+
 export function ContextMeter() {
   const usage = contextUsage.value
-  if (!usage) return null
+  if (historyStatus.value !== 'ready') return null
+  if (!usage || usage.tokens === null) return <UnknownContextMeter window={usage?.window} />
   const { tokens, window, compactAt, compactPercent } = usage
   const percent = Math.round(compactPercent ?? (tokens / window) * 100)
   const percentToCompaction = compactAt ? (tokens / compactAt) * 100 : percent

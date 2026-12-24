@@ -15,7 +15,7 @@ import {
 import { claudeConfigFile, claudeHome } from './cli-homes'
 import { completeRecords, fileReaderCachedByMtime } from './records'
 import { untaggedSystemPrompt } from '../system-prompt/system-prompt'
-import { promptCacheTracker } from './claude-cache'
+import { promptCacheTracker, syntheticModel } from './claude-cache'
 import { uuidPattern as uuid } from '../uuid'
 import { maxThreads, replyExcerpt, threadTitle, type ThreadSummary } from '../conversation/threads'
 import { mcpCallMessage } from './mcp-call'
@@ -53,7 +53,6 @@ type HistoryState = {
   givenMcpServers: string[]
   messages: Message[]
   agentCommands: Map<string, Message>
-  compactedAt: number
   compactTrigger: string | undefined
   modelId: string | null
   contextTokens: number | null
@@ -87,9 +86,12 @@ function parseTaskNotification(body: string): Pick<Message, 'text' | 'taskStatus
 
 function readSystemRow(row: TranscriptRow, state: HistoryState) {
   if (row.subtype === 'compact_boundary') {
-    state.compactedAt = Date.parse(row.timestamp)
     state.compactTrigger = row.compactMetadata?.trigger
-    state.messages.push({ role: 'compaction', text: '', timestampMs: state.compactedAt || null })
+    state.messages.push({
+      role: 'compaction',
+      text: '',
+      timestampMs: Date.parse(row.timestamp) || null,
+    })
     state.contextTokens = null
     return
   }
@@ -125,7 +127,7 @@ function readAttachmentRow(row: TranscriptRow, messages: Message[]) {
 function readAssistantMetadata(message: TranscriptRow, state: HistoryState) {
   if (/^claude-[a-z0-9.-]+$/.test(message.model)) state.modelId = message.model
   const usage = message.usage
-  if (usage)
+  if (usage && message.model !== syntheticModel)
     state.contextTokens =
       (usage.input_tokens ?? 0) +
       (usage.cache_creation_input_tokens ?? 0) +
@@ -296,7 +298,6 @@ export function parseClaudeHistory(
     givenMcpServers,
     messages: [],
     agentCommands: new Map(),
-    compactedAt: 0,
     compactTrigger: undefined,
     modelId: null,
     contextTokens: null,
@@ -315,7 +316,6 @@ export function parseClaudeHistory(
   return {
     messages: state.messages,
     modelId: state.modelId,
-    compactedAt: state.compactedAt,
     contextTokens: state.contextTokens,
     cacheExpiresAt: promptCache.expiresAt,
   }
@@ -365,19 +365,24 @@ export function claudeReturnedPrompt(screen: string, messages: Message[]) {
   if (input && (input.startsWith('[Pasted text #') || prompt.startsWith(input))) return prompt
 }
 
+export function claudeContext(
+  contextTokens: number | null,
+  saved: { tokens?: number; window: number; compactAt?: number } | null,
+) {
+  if (!saved) return null
+  const turnCompleted = saved.tokens !== undefined
+  return contextUsage(contextTokens, saved.window, turnCompleted ? saved.compactAt : undefined)
+}
+
 export async function readClaudeHistory(id: string, cwd: string, givenMcpServers?: string[]) {
   if (!uuid.test(id)) throw new Error('Invalid session')
   const file = Bun.file(transcriptPath(id, cwd))
   const content = (await file.exists()) ? await file.text() : ''
   const history = parseClaudeHistory(content, id, cwd, givenMcpServers)
-  const usage = await Bun.file(contextDir + '/' + id + '.json')
+  const saved = await Bun.file(contextDir + '/' + id + '.json')
     .json()
     .catch(() => null)
-  const context =
-    usage?.at > history.compactedAt
-      ? contextUsage(usage.tokens, usage.window, usage.compactAt)
-      : null
-  return { ...history, context }
+  return { ...history, context: claudeContext(history.contextTokens, saved) }
 }
 
 function lastLinkedPullRequest(content: string, id: string) {

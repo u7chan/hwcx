@@ -3,6 +3,7 @@ import { appendFile, mkdtemp, rm, utimes } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { maxThreads } from '../../../src/server/conversation/threads'
 import {
+  claudeContext,
   hasUnknownClaudeCommand,
   listThreadsIn,
   parseClaudeHistory,
@@ -406,9 +407,8 @@ test('Claude keeps the compaction time of the main conversation only', () => {
     'active',
     '/test/repo',
   )
-  expect(history.compactedAt).toBe(Date.parse(boundary.timestamp))
   expect(history.messages).toEqual([
-    { role: 'compaction', text: '', timestampMs: history.compactedAt },
+    { role: 'compaction', text: '', timestampMs: Date.parse(boundary.timestamp) },
   ])
 })
 
@@ -430,6 +430,19 @@ test('Claude context tokens follow the latest main reply and reset on compaction
       .contextTokens
   expect(parse([reply(1), { ...reply(9000), isSidechain: true }, reply(5)])).toBe(325)
   expect(parse([reply(5), boundary])).toBeNull()
+  const failure = reply(0)
+  const synthetic = { ...failure, message: { ...failure.message, model: '<synthetic>' } }
+  expect(parse([reply(5), synthetic])).toBe(325)
+})
+
+test('Claude context follows the transcript and marks compaction only after a completed turn', () => {
+  const started = { window: 1000000, compactAt: 967000 }
+  const completed = { tokens: 100, window: 1000000, compactAt: 367000 }
+  expect(claudeContext(null, started)).toStrictEqual({ tokens: null, window: 1000000 })
+  expect(claudeContext(325, started)).toStrictEqual({ tokens: 325, window: 1000000 })
+  expect(claudeContext(325, completed)).toStrictEqual({ ...completed, tokens: 325 })
+  expect(claudeContext(null, completed)).toStrictEqual({ tokens: null, window: 1000000 })
+  expect(claudeContext(325, null)).toBeNull()
 })
 
 test('Claude threads list the latest conversations and follow messages added later', async () => {
