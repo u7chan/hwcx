@@ -37,3 +37,4 @@
 - Signal の変更は、その場ではなくマイクロタスクで画面に反映される（`flushSync` でも待てない）。設定から戻るときにプロジェクト一覧のスクロール位置を直すのは、反映を待ってからにする（`src/client/projects/page-transition.ts`）。
 - メニューから画面を開くと、閉じる途中のメニューが切り替え前の画面として撮られ、一緒に動いてしまう。切り替え中は、閉じたポップオーバーの transition を切る（`src/client/projects/page-transition.css`）。
 - サイドバーのヘッダーは、一覧のスクロールバー分の余白を `::after` で取る。ヘッダー自体に `scrollbar-gutter` を付けるには `overflow: hidden` が必要で、ポートボタンのポップアップが切れる（`src/client/global.css`）。
+- `light-dark()` を入れた CSS 変数は、使う側の要素の `color-scheme` で色が決まる。配色画面のプレビューはページと明るさが異なることがあるため、選択中の枠の色 `--palette-ring` は `@property` で色として登録し、ページ側の明るさで確定させる（`src/client/settings/palette.css`）。

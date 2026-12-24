@@ -36,6 +36,11 @@ function applyTheme() {
     ?.setAttribute('content', getComputedStyle(root).backgroundColor)
 }
 
+export function shownBrightness(): 'light' | 'dark' {
+  if (theme.value !== 'auto') return theme.value
+  return matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'
+}
+
 export function followSystemTheme() {
   applyTheme()
   matchMedia('(prefers-color-scheme: dark)').addEventListener('change', applyTheme)
