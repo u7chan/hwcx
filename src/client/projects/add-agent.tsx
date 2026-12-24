@@ -200,7 +200,7 @@ function AddAgentForm({
     setProvider(id)
     setPermissionMode(choices.permissionMode)
     setSkillsOn(choices.skillsOn)
-    setCompactionPostponed(false)
+    if (id !== provider) setCompactionPostponed(false)
     setModelId(choices.modelId)
     setLevel(choices.level)
     setRemoteMcpChoice(choices.remoteMcpChoice)
