@@ -49,6 +49,8 @@ const settledMs = 5000
 const interruptedLaunch =
   '送信中に hwcx が再起動しました。エージェントの一覧を見て、届いていなければもう一度依頼してください'
 
+const switchedConversation = '会話が切り替わったため、依頼を送りませんでした'
+
 const launchFailures: Record<Exclude<DelegationResult, 'sent'>, string> = {
   sentWithoutSourceInstruction:
     '依頼は送りましたが、この会話への指示を送れませんでした。回答が届いたら、進め方を伝えてください',
@@ -64,8 +66,9 @@ const retryableFailures = [
   launchFailures.failed,
 ]
 
-function isRetryable({ failure }: StoredRequest) {
-  return !!failure && retryableFailures.includes(failure)
+function isRetryable(request: ImmediateRequest | StoredReservation) {
+  if (request.failure) return retryableFailures.includes(request.failure)
+  return !!request.trigger && request.waitingFor === 'newPullRequest'
 }
 
 function isBusy(status: string | undefined) {
@@ -148,7 +151,8 @@ export class DelegationReservations {
       return {
         ...shown,
         ...(request.trigger ? { state: request.waitingFor } : {}),
-        ...(failure ? { failure, retryable: isRetryable(request) } : {}),
+        ...(failure ? { failure } : {}),
+        retryable: isRetryable(request),
       }
     })
   }
@@ -239,8 +243,14 @@ export class DelegationReservations {
     if (this.launching.has(request) || this.confirming.has(request)) return 'sending'
     if (!isRetryable(request) || this.recipientClosed(request)) return 'notRetryable'
     const { delegation } = request
+    if (!request.failure && delegation.sourceSession !== sourceSession) {
+      this.fail(request, switchedConversation)
+      return 'sourceSwitched'
+    }
     request.delegation = { ...delegation, sourceSession }
     this.startLaunching(request, () => (request.delegation = delegation))
+    clearTimeout(this.settling.get(request))
+    this.settling.delete(request)
     runInBackground('delegation ' + sourceAgentId, this.finishLaunching(request))
     return 'accepted'
   }
@@ -323,7 +333,7 @@ export class DelegationReservations {
       return this.fail(reservation, '作業中に端末が終了したため、依頼を送りませんでした')
     if (!terminal?.threadPrefix) return
     if (terminal.threadPrefix !== reservation.threadPrefix)
-      return this.fail(reservation, '会話が切り替わったため、依頼を送りませんでした')
+      return this.fail(reservation, switchedConversation)
     if (restarted) {
       reservation.address = terminal.address
       reservation.completedTurns = 0

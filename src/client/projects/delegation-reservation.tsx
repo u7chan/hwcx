@@ -141,6 +141,7 @@ function DelegationReservation({
     <article
       class="message user-message scheduled-message delegation-reservation"
       data-failed={String(!!failure)}
+      data-retryable={retryable || undefined}
       data-active={sending || confirming || undefined}
     >
       <p>
@@ -186,7 +187,7 @@ function DelegationReservation({
                 disabled={updatingReservation.value}
                 onClick={() => void retryDelegationReservation(id)}
               >
-                もう一度依頼
+                {failure ? 'もう一度依頼' : '今すぐ送る'}
               </button>
             )}
           </div>

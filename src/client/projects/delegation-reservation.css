@@ -126,6 +126,6 @@
   flex: none;
 }
 
-.delegation-reservation[data-failed='true'] .message-meta {
+.delegation-reservation:is([data-failed='true'], [data-retryable]) .message-meta {
   flex-wrap: wrap;
 }
