@@ -51,7 +51,6 @@ type HistoryState = {
   givenMcpServers: string[]
   messages: Message[]
   agentCommands: Map<string, Message>
-  compactedAt: number
   compactTrigger: string | undefined
   modelId: string | null
   contextTokens: number | null
@@ -85,9 +84,12 @@ function parseTaskNotification(body: string): Pick<Message, 'text' | 'taskStatus
 
 function readSystemRow(row: TranscriptRow, state: HistoryState) {
   if (row.subtype === 'compact_boundary') {
-    state.compactedAt = Date.parse(row.timestamp)
     state.compactTrigger = row.compactMetadata?.trigger
-    state.messages.push({ role: 'compaction', text: '', timestampMs: state.compactedAt || null })
+    state.messages.push({
+      role: 'compaction',
+      text: '',
+      timestampMs: Date.parse(row.timestamp) || null,
+    })
     state.contextTokens = null
     return
   }
@@ -294,7 +296,6 @@ export function parseClaudeHistory(
     givenMcpServers,
     messages: [],
     agentCommands: new Map(),
-    compactedAt: 0,
     compactTrigger: undefined,
     modelId: null,
     contextTokens: null,
@@ -313,7 +314,6 @@ export function parseClaudeHistory(
   return {
     messages: state.messages,
     modelId: state.modelId,
-    compactedAt: state.compactedAt,
     contextTokens: state.contextTokens,
     cacheExpiresAt: promptCache.expiresAt,
   }

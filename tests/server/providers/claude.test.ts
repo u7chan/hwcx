@@ -407,9 +407,8 @@ test('Claude keeps the compaction time of the main conversation only', () => {
     'active',
     '/test/repo',
   )
-  expect(history.compactedAt).toBe(Date.parse(boundary.timestamp))
   expect(history.messages).toEqual([
-    { role: 'compaction', text: '', timestampMs: history.compactedAt },
+    { role: 'compaction', text: '', timestampMs: Date.parse(boundary.timestamp) },
   ])
 })
 
