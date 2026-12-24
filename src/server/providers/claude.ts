@@ -197,11 +197,13 @@ function readUserSlashCommand(body: string, timestampMs: number | null, state: H
 }
 
 function splitMcpToolName(name: string, givenServers: string[]) {
-  const longestGiven = givenServers
-    .toSorted((a, b) => b.length - a.length)
-    .find((given) => name.startsWith(`mcp__${given}__`))
-  const server = longestGiven ?? /^mcp__(.+?)__./.exec(name)?.[1]
-  if (server) return { server, tool: name.slice(`mcp__${server}__`.length) }
+  function toolOf(server: string) {
+    const prefix = `mcp__${server}__`
+    return name.startsWith(prefix) ? name.slice(prefix.length) : ''
+  }
+  const longestFirst = givenServers.toSorted((a, b) => b.length - a.length)
+  const server = longestFirst.find(toolOf) ?? /^mcp__(.+?)__./.exec(name)?.[1]
+  if (server) return { server, tool: toolOf(server) }
 }
 
 function readToolCall(
