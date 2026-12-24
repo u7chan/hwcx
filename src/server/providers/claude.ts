@@ -454,6 +454,28 @@ export async function claudeCacheExpiry(id: string, cwd: string) {
   return (await readCacheExpiry(transcriptPath(id, cwd))) ?? null
 }
 
+export function claudeRunsOnlyBackgroundTasks(statusMessage: string) {
+  return /^\d+ .*\b(?:shell|monitor)s? still running$/.test(statusMessage)
+}
+
+export function parseClaudeTurnTimes(content: string) {
+  let promptedAtMs: number | undefined
+  let repliedAtMs: number | undefined
+  for (const row of completeRecords(content)) {
+    if (row.isSidechain || row.isMeta) continue
+    const timestampMs = Date.parse(row.timestamp) || undefined
+    if (row.type === 'assistant') repliedAtMs = timestampMs
+    else if (row.type === 'user' && row.origin?.kind === 'human') promptedAtMs = timestampMs
+  }
+  return { promptedAtMs, repliedAtMs }
+}
+
+const readClaudeTurnTimes = fileReaderCachedByMtime(parseClaudeTurnTimes)
+
+export function claudeTurnTimes(id: string, cwd: string) {
+  return readClaudeTurnTimes(transcriptPath(id, cwd))
+}
+
 export function parseClaudeSystemPrompt(content: string) {
   let prompt: string | undefined
   for (const line of content.split('\n')) {

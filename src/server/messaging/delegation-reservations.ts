@@ -34,6 +34,7 @@ type StoredReservation = StoredRequest & {
   threadPrefix: string
   address: string
   completedTurns: number
+  uncountedReplyAtMs?: number
   waitingFor: 'currentTurn' | 'nextTurn' | 'newPullRequest'
   knownPullRequest?: Pick<PullRequest, 'number' | 'headCommit'>
 }
@@ -77,6 +78,10 @@ function isBusy(status: string | undefined) {
 
 function isStopped(status: string | undefined) {
   return status === 'done' || status === 'idle' || status === 'error'
+}
+
+function uncountedReplyAtMs(terminal: { onlyBackgroundTasks?: true; repliedAtMs?: number }) {
+  return terminal.onlyBackgroundTasks && terminal.repliedAtMs
 }
 
 export class DelegationReservations {
@@ -196,7 +201,8 @@ export class DelegationReservations {
       if (
         current?.address !== terminal.address ||
         current.threadPrefix !== terminal.threadPrefix ||
-        current.completedTurns !== terminal.completedTurns
+        current.completedTurns !== terminal.completedTurns ||
+        (current.onlyBackgroundTasks && current.repliedAtMs !== uncountedReplyAtMs(terminal))
       )
         return 'changed'
     }
@@ -215,6 +221,7 @@ export class DelegationReservations {
       threadPrefix: terminal.threadPrefix,
       address: terminal.address,
       completedTurns: terminal.completedTurns ?? 0,
+      uncountedReplyAtMs: uncountedReplyAtMs(terminal),
       waitingFor: isBusy(terminal.status) ? 'currentTurn' : 'nextTurn',
       knownPullRequest,
     }
@@ -337,10 +344,27 @@ export class DelegationReservations {
     if (restarted) {
       reservation.address = terminal.address
       reservation.completedTurns = 0
+      reservation.uncountedReplyAtMs = undefined
       this.save()
     }
     const completedTurns = terminal.completedTurns ?? 0
-    if (!isStopped(terminal.status) || completedTurns <= reservation.completedTurns) {
+    const { repliedAtMs } = terminal
+    const awaitsNewReply =
+      reservation.waitingFor !== 'currentTurn' && repliedAtMs === reservation.uncountedReplyAtMs
+    const countsKnownReply =
+      isStopped(terminal.status) &&
+      awaitsNewReply &&
+      repliedAtMs !== undefined &&
+      completedTurns > reservation.completedTurns
+    if (countsKnownReply) {
+      reservation.completedTurns = completedTurns
+      reservation.uncountedReplyAtMs = undefined
+      this.save()
+    }
+    const finishedTurn =
+      completedTurns > reservation.completedTurns ||
+      (terminal.onlyBackgroundTasks && !awaitsNewReply)
+    if (!isStopped(terminal.status) || !finishedTurn) {
       clearTimeout(this.settling.get(reservation))
       this.settling.delete(reservation)
       if (isBusy(terminal.status) && reservation.waitingFor !== 'currentTurn') {
@@ -359,7 +383,7 @@ export class DelegationReservations {
       () =>
         runInBackground(
           'delegation reservation ' + source.id,
-          this.finishTurn(reservation, source, completedTurns, timer),
+          this.finishTurn(reservation, source, completedTurns, repliedAtMs, timer),
         ),
       this.settleMs,
     )
@@ -370,6 +394,7 @@ export class DelegationReservations {
     reservation: StoredReservation,
     source: Target,
     completedTurns: number,
+    repliedAtMs: number | undefined,
     timer: Timer,
   ) {
     try {
@@ -381,6 +406,7 @@ export class DelegationReservations {
         terminal?.address === reservation.address &&
         terminal.threadPrefix === reservation.threadPrefix &&
         terminal.completedTurns === completedTurns &&
+        terminal.repliedAtMs === repliedAtMs &&
         isStopped(terminal.status)
       if (!unchanged) return await this.checkSafely(reservation)
       if (outcome === 'stopped' || terminal.status === 'error')
@@ -388,6 +414,7 @@ export class DelegationReservations {
       if (outcome === 'working') return await this.checkSafely(reservation)
       if (outcome === 'ready') return await this.send(reservation)
       reservation.completedTurns = completedTurns
+      reservation.uncountedReplyAtMs = uncountedReplyAtMs(terminal)
       reservation.waitingFor = outcome
       this.report(reservation, 'notSent')
       this.save()

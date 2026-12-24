@@ -54,6 +54,31 @@ export async function agentTerminals(): Promise<AgentTerminal[]> {
   )
 }
 
+type ReportedStatus = {
+  cwd: string
+  status?: { state: string; msg?: string } | null
+  status_ms?: number | null
+}
+
+export async function currentTurn(provider: Provider, info: ReportedStatus, session?: string) {
+  const { state = null, msg = '' } = info.status ?? {}
+  const { runsOnlyBackgroundTasks, turnTimes } = providers[provider]
+  const times = session ? await turnTimes?.(session, info.cwd) : undefined
+  const repliedAtMs = times?.repliedAtMs
+  const reported = {
+    state,
+    sinceMs: info.status_ms ?? undefined,
+    repliedAtMs,
+    onlyBackgroundTasks: false,
+  }
+  if (state !== 'working') return reported
+  if (runsOnlyBackgroundTasks?.(msg))
+    return { state: 'done', sinceMs: repliedAtMs, repliedAtMs, onlyBackgroundTasks: true }
+  const sinceMs =
+    reported.sinceMs && Math.max(reported.sinceMs, times?.promptedAtMs ?? reported.sinceMs)
+  return { ...reported, sinceMs }
+}
+
 async function terminalStatus(
   terminal: Awaited<ReturnType<typeof listTerminals>>[number] | undefined,
   id: string,
@@ -61,15 +86,16 @@ async function terminalStatus(
   dir?: string,
 ): Promise<AgentStatus> {
   if (!terminal) return { state: 'stopped' }
-  const state = terminal.status ?? null
-  if (state && !['idle', 'working', 'done'].includes(state)) return { state }
+  const reported = terminal.status ?? null
+  if (reported && !['idle', 'working', 'done'].includes(reported)) return { state: reported }
   try {
     const info = await Bun.$`hc get --json ${terminal.address}`.quiet().json()
-    const since =
-      (state === 'working' || state === 'done') && info.status?.state === state && info.status_ms
-        ? { sinceMs: info.status_ms }
-        : {}
     const session = await providers[provider].session(info, info.cwd)
+    const { state, sinceMs } =
+      info.status?.state === reported
+        ? await currentTurn(provider, info, session)
+        : { state: reported }
+    const since = (state === 'working' || state === 'done') && sinceMs ? { sinceMs } : {}
     if (dir && session) await syncAgentSession(dir, id, provider, info.cwd, session)
     const title = session ? await providers[provider].title?.(session, info.cwd) : null
     const titled = title ? { title } : {}
@@ -92,7 +118,7 @@ async function terminalStatus(
       : null
     return { state, ...since, ...titled, ...prompt, ...(cacheExpiresAt ? { cacheExpiresAt } : {}) }
   } catch {}
-  return { state }
+  return { state: reported }
 }
 
 export async function agentStatuses(agents: Agent[], dir?: string): Promise<AgentStatuses> {
@@ -121,8 +147,13 @@ async function namedTerminal(agent: Target) {
   return { address: current.address, info }
 }
 
-function providerStatus(agent: Target, info: { status?: { app?: string; state: string } | null }) {
-  return info.status?.app === providers[agent.cli].statusApp ? String(info.status.state) : undefined
+async function providerTurn(
+  agent: Target,
+  info: ReportedStatus & { status?: { app?: string } | null },
+  session?: string,
+) {
+  const turn = await currentTurn(agent.cli, info, session)
+  return info.status?.app === providers[agent.cli].statusApp ? turn : { ...turn, state: null }
 }
 
 export async function findTerminal(agent: Target) {
@@ -134,15 +165,22 @@ export async function findTerminal(agent: Target) {
       throw new Error('Unexpected terminal')
     const provider = providers[cli]
     const threadPrefix = await provider.session(info, cwd)
+    const { state, sinceMs, repliedAtMs, onlyBackgroundTasks } = await providerTurn(
+      agent,
+      info,
+      threadPrefix,
+    )
     return {
       address: current.address,
-      ...(typeof info.status_ms === 'number' ? { statusSinceMs: Number(info.status_ms) } : {}),
+      ...(sinceMs ? { statusSinceMs: sinceMs } : {}),
+      ...(repliedAtMs ? { repliedAtMs } : {}),
+      ...(onlyBackgroundTasks ? { onlyBackgroundTasks } : {}),
       ...(typeof info.turn === 'number' ? { completedTurns: Number(info.turn) } : {}),
       threadPrefix,
       starting: !threadPrefix && isStarting(info),
       selection: threadPrefix ? provider.modelFromTitle?.(info.title, threadPrefix) : undefined,
       context: threadPrefix && provider.context ? provider.context(info.title, threadPrefix) : null,
-      status: providerStatus(agent, info),
+      status: state ?? undefined,
     }
   }
 }
@@ -175,16 +213,12 @@ export async function closeTerminal(agent: Target, confirmed: string, expectedAd
   if (!isHcInstalled()) return expectedAddress ? { warning: 'changed' } : {}
   await pending[agent.id]
   const terminal = await namedTerminal(agent)
-  if (
-    expectedAddress &&
-    (terminal?.address !== expectedAddress ||
-      terminal.info.turn ||
-      terminal.info.status?.state === 'done')
-  )
+  if (expectedAddress && (terminal?.address !== expectedAddress || terminal.info.turn))
     return { warning: 'changed' }
   if (!terminal) return {}
   const { info, address } = terminal
-  const status = providerStatus(agent, info)
+  const { state: status } = await providerTurn(agent, info)
+  if (expectedAddress && status === 'done') return { warning: 'changed' }
   if ((status === 'working' || status === 'blocked') && confirmed !== status)
     return { warning: status }
   const result = await Bun.$`hc kill --json ${address}`.quiet().json()
