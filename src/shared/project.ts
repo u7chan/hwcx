@@ -172,6 +172,7 @@ export type UncommittedChanges = {
   count: number
   paths: string[]
   fingerprint: string
+  containsRepository: boolean
 }
 
 export function isRemovableCleanupWorktree(tree: CleanupWorktree) {

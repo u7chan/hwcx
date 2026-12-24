@@ -118,7 +118,10 @@ export function AgentMenu({
     (closingShared && sharingAgentIds.some((id) => agentStatuses.value[id]?.state === 'working'))
   const [saving, setSaving] = useState(false)
   const hasChanges = deleting && !!changes?.count
-  const submitDisabled = saving || (deleting && loadingWorktree) || (hasChanges && !discardsChanges)
+  const submitDisabled =
+    saving ||
+    (deleting && loadingWorktree) ||
+    (hasChanges && (changes?.containsRepository || !discardsChanges))
   const movable = !first || !last
   const [warning, setWarning] = useState('')
   const worktreeRequest = useRef(0)
@@ -399,12 +402,18 @@ export function AgentMenu({
                         <li>ほか {changes.count - changes.paths.length}件</li>
                       )}
                     </ul>
-                    <ToggleSwitch
-                      label="変更を破棄して削除"
-                      on={discardsChanges}
-                      disabled={saving}
-                      onChange={setDiscardsChanges}
-                    />
+                    {changes.containsRepository ? (
+                      <small>
+                        サブモジュールや別の Git リポジトリを含むため、変更を破棄して削除できません
+                      </small>
+                    ) : (
+                      <ToggleSwitch
+                        label="変更を破棄して削除"
+                        on={discardsChanges}
+                        disabled={saving}
+                        onChange={setDiscardsChanges}
+                      />
+                    )}
                     {discardsChanges && <span role="alert">破棄した変更は元に戻せません</span>}
                   </div>
                 )}

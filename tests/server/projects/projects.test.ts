@@ -385,6 +385,10 @@ test('confirmed uncommitted changes are discarded unless they change while closi
     expect((await discard()).status).toBe(409)
     expect(worktrees(root)).toHaveLength(2)
     await Bun.$`git -C ${root} worktree unlock ${linked}`
+    await Bun.$`git init -q ${linked}/nested`
+    expect((await discard()).status).toBe(409)
+    expect(worktrees(root)).toHaveLength(2)
+    rmSync(linked + '/nested', { recursive: true })
     expect((await discard()).status).toBe(200)
     expect(worktrees(root)).toHaveLength(1)
   } finally {

@@ -107,22 +107,58 @@ export async function isClean(path: string) {
   return (await gitStatus(path, '--untracked-files=normal')) === ''
 }
 
+async function indexEntries(path: string) {
+  const list = Bun.spawn(['git', '-C', path, 'ls-files', '--stage', '-z'], {
+    stdin: 'ignore',
+    stdout: 'pipe',
+    stderr: 'ignore',
+  })
+  const [output, exitCode] = await Promise.all([new Response(list.stdout).text(), list.exited])
+  if (exitCode === 0) return output
+}
+
+function fileStats(path: string) {
+  try {
+    return lstatSync(path, { throwIfNoEntry: false })
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== 'ENOTDIR') throw error
+  }
+}
+
+function hasInitializedSubmodule(path: string, index: string) {
+  return index
+    .split('\0')
+    .filter((entry) => entry.startsWith('160000 '))
+    .some((entry) => fileStats(`${path}/${entry.slice(entry.indexOf('\t') + 1)}/.git`))
+}
+
 const maxListedChanges = 100
 
 export async function uncommittedChanges(path: string): Promise<UncommittedChanges | undefined> {
-  const output = await gitStatus(path, '--untracked-files=all', '--no-renames', '-z')
-  if (output === undefined) return
-  const entries = output.split('\0').filter(Boolean)
-  const paths = entries.map((entry) => entry.slice('XY '.length))
-  const hash = new Bun.CryptoHasher('sha256')
-  for (const [index, entry] of entries.entries()) {
-    const file = lstatSync(path + '/' + paths[index], { throwIfNoEntry: false })
-    hash.update(JSON.stringify([entry, file?.size, file?.ctimeMs]))
-  }
-  return {
-    count: paths.length,
-    paths: paths.slice(0, maxListedChanges),
-    fingerprint: hash.digest('hex'),
+  const [status, index] = await Promise.all([
+    gitStatus(path, '--untracked-files=all', '--no-renames', '-z'),
+    indexEntries(path),
+  ])
+  if (status === undefined || index === undefined) return
+  const changes = status
+    .split('\0')
+    .filter(Boolean)
+    .map((entry) => ({ entry, file: entry.slice('XY '.length) }))
+  const hash = new Bun.CryptoHasher('sha256').update(index)
+  try {
+    for (const { entry, file } of changes) {
+      const stats = fileStats(path + '/' + file)
+      hash.update(JSON.stringify([entry, stats?.size, stats?.ctimeMs]))
+    }
+    const hasUntrackedRepository = changes.some(({ file }) => file.endsWith('/'))
+    return {
+      count: changes.length,
+      paths: changes.slice(0, maxListedChanges).map(({ file }) => file),
+      fingerprint: hash.digest('hex'),
+      containsRepository: hasUntrackedRepository || hasInitializedSubmodule(path, index),
+    }
+  } catch (error) {
+    console.error('uncommitted changes', error)
   }
 }
 
