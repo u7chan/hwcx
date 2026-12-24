@@ -27,7 +27,7 @@ export function displayPath(path: string, home = homedir()) {
 function isInWorktree(worktreePath: string, path: string) {
   try {
     const root = realpathSync(worktreePath)
-    const entry = join(root, path.replace(/\/$/, ''))
+    const entry = join(root, path).replace(/\/$/, '')
     const parent = realpathSync(dirname(entry))
     if (parent !== root && !parent.startsWith(root + sep)) return false
     return lstatSync(entry).isDirectory() === path.endsWith('/')
