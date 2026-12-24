@@ -41,8 +41,8 @@ async function interrupt(address: string) {
   return outcome === 'stopped'
 }
 
-async function readMessages({ cli, cwd }: Target, threadPrefix: string) {
-  const history = await providers[cli].readHistory(threadPrefix, cwd, false)
+async function readMessages(agent: Target, threadPrefix: string) {
+  const history = await providers[agent.cli].readHistory(threadPrefix, agent, false)
   return history?.messages ?? []
 }
 

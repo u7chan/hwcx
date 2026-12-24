@@ -43,6 +43,8 @@ type History = {
   selection?: { model?: string; effort?: string }
 }
 
+type HistoryOwner = Pick<Target, 'cwd' | 'remoteMcpServers'>
+
 type Definition = {
   statusApp: string
   tuiNotice: string
@@ -64,18 +66,19 @@ type Definition = {
   cacheExpiry?(threadPrefix: string, cwd: string): Promise<number | null>
   title?(threadPrefix: string, cwd: string): Promise<string | null>
   recordedSystemPrompt?(threadPrefix: string, cwd: string): Promise<string | undefined>
-  recordedCapabilities(
-    threadPrefix: string,
-    agent: Pick<Target, 'cwd' | 'remoteMcpServers'>,
-  ): Promise<Capabilities | undefined>
+  recordedCapabilities(threadPrefix: string, agent: HistoryOwner): Promise<Capabilities | undefined>
   listThreads(cwd: string): Promise<ThreadSummary[]>
   readHistory(
     threadPrefix: string,
-    cwd: string,
+    agent: HistoryOwner,
     active: boolean,
     terminalContext?: ContextUsage | null,
   ): Promise<History | null>
   resumableThread(threadPrefix: string, cwd: string): Promise<string | undefined>
+}
+
+function givenMcpServers({ remoteMcpServers = [] }: HistoryOwner) {
+  return remoteMcpServers.map(({ name }) => name)
 }
 
 export const providers: Record<Provider, Definition> = {
@@ -90,7 +93,7 @@ export const providers: Record<Provider, Definition> = {
     returnsQueuedTextOnInterrupt: false,
     session: (info) => threadPrefixFromTitle(info.title),
     listThreads: listCodexThreads,
-    readHistory: readCodexHistory,
+    readHistory: (id, { cwd }, active) => readCodexHistory(id, cwd, active),
     resumableThread: resumableCodexThread,
     recordedSystemPrompt: codexSystemPrompt,
     recordedCapabilities: codexCapabilities,
@@ -113,14 +116,9 @@ export const providers: Record<Provider, Definition> = {
     cacheExpiry: claudeCacheExpiry,
     title: claudeTitle,
     recordedSystemPrompt: claudeSystemPrompt,
-    recordedCapabilities: (id, { cwd, remoteMcpServers = [] }) =>
-      claudeCapabilities(
-        id,
-        cwd,
-        remoteMcpServers.map(({ name }) => name),
-      ),
+    recordedCapabilities: (id, agent) => claudeCapabilities(id, agent.cwd, givenMcpServers(agent)),
     listThreads: listClaudeThreads,
-    readHistory: readClaudeHistory,
+    readHistory: (id, agent) => readClaudeHistory(id, agent.cwd, givenMcpServers(agent)),
     resumableThread: async (id, cwd) =>
       (await readClaudeHistory(id, cwd)).messages.length ? id : undefined,
   },
@@ -143,7 +141,7 @@ export const providers: Record<Provider, Definition> = {
     modelFromTitle: agyModel,
     recordedCapabilities: (id) => agyCapabilities(id),
     listThreads: listAgyThreads,
-    readHistory: (id, _cwd, _active, context) => readAgyHistory(id, context),
+    readHistory: (id, _agent, _active, context) => readAgyHistory(id, context),
     resumableThread: async (id) => ((await readAgyHistory(id)).messages.length ? id : undefined),
   },
 }

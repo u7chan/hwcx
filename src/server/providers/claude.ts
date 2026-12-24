@@ -41,6 +41,7 @@ function textContent(content: unknown) {
 type TranscriptRow = ReturnType<typeof JSON.parse>
 
 type HistoryState = {
+  givenMcpServers: string[]
   messages: Message[]
   agentCommands: Map<string, Message>
   compactedAt: number
@@ -195,9 +196,21 @@ function readUserSlashCommand(body: string, timestampMs: number | null, state: H
   return false
 }
 
-function readToolCall(part: TranscriptRow, timestampMs: number | null): Message | undefined {
-  const [, server, tool] = /^mcp__(.+?)__(.+)$/.exec(part.name) ?? []
-  if (server && tool) return mcpCallMessage(server, tool, part.input, timestampMs)
+function splitMcpToolName(name: string, givenServers: string[]) {
+  const longestGiven = givenServers
+    .toSorted((a, b) => b.length - a.length)
+    .find((given) => name.startsWith(`mcp__${given}__`))
+  const server = longestGiven ?? /^mcp__(.+?)__./.exec(name)?.[1]
+  if (server) return { server, tool: name.slice(`mcp__${server}__`.length) }
+}
+
+function readToolCall(
+  part: TranscriptRow,
+  timestampMs: number | null,
+  givenMcpServers: string[],
+): Message | undefined {
+  const mcp = splitMcpToolName(part.name, givenMcpServers)
+  if (mcp) return mcpCallMessage(mcp.server, mcp.tool, part.input, timestampMs)
   if (part.name !== 'Bash' || typeof part.input?.command !== 'string') return
   return {
     role: 'command',
@@ -213,7 +226,7 @@ function readToolCall(part: TranscriptRow, timestampMs: number | null): Message 
 function readToolParts(body: unknown[], timestampMs: number | null, state: HistoryState) {
   for (const part of body as TranscriptRow[]) {
     if (part.type === 'tool_use') {
-      const call = readToolCall(part, timestampMs)
+      const call = readToolCall(part, timestampMs, state.givenMcpServers)
       if (call) {
         state.agentCommands.set(part.id, call)
         state.messages.push(call)
@@ -262,8 +275,14 @@ function readMessageRow(row: TranscriptRow, state: HistoryState) {
   if (Array.isArray(body)) readToolParts(body, timestampMs, state)
 }
 
-export function parseClaudeHistory(content: string, id: string, cwd: string) {
+export function parseClaudeHistory(
+  content: string,
+  id: string,
+  cwd: string,
+  givenMcpServers: string[] = [],
+) {
   const state: HistoryState = {
+    givenMcpServers,
     messages: [],
     agentCommands: new Map(),
     compactedAt: 0,
@@ -335,10 +354,11 @@ export function claudeReturnedPrompt(screen: string, messages: Message[]) {
   if (input && (input.startsWith('[Pasted text #') || prompt.startsWith(input))) return prompt
 }
 
-export async function readClaudeHistory(id: string, cwd: string) {
+export async function readClaudeHistory(id: string, cwd: string, givenMcpServers?: string[]) {
   if (!uuid.test(id)) throw new Error('Invalid session')
   const file = Bun.file(transcriptPath(id, cwd))
-  const history = parseClaudeHistory((await file.exists()) ? await file.text() : '', id, cwd)
+  const content = (await file.exists()) ? await file.text() : ''
+  const history = parseClaudeHistory(content, id, cwd, givenMcpServers)
   const usage = await Bun.file(contextDir + '/' + id + '.json')
     .json()
     .catch(() => null)
@@ -453,14 +473,7 @@ export function parseClaudeCapabilities(content: string) {
 }
 
 export function mcpServersOf(tools: string[], givenServers: string[]) {
-  const longestFirst = givenServers.toSorted((a, b) => b.length - a.length)
-  const servers = tools.flatMap(
-    (tool) =>
-      longestFirst.find((server) => tool.startsWith(`mcp__${server}__`)) ??
-      /^mcp__(.+?)__/.exec(tool)?.[1] ??
-      [],
-  )
-  return [...new Set(servers)]
+  return [...new Set(tools.flatMap((tool) => splitMcpToolName(tool, givenServers)?.server ?? []))]
 }
 
 const readClaudeCapabilities = fileReaderCachedByMtime(parseClaudeCapabilities)
