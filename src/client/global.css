@@ -93,7 +93,7 @@
   --color-status-stopped: light-dark(#586779, #94a3b8);
   --color-git-behind: light-dark(#a34a00, #ffb366);
   --color-effort-track: light-dark(#e3e3e7, #334155);
-  --color-meter: light-dark(#0d9488, #2dd4bf);
+  --color-meter: light-dark(#0f766e, #2dd4bf);
   --color-meter-warning: light-dark(#d97706, #fbbf24);
   --color-meter-danger: light-dark(#dc2626, #ff7070);
   --color-meter-track: light-dark(#d5ddea, #334155);
@@ -119,10 +119,11 @@
   --color-awaiting-light-faint: light-dark(rgb(45 212 191 / 40%), rgb(94 234 212 / 40%));
   --color-resizer-active: light-dark(rgb(30 41 59 / 28%), rgb(148 163 184 / 35%));
   --color-on-primary: light-dark(white, #0f172a);
+  --color-on-danger: white;
   --color-danger-solid: #c62828;
   --color-danger-solid-pressed: #991b1b;
-  --color-effort-progress: #0d9488;
-  --color-effort-max-from: #0d9488;
+  --color-effort-progress: light-dark(#0f766e, #14b8a6);
+  --color-effort-max-from: light-dark(#0f766e, #14b8a6);
   --color-effort-max-to: #996aff;
   --color-pulse: light-dark(rgb(15 118 110 / 40%), rgb(94 234 212 / 40%));
 }

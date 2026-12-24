@@ -212,6 +212,7 @@
   --color-awaiting-light: var(--palette-accent);
   --color-awaiting-light-faint: color-mix(in srgb, var(--palette-accent) 40%, transparent);
   --color-resizer-active: color-mix(in srgb, var(--palette-muted) 32%, transparent);
+  --color-on-danger: var(--color-on-primary);
   --color-danger-solid: var(--palette-red);
   --color-danger-solid-pressed: color-mix(in srgb, var(--palette-red) 88%, black);
   --color-effort-progress: var(--palette-accent);
