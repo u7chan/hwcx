@@ -201,7 +201,8 @@ export class DelegationReservations {
       if (
         current?.address !== terminal.address ||
         current.threadPrefix !== terminal.threadPrefix ||
-        current.completedTurns !== terminal.completedTurns
+        current.completedTurns !== terminal.completedTurns ||
+        (current.onlyBackgroundTasks && current.repliedAtMs !== uncountedReplyAtMs(terminal))
       )
         return 'changed'
     }

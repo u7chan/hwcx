@@ -723,12 +723,25 @@ test('work that resumes while GitHub is answering is not treated as finished', a
 })
 
 test('a pull request created while reserving is not mistaken for a known one', async () => {
-  const { source, github, reservations, reserve } = setup()
-  github.respond = async () => {
-    Object.assign(source, { status: 'done', completedTurns: 4, pullRequest: pullRequest(1) })
+  for (const [before, after] of [
+    [{}, { status: 'done', completedTurns: 4 }],
+    [{ repliedAtMs: 1 }, leavingBackgroundTasks(2)],
+    [leavingBackgroundTasks(1), leavingBackgroundTasks(2)],
+  ]) {
+    const { source, github, reservations, reserve } = setup()
+    Object.assign(source, before)
+    github.respond = async () => {
+      Object.assign(source, after, { pullRequest: pullRequest(1) })
+    }
+    expect(await reserve('pullRequest')).toBe('changed')
+    expect(reservations.view('claude')[0]).toBeUndefined()
   }
-  expect(await reserve('pullRequest')).toBe('changed')
-  expect(reservations.view('claude')[0]).toBeUndefined()
+})
+
+test('background tasks left running do not prevent a pull request reservation', async () => {
+  const { source, reserve } = setup()
+  Object.assign(source, leavingBackgroundTasks(1), { pullRequest: pullRequest(1) })
+  expect(await reserve('pullRequest')).toBe('reserved')
 })
 
 test('a completion without an event is found by the periodic check', async () => {
