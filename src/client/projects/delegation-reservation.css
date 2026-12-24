@@ -24,6 +24,7 @@
     background: transparent;
     color: inherit;
     font: inherit;
+    font-size: 14px;
     text-align: left;
     cursor: pointer;
 
@@ -64,7 +65,9 @@
 
 .reserved-agent {
   color: var(--color-text-muted);
+  font-size: 12px;
   font-weight: normal;
+  line-height: 18px;
 
   & svg {
     width: 16px;
