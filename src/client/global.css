@@ -17,6 +17,15 @@
   overscroll-behavior: none;
   -webkit-tap-highlight-color: transparent;
   scrollbar-color: var(--color-control-off) transparent;
+  --space-sm: 6px;
+  --space-md: 8px;
+  --space-lg: 10px;
+  --radius-md: 8px;
+  --font-mono: 'JetBrainsMono Nerd Font Mono', 'Noto Sans JP Variable', monospace;
+}
+
+:root,
+[data-palette='standard'] {
   --color-surface: light-dark(white, #0f172a);
   --color-canvas: light-dark(#f6f8fb, #0a1020);
   --color-text: light-dark(#1e293b, #e2e8f0);
@@ -44,6 +53,7 @@
   --color-scheduled-pressed: light-dark(#115e59, #0f766e);
   --color-scheduled-text: light-dark(#0f766e, #5eead4);
   --color-switch-track: light-dark(#e2e8f0, #1e293b);
+  --color-mode-track: light-dark(#f1f5f9, #1e293b);
   --color-switch-thumb: light-dark(white, #334155);
   --color-control-off: light-dark(#94a3b8, #475569);
   --color-text-soft: light-dark(#334155, #cbd5e1);
@@ -89,6 +99,7 @@
   --color-meter-track: light-dark(#d5ddea, #334155);
   --color-diff-added: light-dark(#dcfce7, #12321f);
   --color-diff-removed: light-dark(#fee2e2, #3d1a20);
+  --color-syntax-keyword: light-dark(#7e22ce, #d8b4fe);
   --color-syntax-string: light-dark(#15703a, #86d9a0);
   --color-syntax-literal: light-dark(#a3360b, #f5a96b);
   --color-syntax-function: light-dark(#1d4ed8, #7cacff);
@@ -114,12 +125,6 @@
   --color-effort-max-from: #315edf;
   --color-effort-max-to: #996aff;
   --color-pulse: #1d4ed866;
-
-  --space-sm: 6px;
-  --space-md: 8px;
-  --space-lg: 10px;
-  --radius-md: 8px;
-  --font-mono: 'JetBrainsMono Nerd Font Mono', 'Noto Sans JP Variable', monospace;
 }
 
 body {

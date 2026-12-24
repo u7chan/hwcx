@@ -89,7 +89,7 @@
   display: grid;
   grid-template-columns: 1fr 1fr;
   border-radius: 10px;
-  background: var(--color-fill);
+  background: var(--color-mode-track);
   padding: 3px;
 
   & button {

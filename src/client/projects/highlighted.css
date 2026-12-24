@@ -3,7 +3,7 @@
 }
 
 .syntax-keyword {
-  color: var(--color-shell);
+  color: var(--color-syntax-keyword);
 }
 
 .syntax-string {
