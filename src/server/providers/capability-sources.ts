@@ -1,6 +1,6 @@
 import { existsSync } from 'node:fs'
 import { homedir } from 'node:os'
-import { dirname } from 'node:path'
+import { dirname, join } from 'node:path'
 import type { CapabilityGroup, CapabilitySource } from '../../shared/capabilities'
 
 export type CapabilityOrigin = { source: CapabilitySource; plugin?: string }
@@ -37,6 +37,12 @@ export function selfAndAncestors(directory: string) {
   const directories = [directory]
   while (dirname(directory) !== directory) directories.push((directory = dirname(directory)))
   return directories
+}
+
+export function directoriesUpToProjectRoot(cwd: string) {
+  const directories = selfAndAncestors(cwd)
+  const root = directories.findIndex((directory) => existsSync(join(directory, '.git')))
+  return root < 0 ? [cwd] : directories.slice(0, root + 1)
 }
 
 export type SkillFile = { name: string; path: string }

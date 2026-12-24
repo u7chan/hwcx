@@ -6,8 +6,8 @@ import { generatedImageUrl } from '../conversation/generated-images'
 import { maxThreads, replyExcerpt, threadTitle } from '../conversation/threads'
 import {
   configuredServerNames,
+  directoriesUpToProjectRoot,
   groupByOrigin,
-  selfAndAncestors,
   skillFileOrigin,
   type CapabilityOrigin,
   type SkillFile,
@@ -498,7 +498,7 @@ export async function codexMcpOrigins(cwd: string, givenServers: string[], home 
       Bun.TOML.parse,
       (config) => config.mcp_servers,
     )
-  const projectDirectories = selfAndAncestors(cwd)
+  const projectDirectories = directoriesUpToProjectRoot(cwd)
     .map((directory) => join(directory, '.codex'))
     .filter((directory) => directory !== home)
   const [user, project] = await Promise.all([

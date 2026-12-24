@@ -218,7 +218,12 @@ test('Claude Code and Codex names are attributed with the current files and sett
     expect(claudeSource('memory')).toEqual({ source: 'builtin' })
     expect(claudeSource('removed')).toEqual({ source: 'other' })
 
-    const codexHome = base + '/.codex'
+    const codexHome = home + '/.codex'
+    await mkdir(repo + '/.git')
+    await Bun.write(
+      base + '/.codex/config.toml',
+      '[mcp_servers.my-docs]\nurl = "x"\n[mcp_servers.outside]\nurl = "x"\n',
+    )
     await Bun.write(
       codexHome + '/config.toml',
       '[mcp_servers.my-docs]\nurl = "x"\n[mcp_servers.codex_apps_demo]\nurl = "x"\n',
@@ -231,6 +236,9 @@ test('Claude Code and Codex names are attributed with the current files and sett
     expect(codexSource('my_docs')).toEqual({ source: 'user' })
     expect(codexSource('codex_apps_demo')).toEqual({ source: 'user' })
     expect(codexSource('parent')).toEqual({ source: 'project' })
+    expect(codexSource('outside')).toEqual({ source: 'other' })
+    const outsideGit = await codexMcpOrigins(base + '/plain/app', [], codexHome)
+    expect(outsideGit('my_docs')).toEqual({ source: 'user' })
     expect(codexSource('shared')).toEqual({ source: 'project' })
     expect(codexSource('codex_tui')).toEqual({ source: 'builtin' })
     expect(codexSource('removed')).toEqual({ source: 'other' })
