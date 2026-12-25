@@ -5,7 +5,7 @@ import { api } from '../api'
 const emptyDraft: RemoteMcpServer = { name: '', url: '' }
 
 export const remoteMcpServers = signal<RegisteredRemoteMcpServer[] | null>(null)
-export const remoteMcpChecks = signal<Record<string, RemoteMcpCheck | 'checking'>>({})
+export const remoteMcpChecks = signal(createChecks())
 export const remoteMcpDraft = signal(emptyDraft)
 const selectedRemoteMcpName = signal<string | null>(null)
 export const selectedRemoteMcp = computed(
@@ -18,18 +18,21 @@ export const savingRemoteMcp = signal(false)
 let nextCheckId = 0
 const checkEntries = new Map<string, { id: number; url: string }>()
 
+type RemoteMcpChecks = Record<string, RemoteMcpCheck | 'checking'>
+
+function createChecks(source?: RemoteMcpChecks): RemoteMcpChecks {
+  return Object.assign(Object.create(null), source)
+}
+
 function pruneChecks(servers: RegisteredRemoteMcpServer[]) {
   const enabledUrls = new Map(
     servers.filter(({ enabled }) => enabled).map(({ name, url }) => [name, url]),
   )
-  const kept: Record<string, RemoteMcpCheck | 'checking'> = {}
-  for (const [name, check] of Object.entries(remoteMcpChecks.value)) {
-    const entry = checkEntries.get(name)
-    if (entry && enabledUrls.get(name) === entry.url) kept[name] = check
-    else checkEntries.delete(name)
-  }
+  const kept = createChecks(remoteMcpChecks.value)
   for (const [name, entry] of checkEntries) {
-    if (enabledUrls.get(name) !== entry.url) checkEntries.delete(name)
+    if (enabledUrls.get(name) === entry.url) continue
+    checkEntries.delete(name)
+    delete kept[name]
   }
   remoteMcpChecks.value = kept
 }
@@ -61,19 +64,23 @@ export async function checkRemoteMcp(server: RemoteMcpServer) {
   if (remoteMcpChecks.value[server.name] === 'checking') return
   const id = ++nextCheckId
   checkEntries.set(server.name, { id, url: server.url })
-  remoteMcpChecks.value = { ...remoteMcpChecks.value, [server.name]: 'checking' }
+  const pending = createChecks(remoteMcpChecks.value)
+  pending[server.name] = 'checking'
+  remoteMcpChecks.value = pending
   let check: RemoteMcpCheck | undefined
   try {
     const response = await api['remote-mcp'][':name'].check.$post({ param: { name: server.name } })
     if (response.ok) check = await response.json()
   } catch {}
   if (checkEntries.get(server.name)?.id !== id) return
-  const { [server.name]: _, ...others } = remoteMcpChecks.value
-  remoteMcpChecks.value = check ? { ...others, [server.name]: check } : others
-  if (!check) {
+  const checks = createChecks(remoteMcpChecks.value)
+  if (check) checks[server.name] = check
+  else {
+    delete checks[server.name]
     checkEntries.delete(server.name)
     remoteMcpError.value = '疎通を確認できませんでした'
   }
+  remoteMcpChecks.value = checks
 }
 
 export function loadRemoteMcpServers() {
