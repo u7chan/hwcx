@@ -139,6 +139,11 @@ function tableCell(text: string, links: InlineLinks) {
   return inline(text, { ...links, lineBreaks: true })
 }
 
+function columnStyle(separator: string) {
+  if (!separator.endsWith(':')) return undefined
+  return { textAlign: separator.startsWith(':') ? 'center' : 'right' }
+}
+
 function cells(line: string) {
   return line
     .trim()
@@ -221,6 +226,7 @@ export function Markdown({
         separator.every((cell) => /^:?-{3,}:?$/.test(cell))
       ) {
         i++
+        const columnStyles = separator.map(columnStyle)
         const rows: string[][] = []
         while (lines[i]?.includes('|')) rows.push(cells(lines[i++]))
         blocks.push(
@@ -228,8 +234,8 @@ export function Markdown({
             <table>
               <thead>
                 <tr>
-                  {headers.map((cell) => (
-                    <th>{tableCell(cell, links)}</th>
+                  {headers.map((cell, index) => (
+                    <th style={columnStyles[index]}>{tableCell(cell, links)}</th>
                   ))}
                 </tr>
               </thead>
@@ -237,7 +243,7 @@ export function Markdown({
                 {rows.map((row) => (
                   <tr>
                     {headers.map((_, index) => (
-                      <td>{tableCell(row[index] ?? '', links)}</td>
+                      <td style={columnStyles[index]}>{tableCell(row[index] ?? '', links)}</td>
                     ))}
                   </tr>
                 ))}
