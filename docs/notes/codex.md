@@ -18,3 +18,4 @@
 - スキルのパスは `r0/…` のように、同じ本文の `Skill roots` で定義した略称で始まる。展開しないと保存場所が分からない（`src/server/providers/codex.ts`）。
 - プロジェクトの `.codex/config.toml` は、作業先から `.git` のあるフォルダーまでの分だけが読まれる。その外まで調べると、ユーザー設定の MCP をプロジェクトのものと誤る（`src/server/providers/capability-sources.ts`）。
 - MCP の名前空間では、設定の名前の `-` が `_` に置き換わる。そのまま比べると、設定した MCP と一致しない（`src/server/providers/codex.ts`）。
+- `state_5.sqlite` の `threads.name` や `session_index.jsonl` の `thread_name` には、要約ではなく最初の発言を短く切った文が入ることが多く、`threads.title`・`preview` も最初の発言そのもののため、既定名の代わりに出す会話の題名には使わない（codex-cli 0.180.0 で確認、`src/server/providers/providers.ts`）。

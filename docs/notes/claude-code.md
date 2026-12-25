@@ -28,3 +28,4 @@
 - 会話の記録にはスキルの名前だけが残り、保存場所は残らない。どこにもファイルがなく、プラグインの接頭辞も付かない名前はビルトインとみなす。claude.ai から同期したスキルには、プラグインと同じ形の `anthropic-skills:` が付く（`src/server/providers/claude.ts`）。
 - ビルトインの MCP は、設定ファイルにも記録にも出どころが残らないため、名前の一覧で判定する。一覧にない名前は、設定から消された MCP と区別できないため「その他」にする（`src/server/providers/claude.ts`）。
 - 削除したワークツリーの会話は、起動中の TUI の `/resume` では見つからない。`--fork-session` で起動し直すと最初の送信まで記録ファイルができず、空の会話に見えるため、記録の `sessionId` と `cwd` を書き換えて今の作業先に複製してから `/resume` を送る（`src/server/providers/claude-project-threads.ts`、#54）。
+- 会話の題名は会話の記録に `type: "ai-title"` として追記される。会話が長くなると末尾の読み取り範囲から外れるため、最後に見つけた題名を保持して補う（`src/server/providers/claude.ts`）。
