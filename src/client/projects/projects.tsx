@@ -21,7 +21,13 @@ import { AddAgent } from './add-agent'
 import { previewPorts } from '../ports/ports-store'
 import { portsIconPath } from '../ports/ports'
 import './projects.css'
-import { agentHash, type Agent, type GitRepository, type Project } from '../../shared/project'
+import {
+  agentHash,
+  defaultBranchName,
+  type Agent,
+  type GitRepository,
+  type Project,
+} from '../../shared/project'
 import { agentDisplayName, agentStatuses } from './agent-status-store'
 import { chatHash } from './navigation-store'
 import {
@@ -260,23 +266,41 @@ function IdleProjects({
         ほかのプロジェクト
       </summary>
       <ul>
-        {projects.map((project) => (
-          <li
-            key={project.id}
-            data-drag-id={project.id}
-            onPointerDown={(event: PointerEvent) => pressHeading(event, reorder)}
-            onTouchMove={preventScrollWhileDragging}
-            onContextMenu={(event: Event) => event.preventDefault()}
-          >
-            <RepositoryIcon repository={project.repository} />
-            <span class="active-project-name">{project.name}</span>
-            <span class="active-git-count">
-              <GitCount projectId={project.id} />
-            </span>
-            <AddAgent project={project} />
-            <ProjectMenu project={project} />
-          </li>
-        ))}
+        {projects.map((project) => {
+          const mainTree = project.worktrees.find((tree) => tree.id === 'main')
+          const mainBranch = mainTree
+            ? currentBranch(project.id, 'main', mainTree.branch)
+            : undefined
+          const defaultBranch =
+            gitStates.value[project.id]?.defaultBranch ?? defaultBranchName(project)
+          const nonDefaultBranch =
+            mainBranch && defaultBranch && mainBranch !== defaultBranch ? mainBranch : undefined
+          return (
+            <li
+              key={project.id}
+              data-drag-id={project.id}
+              onPointerDown={(event: PointerEvent) => pressHeading(event, reorder)}
+              onTouchMove={preventScrollWhileDragging}
+              onContextMenu={(event: Event) => event.preventDefault()}
+            >
+              <RepositoryIcon repository={project.repository} />
+              <span class="agent-label">
+                <span class="active-project-name">{project.name}</span>
+                {nonDefaultBranch && (
+                  <span class="agent-branch">
+                    <BranchIcon worktreeId="main" />
+                    <BranchName branch={nonDefaultBranch} />
+                  </span>
+                )}
+              </span>
+              <span class="active-git-count">
+                <GitCount projectId={project.id} />
+              </span>
+              <AddAgent project={project} />
+              <ProjectMenu project={project} />
+            </li>
+          )
+        })}
       </ul>
     </details>
   )
