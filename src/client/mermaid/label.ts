@@ -21,6 +21,9 @@ const entities: Record<string, string> = {
   nbsp: ' ',
 }
 
+export const entitySource = `(?:&#|&|#)(?:\\d+|${Object.keys(entities).join('|')});`
+const entity = new RegExp(entitySource, 'gi')
+
 const words = new Intl.Segmenter('ja', { granularity: 'word' })
 
 export function textWidth(text: string) {
@@ -45,9 +48,10 @@ function wrapped(line: string) {
 }
 
 function decoded(text: string) {
-  return text.replace(/(?:&#|&|#)(\d+|[a-z]+);/gi, (entity, name: string) => {
-    if (/^\d+$/.test(name)) return Number(name) <= 0x10ffff ? String.fromCodePoint(+name) : entity
-    return Object.hasOwn(entities, name) ? entities[name] : entity
+  return text.replace(entity, (source) => {
+    const name = source.replace(/[&#;]/g, '').toLowerCase()
+    if (Object.hasOwn(entities, name)) return entities[name]
+    return Number(name) <= 0x10ffff ? String.fromCodePoint(Number(name)) : source
   })
 }
 

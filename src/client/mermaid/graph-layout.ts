@@ -22,7 +22,8 @@ function rounded(value: number) {
 
 export function layoutGraph(graph: Graph) {
   const { nodes, edges, groups, horizontal } = graph
-  if (!nodes.length || nodes.length > mostNodes || edges.length > mostEdges) return
+  if (!nodes.length || nodes.length > mostNodes) return
+  if (edges.length > mostEdges || groups.length > mostNodes) return
   const built = buildItems(graph, groupPaths(groups))
   if (!built) return
   const { items, nodeItems, groupLayers, links } = built

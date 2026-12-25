@@ -1,8 +1,18 @@
-export function statements(text: string) {
-  return text
-    .split(/\r?\n/)
-    .map((line) => line.trim())
-    .filter((line) => line && !line.startsWith('%%'))
+import { entitySource } from './label'
+
+const quoted = '"[^"]*"'
+const statement = new RegExp(`(?:${entitySource}|[^;])+`, 'gi')
+const statementWithQuotes = new RegExp(`(?:${quoted}|${entitySource}|[^;])+`, 'gi')
+
+function withoutComments(lines: string[]) {
+  return lines.map((line) => line.trim()).filter((line) => line && !line.startsWith('%%'))
+}
+
+export function statements(text: string, { quotes }: { quotes: boolean }) {
+  const pattern = quotes ? statementWithQuotes : statement
+  return withoutComments(
+    withoutComments(text.split(/\r?\n/)).flatMap((line) => line.match(pattern) ?? []),
+  )
 }
 
 export const stylingStatement = /^(?:classDef|class|style|linkStyle|click)\s/

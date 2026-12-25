@@ -30,7 +30,7 @@ export type Flowchart = {
   groups: FlowGroup[]
 }
 
-const header = /^(?:flowchart|graph)(?:\s+(TB|TD|LR))?\s*;?$/
+const header = /^(?:flowchart|graph)(?:\s+(TB|TD|LR))?$/
 const nodeId = /[\p{L}\p{N}_]+(?:[-.][\p{L}\p{N}_]+)*/uy
 const className = /:::[\w-]+/y
 const ampersand = /\s*&\s*/y
@@ -127,7 +127,7 @@ function subgraphOf(source: string, index: number, parent?: string): FlowGroup {
 }
 
 export function parseFlowchart(text: string): Flowchart | undefined {
-  const [first = '', ...lines] = statements(text)
+  const [first = '', ...lines] = statements(text, { quotes: true })
   const direction = header.exec(first)
   if (!direction) return
   const nodes = new Map<string, FlowNode>()
@@ -178,8 +178,7 @@ export function parseFlowchart(text: string): Flowchart | undefined {
     return true
   }
 
-  for (const statement of lines) {
-    const line = statement.replace(/\s*;$/, '')
+  for (const line of lines) {
     if (stylingStatement.test(line) || /^direction\s+(?:TB|TD|BT|LR|RL)$/.test(line)) continue
     const subgraph = /^subgraph\s+(.+)$/.exec(line)
     if (subgraph) {

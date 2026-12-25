@@ -95,18 +95,24 @@ function settle(centers: number[], separations: Separation[], pulls: Pull[]) {
 
 function straighten(centers: number[], separations: Separation[], pulls: Pull[]) {
   const block = centers.map((_, i) => i)
-  const blocked = (start: number, goal: number) => {
+  const members = centers.map((_, i) => [i])
+  const following = centers.map((): number[] => [])
+  for (const { left, right } of separations) following[left].push(right)
+
+  function blocked(start: number, goal: number) {
     const pending = [start]
     const seen = new Set(pending)
     for (const current of pending)
-      for (const { left, right } of separations)
-        if (block[left] === current && !seen.has(block[right])) {
-          if (block[right] === goal) return true
-          seen.add(block[right])
-          pending.push(block[right])
-        }
+      for (const variable of following[current]) {
+        const next = block[variable]
+        if (next === goal) return true
+        if (seen.has(next)) continue
+        seen.add(next)
+        pending.push(next)
+      }
     return false
   }
+
   const candidates = pulls
     .map((pull) => ({ ...pull, distance: Math.abs(centers[pull.a] - centers[pull.b]) }))
     .filter(({ distance }) => distance < straightenWithin)
@@ -114,7 +120,9 @@ function straighten(centers: number[], separations: Separation[], pulls: Pull[])
   for (const { a, b } of candidates) {
     const [kept, merged] = [block[a], block[b]]
     if (kept === merged || blocked(kept, merged) || blocked(merged, kept)) continue
-    for (const i of block.keys()) if (block[i] === merged) block[i] = kept
+    for (const variable of members[merged]) block[variable] = kept
+    members[kept].push(...members[merged])
+    following[kept].push(...following[merged])
   }
   return block
 }

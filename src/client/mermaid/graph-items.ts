@@ -1,6 +1,7 @@
 import {
   acrossOf,
   alongOf,
+  mostItems,
   type Graph,
   type GraphEdge,
   type GraphNode,
@@ -51,7 +52,11 @@ export function buildItems(graph: Graph, paths: Map<string, string[]>) {
     const loops = edges.filter(({ from, to }) => from === node.id && to === node.id)
     const item = newItem(layerOf(node.id), node.group ? paths.get(node.group)! : [], node)
     const across = loops.reduce((sum, loop) => sum + 2 * loopExtent(graph, loop), item.across)
-    nodeItems.set(node.id, { ...item, across, line: false, node, loops })
+    const along = Math.max(
+      item.along,
+      ...loops.map(({ label }) => (label ? alongOf(graph, label) : 0)),
+    )
+    nodeItems.set(node.id, { ...item, across, along, line: false, node, loops })
   }
   const items: LayerItem[] = [...nodeItems.values()]
 
@@ -101,7 +106,8 @@ export function buildItems(graph: Graph, paths: Map<string, string[]>) {
     const [upperId, lowerId] = isReversed ? [edge.to, edge.from] : [edge.from, edge.to]
     const upper = linkEnd(upperId, 'end')
     const lower = linkEnd(lowerId, 'start')
-    if (lower.layer - upper.layer < 2) return
+    const layersBetween = lower.layer - upper.layer - 1
+    if (layersBetween < 1 || items.length + layersBetween > mostItems) return
     const labelLayer = isReversed ? lower.layer - 1 : upper.layer + 1
     const steps: LayerItem[] = []
     for (let layer = upper.layer + 1; layer < lower.layer; layer++)
@@ -125,10 +131,14 @@ export function buildItems(graph: Graph, paths: Map<string, string[]>) {
     })
   }
 
-  for (const [group, { start, end }] of groupLayers)
+  for (const [group, { start, end }] of groupLayers) {
+    const occupied = new Set(
+      items.filter(({ groupPath }) => groupPath.includes(group)).map(({ layer }) => layer),
+    )
     for (let layer = start; layer <= end; layer++)
-      if (!items.some((item) => item.layer === layer && item.groupPath.includes(group)))
-        items.push(newItem(layer, paths.get(group)!))
+      if (!occupied.has(layer)) items.push(newItem(layer, paths.get(group)!))
+    if (items.length > mostItems) return
+  }
 
   return { items, nodeItems, groupLayers, links }
 }

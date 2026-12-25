@@ -69,6 +69,28 @@ test('blocks and notes are read in order', () => {
   ])
 })
 
+test('semicolons separate statements but not character references', () => {
+  expect(
+    messagesOf('A->>B: first; B->>A: second; %% 補足')?.map(({ from, label }) => [from, label]),
+  ).toEqual([
+    ['A', ['first']],
+    ['B', ['second']],
+  ])
+  expect(messagesOf('A->>B: x &lt; y#59; z')?.[0].label).toEqual(['x < y; z'])
+  expect(messagesOf('A->>B: R&D; B->>A: ok')).toHaveLength(2)
+  expect(messagesOf('A->>B: first; second')).toBeUndefined()
+})
+
+test('diagrams over the size limits are rejected', () => {
+  const messages = (count: number) => Array.from({ length: count }, () => 'A->>B: x')
+  const participants = (count: number) =>
+    Array.from({ length: count }, (_, i) => `participant P${i}`)
+  expect(messagesOf(...messages(300))).toHaveLength(300)
+  expect(messagesOf(...messages(301))).toBeUndefined()
+  expect(messagesOf(...participants(200))).toEqual([])
+  expect(messagesOf(...participants(201))).toBeUndefined()
+})
+
 test('unreadable lines reject the whole diagram instead of dropping them', () => {
   for (const line of ['A->>B', 'box 青 グループ', 'end', 'else 失敗', 'loop 毎分'])
     expect(messagesOf('A->>B: x', line)).toBeUndefined()

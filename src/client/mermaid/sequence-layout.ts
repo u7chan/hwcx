@@ -192,7 +192,9 @@ export function planSequence(sequence: Sequence) {
         const { frame, ...reach } = openFrames.pop()!
         const start = Number.isFinite(reach.left) ? reach.left : 0
         const titleWidth = labelSize([frame.keyword]).width + labelSize(frame.label).width + 48
-        const end = Math.max(Number.isFinite(reach.right) ? reach.right : 0, start + titleWidth)
+        const conditionWidths = frame.dividers.map(({ label }) => labelSize(label).width + 20)
+        const width = Math.max(titleWidth, ...conditionWidths)
+        const end = Math.max(Number.isFinite(reach.right) ? reach.right : 0, start + width)
         Object.assign(frame, { x: start, width: end - start, height: cursor - frame.y })
         occupy(start, end)
         cursor += 12

@@ -51,6 +51,14 @@ test('attributes keep their keys and comments', () => {
   ])
 })
 
+test('a second statement on the same line is not swallowed by a label', () => {
+  const { relations } = parseEr('erDiagram\nA ||--|| B : has; B ||--|| C : "x; y"')!
+  expect(relations.map(({ to, label }) => [to, label])).toEqual([
+    ['B', ['has']],
+    ['C', ['x; y']],
+  ])
+})
+
 test('unreadable lines reject the whole diagram instead of dropping them', () => {
   for (const line of ['A one to many B : has', 'A {', 'A ||--o{'])
     expect(parseEr(`erDiagram\nX ||--|| Y : z\n${line}`)).toBeUndefined()

@@ -87,7 +87,7 @@ md・txt・csv・json・yml・log のパスが書かれていれば、同じよ�
 
 Markdown の相対リンクを押すと、表示中のファイルの場所を基準に、リンク先を同じプレビューで開きます。PDF は新しいタブで開きます。`#見出し` や `別のファイル.md#見出し` で指定した見出しにも移動できます。
 
-Markdown と返信の `mermaid` コードブロックは、`flowchart`（`graph`）・`sequenceDiagram`・`erDiagram` を図で表示します。幅が足りないときは横にスクロールでき、右上のボタンで元のテキストをコピーできます。ほかの種類の図、次の一覧にない記法を含む図、大きすぎる図（ノードが200個、または線が300本を超えるものなど）は、コードのまま表示します。
+Markdown と返信の `mermaid` コードブロックは、`flowchart`（`graph`）・`sequenceDiagram`・`erDiagram` を図で表示します。幅が足りないときは横にスクロールでき、右上のボタンで元のテキストをコピーできます。ほかの種類の図、次の一覧にない記法を含む図、大きすぎる図（ノードや参加者が200個、線やメッセージが300本を超えるもの、離れたノードを結ぶ線が多いものなど）は、コードのまま表示します。
 
 - `flowchart`: 向きは `TB`・`TD`・`LR`。主なノードの形、線の種類と矢印、ラベル、`A & B`、`subgraph` に対応しています。`style` や `classDef` などの装飾と、`subgraph` の中の `direction` は無視します。
 - `sequenceDiagram`: `participant`・`actor`、メッセージ、`Note`、`activate`、`autonumber`、`loop`・`alt`・`opt`・`par` などの枠に対応しています。

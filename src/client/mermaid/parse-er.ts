@@ -31,7 +31,7 @@ function unquoted(text: string) {
 }
 
 export function parseEr(text: string): EntityRelations | undefined {
-  const [first, ...lines] = statements(text)
+  const [first, ...lines] = statements(text, { quotes: true })
   if (first !== 'erDiagram') return
   const entities = new Map<string, Entity>()
   const relations: Relation[] = []

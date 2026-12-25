@@ -1,3 +1,4 @@
+import { mostEdges, mostNodes } from './graph'
 import { labelLines } from './label'
 import { statements } from './statements'
 
@@ -37,8 +38,8 @@ function messageHead(arrow: string): MessageHead {
 }
 
 export function parseSequence(text: string): Sequence | undefined {
-  const [first, ...lines] = statements(text)
-  if (!/^sequenceDiagram\s*;?$/.test(first ?? '')) return
+  const [first, ...lines] = statements(text, { quotes: false })
+  if (first !== 'sequenceDiagram') return
   const participants = new Map<string, Participant>()
   const steps: SequenceStep[] = []
   let messageNumber: number | undefined
@@ -49,8 +50,7 @@ export function parseSequence(text: string): Sequence | undefined {
     return id
   }
 
-  for (const statement of lines) {
-    const line = statement.replace(/\s*;$/, '')
+  for (const line of lines) {
     if (line === 'autonumber') {
       messageNumber = 1
       continue
@@ -117,6 +117,8 @@ export function parseSequence(text: string): Sequence | undefined {
       deactivates: activationMark === '-',
     })
   }
+  const messages = steps.filter(({ kind }) => kind === 'message')
+  if (participants.size > mostNodes || messages.length > mostEdges) return
   if (depth || !participants.size) return
   return { participants: [...participants.values()], steps }
 }

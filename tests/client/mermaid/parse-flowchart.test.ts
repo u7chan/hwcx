@@ -62,6 +62,12 @@ test('node shapes and labels are read, including entities and line breaks', () =
   ])
 })
 
+test('semicolons separate statements but not quoted labels or character references', () => {
+  const chart = parseFlowchart('graph LR; A["x; y"] --> B[&lt;b&gt;]; B --> C;')!
+  expect(chart.nodes.map(({ label }) => label)).toEqual([['x; y'], ['<b>'], ['C']])
+  expect(chart.edges).toHaveLength(2)
+})
+
 test('nested subgraphs own the nodes written inside them', () => {
   const chart = parseFlowchart(
     [
