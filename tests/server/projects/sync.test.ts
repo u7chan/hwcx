@@ -242,6 +242,30 @@ test('non-default branches tracking the default upstream report no sync counts',
         { branch: 'topic', sync: { upstream: 'origin/topic', ahead: 1, behind: 0, gone: false } },
       ],
     })
+    const upstream = dir + '/upstream'
+    await Bun.$`git clone -q ${remote} ${upstream}`
+    await Bun.$`git -C ${repo} remote add upstream ${upstream}`
+    await Bun.$`git -C ${repo} fetch -q upstream`
+    await Bun.$`git -C ${repo} branch -q --set-upstream-to=upstream/main main`
+    await Bun.$`git -C ${linked} branch -q --set-upstream-to=origin/main topic`
+    expect(await fetchGit()).toMatchObject({
+      defaultSync: { upstream: 'upstream/main', ahead: 0, behind: 1 },
+      branches: [
+        { branch: 'main', sync: { upstream: 'upstream/main', ahead: 0, behind: 1 } },
+        { branch: 'topic', sync: null },
+      ],
+    })
+    await Bun.$`git -C ${linked} branch -q --set-upstream-to=upstream/main topic`
+    expect(await fetchGit()).toMatchObject({
+      branches: [{ branch: 'main' }, { branch: 'topic', sync: null }],
+    })
+    await Bun.$`git -C ${linked} branch -q --set-upstream-to=origin/topic topic`
+    expect(await fetchGit()).toMatchObject({
+      branches: [
+        { branch: 'main', sync: { upstream: 'upstream/main', ahead: 0, behind: 1 } },
+        { branch: 'topic', sync: { upstream: 'origin/topic', ahead: 1, behind: 0, gone: false } },
+      ],
+    })
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }

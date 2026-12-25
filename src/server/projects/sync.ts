@@ -82,7 +82,8 @@ function branchStatus(path: string, trees: Worktree[], defaultBranch: string) {
     })
   }
   const defaultSync = branches.get(defaultBranch) ?? null
-  const defaultUpstream = defaultSync?.upstream ?? 'origin/' + defaultBranch
+  const isDefaultUpstream = (upstream: string) =>
+    upstream === 'origin/' + defaultBranch || upstream === defaultSync?.upstream
   return {
     defaultSync,
     branches: trees.map((tree) => {
@@ -90,7 +91,8 @@ function branchStatus(path: string, trees: Worktree[], defaultBranch: string) {
       return {
         id: tree.id,
         branch: tree.branch,
-        sync: tree.branch !== defaultBranch && sync?.upstream === defaultUpstream ? null : sync,
+        sync:
+          tree.branch !== defaultBranch && sync && isDefaultUpstream(sync.upstream) ? null : sync,
       }
     }),
   }
