@@ -29,8 +29,8 @@ import {
   openFolders,
   rememberedListScroll,
   rememberListScroll,
-  revealedFolder,
-  revealFolder,
+  visibleRevealedRow,
+  revealRow,
   searchWords,
   setChangedFolderOpen,
   setFileSearch,
@@ -96,7 +96,7 @@ function FolderLinkRow({
           type="button"
           class="tree-row"
           aria-expanded={target ? undefined : expanded ? 'true' : 'false'}
-          onClick={() => (target ? revealFolder(target) : toggleFolder(file.path))}
+          onClick={() => (target ? revealRow(target + '/') : toggleFolder(file.path))}
         >
           {!target && <StrokeIcon path="m9 6 6 6-6 6" size={18} strokeWidth={2} />}
           <FolderLinkIcon />
@@ -140,7 +140,10 @@ function FileRow({
     class: found ? 'found-row' : 'tree-row',
     style: { '--depth': String(depth) },
     'data-dimmed': (file.ignored || file.withheld) && !editsEnvFile(file) ? 'true' : undefined,
-    'aria-current': filePreview.value?.path === file.path ? 'true' : undefined,
+    'aria-current':
+      (filePreview.value?.path ?? visibleRevealedRow.value?.path) === file.path
+        ? 'true'
+        : undefined,
   }
   const content = (
     <>
@@ -503,18 +506,18 @@ function useRowMenu() {
   }
 }
 
-async function showFolderRow(list: HTMLElement, path: string) {
+async function showTreeRow(list: HTMLElement, path: string) {
   await new Promise(requestAnimationFrame)
   const openings = Array.from(list.querySelectorAll('.folder-content')).flatMap((content) =>
     content.getAnimations(),
   )
   await Promise.allSettled(openings.map(({ finished }) => finished))
   const line = Array.from(list.querySelectorAll<HTMLElement>('.row-line')).find(
-    (row) => row.dataset.path === path + '/' && !row.closest('.changed-rows'),
+    (row) => row.dataset.path === path && !row.closest('.changed-rows'),
   )
   if (!line) return
   line.scrollIntoView({ block: 'center' })
-  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return
+  if (!path.endsWith('/') || matchMedia('(prefers-reduced-motion: reduce)').matches) return
   line.animate([{ background: 'var(--color-active)' }, { background: 'transparent' }], {
     duration: 1200,
     easing: 'ease-in',
@@ -548,10 +551,10 @@ export function FileTree({
   useEffect(() => {
     list.current?.querySelector('[aria-current="true"]')?.scrollIntoView({ block: 'nearest' })
   }, [previewPath])
-  const revealed = revealedFolder.value
+  const revealed = visibleRevealedRow.value
   useEffect(() => {
-    if (revealed && list.current) void showFolderRow(list.current, revealed.path)
-  }, [revealed])
+    if (!hidden && revealed && list.current) void showTreeRow(list.current, revealed.path)
+  }, [hidden, revealed])
   function searchFor(text: string) {
     setFileSearch(text)
     list.current?.scrollTo(0, 0)

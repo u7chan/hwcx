@@ -7,7 +7,7 @@ import { formatClock } from './clock'
 import { splitCommandNames } from './command-names'
 import { CopyButton } from './copy-button'
 import { formatElapsed } from './elapsed'
-import { FileLinks } from './file-links'
+import { FileLinks, messageFileLink } from './file-links'
 import { openCommitPreview } from './file-preview-store'
 import type { HistoryMessage } from './history-store'
 import { ImagePreview } from './image-preview'
@@ -29,6 +29,7 @@ function AssistantBody({ message }: { message: HistoryMessage }) {
         commits={message.commits}
         openCommit={(hash) => void openCommitPreview(hash)}
         agentPage={agentPage}
+        localLink={messageFileLink}
       />
       {!!message.links?.length && <FileLinks links={message.links} />}
     </>

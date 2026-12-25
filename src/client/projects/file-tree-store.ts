@@ -20,7 +20,7 @@ export const fileListError = signal('')
 export const openFolders = signal<ReadonlySet<string>>(new Set())
 export const changedFolderStates = signal<ReadonlyMap<string, boolean>>(new Map())
 export const fileSearch = signal('')
-export const revealedFolder = signal<{ path: string } | null>(null)
+export const revealedRow = signal<{ path: string } | null>(null)
 
 export function splitPath(path: string) {
   const nameStart = path.lastIndexOf('/') + 1
@@ -125,6 +125,12 @@ export function isPresent({ change }: WorkspaceFile) {
 
 const presentFiles = computed(() => workspaceFiles.value?.filter(isPresent) ?? null)
 
+export const visibleRevealedRow = computed(() => {
+  const row = revealedRow.value
+  if (!row || row.path.endsWith('/')) return row
+  return presentFiles.value?.some((file) => file.path === row.path) ? row : null
+})
+
 export const fileTree = computed(() => presentFiles.value && folderTree(presentFiles.value))
 
 function folderRowOf(target: string, folders = fileTree.value?.folders ?? []): Folder | undefined {
@@ -209,10 +215,10 @@ export function openFoldersAbove(path: string) {
   if (folders.size !== openFolders.value.size) openFolders.value = folders
 }
 
-export function revealFolder(path: string) {
+export function revealRow(path: string) {
   setFileSearch('')
-  openFoldersAbove(path + '/')
-  revealedFolder.value = { path }
+  openFoldersAbove(path)
+  revealedRow.value = { path }
 }
 
 export async function loadWorkspaceFiles() {
@@ -262,6 +268,6 @@ export function restoreFileTree(state?: ReturnType<typeof fileTreeState>) {
   changedFolderStates.value = state?.changedFolderStates ?? new Map()
   fileSearch.value = state?.search ?? ''
   fileListError.value = ''
-  revealedFolder.value = null
+  revealedRow.value = null
   rememberListScroll(state?.scrollTop ?? 0)
 }

@@ -4,6 +4,7 @@ export function markdownTarget(source: string, href: string) {
   try {
     const anchor = decodeURIComponent(fragments.join('#'))
     const path = decodeURIComponent(location.split('?')[0])
+    if (!source && /(?:\/(?:\.{1,2})?|:\d+(?::\d+)?)$/.test(path)) return
     if (!path) return { path: source, anchor }
     if (source.startsWith('/') || path.startsWith('/') || /[\\\p{Cc}]/u.test(path)) return
     const parts = source.split('/').slice(0, -1)
@@ -17,4 +18,12 @@ export function markdownTarget(source: string, href: string) {
   } catch {
     return
   }
+}
+
+export function lineRange(anchor = '') {
+  const match = /^L([1-9]\d*)(?:-L([1-9]\d*))?$/.exec(anchor)
+  if (!match) return
+  const start = Number(match[1])
+  const end = Number(match[2] ?? match[1])
+  if (Number.isSafeInteger(end) && start <= end) return { start, end }
 }

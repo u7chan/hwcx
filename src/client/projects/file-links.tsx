@@ -1,7 +1,13 @@
-import { useState } from 'hono/jsx'
+import { type Child, useState } from 'hono/jsx'
 import type { LinkedFile } from '../../server/conversation/linked-files'
 import { FilePath } from './file-path'
-import { agentFileUrl, openAgentFilePreview } from './file-preview-store'
+import {
+  agentFileUrl,
+  filePreviewKind,
+  openAgentFilePreview,
+  openMessageFile,
+} from './file-preview-store'
+import { markdownTarget } from './markdown-link'
 import { StrokeIcon, downloadIconPath, fileIconPath } from './stroke-icon'
 
 const pageIconPath =
@@ -56,5 +62,26 @@ export function FileLinks({ links }: { links: LinkedFile[] }) {
         ),
       )}
     </div>
+  )
+}
+
+export function messageFileLink(href: string, label: Child) {
+  const target = markdownTarget('', href)
+  if (!target?.path) return
+  const view = filePreviewKind(target.path)
+  if (view === 'pdf')
+    return (
+      <a href={agentFileUrl(target.path)} target="_blank" rel="noreferrer">
+        {label}
+      </a>
+    )
+  return (
+    <button
+      type="button"
+      class="markdown-link"
+      onClick={() => openMessageFile({ ...target, view })}
+    >
+      {label}
+    </button>
   )
 }

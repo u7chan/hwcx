@@ -1,9 +1,9 @@
-import { memo, useLayoutEffect, useRef, useMemo, useState, type Child } from 'hono/jsx'
+import { memo, useEffect, useLayoutEffect, useRef, useMemo, useState, type Child } from 'hono/jsx'
 import { parseCsv } from './csv'
 import { highlighted } from './highlighted'
 import { lineIndents } from './indents'
 import { filePreviewKind, fileUrl, openLinkedFile } from './file-preview-store'
-import { markdownTarget } from './markdown-link'
+import { lineRange, markdownTarget } from './markdown-link'
 import { Markdown } from './markdown'
 import { type Token, highlightLines, languageOfFile } from './syntax'
 import './text-preview.css'
@@ -11,7 +11,7 @@ import './text-preview.css'
 export const indentedExtensions = /\.(?:json|ya?ml)$/i
 const rowsPerChunk = 1000
 
-type Line = { tokens: Token[]; indent?: number }
+type Line = { selected: boolean; tokens: Token[]; indent?: number }
 
 export function chunked<T>(rows: T[]) {
   return Array.from({ length: Math.ceil(rows.length / rowsPerChunk) }, (_, i) =>
@@ -25,8 +25,11 @@ export function textLines(text: string) {
 
 const LineChunk = memo(({ lines }: { lines: Line[] }) => (
   <>
-    {lines.map(({ tokens, indent }) => (
-      <span class="line" style={indent ? { '--indent': String(indent) } : undefined}>
+    {lines.map(({ tokens, indent, selected }) => (
+      <span
+        class={selected ? 'line selected' : 'line'}
+        style={indent ? { '--indent': String(indent) } : undefined}
+      >
         {highlighted(tokens)}
         {'\n'}
       </span>
@@ -46,14 +49,18 @@ const RowChunk = memo(({ rows, columns }: { rows: string[][]; columns: number })
   </tbody>
 ))
 
-function numberedLines(text: string, path: string) {
+function numberedLines(text: string, path: string, anchor?: string) {
+  const range = lineRange(anchor)
   const lines = textLines(text)
   const { widths, unit } = indentedExtensions.test(path)
     ? lineIndents(lines)
     : { widths: [], unit: 0 }
   return {
+    shownAtLeast:
+      range && range.start <= lines.length ? Math.ceil(range.start / rowsPerChunk) + 1 : 1,
     chunks: chunked(
       highlightLines(lines, languageOfFile(path)).map((tokens, i): Line => ({
+        selected: !!range && i + 1 >= range.start && i + 1 <= range.end,
         tokens,
         indent: widths[i],
       })),
@@ -63,19 +70,35 @@ function numberedLines(text: string, path: string) {
   }
 }
 
-type CodeProps = { text: string; path: string; indentGuides: boolean }
+type CodeProps = { anchor?: string; text: string; path: string; indentGuides: boolean }
 
-function NumberedLines({ text, path, indentGuides, shown }: CodeProps & { shown: number }) {
-  const { chunks, style, indented } = useMemo(() => numberedLines(text, path), [text, path])
+function NumberedLines({ text, path, anchor, indentGuides }: CodeProps) {
+  const panel = useRef<HTMLPreElement>(null)
+  const { chunks, style, indented, shownAtLeast } = useMemo(
+    () => numberedLines(text, path, anchor),
+    [text, path, anchor],
+  )
+  useEffect(() => {
+    if (!anchor) return
+    const frame = requestAnimationFrame(() =>
+      panel.current?.querySelector('.selected')?.scrollIntoView({ block: 'center' }),
+    )
+    return () => cancelAnimationFrame(frame)
+  }, [chunks])
   return (
-    <pre
-      class={indentGuides && indented ? 'numbered-lines indent-guides' : 'numbered-lines'}
-      style={style}
-    >
-      {chunks.slice(0, shown).map((lines, i) => (
-        <LineChunk key={i} lines={lines} />
-      ))}
-    </pre>
+    <GrowingScroll shownAtLeast={shownAtLeast}>
+      {(shown) => (
+        <pre
+          ref={panel}
+          class={indentGuides && indented ? 'numbered-lines indent-guides' : 'numbered-lines'}
+          style={style}
+        >
+          {chunks.slice(0, shown).map((lines, i) => (
+            <LineChunk key={i} lines={lines} />
+          ))}
+        </pre>
+      )}
+    </GrowingScroll>
   )
 }
 
@@ -123,20 +146,6 @@ export function GrowingScroll({
     >
       {children(shown)}
     </div>
-  )
-}
-
-function CodePreview({ table, ...code }: CodeProps & { table: boolean }) {
-  return (
-    <GrowingScroll>
-      {(shown) =>
-        table ? (
-          <CsvTable text={code.text} shown={shown} />
-        ) : (
-          <NumberedLines {...code} shown={shown} />
-        )
-      }
-    </GrowingScroll>
   )
 }
 
@@ -193,18 +202,11 @@ function MarkdownPreview({ text, path, anchor }: { text: string; path: string; a
 }
 
 export const TextPreview = memo(
-  ({ text, path, raw, indentGuides, anchor }: CodeProps & { raw: boolean; anchor?: string }) => {
+  ({ text, path, raw, indentGuides, anchor }: CodeProps & { raw: boolean }) => {
     if (!raw && /\.md$/i.test(path))
       return <MarkdownPreview text={text} path={path} anchor={anchor} />
-    const table = !raw && /\.csv$/i.test(path)
-    return (
-      <CodePreview
-        key={String(table)}
-        text={text}
-        path={path}
-        indentGuides={indentGuides}
-        table={table}
-      />
-    )
+    if (!raw && /\.csv$/i.test(path))
+      return <GrowingScroll>{(shown) => <CsvTable text={text} shown={shown} />}</GrowingScroll>
+    return <NumberedLines text={text} path={path} indentGuides={indentGuides} anchor={anchor} />
   },
 )

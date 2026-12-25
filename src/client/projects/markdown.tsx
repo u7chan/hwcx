@@ -13,26 +13,14 @@ const bold = /\*\*[^*\n]+\*\*/
 const emphasis = /(?<![\w*\\])\*(?!\s)[^*\n]+(?<!\s)\*(?![\w*])/
 const sub = /<sub>(?:(?!<\/sub>)[^\n])+<\/sub>/
 const lineBreak = /<br\s*\/?>/
-const link = /\[[^\]\n]+\]\(https?:\/\/[^\s)]+\)/
-const fileLink = /\[[^\]\n]+\]\(file:\/\/[^\s)]+\)/
 const bareUrl = /https?:\/\/[\w.~:/?#@!$&'()+,;=%-]*[\w~/#@$&+=%-]/
 
 function syntax(...patterns: RegExp[]) {
   return new RegExp(`(${patterns.map((pattern) => pattern.source).join('|')})`, 'gi')
 }
 
-const inlinePatterns = [
-  code,
-  bold,
-  emphasis,
-  sub,
-  markdownImagePattern,
-  link,
-  fileLink,
-  bareUrl,
-  agentIdPattern,
-]
 const previewPatterns = [code, bold, emphasis, sub, /(?<!!)\[[^\]\n]+\]\([^\s)]+\)/, bareUrl]
+const inlinePatterns = [...previewPatterns, markdownImagePattern, agentIdPattern]
 const inlineSyntax = syntax(...inlinePatterns)
 const previewSyntax = syntax(...previewPatterns)
 const tableInlineSyntax = syntax(...inlinePatterns, lineBreak)
@@ -78,13 +66,14 @@ function CodeOrCommit({ text, commits, openCommit, agentPage }: InlineLinks & { 
 }
 
 function inline(text: string, links: InlineLinks): Child[] {
-  const pattern = links.localLink
-    ? links.lineBreaks
-      ? tablePreviewSyntax
-      : previewSyntax
-    : links.lineBreaks
-      ? tableInlineSyntax
-      : inlineSyntax
+  const pattern =
+    links.localLink && !links.agentPage
+      ? links.lineBreaks
+        ? tablePreviewSyntax
+        : previewSyntax
+      : links.lineBreaks
+        ? tableInlineSyntax
+        : inlineSyntax
   return text.split(pattern).map((part, i) => {
     if (i % 2 === 0) return part
     if (part.startsWith('`')) return <CodeOrCommit text={part.slice(1, -1)} {...links} />
@@ -101,8 +90,8 @@ function inline(text: string, links: InlineLinks): Child[] {
     const [url, label] = part.startsWith('[')
       ? [part.slice(end + 2, -1), part.slice(1, end)]
       : [part, part]
-    if (links.localLink && !/^https?:\/\//i.test(url) && !/^file:/i.test(url))
-      return links.localLink(url, inline(label, { commits: [] }))
+    if (!/^https?:\/\//i.test(url) && !/^file:/i.test(url))
+      return links.localLink?.(url, inline(label, { commits: [] })) ?? part
     if (/^file:/i.test(url)) return <>{inline(label, links)}</>
     return (
       <a href={url} target="_blank" rel="noreferrer">

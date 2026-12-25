@@ -13,8 +13,11 @@ import {
   loadWorkspaceFiles,
   openFoldersAbove,
   restoreFileTree,
+  revealedRow,
+  revealRow,
   setFileSearch,
 } from './file-tree-store'
+import { lineRange } from './markdown-link'
 import { working } from './history-store'
 import {
   browsedWorktree,
@@ -104,6 +107,7 @@ export function showFileList() {
 }
 
 function openFileList() {
+  revealedRow.value = null
   setFileSearch('')
   showFileList()
   void loadWorkspaceFiles()
@@ -317,7 +321,7 @@ export function openCommitPreview(hash: string) {
 
 export function openFilePreview(file: PreviewFile, showsDiff = false) {
   if (!filePreviewShown.peek()) fileListShown.value = false
-  setRawPreview(false)
+  setRawPreview(hasRawView(file.path) && !!lineRange(file.anchor))
   setDiffShown(showsDiff && hasDiff(file))
   previewRestored.value = false
   const loading = loadFilePreview(file)
@@ -330,6 +334,13 @@ export function openAgentFilePreview(file: PreviewFile) {
   return openFilePreview(file)
 }
 
+export function openMessageFile(file: PreviewFile) {
+  leaveBrowsedWorktree()
+  openFileList()
+  void openFilePreview(file)
+  revealRow(file.path)
+}
+
 export function openLinkedFile(file: PreviewFile) {
   if (fileListShown.peek() && previewBesideChat.peek() && treeBesidePreview.peek())
     openFoldersAbove(file.path)
@@ -337,6 +348,7 @@ export function openLinkedFile(file: PreviewFile) {
 }
 
 export async function loadFilePreview({ path, view, change, withheld, anchor }: PreviewFile) {
+  revealedRow.value = null
   const opening = { path, view, change, withheld, anchor }
   commitPreview.value = null
   filePreview.value = opening
