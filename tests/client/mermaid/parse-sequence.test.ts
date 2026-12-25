@@ -81,6 +81,17 @@ test('semicolons separate statements but not character references', () => {
   expect(messagesOf('A->>B: first; second')).toBeUndefined()
 })
 
+test('participants named like keywords keep their messages', () => {
+  for (const name of ['participant A', 'activate', 'deactivate A', 'actor'])
+    expect(messagesOf(`${name}->>B: x`)).toMatchObject([{ from: name, to: 'B', label: ['x'] }])
+})
+
+test('long runs of spaces are rejected without stalling', () => {
+  const started = performance.now()
+  expect(messagesOf(`A->>${' '.repeat(10_000)}B`)).toBeUndefined()
+  expect(performance.now() - started).toBeLessThan(1000)
+})
+
 test('diagrams over the size limits are rejected', () => {
   const messages = (count: number) => Array.from({ length: count }, () => 'A->>B: x')
   const participants = (count: number) =>

@@ -73,6 +73,14 @@ test('numeric colors in styling statements do not hide the statements after them
     expect(edgesOf('A', `${styling}; A --> B;`)).toEqual(['A none solid arrow B'])
 })
 
+test('nodes named like styling keywords keep their edges', () => {
+  for (const name of ['Class', 'class', 'style', 'linkStyle'])
+    expect(edgesOf(`${name} --> B[&lt;b&gt;]; B --> ${name}`)).toEqual([
+      `${name} none solid arrow B`,
+      `B none solid arrow ${name}`,
+    ])
+})
+
 test('nested subgraphs own the nodes written inside them', () => {
   const chart = parseFlowchart(
     [

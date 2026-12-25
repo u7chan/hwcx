@@ -24,10 +24,10 @@ export type SequenceStep =
   | { kind: 'close' }
 export type Sequence = { participants: Participant[]; steps: SequenceStep[] }
 
-const participantLine = /^(participant|actor)\s+(.+?)(?:\s+as\s+(.+))?$/
+const participantLine = /^(participant|actor)\s+([^:;<>]+?)(?:\s+as\s+(.+))?$/
 const messageLine =
   /^([^:;<>]+?)\s*(<<-->>|<<->>|-->>|->>|-->|->|--\)|-\)|--x|-x)\s*([+-]?)\s*([^:;<>+-][^:;<>]*?)\s*:(.*)$/
-const noteLine = /^note\s+(left of|right of|over)\s+([^:]+?)\s*:(.*)$/i
+const noteLine = /^note\s+(left of|right of|over)\s+([^:;<>]+?)\s*:(.*)$/i
 const openLine = /^(loop|alt|opt|par|critical|break|rect)(?:\s+(.*))?$/
 const divideLine = /^(?:else|and|option)(?:\s+(.*))?$/
 
@@ -73,7 +73,7 @@ export function parseSequence(text: string): Sequence | undefined {
       })
       continue
     }
-    const activation = /^(activate|deactivate)\s+(.+)$/.exec(line)
+    const activation = /^(activate|deactivate)\s+([^:;<>]+)$/.exec(line)
     if (activation) {
       steps.push({
         kind: activation[1] as 'activate' | 'deactivate',

@@ -59,6 +59,14 @@ test('a second statement on the same line is not swallowed by a label', () => {
   ])
 })
 
+test('entities named like styling keywords keep their relations', () => {
+  for (const name of ['CLASS', 'class', 'style', 'click']) {
+    const { entities, relations } = parseEr(`erDiagram\n${name} ||--o{ STUDENT : has#32;many`)!
+    expect(entities.map(({ id }) => id)).toEqual([name, 'STUDENT'])
+    expect(relations.map(({ label }) => label)).toEqual([['has many']])
+  }
+})
+
 test('unreadable lines reject the whole diagram instead of dropping them', () => {
   for (const line of ['A one to many B : has', 'A {', 'A ||--o{'])
     expect(parseEr(`erDiagram\nX ||--|| Y : z\n${line}`)).toBeUndefined()

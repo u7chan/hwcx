@@ -21,8 +21,9 @@ const entities: Record<string, string> = {
   nbsp: ' ',
 }
 
-export const entitySource = `(?:&#|&|#)(?:\\d+|${Object.keys(entities).join('|')});`
-const entity = new RegExp(entitySource, 'gi')
+const entityNames = Object.keys(entities).flatMap((name) => [name, name.toUpperCase()])
+export const entitySource = `(?:&#|&|#)(?:\\d+|${entityNames.join('|')});`
+const entity = new RegExp(entitySource, 'g')
 
 const words = new Intl.Segmenter('ja', { granularity: 'word' })
 
