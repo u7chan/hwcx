@@ -1,12 +1,19 @@
 import { providerLabels, type Provider } from '../../shared/project'
 import { Dialog, showDialog } from '../dialog'
 import { ProviderIcon } from '../projects/provider-icons'
-import { StrokeIcon, externalLinkIconPath } from '../projects/stroke-icon'
+import { StrokeIcon, clockIconPath, externalLinkIconPath } from '../projects/stroke-icon'
 import { Spinner } from '../projects/status-icon'
 import { appSettings } from '../settings/app-settings-store'
 import { now } from '../now-store'
-import { refreshUsage, refreshingUsage, skeletonRowCount, usages } from './usage-store'
-import { fetchedText, usageView, type WindowView } from './usage-view'
+import {
+  refreshUsage,
+  refreshingUsage,
+  showResetTime,
+  skeletonRowCount,
+  toggleResetTime,
+  usages,
+} from './usage-store'
+import { fetchedText, resetTimeText, usageView, type WindowView } from './usage-view'
 import './usage.css'
 
 const releaseUrls: Record<Provider, string> = {
@@ -41,7 +48,17 @@ function UsageColumn({ title, window }: { title: string; window: WindowView }) {
         <UsageValue window={window} />
       </div>
       <UsageBar window={window} />
-      {window.note}
+      {window.resetsAt ? (
+        <button type="button" class="usage-time" onClick={toggleResetTime}>
+          <StrokeIcon path={clockIconPath} size={14} />
+          <span aria-hidden={String(showResetTime.value)}>{window.note}</span>
+          <span aria-hidden={String(!showResetTime.value)}>
+            {resetTimeText(window.resetsAt, now.value)}
+          </span>
+        </button>
+      ) : (
+        window.note
+      )}
     </div>
   )
 }

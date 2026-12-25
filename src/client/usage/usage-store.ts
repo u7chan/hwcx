@@ -11,6 +11,13 @@ export const refreshingUsage = signal(false)
 export const skeletonRowCount =
   Number(readStorage('usageRowCount')) || Object.keys(providerLabels).length
 
+export const showResetTime = signal(readStorage('showResetTime') === 'true')
+
+export function toggleResetTime() {
+  showResetTime.value = !showResetTime.value
+  writeStorage('showResetTime', String(showResetTime.value))
+}
+
 const oneSpinnerTurnMs = 800
 
 function storeUsages(next: ProviderUsage[]) {
