@@ -15,10 +15,23 @@ export const remoteMcpError = signal('')
 export const remoteMcpInvalidFields = signal<(keyof RemoteMcpServer)[]>([])
 export const savingRemoteMcp = signal(false)
 
-function isEnabled({ name, url }: RemoteMcpServer) {
-  return !!remoteMcpServers.value?.some(
-    (server) => server.name === name && server.url === url && server.enabled,
+let nextCheckId = 0
+const checkEntries = new Map<string, { id: number; url: string }>()
+
+function pruneChecks(servers: RegisteredRemoteMcpServer[]) {
+  const enabledUrls = new Map(
+    servers.filter(({ enabled }) => enabled).map(({ name, url }) => [name, url]),
   )
+  const kept: Record<string, RemoteMcpCheck | 'checking'> = {}
+  for (const [name, check] of Object.entries(remoteMcpChecks.value)) {
+    const entry = checkEntries.get(name)
+    if (entry && enabledUrls.get(name) === entry.url) kept[name] = check
+    else checkEntries.delete(name)
+  }
+  for (const [name, entry] of checkEntries) {
+    if (enabledUrls.get(name) !== entry.url) checkEntries.delete(name)
+  }
+  remoteMcpChecks.value = kept
 }
 
 async function requestServers(
@@ -34,6 +47,7 @@ async function requestServers(
       remoteMcpInvalidFields.value = data.invalidFields ?? []
     } else {
       remoteMcpServers.value = data.servers
+      pruneChecks(data.servers)
       dismissRemoteMcpError()
       return true
     }
@@ -45,16 +59,21 @@ async function requestServers(
 
 export async function checkRemoteMcp(server: RemoteMcpServer) {
   if (remoteMcpChecks.value[server.name] === 'checking') return
+  const id = ++nextCheckId
+  checkEntries.set(server.name, { id, url: server.url })
   remoteMcpChecks.value = { ...remoteMcpChecks.value, [server.name]: 'checking' }
   let check: RemoteMcpCheck | undefined
   try {
     const response = await api['remote-mcp'][':name'].check.$post({ param: { name: server.name } })
     if (response.ok) check = await response.json()
   } catch {}
-  if (!isEnabled(server)) return
+  if (checkEntries.get(server.name)?.id !== id) return
   const { [server.name]: _, ...others } = remoteMcpChecks.value
   remoteMcpChecks.value = check ? { ...others, [server.name]: check } : others
-  if (!check) remoteMcpError.value = '疎通を確認できませんでした'
+  if (!check) {
+    checkEntries.delete(server.name)
+    remoteMcpError.value = '疎通を確認できませんでした'
+  }
 }
 
 export function loadRemoteMcpServers() {
@@ -111,14 +130,9 @@ export async function setRemoteMcpEnabled(name: string, enabled: boolean) {
     api['remote-mcp'][':name'].$patch({ param: { name }, json: { enabled } }),
     '設定を変更できませんでした',
   )
-  if (updated) {
-    if (enabled) {
-      const server = remoteMcpServers.value?.find((item) => item.name === name)
-      if (server) void checkRemoteMcp(server)
-    } else {
-      const { [name]: _, ...others } = remoteMcpChecks.value
-      remoteMcpChecks.value = others
-    }
+  if (updated && enabled) {
+    const server = remoteMcpServers.value?.find((item) => item.name === name)
+    if (server) void checkRemoteMcp(server)
   }
   savingRemoteMcp.value = false
   return updated
@@ -130,10 +144,6 @@ export async function removeRemoteMcp(name: string) {
     api['remote-mcp'][':name'].$delete({ param: { name } }),
     '削除できませんでした',
   )
-  if (removed) {
-    const { [name]: _, ...others } = remoteMcpChecks.value
-    remoteMcpChecks.value = others
-  }
   savingRemoteMcp.value = false
   return removed
 }
