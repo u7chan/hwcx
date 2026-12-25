@@ -57,7 +57,7 @@ function UsageColumn({ title, window }: { title: string; window: WindowView }) {
           </span>
         </button>
       ) : (
-        window.note
+        <span class="usage-note">{window.note}</span>
       )}
     </div>
   )

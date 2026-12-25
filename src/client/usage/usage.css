@@ -332,14 +332,18 @@
   }
 }
 
+.usage-note,
 .agent-dialog .usage-time {
   display: grid;
-  grid-template-columns: auto 1fr;
   align-items: center;
+  min-height: 24px;
+}
+
+.agent-dialog .usage-time {
+  grid-template-columns: auto 1fr;
   gap: 4px;
   width: 100%;
   position: relative;
-  min-height: 24px;
   padding: 0;
   font: inherit;
   text-align: left;
@@ -354,6 +358,10 @@
 
   &:enabled:active {
     background: var(--color-active);
+  }
+
+  & svg {
+    translate: 0 1px;
   }
 
   & span {
