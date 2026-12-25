@@ -81,13 +81,20 @@ function branchStatus(path: string, trees: Worktree[], defaultBranch: string) {
       behind: Number(track.match(/behind (\d+)/)?.[1] ?? 0),
     })
   }
+  const defaultSync = branches.get(defaultBranch) ?? null
+  const isDefaultUpstream = (upstream: string) =>
+    upstream === 'origin/' + defaultBranch || upstream === defaultSync?.upstream
   return {
-    defaultSync: branches.get(defaultBranch) ?? null,
-    branches: trees.map((tree) => ({
-      id: tree.id,
-      branch: tree.branch,
-      sync: branches.get(tree.branch) ?? null,
-    })),
+    defaultSync,
+    branches: trees.map((tree) => {
+      const sync = branches.get(tree.branch) ?? null
+      return {
+        id: tree.id,
+        branch: tree.branch,
+        sync:
+          tree.branch !== defaultBranch && sync && isDefaultUpstream(sync.upstream) ? null : sync,
+      }
+    }),
   }
 }
 
