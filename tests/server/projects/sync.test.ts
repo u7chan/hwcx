@@ -13,10 +13,14 @@ test('fetch shares tracking refs and pull fast-forwards only the requested workt
     const linked = dir + '/linked'
     const commit = (path: string, message: string) =>
       Bun.$`git -C ${path} -c user.name=test -c user.email=test@example.org commit -qm ${message} --allow-empty`
+    const advanceRemote = async (message: string) => {
+      await commit(remote, message)
+      await Bun.$`git -C ${remote} branch -f topic main`
+    }
     await Bun.$`git init -q -b main ${remote}`
-    await commit(remote, 'init')
+    await advanceRemote('init')
     await Bun.$`git clone -q ${remote} ${repo}`
-    await Bun.$`git -C ${repo} worktree add -q -b topic ${linked} origin/main`
+    await Bun.$`git -C ${repo} worktree add -q -b topic ${linked} origin/topic`
     await Bun.write(dir + '/projects.json', JSON.stringify([{ id: 'tmp', path: repo }]))
     const app = createApi(dir)
     const headers = {
@@ -31,11 +35,11 @@ test('fetch shares tracking refs and pull fast-forwards only the requested workt
       })
       return response.json()
     }
-    await commit(remote, 'next')
+    await advanceRemote('next')
     expect(await sync('auto')).toMatchObject({
       branches: [{ sync: { behind: 1 } }, { sync: { behind: 1 } }],
     })
-    await commit(remote, 'again')
+    await advanceRemote('again')
     expect(await sync('auto')).toMatchObject({
       branches: [{ sync: { behind: 1 } }, { sync: { behind: 1 } }],
     })
@@ -47,7 +51,7 @@ test('fetch shares tracking refs and pull fast-forwards only the requested workt
       branches: [{ sync: { behind: 2 } }, { sync: { behind: 0 } }],
     })
     await commit(linked, 'local')
-    await commit(remote, 'upstream')
+    await advanceRemote('upstream')
     expect(await sync('pull')).toHaveProperty('error')
     expect(await sync('fetch')).toMatchObject({
       branches: [{ sync: { behind: 3 } }, { sync: { ahead: 1, behind: 1 } }],
@@ -190,6 +194,54 @@ test('an agent added to the main worktree while it is checked keeps its branch',
       error: 'メインの作業先にエージェントがいるため切り替えられません',
     })
     expect(worktrees(repo)[0]?.branch).toBe('topic')
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('non-default branches tracking the default upstream report no sync counts', async () => {
+  const dir = mkdtempSync(tmpdir() + '/hwcx-sync-')
+  try {
+    const remote = dir + '/remote'
+    const repo = dir + '/repo'
+    const linked = dir + '/linked'
+    const commit = (path: string, message: string) =>
+      Bun.$`git -C ${path} -c user.name=test -c user.email=test@example.org commit -qm ${message} --allow-empty`
+    await Bun.$`git init -q -b main ${remote}`
+    await commit(remote, 'init')
+    await Bun.$`git clone -q ${remote} ${repo}`
+    await Bun.$`git -C ${repo} worktree add -q -b topic ${linked} origin/main`
+    await Bun.write(dir + '/projects.json', JSON.stringify([{ id: 'tmp', path: repo }]))
+    const app = createApi(dir)
+    const headers = {
+      'Content-Type': 'application/json',
+      cookie: (await submit(app, 'register')).headers.get('set-cookie')!.split(';')[0]!,
+    }
+    const fetchGit = async () => {
+      const response = await app.request('/projects/tmp/git', {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({ action: 'fetch' }),
+      })
+      return response.json()
+    }
+    await commit(remote, 'next')
+    await commit(linked, 'local')
+    expect(await fetchGit()).toMatchObject({
+      defaultSync: { ahead: 0, behind: 1 },
+      branches: [
+        { branch: 'main', sync: { ahead: 0, behind: 1 } },
+        { branch: 'topic', sync: null },
+      ],
+    })
+    await Bun.$`git -C ${linked} push -q -u origin topic`
+    await commit(linked, 'more')
+    expect(await fetchGit()).toMatchObject({
+      branches: [
+        { branch: 'main', sync: { ahead: 0, behind: 1 } },
+        { branch: 'topic', sync: { upstream: 'origin/topic', ahead: 1, behind: 0, gone: false } },
+      ],
+    })
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }
