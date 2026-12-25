@@ -1,7 +1,7 @@
 import { computed, effect, signal, untracked } from 'hono/jsx/signal'
 import { providerLabels, type Agent, type AgentStatuses } from '../../shared/project'
 import { openUpdateStream } from '../update-stream'
-import { syncProjectAgents, selectedAgentId } from './projects-store'
+import { syncCompactionPostponed, syncProjectAgents, selectedAgentId } from './projects-store'
 import { api } from '../api'
 import { startupModelName } from './models-store'
 
@@ -63,6 +63,7 @@ export function watchAgentStatuses() {
     '/api' + api.agents.statuses.$path(),
     (statuses) => {
       fetchedAgentStatuses.value = statuses
+      syncCompactionPostponed(statuses)
       void syncProjectAgents(Object.keys(statuses))
     },
     () => {

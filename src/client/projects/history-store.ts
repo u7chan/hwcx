@@ -332,7 +332,7 @@ export const canSwitchConversation = computed(() => {
   const history = historyState.value
   return !history || typeof history !== 'object' || Array.isArray(history) || history.switchable
 })
-export const canCompact = computed(
+export const conversationIdle = computed(
   () =>
     !!currentThread.value &&
     historyStatus.value === 'ready' &&
@@ -493,7 +493,7 @@ export async function sendMessage(text: string, files: File[] = [], references: 
     return false
   }
   const compact = text.trim() === '/compact'
-  if (compact && !canCompact.value) return false
+  if (compact && !conversationIdle.value) return false
   const queued = working.value
   sending.value = compact ? 'compact' : (command ?? 'message')
   sendError.value = ''

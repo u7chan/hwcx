@@ -470,6 +470,17 @@
     }
   }
 
+  & .compaction-timing {
+    display: grid;
+    gap: 4px;
+    margin-top: 4px;
+
+    & small {
+      color: var(--color-text-muted);
+      font-size: 11px;
+    }
+  }
+
   & .context-headline strong {
     margin-left: 2px;
     color: var(--color-text-strong);

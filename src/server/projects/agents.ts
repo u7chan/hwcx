@@ -62,16 +62,22 @@ export function removeAgent(dir: string, id: string) {
   removeAgentSession(dir, id)
 }
 
-export function setAgentNotifications(dir: string, id: string, enabled: boolean) {
+function updateAgent(dir: string, id: string, changes: Partial<Agent>) {
   const saved = savedAgents(dir)
   if (!saved.some((agent) => agent.id === id)) return false
   writeSettings(
     dir + '/agents.json',
-    saved.map((agent) =>
-      agent.id === id ? { ...agent, notificationsDisabled: enabled ? undefined : true } : agent,
-    ),
+    saved.map((agent) => (agent.id === id ? { ...agent, ...changes } : agent)),
   )
   return true
+}
+
+export function setAgentNotifications(dir: string, id: string, enabled: boolean) {
+  return updateAgent(dir, id, { notificationsDisabled: enabled ? undefined : true })
+}
+
+export function setCompactionPostponed(dir: string, id: string, postponed: boolean) {
+  return updateAgent(dir, id, { compactionPostponed: postponed })
 }
 
 export function reorderAgents(dir: string, projectId: string, ids: string[]) {

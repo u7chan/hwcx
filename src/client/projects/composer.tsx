@@ -395,7 +395,7 @@ function MessageForm({
         ) : (
           <ComposerUsage provider={agent.provider} />
         )}
-        <ContextMeter />
+        <ContextMeter agent={agent} />
       </div>
       {stop && empty && !hasFiles ? (
         <button key="stop" type="button" class="send" disabled={stopping} onClick={stop}>

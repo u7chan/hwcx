@@ -18,6 +18,7 @@ import { imageResponse, privateHeaders } from './private-response'
 import type { TemporaryFiles } from './workspace-routes'
 import type { PullRequests } from './pull-request'
 import type { agentSelector } from '../projects/routes'
+import { findTarget } from '../projects/agents'
 import type { HistoryEvents } from './events'
 import { Compactions } from './compaction'
 import type { MessageQueues } from './queue'
@@ -254,7 +255,7 @@ export function conversationRoutes(
         c.req.raw.signal,
         async () => {
           try {
-            const next = await read(target!)
+            const next = await read(findTarget(dir, target!.id) ?? target!)
             working = 'working' in next && next.working
             if ('tuiNotice' in next || 'starting' in next) {
               previous = null

@@ -1,4 +1,13 @@
-import { compacting, canCompact, contextUsage, historyStatus, sendMessage } from './history-store'
+import {
+  compacting,
+  conversationIdle,
+  contextUsage,
+  historyStatus,
+  sendMessage,
+} from './history-store'
+import { canPostponeCompaction, type Agent } from '../../shared/project'
+import { ModeSwitch } from '../mode-switch'
+import { restartWithCompaction } from './projects-store'
 import { InfoHint } from './info-hint'
 import { shortTokens } from './short-tokens'
 import { Spinner } from './status-icon'
@@ -42,7 +51,7 @@ function UnknownContextMeter({ window }: { window?: number }) {
   )
 }
 
-export function ContextMeter() {
+export function ContextMeter({ agent }: { agent: Agent }) {
   const usage = contextUsage.value
   if (historyStatus.value !== 'ready') return null
   if (!usage || usage.tokens === null) return <UnknownContextMeter window={usage?.window} />
@@ -105,10 +114,30 @@ export function ContextMeter() {
               </tr>
             </tbody>
           </table>
+          {canPostponeCompaction(agent.provider) && (
+            <div class="compaction-timing">
+              自動圧縮のタイミング
+              <ModeSwitch
+                look="view-switch"
+                value={!!agent.compactionPostponed}
+                options={[
+                  [false, '標準'],
+                  [true, '長め'],
+                ]}
+                disabled={!conversationIdle.value}
+                onChange={(postponed) => {
+                  if (postponed === !!agent.compactionPostponed) return
+                  close()
+                  void restartWithCompaction(agent.id, postponed)
+                }}
+              />
+              <small>切り替えると再起動して会話を続けます</small>
+            </div>
+          )}
           <button
             type="button"
             class="compact-context"
-            disabled={!canCompact.value}
+            disabled={!conversationIdle.value}
             onClick={() => {
               close()
               void sendMessage('/compact')

@@ -87,6 +87,7 @@ export type AgentStatus = {
   cacheExpiresAt?: number
   title?: string
   systemPromptOutdated?: SystemPromptOutdated
+  compactionPostponed?: true
 }
 export type AgentStatuses = Record<string, AgentStatus>
 
