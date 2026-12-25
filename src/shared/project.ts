@@ -1,4 +1,5 @@
 import type { Delegation, DelegationTrigger } from './delegation'
+import type { FavoritePrompt } from './favorite-prompt'
 import type { SystemPromptOutdated } from './system-prompt'
 import type { RemoteMcpServer } from './mcp'
 
@@ -100,6 +101,7 @@ export type Project = {
   worktreeBase?: string
   worktrees: Worktree[]
   favoritePaths: FavoritePath[]
+  favoritePrompts: FavoritePrompt[]
   agents: Agent[]
 }
 

@@ -6,6 +6,7 @@ import { showMessage } from '../dialog-store'
 import { BranchIcon, BranchName, currentBranch } from './branch'
 import { CopyIcon, copyText } from './copy-button'
 import { openFavoritePaths } from './favorite-paths-store'
+import { openFavoritePrompts } from './favorite-prompts-store'
 import { openWorktreeFiles } from './file-preview-store'
 import { openGitCleanup } from './git-cleanup-store'
 import { clearPullResult, gitStates, updateGit } from './git-store'
@@ -21,6 +22,7 @@ import {
   favoriteIconPath,
   fetchIconPath,
   fileIconPath,
+  promptIconPath,
   pullIconPath,
   switchIconPath,
   trashIconPath,
@@ -171,7 +173,7 @@ export function ProjectMenu({ project }: { project: Project }) {
     ),
   ]
   const rows = Math.max(
-    5 + (github ? 1 : 0),
+    6 + (github ? 1 : 0),
     3 + (hasRemote ? 2 : 0),
     viewableTrees.length + 1,
     github ? githubPages.length + 2 : 0,
@@ -326,6 +328,16 @@ export function ProjectMenu({ project }: { project: Project }) {
           >
             <StrokeIcon path={favoriteIconPath} />
             よく使うパス
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              menu.current?.hidePopover()
+              openFavoritePrompts(project)
+            }}
+          >
+            <StrokeIcon path={promptIconPath} />
+            よく使うプロンプト
           </button>
           <button
             type="button"

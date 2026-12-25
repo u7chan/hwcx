@@ -31,7 +31,12 @@ export function findDelegationPrompt(dir: string, id: string) {
   return [...readPrompts(dir), connectionCheckPrompt].find((prompt) => prompt.id === id)
 }
 
-function normalizeText(value: string, maxLength: number) {
+export function normalizeName(value: string, maxLength: number) {
+  const name = value.trim().toWellFormed()
+  if (name && name.length <= maxLength && !/\p{Cc}/u.test(name)) return name
+}
+
+export function normalizeText(value: string, maxLength: number) {
   const text = value.replaceAll('\r\n', '\n').trim().toWellFormed()
   if (text.length <= maxLength && !/[^\P{Cc}\n\t]/u.test(text)) return text
 }
@@ -44,12 +49,11 @@ export function normalizeDelegationMessage(value: unknown) {
 function normalizePrompt(body: DelegationPromptInput) {
   if (typeof body?.name !== 'string' || typeof body.text !== 'string') return
   if (typeof body.sourceInstruction !== 'string') return
-  const name = body.name.trim().toWellFormed()
+  const name = normalizeName(body.name, maxDelegationNameLength)
   const text = normalizeText(body.text, maxDelegationTextLength)
   const sourceInstruction = normalizeText(body.sourceInstruction, maxSourceInstructionLength)
   const { icon, acceptsMessage } = body
-  if (!name || name.length > maxDelegationNameLength || /\p{Cc}/u.test(name)) return
-  if (sourceInstruction === undefined) return
+  if (!name || sourceInstruction === undefined) return
   if (!text || typeof acceptsMessage !== 'boolean') return
   if (!delegationIcons.some((preset) => preset === icon)) return
   return { name, text, sourceInstruction, icon, acceptsMessage }

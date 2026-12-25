@@ -1,11 +1,17 @@
 import { lstatSync, realpathSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { basename, dirname, join, sep } from 'node:path'
+import type { FavoritePrompt } from '../../shared/favorite-prompt'
 import type { FavoritePath, Project, Worktree } from '../../shared/project'
 import { originUrl, repositoryRoot, worktreeBase, worktrees } from './repositories'
 import { readSettings, writeSettings } from '../settings'
 
-type Registration = { id: string; path: string; favoritePaths?: string[] }
+type Registration = {
+  id: string
+  path: string
+  favoritePaths?: string[]
+  favoritePrompts?: FavoritePrompt[]
+}
 
 function registrations(dir: string): Registration[] {
   return readSettings(dir + '/projects.json', [])
@@ -45,7 +51,7 @@ function locateFavoritePaths(paths: string[], trees: Worktree[]): FavoritePath[]
   }))
 }
 
-function toProject({ id, path, favoritePaths = [] }: Registration): Project {
+function toProject({ id, path, favoritePaths = [], favoritePrompts = [] }: Registration): Project {
   const trees = worktrees(path)
   const ownTrees = trees[0]?.path === path ? trees : []
   const url = trees[0]?.path === path && originUrl(path)
@@ -58,6 +64,7 @@ function toProject({ id, path, favoritePaths = [] }: Registration): Project {
     worktreeBase: trees[0]?.path === path ? worktreeBase(path) : undefined,
     worktrees: ownTrees,
     favoritePaths: locateFavoritePaths(favoritePaths, ownTrees),
+    favoritePrompts,
     agents: [],
   }
 }
@@ -97,6 +104,18 @@ export function addFavoritePath(dir: string, id: string, path: string) {
 
 export function removeFavoritePaths(dir: string, id: string, removed: string[]) {
   return updateFavoritePaths(dir, id, (paths) => paths.filter((path) => !removed.includes(path)))
+}
+
+export function readFavoritePrompts(dir: string, id: string) {
+  const registration = registrations(dir).find((item) => item.id === id)
+  return registration && (registration.favoritePrompts ?? [])
+}
+
+export function writeFavoritePrompts(dir: string, id: string, favoritePrompts: FavoritePrompt[]) {
+  writeSettings(
+    dir + '/projects.json',
+    registrations(dir).map((item) => (item.id === id ? { ...item, favoritePrompts } : item)),
+  )
 }
 
 export function unregisterProject(dir: string, id: string) {

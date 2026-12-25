@@ -1,5 +1,6 @@
 import { AgentMessages } from './messaging/messages'
 import { delegationPromptRoutes } from './messaging/delegation-prompts'
+import { favoritePromptRoutes } from './projects/favorite-prompts'
 import { DelegationReservations } from './messaging/delegation-reservations'
 import { validator } from 'hono/validator'
 import { createAuth, publicOrigin } from './auth/auth'
@@ -176,6 +177,7 @@ export function createApi(dir: string, overrides: Partial<Dependencies> = {}) {
     .route('/', portRoutes(dir, env, getAgentTerminals))
     .route('/', remoteMcpRoutes(dir))
     .route('/', delegationPromptRoutes(dir))
+    .route('/', favoritePromptRoutes(dir))
     .route(
       '/',
       conversationRoutes(dir, selectAgent, {
