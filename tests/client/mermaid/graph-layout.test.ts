@@ -16,3 +16,17 @@ test('graphs whose long edges need too many layout items are refused', () => {
   expect(layoutGraph(chainWithNestedLinks(20))?.nodes.size).toBe(20)
   expect(layoutGraph(chainWithNestedLinks(120))).toBeUndefined()
 })
+
+test('deeply nested groups count toward the layout size', () => {
+  const nestedChain = (depth: number) => ({
+    ...chainWithNestedLinks(20),
+    nodes: chainWithNestedLinks(20).nodes.map((node) => ({ ...node, group: `g${depth - 1}` })),
+    groups: Array.from({ length: depth }, (_, i) => ({
+      id: `g${i}`,
+      parent: i ? `g${i - 1}` : undefined,
+      titleWidth: 20,
+    })),
+  })
+  expect(layoutGraph(nestedChain(3))?.groups.size).toBe(3)
+  expect(layoutGraph(nestedChain(150))).toBeUndefined()
+})

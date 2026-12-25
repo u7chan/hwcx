@@ -26,7 +26,7 @@ export type LayerItem = {
 
 export const mostNodes = 200
 export const mostEdges = 300
-export const mostItems = 2000
+export const heaviestLayout = 2000
 export const groupPadding = 14
 export const groupTitleHeight = 26
 
@@ -39,6 +39,10 @@ export function groupPaths(groups: GraphGroup[]) {
       return [id, path]
     }),
   )
+}
+
+export function layoutWeight(items: LayerItem[]) {
+  return items.reduce((sum, { groupPath }) => sum + 1 + groupPath.length, 0)
 }
 
 export function clusterAt(item: LayerItem, depth: number): LayerItem | string {

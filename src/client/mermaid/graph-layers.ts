@@ -4,16 +4,28 @@ type Span = { from: string; to: string; layers: number }
 
 export const layersPerStep = 2
 
-export function assignLayers({ nodes, edges, groups }: Graph, paths: Map<string, string[]>) {
+export function assignLayers({ nodes, edges, groups }: Graph) {
   const groupIds = new Set(groups.map(({ id }) => id))
   const topOf = (id: string) => (groupIds.has(id) ? `top:${id}` : id)
   const bottomOf = (id: string) => (groupIds.has(id) ? `bottom:${id}` : id)
-  const spans: Span[] = nodes.flatMap(({ id, group }) =>
-    (group ? paths.get(group)! : []).flatMap((ancestor) => [
-      { from: topOf(ancestor), to: id, layers: 0 },
-      { from: id, to: bottomOf(ancestor), layers: 0 },
-    ]),
-  )
+  const spans: Span[] = []
+  const following = new Map<string, string[]>()
+
+  function addSpan(from: string, to: string, layers: number) {
+    spans.push({ from, to, layers })
+    const next = following.get(from)
+    if (next) next.push(to)
+    else following.set(from, [to])
+  }
+
+  function contain(parent: string | undefined, id: string) {
+    if (!parent) return
+    addSpan(topOf(parent), topOf(id), 0)
+    addSpan(bottomOf(id), bottomOf(parent), 0)
+  }
+
+  for (const { id, parent } of groups) contain(parent, id)
+  for (const { id, group } of nodes) contain(group, id)
   const containment = spans.length
 
   function reaches(start: string, goal: string) {
@@ -21,10 +33,10 @@ export function assignLayers({ nodes, edges, groups }: Graph, paths: Map<string,
     const seen = new Set(pending)
     for (const current of pending) {
       if (current === goal) return true
-      for (const { from, to } of spans)
-        if (from === current && !seen.has(to)) {
-          seen.add(to)
-          pending.push(to)
+      for (const next of following.get(current) ?? [])
+        if (!seen.has(next)) {
+          seen.add(next)
+          pending.push(next)
         }
     }
     return false
@@ -42,9 +54,9 @@ export function assignLayers({ nodes, edges, groups }: Graph, paths: Map<string,
       continue
     }
     if (!reaches(topOf(edge.to), bottomOf(edge.from)))
-      spans.push({ from: bottomOf(edge.from), to: topOf(edge.to), layers: layersPerStep })
+      addSpan(bottomOf(edge.from), topOf(edge.to), layersPerStep)
     else if (!reaches(topOf(edge.from), bottomOf(edge.to))) {
-      spans.push({ from: bottomOf(edge.to), to: topOf(edge.from), layers: layersPerStep })
+      addSpan(bottomOf(edge.to), topOf(edge.from), layersPerStep)
       reversed.add(edge)
     } else return
   }

@@ -68,6 +68,11 @@ test('semicolons separate statements but not quoted labels or character referenc
   expect(chart.edges).toHaveLength(2)
 })
 
+test('numeric colors in styling statements do not hide the statements after them', () => {
+  for (const styling of ['style A fill:#123', 'classDef hot fill:#123,stroke:#456'])
+    expect(edgesOf('A', `${styling}; A --> B;`)).toEqual(['A none solid arrow B'])
+})
+
 test('nested subgraphs own the nodes written inside them', () => {
   const chart = parseFlowchart(
     [

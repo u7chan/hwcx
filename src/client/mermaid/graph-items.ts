@@ -1,7 +1,8 @@
 import {
   acrossOf,
   alongOf,
-  mostItems,
+  heaviestLayout,
+  layoutWeight,
   type Graph,
   type GraphEdge,
   type GraphNode,
@@ -29,7 +30,7 @@ export function loopExtent(graph: Graph, { label }: GraphEdge) {
 
 export function buildItems(graph: Graph, paths: Map<string, string[]>) {
   const { nodes, edges, groups } = graph
-  const assigned = assignLayers(graph, paths)
+  const assigned = assignLayers(graph)
   if (!assigned) return
   const { layerOf, reversed } = assigned
 
@@ -107,7 +108,7 @@ export function buildItems(graph: Graph, paths: Map<string, string[]>) {
     const upper = linkEnd(upperId, 'end')
     const lower = linkEnd(lowerId, 'start')
     const layersBetween = lower.layer - upper.layer - 1
-    if (layersBetween < 1 || items.length + layersBetween > mostItems) return
+    if (layersBetween < 1 || items.length + layersBetween > heaviestLayout) return
     const labelLayer = isReversed ? lower.layer - 1 : upper.layer + 1
     const steps: LayerItem[] = []
     for (let layer = upper.layer + 1; layer < lower.layer; layer++)
@@ -131,14 +132,16 @@ export function buildItems(graph: Graph, paths: Map<string, string[]>) {
     })
   }
 
+  if (layoutWeight(items) > heaviestLayout) return
   for (const [group, { start, end }] of groupLayers) {
     const occupied = new Set(
       items.filter(({ groupPath }) => groupPath.includes(group)).map(({ layer }) => layer),
     )
     for (let layer = start; layer <= end; layer++)
       if (!occupied.has(layer)) items.push(newItem(layer, paths.get(group)!))
-    if (items.length > mostItems) return
+    if (items.length > heaviestLayout) return
   }
+  if (layoutWeight(items) > heaviestLayout) return
 
   return { items, nodeItems, groupLayers, links }
 }

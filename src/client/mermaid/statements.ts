@@ -1,8 +1,12 @@
 import { entitySource } from './label'
 
 const quoted = '"[^"]*"'
+const styling = '(?:classDef|class|style|linkStyle|click)\\s'
 const statement = new RegExp(`(?:${entitySource}|[^;])+`, 'gi')
-const statementWithQuotes = new RegExp(`(?:${quoted}|${entitySource}|[^;])+`, 'gi')
+const statementWithQuotes = new RegExp(
+  `\\s*${styling}(?:${quoted}|[^;])*|(?:${quoted}|${entitySource}|[^;])+`,
+  'gi',
+)
 
 function withoutComments(lines: string[]) {
   return lines.map((line) => line.trim()).filter((line) => line && !line.startsWith('%%'))
@@ -15,4 +19,4 @@ export function statements(text: string, { quotes }: { quotes: boolean }) {
   )
 }
 
-export const stylingStatement = /^(?:classDef|class|style|linkStyle|click)\s/
+export const stylingStatement = new RegExp(`^${styling}`)
