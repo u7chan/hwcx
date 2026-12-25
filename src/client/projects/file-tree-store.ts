@@ -38,7 +38,7 @@ const collator = new Intl.Collator('ja', { numeric: true })
 function byName(a: { path: string }, b: { path: string }) {
   const [first, second] = [splitPath(a.path).name, splitPath(b.path).name]
   return (
-    Number(first.startsWith('.')) - Number(second.startsWith('.')) ||
+    Number(second.startsWith('.')) - Number(first.startsWith('.')) ||
     collator.compare(first, second)
   )
 }
