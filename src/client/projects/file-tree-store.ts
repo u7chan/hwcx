@@ -36,11 +36,7 @@ export function withheldText({ withheld, folder }: Pick<WorkspaceFile, 'withheld
 const collator = new Intl.Collator('ja', { numeric: true })
 
 function byName(a: { path: string }, b: { path: string }) {
-  const [first, second] = [splitPath(a.path).name, splitPath(b.path).name]
-  return (
-    Number(first.startsWith('.')) - Number(second.startsWith('.')) ||
-    collator.compare(first, second)
-  )
+  return collator.compare(splitPath(a.path).name, splitPath(b.path).name)
 }
 
 function mergeSingleFolders(folder: Folder): Folder {
