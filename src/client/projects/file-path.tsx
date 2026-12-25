@@ -1,6 +1,8 @@
 import { MiddleEllipsis } from './middle-ellipsis'
 
-export function FilePath({ path, tailLength = 10 }: { path: string; tailLength?: number }) {
+const tailLength = 10
+
+export function FilePath({ path }: { path: string }) {
   const characters = Array.from(path)
   return (
     <MiddleEllipsis

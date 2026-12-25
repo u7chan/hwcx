@@ -249,15 +249,6 @@
   overflow: clip;
 }
 
-.changed-folder {
-  color: var(--color-text-muted);
-  font-size: 13.5px;
-
-  & .file-path {
-    flex: 1;
-  }
-}
-
 .found-row {
   padding-left: 10px;
 

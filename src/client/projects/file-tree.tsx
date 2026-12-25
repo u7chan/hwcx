@@ -13,14 +13,15 @@ import {
   type Folder,
   type TreeFile,
   changedFiles,
-  changedFolders,
+  changedFilesIn,
+  changedTree,
   canCreateEnvFile,
-  changedFolderStates,
   editsEnvFile,
   fileListError,
   fileSearch,
   fileTree,
   foundFiles,
+  isChangedFolderOpen,
   isPresent,
   linkedFolderPath,
   linkProblemText,
@@ -209,41 +210,69 @@ function Highlighted({ text }: { text: string }) {
   )
 }
 
-function FolderRows({ folder, depth, open }: { folder: Folder; depth: number; open: OpenFile }) {
-  const expanded = openFolders.value.has(folder.path)
+function FolderBranch({
+  folder,
+  depth,
+  expanded,
+  downloadable,
+  toggle,
+  mark,
+  children,
+}: {
+  folder: Folder
+  depth: number
+  expanded: boolean
+  downloadable: boolean
+  toggle: () => void
+  mark: Child
+  children: Child
+}) {
   return (
     <div>
-      <RowLine path={folder.path + '/'} downloadable>
+      <RowLine path={folder.path + '/'} downloadable={downloadable}>
         <button
           type="button"
           class="tree-row"
           style={{ '--depth': String(depth) }}
           aria-expanded={expanded ? 'true' : 'false'}
-          onClick={() => toggleFolder(folder.path)}
+          onClick={toggle}
         >
           <StrokeIcon path="m9 6 6 6-6 6" size={18} strokeWidth={2} />
           <FolderIcon open={expanded} />
           <span class="file-name">
             <FilePath path={folder.name} />
           </span>
-          {folder.changed && <span class="folder-change" />}
+          {mark}
         </button>
       </RowLine>
-      <FolderContent open={expanded}>
-        <Rows {...folder} depth={depth + 1} open={open} />
-      </FolderContent>
+      <FolderContent open={expanded}>{children}</FolderContent>
     </div>
+  )
+}
+
+function FolderRows({ folder, depth, open }: { folder: Folder; depth: number; open: OpenFile }) {
+  return (
+    <FolderBranch
+      folder={folder}
+      depth={depth}
+      expanded={openFolders.value.has(folder.path)}
+      downloadable
+      toggle={() => toggleFolder(folder.path)}
+      mark={folder.changed && <span class="folder-change" />}
+    >
+      <Rows {...folder} depth={depth + 1} open={open} />
+    </FolderBranch>
   )
 }
 
 function WithheldFolder({
   folder,
-  depth = 0,
+  depth,
   expanded,
   toggle,
 }: {
   folder: WorkspaceFile
-  depth?: number
+  depth: number
   expanded: boolean
   toggle: () => void
 }) {
@@ -324,6 +353,54 @@ function FoundRows({ open }: { open: OpenFile }) {
   )
 }
 
+function ChangedFolderRows({
+  folder,
+  depth,
+  open,
+}: {
+  folder: Folder
+  depth: number
+  open: OpenFile
+}) {
+  const expanded = isChangedFolderOpen(folder)
+  const toggle = () => setChangedFolderOpen(folder.path, !expanded)
+  if (folder.withheld)
+    return (
+      <WithheldFolder folder={folder.withheld} depth={depth} expanded={expanded} toggle={toggle} />
+    )
+  const files = changedFilesIn(folder)
+  return (
+    <FolderBranch
+      folder={folder}
+      depth={depth}
+      expanded={expanded}
+      downloadable={files.some((file) => isPresent(file) && !file.withheld)}
+      toggle={toggle}
+      mark={!expanded && <span class="file-count">{files.length.toLocaleString()}</span>}
+    >
+      <ChangedTreeRows {...folder} depth={depth + 1} open={open} />
+    </FolderBranch>
+  )
+}
+
+function ChangedTreeRows({
+  folders,
+  files,
+  depth,
+  open,
+}: Pick<Folder, 'folders' | 'files'> & { depth: number; open: OpenFile }) {
+  return (
+    <>
+      {folders.map((folder) => (
+        <ChangedFolderRows key={folder.path + '/'} folder={folder} depth={depth} open={open} />
+      ))}
+      {files.map((file) => (
+        <FileRow key={file.path} file={file} depth={depth} open={open} look="changed" />
+      ))}
+    </>
+  )
+}
+
 function ChangedRows({ open }: { open: OpenFile }) {
   if (!changedFiles.value.length) return null
   return (
@@ -332,45 +409,7 @@ function ChangedRows({ open }: { open: OpenFile }) {
         変更したファイル
         <span class="file-count">{changedFiles.value.length.toLocaleString()}</span>
       </h3>
-      {changedFolders.value.map((folder) => (
-        <div key={folder.path}>
-          {folder.path && (
-            <RowLine
-              path={folder.path}
-              downloadable={folder.files.some((file) => isPresent(file) && !file.withheld)}
-            >
-              <button
-                type="button"
-                class="tree-row changed-folder"
-                aria-expanded={folder.open ? 'true' : 'false'}
-                onClick={() => setChangedFolderOpen(folder.path, !folder.open)}
-              >
-                <StrokeIcon path="m9 6 6 6-6 6" size={18} strokeWidth={2} />
-                <FolderIcon open={folder.open} />
-                <FilePath path={folder.path} tailLength={16} />
-                {!folder.open && (
-                  <span class="file-count">{folder.files.length.toLocaleString()}</span>
-                )}
-              </button>
-            </RowLine>
-          )}
-          <FolderContent open={folder.open || !folder.path}>
-            {folder.files.map((file) => {
-              if (!file.folder)
-                return <FileRow key={file.path} file={file} open={open} look="changed" />
-              const expanded = !!changedFolderStates.value.get(file.path)
-              return (
-                <WithheldFolder
-                  key={file.path}
-                  folder={file}
-                  expanded={expanded}
-                  toggle={() => setChangedFolderOpen(file.path, !expanded)}
-                />
-              )
-            })}
-          </FolderContent>
-        </div>
-      ))}
+      <ChangedTreeRows {...changedTree.value} depth={0} open={open} />
       <h3 class="rows-heading">すべてのファイル</h3>
     </div>
   )

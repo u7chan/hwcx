@@ -68,8 +68,7 @@ export function canCreateEnvFile(path: string, files = presentFiles.value ?? [])
   )
 }
 
-function folderTree(files: WorkspaceFile[]) {
-  const paths = new Set(files.map(({ path }) => path))
+function foldersByPath(files: WorkspaceFile[]) {
   const root: Folder = { name: '', path: '', folders: [], files: [], changed: false }
   const folders = new Map([['', root]])
   function folderAt(path: string): Folder {
@@ -98,16 +97,26 @@ function folderTree(files: WorkspaceFile[]) {
     for (let path = folder; path; path = splitPath(path.slice(0, -1)).folder)
       folderAt(path.slice(0, -1)).changed = true
   }
+  return folders
+}
+
+function sortedTree({ folders, files }: Folder) {
+  return {
+    folders: folders.toSorted(byName).map(mergeSingleFolders),
+    files: files.toSorted(byName),
+  }
+}
+
+function folderTree(files: WorkspaceFile[]) {
+  const paths = new Set(files.map(({ path }) => path))
+  const folders = foldersByPath(files)
   for (const folder of folders.values()) {
     const prefix = folder.path && folder.path + '/'
     const expected = !prefix || envExampleNames.some((name) => paths.has(prefix + name))
     if (expected && canCreateEnvFile(prefix + '.env', files))
       folder.files.push({ path: prefix + '.env', missing: true })
   }
-  return {
-    folders: root.folders.toSorted(byName).map(mergeSingleFolders),
-    files: root.files.toSorted(byName),
-  }
+  return sortedTree(folders.get('')!)
 }
 
 export function isPresent({ change }: WorkspaceFile) {
@@ -144,33 +153,25 @@ function isNewFile({ change }: WorkspaceFile) {
 
 const maxOpenChanges = 8
 
-function newFilesLast(a: WorkspaceFile, b: WorkspaceFile) {
-  return Number(isNewFile(a)) - Number(isNewFile(b)) || byName(a, b)
-}
-
 export const changedFiles = computed(() =>
   (workspaceFiles.value ?? []).filter((file) => file.change),
 )
 
-export const changedFolders = computed(() => {
-  const changes = changedFiles.value
-  const folders = Map.groupBy(changes, (file) => splitPath(file.path).folder)
-  return Array.from(folders, ([path, files]) => {
-    const onlyNew = files.every(isNewFile)
-    const opened = changedFolderStates.value.get(path)
-    return {
-      path,
-      files: files.toSorted(newFilesLast),
-      onlyNew,
-      open: opened ?? (!onlyNew || changes.length <= maxOpenChanges),
-    }
-  }).toSorted(
-    (a, b) =>
-      Number(!!a.path) - Number(!!b.path) ||
-      Number(a.onlyNew) - Number(b.onlyNew) ||
-      collator.compare(a.path, b.path),
+export const changedTree = computed(() => sortedTree(foldersByPath(changedFiles.value).get('')!))
+
+export function changedFilesIn(folder: Folder): WorkspaceFile[] {
+  if (folder.withheld) return [folder.withheld]
+  return [...folder.folders.flatMap(changedFilesIn), ...folder.files]
+}
+
+export function isChangedFolderOpen(folder: Folder) {
+  const opened = changedFolderStates.value.get(folder.path)
+  if (opened !== undefined || folder.withheld) return !!opened
+  return (
+    changedFiles.value.length <= maxOpenChanges ||
+    changedFilesIn(folder).some((file) => !isNewFile(file))
   )
-})
+}
 
 export function setChangedFolderOpen(path: string, open: boolean) {
   changedFolderStates.value = new Map(changedFolderStates.value).set(path, open)
