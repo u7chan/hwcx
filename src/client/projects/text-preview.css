@@ -39,6 +39,14 @@
       )
       calc(var(--gutter) + 10px + 0.5ch - 0.5px) 0 / var(--hang) 100% no-repeat;
   }
+  & .line.selected {
+    background-color: var(--color-selected);
+    box-shadow: inset 3px 0 var(--color-primary);
+
+    &::before {
+      color: var(--color-selected-text);
+    }
+  }
 }
 
 .csv-table {

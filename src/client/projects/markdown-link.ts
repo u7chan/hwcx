@@ -18,3 +18,11 @@ export function markdownTarget(source: string, href: string) {
     return
   }
 }
+
+export function lineRange(anchor = '') {
+  const match = /^L([1-9]\d*)(?:-L([1-9]\d*))?$/.exec(anchor)
+  if (!match) return
+  const start = Number(match[1])
+  const end = Number(match[2] ?? match[1])
+  if (Number.isSafeInteger(end) && start <= end) return { start, end }
+}
