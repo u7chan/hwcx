@@ -100,7 +100,11 @@ function FolderLinkRow({
           {!target && <StrokeIcon path="m9 6 6 6-6 6" size={18} strokeWidth={2} />}
           <FolderLinkIcon />
           <span class="file-name">
-            <Highlighted text={look === 'found' ? file.path : splitPath(file.path).name} />
+            {look === 'found' ? (
+              <Highlighted text={file.path} />
+            ) : (
+              <FilePath path={splitPath(file.path).name} />
+            )}
           </span>
           <ChangeMark change={file.change} />
         </button>
@@ -141,7 +145,7 @@ function FileRow({
     <>
       <FileIcon name={name} />
       <span class="file-name">
-        <Highlighted text={name} />
+        {found ? <Highlighted text={name} /> : <FilePath path={name} />}
         {found && folder && (
           <small>
             <Highlighted text={folder} />
@@ -219,7 +223,9 @@ function FolderRows({ folder, depth, open }: { folder: Folder; depth: number; op
         >
           <StrokeIcon path="m9 6 6 6-6 6" size={18} strokeWidth={2} />
           <FolderIcon open={expanded} />
-          <span class="file-name">{folder.name}</span>
+          <span class="file-name">
+            <FilePath path={folder.name} />
+          </span>
           {folder.changed && <span class="folder-change" />}
         </button>
       </RowLine>
@@ -253,7 +259,9 @@ function WithheldFolder({
         >
           <StrokeIcon path="m9 6 6 6-6 6" size={18} strokeWidth={2} />
           <FolderIcon open={expanded} />
-          <span class="file-name">{splitPath(folder.path).name}</span>
+          <span class="file-name">
+            <FilePath path={splitPath(folder.path).name} />
+          </span>
           <ChangeMark change={folder.change} />
         </button>
       </RowLine>
