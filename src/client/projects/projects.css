@@ -395,6 +395,10 @@
     }
   }
 
+  & .project-action {
+    outline-offset: -2px;
+  }
+
   & .agent-branch {
     font-size: 12px;
   }
