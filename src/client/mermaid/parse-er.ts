@@ -18,7 +18,7 @@ const relationLine = new RegExp(
   String.raw`^${name}\s*(\|o|\|\||\}o|\}\|)(--|\.\.)(o\||\|\||o\{|\|\{)\s*${name}\s*(?::\s*(.*))?$`,
   'u',
 )
-const entityLine = new RegExp(String.raw`^${name}\s*(?:\[(.+?)\])?\s*(\{\s*\}?)?$`, 'u')
+const entityLine = new RegExp(String.raw`^${name}(?:\s*\[(.+?)\])?\s*(\{\s*\}?)?$`, 'u')
 const attributeLine =
   /^(\S+)\s+(\S+?)(?:\s+((?:PK|FK|UK)(?:\s*,\s*(?:PK|FK|UK))*))?(?:\s+"([^"]*)")?$/
 

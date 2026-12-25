@@ -79,6 +79,12 @@ test('nodes named like styling keywords keep their edges', () => {
       `${name} none solid arrow B`,
       `B none solid arrow ${name}`,
     ])
+  expect(edgesOf('A --> style', 'style o--o B; class x--x B')).toEqual([
+    'A none solid arrow style',
+    'style circle solid circle B',
+    'class cross solid cross B',
+  ])
+  expect(edgesOf('A --> B', 'style A --> B')).toBeUndefined()
 })
 
 test('nested subgraphs own the nodes written inside them', () => {

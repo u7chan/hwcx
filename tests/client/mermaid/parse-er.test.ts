@@ -67,6 +67,12 @@ test('entities named like styling keywords keep their relations', () => {
   }
 })
 
+test('entities whose names differ only in spaces stay separate', () => {
+  const names = ['A B', 'A  B', 'A\u3000B']
+  const { entities } = parseEr(`erDiagram\n${names.map((name) => `"${name}"`).join('\n')}`)!
+  expect(entities.map(({ id }) => id)).toEqual(names)
+})
+
 test('unreadable lines reject the whole diagram instead of dropping them', () => {
   for (const line of ['A one to many B : has', 'A {', 'A ||--o{'])
     expect(parseEr(`erDiagram\nX ||--|| Y : z\n${line}`)).toBeUndefined()

@@ -86,9 +86,19 @@ test('participants named like keywords keep their messages', () => {
     expect(messagesOf(`${name}->>B: x`)).toMatchObject([{ from: name, to: 'B', label: ['x'] }])
 })
 
-test('long runs of spaces are rejected without stalling', () => {
+test('participants whose names differ only in spaces stay separate', () => {
+  expect(messagesOf('A B->>A  B: x', 'A  B ->> A\u3000B : y')).toMatchObject([
+    { from: 'A B', to: 'A  B' },
+    { from: 'A  B', to: 'A\u3000B' },
+  ])
+})
+
+test('long runs of spaces are read without stalling', () => {
+  const spaces = ' '.repeat(10_000)
   const started = performance.now()
-  expect(messagesOf(`A->>${' '.repeat(10_000)}B`)).toBeUndefined()
+  for (const line of [`A->>${spaces}B`, `Note over${spaces}B`, `participant A${spaces}B>`])
+    expect(messagesOf(line)).toBeUndefined()
+  expect(messagesOf(`A${spaces}->>${spaces}B${spaces}: x`)).toMatchObject([{ from: 'A', to: 'B' }])
   expect(performance.now() - started).toBeLessThan(1000)
 })
 

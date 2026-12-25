@@ -35,22 +35,22 @@ const nodeId = /[\p{L}\p{N}_]+(?:[-.][\p{L}\p{N}_]+)*/uy
 const className = /:::[\w-]+/y
 const ampersand = /\s*&\s*/y
 const blank = /\s*/y
-const pipedLabel = /\s*\|\s*("[^"]*"|[^|]*?)\s*\|/y
+const pipedLabel = /\s*\|(\s*"[^"]*"\s*|[^|]*)\|/y
 const links: { line: FlowEdge['line']; plain: RegExp; labeled: RegExp }[] = [
   {
     line: 'solid',
     plain: /([<xo](?=-))?-{2,}(?:(>|[xo](?=[\s|]))|(?<=---))/y,
-    labeled: /([<xo](?=-))?--\s*("[^"]*"|[^\s-].*?)\s*(?:-{2,}([>xo])|-{3,})/y,
+    labeled: /([<xo](?=-))?--(\s*"[^"]*"\s*|\s*[^\s-].*?)(?:-{2,}([>xo])|-{3,})/y,
   },
   {
     line: 'thick',
     plain: /([<xo](?==))?={2,}(?:(>|[xo](?=[\s|]))|(?<====))/y,
-    labeled: /([<xo](?==))?==\s*("[^"]*"|[^\s=].*?)\s*(?:={2,}([>xo])|={3,})/y,
+    labeled: /([<xo](?==))?==(\s*"[^"]*"\s*|\s*[^\s=].*?)(?:={2,}([>xo])|={3,})/y,
   },
   {
     line: 'dotted',
     plain: /([<xo](?=-))?-\.+-(>|[xo](?=[\s|]))?/y,
-    labeled: /([<xo](?=-))?-\.\s*("[^"]*"|[^\s.-].*?)\s*\.+-([>xo])?/y,
+    labeled: /([<xo](?=-))?-\.(\s*"[^"]*"\s*|\s*[^\s.-].*?)\.+-([>xo])?/y,
   },
 ]
 
@@ -74,10 +74,7 @@ const shapePatterns = shapes.map(([open, close, shape]) => {
   const brackets = escaped(close.replace('/', ''))
   return {
     shape,
-    pattern: new RegExp(
-      `${escaped(open)}\\s*("[^"]*"|[^"${brackets}]+?)\\s*${escaped(close)}`,
-      'y',
-    ),
+    pattern: new RegExp(`${escaped(open)}(\\s*"[^"]*"\\s*|[^"${brackets}]+)${escaped(close)}`, 'y'),
   }
 })
 

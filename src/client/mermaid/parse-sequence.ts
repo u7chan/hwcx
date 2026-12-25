@@ -24,10 +24,10 @@ export type SequenceStep =
   | { kind: 'close' }
 export type Sequence = { participants: Participant[]; steps: SequenceStep[] }
 
-const participantLine = /^(participant|actor)\s+([^:;<>]+?)(?:\s+as\s+(.+))?$/
-const messageLine =
-  /^([^:;<>]+?)\s*(<<-->>|<<->>|-->>|->>|-->|->|--\)|-\)|--x|-x)\s*([+-]?)\s*([^:;<>+-][^:;<>]*?)\s*:(.*)$/
-const noteLine = /^note\s+(left of|right of|over)\s+([^:;<>]+?)\s*:(.*)$/i
+const participantLine = /^(participant|actor)\s(.+)$/
+const messageLine = /^([^:;<>]+?)(<<-->>|<<->>|-->>|->>|-->|->|--\)|-\)|--x|-x)([^:;<>]+):(.*)$/
+const noteLine = /^note\s+(left of|right of|over)\s([^:;<>]+):(.*)$/i
+const activationLine = /^(activate|deactivate)\s([^:;<>]+)$/
 const openLine = /^(loop|alt|opt|par|critical|break|rect)(?:\s+(.*))?$/
 const divideLine = /^(?:else|and|option)(?:\s+(.*))?$/
 
@@ -35,6 +35,13 @@ function messageHead(arrow: string): MessageHead {
   if (arrow.endsWith('>>')) return 'arrow'
   if (arrow.endsWith(')')) return 'open'
   return arrow.endsWith('x') ? 'cross' : 'none'
+}
+
+function readParticipant(source: string) {
+  const separator = source.search(/\sas\s/)
+  const id = (separator < 0 ? source : source.slice(0, separator)).trim()
+  if (!id || /[:;<>]/.test(id)) return
+  return { id, label: labelLines(separator < 0 ? id : source.slice(separator + 4)) }
 }
 
 export function parseSequence(text: string): Sequence | undefined {
@@ -55,16 +62,16 @@ export function parseSequence(text: string): Sequence | undefined {
       messageNumber = 1
       continue
     }
-    const participant = participantLine.exec(line)
+    const declared = participantLine.exec(line)
+    const participant = declared && readParticipant(declared[2])
     if (participant) {
-      const [, keyword, id, label] = participant
-      participants.set(id, { id, label: labelLines(label ?? id), person: keyword === 'actor' })
+      participants.set(participant.id, { ...participant, person: declared[1] === 'actor' })
       continue
     }
     const note = noteLine.exec(line)
     if (note) {
-      const over = note[2].split(/\s*,\s*/)
-      if (over.length > 2) return
+      const over = note[2].split(',').map((id) => id.trim())
+      if (over.length > 2 || over.includes('')) return
       steps.push({
         kind: 'note',
         side: note[1].toLowerCase().split(' ')[0] as 'left' | 'right' | 'over',
@@ -73,11 +80,11 @@ export function parseSequence(text: string): Sequence | undefined {
       })
       continue
     }
-    const activation = /^(activate|deactivate)\s+([^:;<>]+)$/.exec(line)
+    const activation = activationLine.exec(line)
     if (activation) {
       steps.push({
         kind: activation[1] as 'activate' | 'deactivate',
-        id: mention(activation[2]),
+        id: mention(activation[2].trim()),
       })
       continue
     }
@@ -101,14 +108,16 @@ export function parseSequence(text: string): Sequence | undefined {
       continue
     }
     const message = messageLine.exec(line)
-    if (!message) return
-    const [, from, arrow, activationMark, to, text] = message
+    const target = message && /^\s*([+-]?)\s*([^\s+-].*)$/.exec(message[3])
+    if (!target) return
+    const [, from, arrow, , text] = message
+    const [, activationMark, to] = target
     const label = labelLines(text)
     if (messageNumber) label[0] = `${messageNumber++}. ${label[0] ?? ''}`
     steps.push({
       kind: 'message',
-      from: mention(from),
-      to: mention(to),
+      from: mention(from.trim()),
+      to: mention(to.trim()),
       label,
       dashed: arrow.includes('--'),
       startHead: arrow.startsWith('<<') ? 'arrow' : 'none',
