@@ -1,3 +1,4 @@
+import { Database } from 'bun:sqlite'
 import { mkdir, mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { parseModelInfo } from '../../../src/server/providers/model-info'
@@ -12,6 +13,7 @@ import {
   parseAgyThreads,
   parseAgyUserShellCommands,
   readAgyHistory,
+  readAgyTitle,
 } from '../../../src/server/providers/agy'
 
 function parseAgyMessages(content: string, id = '') {
@@ -379,6 +381,35 @@ test('Antigravity history prefers transcript_full.jsonl over truncated transcrip
       '回答\n<truncated 20 bytes>\n末尾',
     ])
   } finally {
+    await rm(dir, { recursive: true, force: true })
+  }
+})
+
+test('Antigravity reads the conversation title from conversation_summaries.db', async () => {
+  const dir = await mkdtemp(tmpdir() + '/hwcx-agy-title-')
+  const id = crypto.randomUUID()
+  const untitled = crypto.randomUUID()
+  let db: Database | undefined
+  try {
+    expect(await readAgyTitle(id, dir)).toBeNull()
+    expect(await readAgyTitle('not-a-uuid', dir)).toBeNull()
+    db = new Database(dir + '/conversation_summaries.db')
+    db.run(
+      'create table conversation_summaries (conversation_id text primary key, title text not null default "", preview text not null default "")',
+    )
+    db.run('insert into conversation_summaries values (?, ?, ?)', [untitled, '  ', '最初の質問'])
+    expect(await readAgyTitle(id, dir)).toBeNull()
+    expect(await readAgyTitle(untitled, dir)).toBeNull()
+    db.run('insert into conversation_summaries values (?, ?, ?)', [
+      id,
+      ' 要約タイトル ',
+      '最初の質問',
+    ])
+    expect(await readAgyTitle(id, dir)).toBe('要約タイトル')
+    db.run('update conversation_summaries set title = ? where conversation_id = ?', ['更新後', id])
+    expect(await readAgyTitle(id, dir)).toBe('更新後')
+  } finally {
+    db?.close()
     await rm(dir, { recursive: true, force: true })
   }
 })

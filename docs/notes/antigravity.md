@@ -20,3 +20,4 @@
 - `agy models` には、Gemini 4 系と Helium のほかに Orchestrator（`gemini-pro-orchestrator…`）と Claude のモデルも並ぶ。選択肢には `gemini-` の後に数字が続くモデルと `gemini-helium` だけを出す（`src/server/providers/models.ts`）。
 - 「自動」（`--mode auto`）は端末のサンドボックスを前提とし、AppArmor が非特権ユーザー名前空間を制限する環境では `sandbox unavailable` になる。そのため、エージェント追加時の選択肢に出さない（`src/shared/project.ts`）。
 - 使えるスキルと MCP は transcript に残らず、会話の DB の `gen_metadata` にあるプロンプト本文から読む。本文が残るのは新しい行だけで、後ろに会話の内容も続くため、最初の `</skills>` までを対象にする（`src/server/providers/agy.ts`）。
+- 会話のタイトルは transcript に残らないため、`conversation_summaries.db` の `conversation_summaries.title` から読む。`preview` にはタイトルが付く前の最初の発言が入るため使わない（`src/server/providers/agy.ts`）。

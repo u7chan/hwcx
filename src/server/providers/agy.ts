@@ -398,6 +398,30 @@ export async function agyCapabilities(
   }
 }
 
+export async function readAgyTitle(id: string, base = agyHome) {
+  if (!uuid.test(id)) return null
+  const path = base + '/conversation_summaries.db'
+  if (!(await Bun.file(path).exists())) return null
+  let db: Database | undefined
+  try {
+    db = new Database(path, { readonly: true })
+    const row = db
+      .query<{ title: string | null }, [string]>(
+        'select title from conversation_summaries where conversation_id = ?',
+      )
+      .get(id)
+    return row?.title?.trim() || null
+  } catch {
+    return null
+  } finally {
+    db?.close()
+  }
+}
+
+export function agyTitle(id: string) {
+  return readAgyTitle(id)
+}
+
 function stopsPath(dir: string, id: string) {
   if (!uuid.test(id)) throw new Error('Invalid session')
   return dir + '/agy-' + id + '.stops'
