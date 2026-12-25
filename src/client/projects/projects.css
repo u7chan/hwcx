@@ -395,8 +395,12 @@
     }
   }
 
-  & .active-project-name {
-    flex: 1 1 auto;
+  & .agent-branch {
+    font-size: 12px;
+  }
+
+  & .active-git-count:not(:empty) {
+    margin-left: 8px;
   }
 
   @media (prefers-reduced-motion: no-preference) {

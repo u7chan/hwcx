@@ -60,6 +60,7 @@ function GitMenuItems({ project }: { project: Project }) {
   const sync = state?.defaultSync
   const treeId = state?.branches?.find((item) => item.branch === branch)?.id
   const tree = project.worktrees.find((item) => item.id === treeId)
+  const main = project.worktrees.find((item) => item.id === 'main')
   const pullBlocker = !state?.branches
     ? ''
     : !sync
@@ -67,7 +68,9 @@ function GitMenuItems({ project }: { project: Project }) {
       : sync.gone
         ? '参照なし'
         : !tree?.available
-          ? '作業先なし'
+          ? tree || !main?.available
+            ? '作業先なし'
+            : '未切り替え'
           : ''
   return (
     <>
