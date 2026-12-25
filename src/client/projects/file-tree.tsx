@@ -145,17 +145,19 @@ function FileRow({
   const content = (
     <>
       <FileIcon name={name} />
-      <span class="file-name">
-        {found ? <Highlighted text={name} /> : <FilePath path={name} />}
-        {found && folder && (
-          <small>
-            <Highlighted text={folder} />
-          </small>
+      <span class="name-and-counts">
+        <span class="file-name">
+          {found ? <Highlighted text={name} /> : <FilePath path={name} />}
+          {found && folder && (
+            <small>
+              <Highlighted text={folder} />
+            </small>
+          )}
+        </span>
+        {look === 'changed' && file.change !== 'A' && !file.withheld && (
+          <LineCounts added={file.added ?? 0} removed={file.removed ?? 0} />
         )}
       </span>
-      {look === 'changed' && file.change !== 'A' && !file.withheld && (
-        <LineCounts added={file.added ?? 0} removed={file.removed ?? 0} />
-      )}
       <ChangeMark change={file.change} />
     </>
   )

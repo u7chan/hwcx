@@ -190,10 +190,10 @@
 }
 
 .tree-row {
-  padding-left: calc(30px + var(--depth, 0) * 16px);
+  padding-left: calc(30px + min(var(--depth, 0) * 16px, 50% - 76px));
 
   &[aria-expanded] {
-    padding-left: calc(6px + var(--depth, 0) * 16px);
+    padding-left: calc(6px + min(var(--depth, 0) * 16px, 50% - 76px));
   }
 
   & svg {
@@ -235,7 +235,7 @@
   align-items: center;
   gap: 8px;
   margin: 0;
-  padding: 6px 12px 12px calc(47px + var(--depth, 0) * 16px);
+  padding: 6px 12px 12px calc(47px + min(var(--depth, 0) * 16px, 50% - 76px));
   color: var(--color-text-subtle);
   font-size: 13px;
   line-height: 1.5;
@@ -262,6 +262,26 @@
     background: none;
     color: var(--color-link);
     font-weight: 600;
+  }
+}
+
+.name-and-counts {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: 6px;
+  min-width: 0;
+
+  & .file-name {
+    flex: 1 1 120px;
+  }
+
+  & .line-counts {
+    flex: 0 1 auto;
+    flex-wrap: wrap;
+    column-gap: 8px;
+    row-gap: 0;
   }
 }
 
