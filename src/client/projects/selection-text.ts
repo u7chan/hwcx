@@ -13,6 +13,10 @@ function tableRow(cells: string[]) {
   return `| ${cells.join(' | ')} |\n`
 }
 
+function codeBlock(text: string, language: string, format: Format) {
+  return format === 'markdown' ? `\`\`\`${language}\n${text}\n\`\`\`\n\n` : `${text}\n\n`
+}
+
 function decorate(element: HTMLElement, inner: string, format: Format) {
   const markdown = format === 'markdown'
   const block = inner.replace(/\n+$/, '')
@@ -43,9 +47,7 @@ function decorate(element: HTMLElement, inner: string, format: Format) {
       return markdown && href !== inner ? `[${inner}](${href})` : inner
     }
     case 'PRE':
-      return markdown
-        ? `\`\`\`${element.dataset.language ?? ''}\n${block}\n\`\`\`\n\n`
-        : `${block}\n\n`
+      return codeBlock(block, element.dataset.language ?? '', format)
     case 'H1':
     case 'H2':
     case 'H3':
@@ -72,6 +74,8 @@ function textWithin(node: Node, range: Range, format: Format): string {
       node === range.endContainer ? range.endOffset : undefined,
     )
   if (!(node instanceof HTMLElement) || node.matches(unselectable)) return ''
+  const { mermaidSource } = node.dataset
+  if (mermaidSource !== undefined) return codeBlock(mermaidSource, 'mermaid', format)
   if (node.tagName === 'HR') return format === 'markdown' ? '---\n\n' : ''
   const inner = Array.from(node.childNodes, (child) => textWithin(child, range, format)).join('')
   const selectedInside = node.contains(range.commonAncestorContainer)

@@ -1,6 +1,7 @@
 import { type Child, memo } from 'hono/jsx'
 import { agentIdPattern } from '../../shared/messaging'
 import { markdownImagePattern } from '../../shared/attachments'
+import { MermaidDiagram } from '../mermaid/mermaid-diagram'
 import { ImagePreview } from './image-preview'
 import { CopyButton } from './copy-button'
 import { highlighted } from './highlighted'
@@ -203,13 +204,20 @@ export function Markdown({
         .slice(start, i)
         .map((codeLine) => codeLine.replace(fenceIndent, ''))
         .join('\n')
-      blocks.push(
+      const codeBlock = (
         <div class="code-block" style={style}>
           <pre data-language={language}>
             <Code text={codeText} language={language} />
           </pre>
           <CopyButton text={codeText} />
-        </div>,
+        </div>
+      )
+      blocks.push(
+        fence[2].toLowerCase() === 'mermaid' ? (
+          <MermaidDiagram source={codeText} style={style} fallback={codeBlock} />
+        ) : (
+          codeBlock
+        ),
       )
       i++
       continue

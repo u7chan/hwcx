@@ -14,6 +14,7 @@
 - `<audio>` は `src` が変わると再生が止まる。ほかの作業先のファイル一覧を開いている間は `fileUrl` の結果が変わるため、返信のプレーヤーは最初の URL を使い続ける（`src/client/projects/file-links.tsx`）。
 - サブメニューは、押したときの表示を `popovertarget` に任せる。`onClick` で開くと、押した時点でブラウザが「外側を押した」とみなしてサブメニューを閉じ、開き直すためちらつく（`src/client/projects/options-menu.tsx`）。
 - サブメニューを横に出すのは、画面幅が 768px 以上のときだけにする。これより狭いと左右どちらにも入りきらないことがあり、カーソルの下に重なって別の項目を押してしまう（`src/client/projects/options-menu.tsx`）。
+- Mermaid の図の文字幅は、ブラウザで測らず文字の種類から見積もる。Noto Sans JP は使う文字のファイルだけを後から読み込むため、表示した時点で測ると代わりのフォントの幅になり、読み込み後に文字が枠からはみ出すことがある（`src/client/mermaid/label.ts`）。
 
 ## xterm.js
 
