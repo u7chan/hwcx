@@ -204,7 +204,10 @@ function MessageForm({
     const field = input.current
     if (!prompt || !field) return
     requestPrompt(null)
-    const text = appendPrompt(field.value, prompt)
+    const plainDraft = isShellCommand(agent.provider, field.value.trimStart())
+      ? field.value.replace(/^[\s!]+/, '')
+      : field.value
+    const text = appendPrompt(plainDraft, prompt)
     const startsShellMode = isShellCommand(agent.provider, text)
     field.value = startsShellMode ? text.slice(1) : text
     setShellMode(startsShellMode)
