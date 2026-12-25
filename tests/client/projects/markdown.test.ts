@@ -59,6 +59,18 @@ test('br tags in table cells become line breaks', () => {
   )
 })
 
+test('table separators may use fewer than three hyphens', () => {
+  const html = String(Markdown({ text: '| A | B | C |\n|-|:-:|--:|\n| 1 | 2 | 3 |' }))
+  expect(html).toContain('<td>1</td>')
+  expect(html).toContain('<td style="text-align:center">2</td>')
+  expect(html).toContain('<td style="text-align:right">3</td>')
+})
+
+test('list items containing pipes do not become a table', () => {
+  const html = String(Markdown({ text: '- A | B\n- | -\n- C | D | E' }))
+  expect(html).toContain('<ul><li>A | B</li><li>| -</li><li>C | D | E</li></ul>')
+})
+
 test('indented list items render as lists', () => {
   const html = String(Markdown({ text: '3. 見出し\n\n   * 項目 A\n\n   * 項目 B' }))
   expect(html).toContain('<ul><li>項目 A</li></ul>')
