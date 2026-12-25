@@ -221,10 +221,7 @@ export function Markdown({
     if (line.includes('|') && lines[i]?.includes('|')) {
       const headers = cells(line)
       const separator = cells(lines[i])
-      if (
-        separator.length === headers.length &&
-        separator.every((cell) => /^:?-{3,}:?$/.test(cell))
-      ) {
+      if (separator.length === headers.length && separator.every((cell) => /^:?-+:?$/.test(cell))) {
         i++
         const columnStyles = separator.map(columnStyle)
         const rows: string[][] = []
