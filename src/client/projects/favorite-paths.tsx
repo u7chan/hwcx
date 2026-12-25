@@ -23,7 +23,7 @@ export function FavoritePathButtons() {
     .map((item) => item.path)
   if (!paths.length) return null
   return (
-    <div class="favorite-paths">
+    <div class="favorite-buttons">
       {paths.map((path) => (
         <button key={path} type="button" class="file-chip" onClick={() => addDraftReference(path)}>
           <ReferenceIcon path={path} />

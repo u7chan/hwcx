@@ -1,0 +1,22 @@
+.favorite-prompts-dialog {
+  & .cleanup-item > svg {
+    flex: none;
+    color: var(--color-text-subtle);
+  }
+
+  & .prompt-summary small {
+    text-wrap: nowrap;
+  }
+
+  & textarea {
+    min-width: 0;
+    border: 1px solid var(--color-border);
+    background: var(--color-surface);
+    color: inherit;
+    font-size: 16px;
+  }
+
+  & .prompt-remove {
+    flex: none;
+  }
+}

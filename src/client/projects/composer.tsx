@@ -10,6 +10,7 @@ import { ContextMeter } from './context-meter'
 import { currentThread, scheduledMessage } from './history-store'
 import { ModelInfo } from './model-info'
 import { now } from '../now-store'
+import { appendPrompt, requestPrompt, requestedPrompt } from './favorite-prompts-store'
 import { appendQuote, requestQuote, requestedQuote } from './quote-store'
 import { StrokeIcon, clockIconPath } from './stroke-icon'
 import { ComposerUsage } from '../usage/usage'
@@ -198,6 +199,23 @@ function MessageForm({
     field.setSelectionRange(field.value.length, field.value.length)
     field.scrollTop = field.scrollHeight
   }, [quote])
+  const prompt = requestedPrompt.value
+  useEffect(() => {
+    const field = input.current
+    if (!prompt || !field) return
+    requestPrompt(null)
+    const sendsToShell = shellMode || isShellCommand(agent.provider, field.value)
+    const plainDraft = sendsToShell ? field.value.replace(/^[\s!]+/, '') : field.value
+    const text = appendPrompt(plainDraft, prompt)
+    const startsShellMode = isShellCommand(agent.provider, text)
+    field.value = startsShellMode ? text.slice(1) : text
+    setShellMode(startsShellMode)
+    setEmpty(!field.value.trim())
+    writeDraft(agent.projectId, agent.id, text)
+    focusInput()
+    field.setSelectionRange(field.value.length, field.value.length)
+    field.scrollTop = field.scrollHeight
+  }, [prompt])
 
   return (
     <form

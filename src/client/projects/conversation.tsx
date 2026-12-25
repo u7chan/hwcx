@@ -3,6 +3,7 @@ import { memo } from 'hono/jsx/dom'
 import { AgentMenu } from './agent-menu'
 import { AgentInfoDialog, showAgentInfoDialog } from './agent-info'
 import { FavoritePathButtons } from './favorite-paths'
+import { FavoritePromptButtons } from './favorite-prompts'
 import { SelectionToolbar } from './selection-toolbar'
 import { FilePreview } from './file-preview'
 import { addDraftReference, draggedReference, setDraggedReference } from './references-store'
@@ -200,6 +201,7 @@ function NewConversation() {
       <span class="new-conversation-title">何から始めますか？</span>
       <AgentPlace />
       <FavoritePathButtons />
+      <FavoritePromptButtons />
     </div>
   )
 }
