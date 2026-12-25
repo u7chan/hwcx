@@ -1,0 +1,108 @@
+.mermaid-diagram {
+  --mermaid-background: var(--color-fill);
+  --mermaid-group: color-mix(in srgb, var(--color-fill-strong) 50%, var(--color-fill));
+  position: relative;
+
+  & .copy-button {
+    position: absolute;
+    top: 0;
+    right: 0;
+    background: var(--mermaid-background);
+  }
+
+  & .mermaid-scroll {
+    flex: 1;
+    min-width: 0;
+    overflow-x: auto;
+  }
+
+  & svg {
+    display: block;
+    margin-inline: auto;
+    padding-inline-end: 44px;
+    user-select: none;
+  }
+
+  & text {
+    fill: var(--color-text);
+    font-size: 13px;
+
+    &:is([data-kind='title'], [data-kind='group']) {
+      font-weight: 600;
+    }
+
+    &:is([data-kind='muted'], [data-kind='condition']) {
+      fill: var(--color-text-muted);
+    }
+
+    &:is([data-kind='group'], [data-kind='message'], [data-kind='condition']) {
+      stroke: var(--mermaid-background);
+      stroke-width: 4px;
+      stroke-linejoin: round;
+      paint-order: stroke;
+    }
+
+    &[data-kind='group'] {
+      stroke: var(--mermaid-group);
+    }
+  }
+
+  & .mermaid-node {
+    fill: var(--color-surface);
+    stroke: var(--color-control-off);
+  }
+
+  & .mermaid-decision {
+    fill: var(--color-info-fill-soft);
+    stroke: var(--color-primary);
+  }
+
+  & .mermaid-group {
+    fill: var(--mermaid-group);
+    stroke: var(--color-border);
+  }
+
+  & .mermaid-note {
+    fill: var(--color-warning-fill);
+  }
+
+  & .mermaid-line {
+    fill: none;
+    stroke: var(--color-text-subtle);
+    stroke-width: 1.5;
+
+    &[data-line='thick'] {
+      stroke-width: 3;
+    }
+  }
+
+  & [data-line='dotted'] {
+    stroke-dasharray: 4 4;
+  }
+
+  & .mermaid-ring {
+    fill: var(--mermaid-background);
+  }
+
+  & .mermaid-mark {
+    fill: var(--color-text-subtle);
+  }
+
+  & .mermaid-divider {
+    stroke: var(--color-divider);
+  }
+
+  & .mermaid-lifeline {
+    stroke: var(--color-control-off);
+    stroke-dasharray: 3 4;
+  }
+
+  & .mermaid-frame {
+    fill: none;
+    stroke: var(--color-control-off);
+  }
+
+  & .mermaid-tab {
+    fill: var(--color-fill-strong);
+  }
+}
