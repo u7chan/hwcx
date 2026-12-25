@@ -125,6 +125,12 @@ export function isPresent({ change }: WorkspaceFile) {
 
 const presentFiles = computed(() => workspaceFiles.value?.filter(isPresent) ?? null)
 
+export const visibleRevealedRow = computed(() => {
+  const row = revealedRow.value
+  if (!row || row.path.endsWith('/')) return row
+  return presentFiles.value?.some((file) => file.path === row.path) ? row : null
+})
+
 export const fileTree = computed(() => presentFiles.value && folderTree(presentFiles.value))
 
 function folderRowOf(target: string, folders = fileTree.value?.folders ?? []): Folder | undefined {

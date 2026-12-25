@@ -4,6 +4,7 @@ export function markdownTarget(source: string, href: string) {
   try {
     const anchor = decodeURIComponent(fragments.join('#'))
     const path = decodeURIComponent(location.split('?')[0])
+    if (!source && /(?:\/(?:\.{1,2})?|:\d+(?::\d+)?)$/.test(path)) return
     if (!path) return { path: source, anchor }
     if (source.startsWith('/') || path.startsWith('/') || /[\\\p{Cc}]/u.test(path)) return
     const parts = source.split('/').slice(0, -1)

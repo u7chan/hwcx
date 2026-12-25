@@ -24,7 +24,16 @@ test('message links resolve from the workspace root', () => {
     path: 'src/lanes.py',
     anchor: 'L42-L58',
   })
-  expect(markdownTarget('', '../lanes.py')).toBeUndefined()
+  for (const href of [
+    '../lanes.py',
+    '/src/a.ts#L42',
+    'src/a.ts:42',
+    'src/',
+    'src%2F',
+    'src/.',
+    'src/sub/..',
+  ])
+    expect(markdownTarget('', href)).toBeUndefined()
 })
 
 test('line anchors use positive, ordered line numbers', () => {

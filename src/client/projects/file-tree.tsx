@@ -29,7 +29,7 @@ import {
   openFolders,
   rememberedListScroll,
   rememberListScroll,
-  revealedRow,
+  visibleRevealedRow,
   revealRow,
   searchWords,
   setChangedFolderOpen,
@@ -141,7 +141,9 @@ function FileRow({
     style: { '--depth': String(depth) },
     'data-dimmed': (file.ignored || file.withheld) && !editsEnvFile(file) ? 'true' : undefined,
     'aria-current':
-      (filePreview.value?.path ?? revealedRow.value?.path) === file.path ? 'true' : undefined,
+      (filePreview.value?.path ?? visibleRevealedRow.value?.path) === file.path
+        ? 'true'
+        : undefined,
   }
   const content = (
     <>
@@ -549,11 +551,10 @@ export function FileTree({
   useEffect(() => {
     list.current?.querySelector('[aria-current="true"]')?.scrollIntoView({ block: 'nearest' })
   }, [previewPath])
-  const revealed = revealedRow.value
-  const ready = !!fileTree.value
+  const revealed = visibleRevealedRow.value
   useEffect(() => {
-    if (!hidden && ready && revealed && list.current) void showTreeRow(list.current, revealed.path)
-  }, [hidden, ready, revealed])
+    if (!hidden && revealed && list.current) void showTreeRow(list.current, revealed.path)
+  }, [hidden, revealed])
   function searchFor(text: string) {
     setFileSearch(text)
     list.current?.scrollTo(0, 0)

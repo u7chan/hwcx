@@ -67,7 +67,7 @@ export function FileLinks({ links }: { links: LinkedFile[] }) {
 
 export function messageFileLink(href: string, label: Child) {
   const target = markdownTarget('', href)
-  if (!target?.path) return label
+  if (!target?.path) return
   const view = filePreviewKind(target.path)
   if (view === 'pdf')
     return (
