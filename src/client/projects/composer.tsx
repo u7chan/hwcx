@@ -208,7 +208,7 @@ function MessageForm({
     const startsShellMode = isShellCommand(agent.provider, text)
     field.value = startsShellMode ? text.slice(1) : text
     setShellMode(startsShellMode)
-    setEmpty(false)
+    setEmpty(!field.value.trim())
     writeDraft(agent.projectId, agent.id, text)
     focusInput()
     field.setSelectionRange(field.value.length, field.value.length)
