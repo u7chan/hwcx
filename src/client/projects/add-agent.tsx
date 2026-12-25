@@ -208,7 +208,8 @@ function AddAgentForm({
   const [remoteMcpOn, setRemoteMcpOn] = useState(false)
   const [subpage, setSubpage] = useState<'delegation' | 'remote-mcp' | null>(null)
   const [remoteMcpChoice, setRemoteMcpChoice] = useState(initial.remoteMcpChoice)
-  const registeredMcpNames = remoteMcpServers.value?.map(({ name }) => name) ?? []
+  const enabledRemoteMcpServers = remoteMcpServers.value?.filter(({ enabled }) => enabled) ?? []
+  const registeredMcpNames = enabledRemoteMcpServers.map(({ name }) => name)
   const remoteMcpNames = remoteMcpChoice
     ? registeredMcpNames.filter((name) => remoteMcpChoice.includes(name))
     : registeredMcpNames
@@ -559,7 +560,7 @@ function AddAgentForm({
               {remoteMcpError.value ? (
                 <small>{remoteMcpError.value}</small>
               ) : (
-                !!remoteMcpServers.value?.length && (
+                !!enabledRemoteMcpServers.length && (
                   <div class="remote-mcp-picker">
                     <ToggleSwitch
                       label="HWCX に登録した MCP"
@@ -622,6 +623,7 @@ function AddAgentForm({
       )}
       {subpage === 'remote-mcp' && (
         <RemoteMcpPickerSubpage
+          servers={enabledRemoteMcpServers}
           selectedNames={remoteMcpNames}
           onChange={(names) => {
             save('remote-mcp:' + provider, names.join(','))

@@ -1,19 +1,24 @@
-import { signal } from 'hono/jsx/signal'
-import type { RemoteMcpCheck, RemoteMcpServer } from '../../shared/mcp'
+import { computed, signal } from 'hono/jsx/signal'
+import type { RegisteredRemoteMcpServer, RemoteMcpCheck, RemoteMcpServer } from '../../shared/mcp'
 import { api } from '../api'
 
 const emptyDraft: RemoteMcpServer = { name: '', url: '' }
 
-export const remoteMcpServers = signal<RemoteMcpServer[] | null>(null)
+export const remoteMcpServers = signal<RegisteredRemoteMcpServer[] | null>(null)
 export const remoteMcpChecks = signal<Record<string, RemoteMcpCheck | 'checking'>>({})
 export const remoteMcpDraft = signal(emptyDraft)
-export const selectedRemoteMcp = signal<RemoteMcpServer | null>(null)
+const selectedRemoteMcpName = signal<string | null>(null)
+export const selectedRemoteMcp = computed(
+  () => remoteMcpServers.value?.find(({ name }) => name === selectedRemoteMcpName.value) ?? null,
+)
 export const remoteMcpError = signal('')
 export const remoteMcpInvalidFields = signal<(keyof RemoteMcpServer)[]>([])
 export const savingRemoteMcp = signal(false)
 
-function isRegistered({ name, url }: RemoteMcpServer) {
-  return !!remoteMcpServers.value?.some((server) => server.name === name && server.url === url)
+function isEnabled({ name, url }: RemoteMcpServer) {
+  return !!remoteMcpServers.value?.some(
+    (server) => server.name === name && server.url === url && server.enabled,
+  )
 }
 
 async function requestServers(
@@ -22,7 +27,8 @@ async function requestServers(
 ) {
   try {
     const data = (await (await request).json()) as
-      { servers: RemoteMcpServer[] } | { error: string; invalidFields?: (keyof RemoteMcpServer)[] }
+      | { servers: RegisteredRemoteMcpServer[] }
+      | { error: string; invalidFields?: (keyof RemoteMcpServer)[] }
     if ('error' in data) {
       remoteMcpError.value = data.error
       remoteMcpInvalidFields.value = data.invalidFields ?? []
@@ -45,7 +51,7 @@ export async function checkRemoteMcp(server: RemoteMcpServer) {
     const response = await api['remote-mcp'][':name'].check.$post({ param: { name: server.name } })
     if (response.ok) check = await response.json()
   } catch {}
-  if (!isRegistered(server)) return
+  if (!isEnabled(server)) return
   const { [server.name]: _, ...others } = remoteMcpChecks.value
   remoteMcpChecks.value = check ? { ...others, [server.name]: check } : others
   if (!check) remoteMcpError.value = '疎通を確認できませんでした'
@@ -61,11 +67,11 @@ export function loadRemoteMcpServers() {
 
 export async function loadRemoteMcp() {
   if (!(await loadRemoteMcpServers())) return
-  for (const server of remoteMcpServers.value ?? []) void checkRemoteMcp(server)
+  for (const server of remoteMcpServers.value ?? []) if (server.enabled) void checkRemoteMcp(server)
 }
 
-export function selectRemoteMcp(server: RemoteMcpServer) {
-  selectedRemoteMcp.value = server
+export function selectRemoteMcp(server: RegisteredRemoteMcpServer) {
+  selectedRemoteMcpName.value = server.name
 }
 
 export function dismissRemoteMcpError() {
@@ -96,6 +102,26 @@ export async function addRemoteMcp() {
   }
   savingRemoteMcp.value = false
   return added
+}
+
+export async function setRemoteMcpEnabled(name: string, enabled: boolean) {
+  if (savingRemoteMcp.value) return false
+  savingRemoteMcp.value = true
+  const updated = await requestServers(
+    api['remote-mcp'][':name'].$patch({ param: { name }, json: { enabled } }),
+    '設定を変更できませんでした',
+  )
+  if (updated) {
+    if (enabled) {
+      const server = remoteMcpServers.value?.find((item) => item.name === name)
+      if (server) void checkRemoteMcp(server)
+    } else {
+      const { [name]: _, ...others } = remoteMcpChecks.value
+      remoteMcpChecks.value = others
+    }
+  }
+  savingRemoteMcp.value = false
+  return updated
 }
 
 export async function removeRemoteMcp(name: string) {

@@ -36,6 +36,10 @@ export type RemoteMcpServer = {
   url: string
 }
 
+export type RegisteredRemoteMcpServer = RemoteMcpServer & {
+  enabled: boolean
+}
+
 export type RemoteMcpFailure = 'unreachable' | 'timeout' | 'not-mcp' | 'tools-failed'
 
 export type RemoteMcpCheck =

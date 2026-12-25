@@ -1,8 +1,9 @@
 import { afterEach, beforeEach, expect, test } from 'bun:test'
-import { mkdtempSync, rmSync } from 'node:fs'
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { createApi } from '../../../src/server/api'
 import { checkRemoteMcp } from '../../../src/server/mcp/remote-check'
+import { readRemoteMcp } from '../../../src/server/mcp/remote-registry'
 import { submit } from '../../helpers'
 
 type Rpc = { id?: number; method: string; params?: { cursor?: string } }
@@ -162,12 +163,21 @@ test('remote MCP routes require login, keep unreachable servers and reject unsaf
   })
 
   const added = await send('POST', '/remote-mcp', { name: 'image', url, extra: true })
-  expect(await added.json()).toEqual({ servers: [{ name: 'image', url }] })
+  expect(await added.json()).toEqual({ servers: [{ name: 'image', url, enabled: true }] })
   const duplicate = await send('POST', '/remote-mcp', { name: 'image', url })
   expect(duplicate.status).toBe(409)
   expect(await duplicate.json()).toMatchObject({ invalidFields: ['name'] })
   expect(await (await send('GET', '/remote-mcp')).json()).toEqual({
-    servers: [{ name: 'image', url }],
+    servers: [{ name: 'image', url, enabled: true }],
+  })
+
+  expect((await send('PATCH', '/remote-mcp/image', { enabled: 'no' })).status).toBe(400)
+  expect((await send('PATCH', '/remote-mcp/other', { enabled: false })).status).toBe(404)
+  expect(await (await send('PATCH', '/remote-mcp/image', { enabled: false })).json()).toEqual({
+    servers: [{ name: 'image', url, enabled: false }],
+  })
+  expect(await (await send('PATCH', '/remote-mcp/image', { enabled: true })).json()).toEqual({
+    servers: [{ name: 'image', url, enabled: true }],
   })
 
   expect(await (await send('POST', '/remote-mcp/image/check')).json()).toEqual({
@@ -177,4 +187,18 @@ test('remote MCP routes require login, keep unreachable servers and reject unsaf
   expect((await send('POST', '/remote-mcp/other/check')).status).toBe(404)
 
   expect(await (await send('DELETE', '/remote-mcp/image')).json()).toEqual({ servers: [] })
+})
+
+test('remote MCP registrations without an enabled flag are treated as enabled', () => {
+  writeFileSync(
+    dir + '/remote-mcp.json',
+    JSON.stringify([
+      { name: 'legacy', url: 'http://192.0.2.10:8000/mcp' },
+      { name: 'off', url: 'http://192.0.2.10:8001/mcp', enabled: false },
+    ]),
+  )
+  expect(readRemoteMcp(dir)).toEqual([
+    { name: 'legacy', url: 'http://192.0.2.10:8000/mcp', enabled: true },
+    { name: 'off', url: 'http://192.0.2.10:8001/mcp', enabled: false },
+  ])
 })

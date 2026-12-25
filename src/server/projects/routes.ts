@@ -394,9 +394,9 @@ export function projectRoutes(
         const project = projectList(dir).find((item) => item.id === projectId)
         if (!project) return c.json({ error: 'プロジェクトが見つかりません' }, 404)
         const { remoteMcpNames, delegation, ...input } = c.req.valid('json')
-        const remoteMcpServers = readRemoteMcp(dir).filter(({ name }) =>
-          remoteMcpNames.includes(name),
-        )
+        const remoteMcpServers = readRemoteMcp(dir)
+          .filter(({ name, enabled }) => enabled && remoteMcpNames.includes(name))
+          .map(({ name, url }) => ({ name, url }))
         if (remoteMcpServers.length !== remoteMcpNames.length)
           return c.json(
             { error: '選んだ MCP の登録が変わっています。開き直してからお試しください' },

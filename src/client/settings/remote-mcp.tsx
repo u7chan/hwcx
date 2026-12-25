@@ -3,6 +3,7 @@ import { useRef, useState } from 'hono/jsx'
 import { DialogFrame, showDialog } from '../dialog'
 import { Spinner } from '../projects/status-icon'
 import { StrokeIcon, plusIconPath, trashIconPath } from '../projects/stroke-icon'
+import { ToggleSwitch } from '../toggle-switch'
 import { McpError, ToolList } from './mcp'
 import {
   addRemoteMcp,
@@ -19,6 +20,7 @@ import {
   savingRemoteMcp,
   selectedRemoteMcp,
   selectRemoteMcp,
+  setRemoteMcpEnabled,
 } from './remote-mcp-store'
 import { RefreshButton, SettingsGroup, SettingsLayout } from './settings-layout'
 import { leaveSettingsPage, openSettingsPage } from './settings-page-store'
@@ -42,7 +44,14 @@ const failures: Record<RemoteMcpFailure, { label: string; hint: string }> = {
   },
 }
 
-function CheckResult({ check }: { check?: RemoteMcpCheck | 'checking' }) {
+function CheckResult({
+  enabled,
+  check,
+}: {
+  enabled: boolean
+  check?: RemoteMcpCheck | 'checking'
+}) {
+  if (!enabled) return <span class="mcp-status">無効</span>
   if (!check) return <span class="mcp-status">未確認</span>
   if (check === 'checking') return <span class="mcp-status">確認中</span>
   if (!check.ok)
@@ -150,12 +159,13 @@ export function RegisteredMcpPage() {
       }
     >
       {!adding && remoteMcpError.value && <McpError>{remoteMcpError.value}</McpError>}
-      <SettingsGroup note="使うかどうかは、エージェントを追加するときに選びます">
+      <SettingsGroup note="有効な MCP は、エージェントを追加するときに選べます">
         {servers?.map((server) => (
           <button
             key={server.name}
             type="button"
             class="settings-row"
+            data-disabled={String(!server.enabled)}
             onClick={() => {
               selectRemoteMcp(server)
               openSettingsPage('registered-mcp/detail')
@@ -165,7 +175,7 @@ export function RegisteredMcpPage() {
               <span class="mcp-server-name">{server.name}</span>
               <span class="mcp-server-url">{server.url}</span>
               <span class="mcp-server-meta">
-                <CheckResult check={checks[server.name]} />
+                <CheckResult enabled={server.enabled} check={checks[server.name]} />
               </span>
             </span>
             <StrokeIcon path="m9 18 6-6-6-6" size={16} />
@@ -205,7 +215,7 @@ export function RegisteredMcpDetailPage() {
       page="registered-mcp/detail"
       title={server?.name ?? ''}
       action={
-        server && (
+        server?.enabled && (
           <RefreshButton
             loading={check === 'checking'}
             onRefresh={() => void checkRemoteMcp(server)}
@@ -215,17 +225,27 @@ export function RegisteredMcpDetailPage() {
     >
       {server && (
         <>
-          <SettingsGroup note={result && !result.ok ? failures[result.reason].hint : undefined}>
+          <SettingsGroup
+            note={server.enabled && result && !result.ok ? failures[result.reason].hint : undefined}
+          >
             <div class="settings-row">
               <span class="mcp-server-body">
                 <span class="mcp-server-url">{server.url}</span>
                 <span class="mcp-server-meta">
-                  <CheckResult check={check} />
+                  <CheckResult enabled={server.enabled} check={check} />
                 </span>
               </span>
             </div>
           </SettingsGroup>
-          {result?.ok && <ToolList tools={result.tools} />}
+          <SettingsGroup note="無効にすると、エージェントを追加するときの候補に出なくなります">
+            <ToggleSwitch
+              label="有効"
+              on={server.enabled}
+              disabled={savingRemoteMcp.value}
+              onChange={(on) => void setRemoteMcpEnabled(server.name, on)}
+            />
+          </SettingsGroup>
+          {server.enabled && result?.ok && <ToolList tools={result.tools} />}
           {remoteMcpError.value && <McpError>{remoteMcpError.value}</McpError>}
           <SettingsGroup note="登録を削除しても、この MCP を選んで追加したエージェントでは引き続き使えます">
             <button
