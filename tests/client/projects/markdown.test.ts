@@ -66,6 +66,11 @@ test('table separators may use fewer than three hyphens', () => {
   expect(html).toContain('<td style="text-align:right">3</td>')
 })
 
+test('list items containing pipes do not become a table', () => {
+  const html = String(Markdown({ text: '- A | B\n- | -\n- C | D | E' }))
+  expect(html).toContain('<ul><li>A | B</li><li>| -</li><li>C | D | E</li></ul>')
+})
+
 test('indented list items render as lists', () => {
   const html = String(Markdown({ text: '3. 見出し\n\n   * 項目 A\n\n   * 項目 B' }))
   expect(html).toContain('<ul><li>項目 A</li></ul>')

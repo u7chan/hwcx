@@ -218,7 +218,7 @@ export function Markdown({
       blocks.push(<hr style={style} />)
       continue
     }
-    if (line.includes('|') && lines[i]?.includes('|')) {
+    if (line.includes('|') && lines[i]?.includes('|') && !list.test(lines[i])) {
       const headers = cells(line)
       const separator = cells(lines[i])
       if (separator.length === headers.length && separator.every((cell) => /^:?-+:?$/.test(cell))) {
