@@ -43,7 +43,27 @@ export function remoteMcpRoutes(dir: string) {
         const servers = readRemoteMcp(dir)
         if (servers.some(({ name }) => name === server.name))
           return c.json(rejection({ name: '同じ名前の MCP が登録されています' }), 409)
-        const next = [...servers, server]
+        const next = [...servers, { ...server, enabled: true }]
+        writeRemoteMcp(dir, next)
+        return c.json({ servers: next }, 200)
+      },
+    )
+    .patch(
+      '/remote-mcp/:name',
+      validator('json', (body: { enabled?: unknown }, c) =>
+        typeof body?.enabled === 'boolean'
+          ? { enabled: body.enabled }
+          : c.json({ error: '設定を確認してください' }, 400),
+      ),
+      (c) => {
+        const target = c.req.param('name')
+        const { enabled } = c.req.valid('json')
+        const servers = readRemoteMcp(dir)
+        if (!servers.some(({ name }) => name === target))
+          return c.json({ error: 'この MCP は登録されていません' }, 404)
+        const next = servers.map((server) =>
+          server.name === target ? { ...server, enabled } : server,
+        )
         writeRemoteMcp(dir, next)
         return c.json({ servers: next }, 200)
       },

@@ -201,7 +201,8 @@ test('created agents persist and route requests to distinct terminals in the sel
 test('an agent keeps the remote MCP servers chosen at creation after the registration changes', async () => {
   const demo = { name: 'demo-calc', url: 'http://192.0.2.10:8000/mcp' }
   const other = { name: 'other', url: 'http://192.0.2.10:8001/mcp' }
-  writeRemoteMcp(dir, [demo, other])
+  const disabled = { name: 'test-only', url: 'http://192.0.2.10:8002/mcp', enabled: false }
+  writeRemoteMcp(dir, [demo, other, disabled])
   const opened: Target[] = []
   const app = createApi(dir, {
     open: async (target) => {
@@ -216,11 +217,18 @@ test('an agent keeps the remote MCP servers chosen at creation after the registr
       headers: { 'Content-Type': 'application/json', cookie },
       body: JSON.stringify({ provider: 'codex', name: '開発', worktreeId: 'main', ...input }),
     })
-  for (const remoteMcpNames of ['demo-calc', ['unknown'], ['demo-calc', 'demo-calc']])
+  for (const remoteMcpNames of [
+    'demo-calc',
+    ['unknown'],
+    ['demo-calc', 'demo-calc'],
+    ['test-only'],
+  ])
     expect((await post({ remoteMcpNames })).status).toBe(400)
   const chosen = await (await post({ remoteMcpNames: ['demo-calc'] })).json()
   const unchosen = await (await post({ remoteMcpNames: [], remoteMcpServers: [other] })).json()
   expect(opened.map((target) => target.remoteMcpServers)).toEqual([[demo], undefined])
+  writeRemoteMcp(dir, [{ ...demo, enabled: false }])
+  expect(findTarget(dir, chosen.id)?.remoteMcpServers).toEqual([demo])
   writeRemoteMcp(dir, [])
   expect(findTarget(dir, chosen.id)?.remoteMcpServers).toEqual([demo])
   expect(findTarget(dir, unchosen.id)?.remoteMcpServers).toBeUndefined()

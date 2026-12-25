@@ -1,4 +1,4 @@
-import { remoteMcpServers } from '../settings/remote-mcp-store'
+import type { RemoteMcpServer } from '../../shared/mcp'
 import { ToggleSwitch } from '../toggle-switch'
 import { StrokeIcon } from './stroke-icon'
 
@@ -24,10 +24,12 @@ export function RemoteMcpPickerRow({
 }
 
 export function RemoteMcpPickerSubpage({
+  servers,
   selectedNames,
   onChange,
   onBack,
 }: {
+  servers: RemoteMcpServer[]
   selectedNames: string[]
   onChange: (names: string[]) => void
   onBack: () => void
@@ -42,7 +44,7 @@ export function RemoteMcpPickerSubpage({
       </strong>
       <div class="dialog-body">
         <small>CLI 側で有効にした MCP は、ここで選ばなくても使えます</small>
-        {remoteMcpServers.value?.map(({ name, url }) => (
+        {servers.map(({ name, url }) => (
           <ToggleSwitch
             key={name}
             label={

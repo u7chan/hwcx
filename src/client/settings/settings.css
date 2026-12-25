@@ -593,14 +593,14 @@
   }
 }
 
+.settings-card > .settings-row[data-disabled='true'] .mcp-server-name {
+  color: var(--color-text-muted);
+}
+
 .settings-card > .mcp-server-toggleable {
   gap: 0;
   padding: 0;
   align-items: stretch;
-
-  &[data-disabled='true'] .mcp-server-name {
-    color: var(--color-text-muted);
-  }
 
   & > button {
     background: transparent;
