@@ -1,5 +1,5 @@
 import { chmodSync, rmSync } from 'node:fs'
-import { chatGptAccessToken, LoginRequiredError, openAiApi } from './chatgpt-login'
+import { chatGptAccess, LoginRequiredError, openAiApi, type ChatGptAccess } from './chatgpt-login'
 
 export const openAiPath = '/openai/v1/'
 export const openAiHost = new URL(openAiApi).host
@@ -21,7 +21,7 @@ function refuse(status: number, message: string) {
 async function forward(req: Request, dir: string) {
   const body = await req.arrayBuffer()
   const headers = pickHeaders(req.headers, sentHeaders)
-  const send = (token: string) =>
+  const send = ({ token }: ChatGptAccess) =>
     fetch(openAiApi + '/responses', {
       method: 'POST',
       body,
@@ -29,11 +29,11 @@ async function forward(req: Request, dir: string) {
       signal: req.signal,
       timeout: false,
     } as RequestInit)
-  const token = await chatGptAccessToken(dir)
-  const first = await send(token)
+  const access = await chatGptAccess(dir)
+  const first = await send(access)
   if (first.status !== 401) return first
   await first.body?.cancel()
-  return send(await chatGptAccessToken(dir, token))
+  return send(await chatGptAccess(dir, access))
 }
 
 export function openChatGptRelay(path: string, dir: string, onForward: () => void) {

@@ -53,3 +53,6 @@
 - `codex app-server` が返す記録のパスは、隔離エージェントが書き換えられる。専用の HOME の中を指すものだけを読まないと、普段の会話を表示する（`src/server/providers/codex.ts`、#110）。
 - 指示を送り終えたかは、コンテナを使わず、記録のファイルから調べる。状態を確かめるたびに呼ばれるため、毎回コンテナを起動すると表示が遅れる（`src/server/providers/codex.ts`、#110）。
 - Codex の `plugins` と `apps`、利用状況の送信は、設定で切る。残すと、起動のたびに拒否した接続先が増え、エージェントが自分で開こうとした先と見分けにくい（`src/server/isolation/codex-cli.ts`、#110）。
+- 履歴を読むコンテナは、読み終えるたびに名前を指定して強制的に消す。`docker run` を止めても、中の処理が固まっていると、専用の HOME に書き込める状態で残る（`src/server/isolation/codex-program.ts`、#110）。
+- ログインの処理中にログアウトされたら、結果を保存せずに失効させる。保存すると、ログアウトした後に中継がまた使えるようになる（`src/server/isolation/chatgpt-login.ts`、#110）。
+- 401 の後に送り直すのは、最初と同じログインのときだけにする。待つ間に別のアカウントに切り替わっていると、前のアカウントの会話を送ってしまう（`src/server/isolation/chatgpt-login.ts`、#110）。

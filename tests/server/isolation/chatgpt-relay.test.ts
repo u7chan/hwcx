@@ -10,8 +10,20 @@ import { createSandbox } from '../../helpers'
 const id = 'a'.repeat(24)
 const realFetch = globalThis.fetch
 let dir: string
-let answers: Response[]
+let answers: (() => Response)[]
 let forwarded: { url: string; headers: Record<string, string>; body: string }[]
+
+function logIn(user: string) {
+  saveChatGptLogin(dir, {
+    account: user + '@example.com',
+    subject: 'user-' + user,
+    clientId: 'client-' + user,
+    loggedInAt: Date.now(),
+    accessExpiresAt: Date.now() + 3600_000,
+    expiresAt: Date.now() + 86_400_000,
+    tokens: { access: 'access-' + user, refresh: 'refresh-' + user },
+  })
+}
 
 beforeEach(async () => {
   dir = await createSandbox()
@@ -20,22 +32,16 @@ beforeEach(async () => {
     dir + '/agents.json',
     JSON.stringify([{ id, projectId: 'sandbox', provider: 'codex', name: 'app', isolation }]),
   )
-  saveChatGptLogin(dir, {
-    account: 'user@example.com',
-    subject: 'user-1',
-    clientId: 'issued',
-    loggedInAt: Date.now(),
-    accessExpiresAt: Date.now() + 3600_000,
-    expiresAt: Date.now() + 86_400_000,
-    tokens: { access: 'access-1', refresh: 'refresh-1' },
-  })
+  logIn('1')
   answers = []
   forwarded = []
   spyOn(globalThis, 'fetch').mockImplementation((async (url: string, init: RequestInit) => {
     if ('unix' in init) return realFetch(url, init)
     const headers = Object.fromEntries(new Headers(init.headers))
     forwarded.push({ url, headers, body: await new Response(init.body).text() })
-    return answers.shift() ?? new Response('data: done\n\n', { headers: { 'set-cookie': 'a=b' } })
+    return (
+      answers.shift()?.() ?? new Response('data: done\n\n', { headers: { 'set-cookie': 'a=b' } })
+    )
   }) as typeof fetch)
   await startRelay(dir, { id, cli: 'codex' })
 })
@@ -89,18 +95,27 @@ test('Everything except model requests is refused', async () => {
 })
 
 test('A rejected token is renewed once before the request is sent again', async () => {
-  const renewed = { access_token: 'access-2', refresh_token: 'refresh-2', expires_in: 3600 }
-  answers = [new Response(null, { status: 401 }), Response.json(renewed)]
+  const rejected = () => new Response(null, { status: 401 })
+  const renewed = () =>
+    Response.json({ access_token: 'access-2', refresh_token: 'refresh-2', expires_in: 3600 })
+  answers = [rejected, renewed]
   expect((await respond()).status).toBe(200)
   expect(forwarded.at(-1)!.headers.authorization).toBe('Bearer access-2')
   expect(forwarded.at(-1)!.body).toBe('{"model":"m"}')
-  answers = [
-    new Response(null, { status: 401 }),
-    Response.json(renewed),
-    new Response('no', { status: 401 }),
-  ]
+  answers = [rejected, renewed, rejected]
   expect((await respond()).status).toBe(401)
   expect(answers).toEqual([])
+})
+
+test('A rejected request is not sent again under an account that logged in meanwhile', async () => {
+  answers = [
+    () => {
+      logIn('2')
+      return new Response(null, { status: 401 })
+    },
+  ]
+  expect((await respond()).status).toBe(401)
+  expect(forwarded.map(({ headers }) => headers.authorization)).toEqual(['Bearer access-1'])
 })
 
 test('Running agents lose access as soon as the user logs out', async () => {

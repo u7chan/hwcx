@@ -13,7 +13,7 @@ import {
   type CapabilityOrigin,
   type SkillFile,
 } from './capability-sources'
-import { codexReaderCommand } from '../isolation/codex-program'
+import { withCodexReader } from '../isolation/codex-program'
 import { readHomeFile, withHomeFile } from '../isolation/home-files'
 import { homeInside, isolatedHome, sharedInside } from '../isolation/paths'
 import { codexHome } from './cli-homes'
@@ -25,7 +25,7 @@ export type CodexHome = {
   dir: string
   dirSeenByCli: string
   userDirSeenByCli?: string
-  readerCommand?: () => Promise<string[]>
+  withReader?: <T>(read: (command: string[]) => Promise<T>) => Promise<T>
 }
 
 export const userCodexHome: CodexHome = { dir: codexHome, dirSeenByCli: codexHome }
@@ -35,7 +35,7 @@ export function isolatedCodexHome({ isolation }: { isolation: { dir: string } })
     dir: isolatedHome(isolation.dir) + '/.codex',
     dirSeenByCli: homeInside + '/.codex',
     userDirSeenByCli: sharedInside,
-    readerCommand: () => codexReaderCommand(isolation.dir),
+    withReader: (read) => withCodexReader(isolation.dir, read),
   }
 }
 
@@ -264,15 +264,12 @@ const threadFilter = {
   sortDirection: 'desc',
 }
 
-async function withCodexHome<T>(home: CodexHome, read: (call: Call) => Promise<T>) {
-  return withCodex(read, { command: await home.readerCommand?.() })
+function withCodexHome<T>({ withReader }: CodexHome, read: (call: Call) => Promise<T>) {
+  return withReader ? withReader((command) => withCodex(read, { command })) : withCodex(read)
 }
 
-function rolloutPath(
-  { path }: Pick<Thread, 'path'>,
-  { dir, dirSeenByCli, readerCommand }: CodexHome,
-) {
-  if (!readerCommand) return path
+function rolloutPath({ path }: Pick<Thread, 'path'>, { dir, dirSeenByCli, withReader }: CodexHome) {
+  if (!withReader) return path
   return path?.startsWith(dirSeenByCli + '/') ? dir + path.slice(dirSeenByCli.length) : undefined
 }
 
@@ -382,7 +379,7 @@ export function readCodexHistory(
         limit: 50,
         cursor,
       })
-      turns.push(...(home.readerCommand ? page.data.map(withoutGeneratedImages) : page.data))
+      turns.push(...(home.withReader ? page.data.map(withoutGeneratedImages) : page.data))
       cursor = page.nextCursor
     } while (cursor)
     return {

@@ -1,12 +1,13 @@
 import { existsSync, realpathSync } from 'node:fs'
-import { dirname } from 'node:path'
-import { confinement, environment, mount } from './docker-args'
+import { basename, dirname } from 'node:path'
+import { confinement, environment, forceRemoveContainers, mount } from './docker'
 import { prepareImage } from './image'
 import { IsolationError } from './isolation-error'
 import { homeInside, isolatedHome, optInside } from './paths'
 
 const programInside = optInside + '/codex'
 const nativeCommand = '/bin/codex'
+export const readerSuffix = '-reader-'
 
 export const codexEnvironment = { PATH: `${programInside}/bin:/usr/local/bin:/usr/bin:/bin` }
 
@@ -33,13 +34,22 @@ export function findCodexProgram(path = process.env.PATH) {
   return { source: program.slice(0, -nativeCommand.length), target: programInside }
 }
 
-export async function codexReaderCommand(agentDir: string) {
+export async function withCodexReader<T>(
+  agentDir: string,
+  read: (command: string[]) => Promise<T>,
+) {
   const { source, target } = findCodexProgram()
-  return [
-    ...['docker', 'run', '-i', '--rm', '--init', ...confinement],
+  const name = 'hwcx-' + basename(agentDir) + readerSuffix + crypto.randomUUID()
+  const command = [
+    ...['docker', 'run', '-i', '--rm', '--init', '--name', name, ...confinement],
     ...environment(codexEnvironment),
     ...mount(isolatedHome(agentDir), homeInside, { writable: true }),
     ...mount(source, target),
     ...['-w', '/', '--entrypoint', 'codex', await prepareImage(), 'app-server', '--stdio'],
   ]
+  try {
+    return await read(command)
+  } finally {
+    void forceRemoveContainers(name).catch((error) => console.error('codex reader', name, error))
+  }
 }

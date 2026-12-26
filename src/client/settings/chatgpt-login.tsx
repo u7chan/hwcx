@@ -1,11 +1,12 @@
 import { useRef } from 'hono/jsx'
 import { isLoginExpired, type ChatGptLogin } from '../../shared/isolation'
 import { Dialog, showDialog } from '../dialog'
-import { StrokeIcon, externalLinkIconPath } from '../projects/stroke-icon'
+import { StrokeIcon, externalLinkIconPath, refreshIconPath } from '../projects/stroke-icon'
 import { Fact, formatDate, isolatedAgentCount } from './isolation'
 import {
   callbackDraft,
   changeCallbackDraft,
+  chatGptLoginUnavailable,
   chatGptLoginUrl,
   finishChatGptLogin,
   isolationError,
@@ -14,6 +15,7 @@ import {
   logOutOfChatGpt,
   loggingInAgain,
   loginNotice,
+  retryChatGptLogin,
   savingIsolation,
 } from './isolation-store'
 import { SaveButton, SettingsGroup, SettingsLabel, SettingsLayout } from './settings-layout'
@@ -34,16 +36,23 @@ function LoginForm({ expired }: { expired: boolean }) {
         title="1. ChatGPT で許可する"
         note="プランの利用を許可すると、127.0.0.1 の開けないページに移ります。これで正常です"
       >
-        <a
-          class="settings-row"
-          href={url || undefined}
-          target="_blank"
-          rel="noreferrer"
-          data-ready={String(!!url)}
-        >
-          <SettingsLabel>ChatGPT を開く</SettingsLabel>
-          <StrokeIcon path={externalLinkIconPath} size={18} />
-        </a>
+        {chatGptLoginUnavailable.value ? (
+          <button type="button" class="settings-row" onClick={() => void retryChatGptLogin()}>
+            <SettingsLabel>もう一度試す</SettingsLabel>
+            <StrokeIcon path={refreshIconPath} size={18} />
+          </button>
+        ) : (
+          <a
+            class="settings-row"
+            href={url || undefined}
+            target="_blank"
+            rel="noreferrer"
+            data-ready={String(!!url)}
+          >
+            <SettingsLabel>ChatGPT を開く</SettingsLabel>
+            <StrokeIcon path={externalLinkIconPath} size={18} />
+          </a>
+        )}
       </SettingsGroup>
       <section class="settings-group">
         <h3>2. 開けないページのアドレスを貼り付ける</h3>

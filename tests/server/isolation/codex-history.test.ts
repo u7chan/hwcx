@@ -37,7 +37,7 @@ async function answerWith(results: Record<string, unknown>) {
       if (id) console.log(JSON.stringify({ id, result: results[method] ?? {} }))
     }`,
   )
-  home.readerCommand = async () => [process.execPath, reader]
+  home.withReader = (read) => read([process.execPath, reader])
 }
 
 beforeEach(() => {

@@ -41,6 +41,8 @@ type Attempt = {
   verifier: string
 }
 
+export type ChatGptAccess = { token: string; clientId: string }
+
 type TokenResponse = {
   access_token: string
   refresh_token?: string
@@ -50,7 +52,7 @@ type TokenResponse = {
 }
 
 const attempts = new Map<string, Attempt>()
-const renewals = new Map<string, Promise<string>>()
+const renewals = new Map<string, Promise<ChatGptAccess>>()
 
 class TokenRequestError extends Error {
   constructor(
@@ -189,7 +191,8 @@ export async function finishChatGptLogin(dir: string, callbackUrl: string) {
   if (!attempt)
     throw new IsolationError('ログインを始め直してください。もう一度 ChatGPT を開いてください')
   const { code, clientId } = readCallback(callbackUrl, attempt)
-  attempts.set(dir, newAttempt(clientId))
+  const next = newAttempt(readChatGptLogin(dir)?.clientId)
+  attempts.set(dir, next)
   let response
   try {
     response = await requestTokens({
@@ -206,14 +209,26 @@ export async function finishChatGptLogin(dir: string, callbackUrl: string) {
     )
   }
   const { access_token: access, refresh_token: refresh, id_token: idToken } = response
-  const identity = await verifiedIdentity(idToken, clientId, attempt.nonce)
+  const discardTokens = async () => {
+    if (refresh && readChatGptLogin(dir)?.clientId !== clientId) await revoke(clientId, refresh)
+  }
+  const identity = await verifiedIdentity(idToken, clientId, attempt.nonce).catch(async (error) => {
+    await discardTokens()
+    throw error
+  })
+  await untilRenewed(dir)
+  if (attempts.get(dir) !== next) {
+    await discardTokens()
+    throw new IsolationError(
+      'ログインの途中で、ログアウトしたか、別のログインが始まりました。もう一度 ChatGPT を開いてください',
+    )
+  }
   if (!refresh || !response.scope?.split(' ').includes(planScope)) {
     attempts.set(dir, newAttempt(clientId, true))
     throw new IsolationError(
       'プランの利用が許可されていません。もう一度 ChatGPT を開いて、許可してください',
     )
   }
-  await untilRenewed(dir)
   const current = readChatGptLogin(dir)
   if (current && current.subject !== identity.subject) {
     await revoke(clientId, refresh)
@@ -232,8 +247,8 @@ export async function finishChatGptLogin(dir: string, callbackUrl: string) {
 }
 
 export async function logOutOfChatGpt(dir: string) {
-  attempts.delete(dir)
   await untilRenewed(dir)
+  attempts.delete(dir)
   const login = readChatGptLogin(dir)
   removeChatGptLogin(dir)
   return !login?.tokens || revoke(login.clientId, login.tokens.refresh)
@@ -246,13 +261,13 @@ async function renew(dir: string, login: StoredChatGptLogin, refreshToken: strin
       client_id: login.clientId,
       refresh_token: refreshToken,
     })
-    const access = response.access_token
+    const token = response.access_token
     saveChatGptLogin(dir, {
       ...login,
       ...loginTimes(response.expires_in),
-      tokens: { access, refresh: response.refresh_token ?? refreshToken },
+      tokens: { access: token, refresh: response.refresh_token ?? refreshToken },
     })
-    return access
+    return { token, clientId: login.clientId }
   } catch (error) {
     if (!(error instanceof TokenRequestError) || !unusableLoginErrors.includes(error.code))
       throw error
@@ -261,15 +276,21 @@ async function renew(dir: string, login: StoredChatGptLogin, refreshToken: strin
   }
 }
 
-export async function chatGptAccessToken(dir: string, rejectedToken?: string) {
+async function currentAccess(dir: string, rejectedToken?: string): Promise<ChatGptAccess> {
   const running = renewals.get(dir)
   if (running) return running
   const login = readChatGptLogin(dir)
   if (!login?.tokens) throw new LoginRequiredError()
   const { access, refresh } = login.tokens
   const usable = login.accessExpiresAt - Date.now() > renewalMarginMs
-  if (usable && access !== rejectedToken) return access
+  if (usable && access !== rejectedToken) return { token: access, clientId: login.clientId }
   const renewal = renew(dir, login, refresh).finally(() => renewals.delete(dir))
   renewals.set(dir, renewal)
   return renewal
+}
+
+export async function chatGptAccess(dir: string, rejected?: ChatGptAccess) {
+  const access = await currentAccess(dir, rejected?.token)
+  if (rejected && access.clientId !== rejected.clientId) throw new LoginRequiredError()
+  return access
 }

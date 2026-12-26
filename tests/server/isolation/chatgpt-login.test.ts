@@ -2,7 +2,7 @@ import { afterEach, beforeEach, expect, mock, setSystemTime, spyOn, test } from 
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import {
-  chatGptAccessToken,
+  chatGptAccess,
   finishChatGptLogin,
   logOutOfChatGpt,
   startChatGptLogin,
@@ -24,7 +24,7 @@ const encode = (value: string | ArrayBuffer) => Buffer.from(value as string).toS
 let dir: string
 let claims: Record<string, unknown>
 let scope: string
-let answers: Response[]
+let answers: (Response | Promise<Response>)[]
 let requests: { path: string; fields: Record<string, string> }[]
 
 async function idToken(nonce: string) {
@@ -86,6 +86,11 @@ function finish({ state, nonce }: Record<string, string>, clientId = 'issued') {
   return finishChatGptLogin(dir, callback({ code: nonce!, state: state!, client_id: clientId }))
 }
 
+async function accessToken(rejectedToken?: string) {
+  const rejected = rejectedToken ? { token: rejectedToken, clientId: 'issued' } : undefined
+  return (await chatGptAccess(dir, rejected)).token
+}
+
 test('A verified login is stored encrypted and shows only the account and dates', async () => {
   const first = begin()
   expect(first).toMatchObject({ client_id: 'dynamic_agent_client', agent_name_hint: 'HWCX' })
@@ -100,7 +105,7 @@ test('A verified login is stored encrypted and shows only the account and dates'
       expiresAt: expect.any(Number),
     },
   })
-  expect(await chatGptAccessToken(dir)).toBe('access-1')
+  expect(await accessToken()).toBe('access-1')
   expect(readFileSync(dir + '/isolation.json', 'utf8')).not.toMatch(/access-1|refresh-1/)
   const again = begin()
   expect(again).toMatchObject({
@@ -139,6 +144,47 @@ test('Login results that fail verification are not stored', async () => {
   spyOn(crypto.subtle, 'verify').mockResolvedValue(false)
   await expect(finish(begin())).rejects.toThrow('確認できませんでした')
   expect(readChatGptLogin(dir)).toBeUndefined()
+  expect(requests.at(-1)).toMatchObject({ path: 'revoke', fields: { client_id: 'issued' } })
+})
+
+test('A client ID that OpenAI rejects is not used again', async () => {
+  answers = [Response.json({ error: 'invalid_client' }, { status: 401 })]
+  await expect(finish(begin(), 'iss')).rejects.toThrow('使えません')
+  expect(begin()).toMatchObject({ client_id: 'dynamic_agent_client', agent_name_hint: 'HWCX' })
+  await finish(begin())
+  expect(readChatGptLogin(dir)?.clientId).toBe('issued')
+})
+
+test('Logging out cancels a login that is still being finished', async () => {
+  await finish(begin())
+  const parameters = begin()
+  const waiting = Promise.withResolvers<Response>()
+  answers = [waiting.promise]
+  const finishing = finish(parameters)
+  expect(await logOutOfChatGpt(dir)).toBe(true)
+  waiting.resolve(
+    Response.json({
+      access_token: 'late',
+      refresh_token: 'late-refresh',
+      id_token: await idToken(parameters.nonce!),
+      expires_in: 3600,
+      scope,
+    }),
+  )
+  await expect(finishing).rejects.toThrow('途中で')
+  expect(readChatGptLogin(dir)).toBeUndefined()
+  expect(requests.at(-1)).toMatchObject({ path: 'revoke', fields: { token: 'late-refresh' } })
+  expect(begin().client_id).toBe('dynamic_agent_client')
+})
+
+test('A request that began under one account never continues under another', async () => {
+  await finish(begin())
+  const rejected = await chatGptAccess(dir)
+  await logOutOfChatGpt(dir)
+  claims = { sub: 'user-2', aud: 'issued-2' }
+  await finish(begin(), 'issued-2')
+  await expect(chatGptAccess(dir, rejected)).rejects.toThrow()
+  expect((await chatGptAccess(dir)).clientId).toBe('issued-2')
 })
 
 test('Consent is asked for again when use of the plan was not allowed', async () => {
@@ -154,14 +200,14 @@ test('Another account cannot replace the current login', async () => {
   await expect(finish(begin())).rejects.toThrow('別のアカウント')
   expect(requests.at(-1)).toMatchObject({ path: 'revoke', fields: { token: 'refresh-2' } })
   expect(readChatGptLogin(dir)?.account).toBe('user@example.com')
-  expect(await chatGptAccessToken(dir)).toBe('access-1')
+  expect(await accessToken()).toBe('access-1')
 })
 
 test('Simultaneous requests share one renewal, and the login lasts 30 more days', async () => {
   await finish(begin())
   const later = Date.now() + 3600_000
   setSystemTime(later)
-  const tokens = await Promise.all([chatGptAccessToken(dir), chatGptAccessToken(dir)])
+  const tokens = await Promise.all([accessToken(), accessToken()])
   expect(tokens).toEqual(['access-2', 'access-2'])
   expect(requests).toHaveLength(2)
   expect(requests[1]!.fields).toMatchObject({ client_id: 'issued', refresh_token: 'refresh-1' })
@@ -169,17 +215,17 @@ test('Simultaneous requests share one renewal, and the login lasts 30 more days'
     expiresAt: later + 30 * 86_400_000,
     tokens: { access: 'access-2', refresh: 'refresh-2' },
   })
-  expect(await chatGptAccessToken(dir, 'access-1')).toBe('access-2')
-  expect(await chatGptAccessToken(dir, 'access-2')).toBe('access-3')
+  expect(await accessToken('access-1')).toBe('access-2')
+  expect(await accessToken('access-2')).toBe('access-3')
 })
 
 test('Only a rejected renewal ends the login', async () => {
   await finish(begin())
   answers = [new Response('busy', { status: 503 })]
-  await expect(chatGptAccessToken(dir, 'access-1')).rejects.toThrow('503')
-  expect(await chatGptAccessToken(dir)).toBe('access-1')
+  await expect(accessToken('access-1')).rejects.toThrow('503')
+  expect(await accessToken()).toBe('access-1')
   answers = [Response.json({ error: { code: 'refresh_token_expired' } }, { status: 401 })]
-  await expect(chatGptAccessToken(dir, 'access-1')).rejects.toThrow()
+  await expect(accessToken('access-1')).rejects.toThrow()
   const settings = readIsolationSettings(dir, false)
   settings.codex.enabled = true
   expect(isolationUnavailableReason(settings, 'codex')).toContain('期限')
@@ -188,12 +234,12 @@ test('Only a rejected renewal ends the login', async () => {
 
 test('Logging out revokes the newest token and forgets the account', async () => {
   await finish(begin())
-  const renewal = chatGptAccessToken(dir, 'access-1')
+  const renewal = accessToken('access-1')
   expect(await logOutOfChatGpt(dir)).toBe(true)
   await renewal
   expect(requests.at(-1)).toMatchObject({ path: 'revoke', fields: { token: 'refresh-2' } })
   expect(readIsolationSettings(dir, false).codex).toEqual({ enabled: false, agreed: true })
-  await expect(chatGptAccessToken(dir)).rejects.toThrow()
+  await expect(accessToken()).rejects.toThrow()
   expect(begin().client_id).toBe('dynamic_agent_client')
   await finish(begin())
   answers = [new Response(null, { status: 500 }), new Response(null, { status: 500 })]

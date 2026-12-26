@@ -16,6 +16,7 @@ export const askingConsent = signal<IsolatedProvider | null>(null)
 export const tokenDraft = signal('')
 export const replacingToken = signal(false)
 export const chatGptLoginUrl = signal('')
+export const chatGptLoginUnavailable = signal(false)
 export const callbackDraft = signal('')
 export const loggingInAgain = signal(false)
 
@@ -100,12 +101,16 @@ export function changeCallbackDraft(address: string) {
 
 export async function openChatGptLogin() {
   callbackDraft.value = ''
-  chatGptLoginUrl.value = ''
   isolationError.value = ''
   loggingInAgain.value = false
   if (!isolationSettings.value && !(await loadIsolation())) return
   const login = isolationSettings.value?.codex.login
   if (!login || isLoginExpired(login)) await startChatGptLogin()
+}
+
+export function retryChatGptLogin() {
+  isolationError.value = ''
+  return startChatGptLogin()
 }
 
 export function logInAgain() {
@@ -114,11 +119,14 @@ export function logInAgain() {
 }
 
 async function startChatGptLogin() {
+  chatGptLoginUrl.value = ''
+  chatGptLoginUnavailable.value = false
   try {
     const response = await api.isolation.chatgpt.login.$post()
     if (!response.ok) throw new Error('Login did not start')
     chatGptLoginUrl.value = (await response.json()).url
   } catch {
+    chatGptLoginUnavailable.value = true
     isolationError.value = 'ChatGPT のログインを始められませんでした'
   }
 }

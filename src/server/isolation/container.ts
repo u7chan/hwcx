@@ -13,7 +13,8 @@ import { providerLabels, type Provider } from '../../shared/project'
 import { authDir } from '../auth/credentials'
 import type { Target } from '../projects/agents'
 import { launchCommand } from '../providers/commands'
-import { confinement, environment, mount } from './docker-args'
+import { readerSuffix } from './codex-program'
+import { confinement, environment, forceRemoveContainers, mount } from './docker'
 import { findWithheld, requireRealFolder } from './folders'
 import { generatedInside, makeGeneratedDir } from './generated-files'
 import { prepareImage } from './image'
@@ -171,11 +172,5 @@ export function matchesIsolatedCommand(agent: Target, launchedArgs: string[]) {
 
 export async function removeContainer({ id, name }: Pick<Target, 'id' | 'name'>) {
   await stopRelay(id)
-  await Bun.$`docker rm -f ${name}`.quiet().nothrow()
-  const sameName = `name=^/${name}$`
-  const remaining = await Bun.$`docker container ls -aq --filter ${sameName}`.quiet().nothrow()
-  if (remaining.exitCode !== 0 || remaining.text().trim())
-    throw new IsolationError(
-      '隔離環境を終了できませんでした。Docker の状態を確認してからお試しください',
-    )
+  await forceRemoveContainers(`${name}(${readerSuffix}.*)?`)
 }
