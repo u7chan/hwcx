@@ -79,6 +79,8 @@ export const systemPromptIconPath =
 export const systemPromptOutdatedIconPath =
   'M16 22h2a2 2 0 0 0 2-2V7l-5-5H6a2 2 0 0 0-2 2v3 M14 2v4a2 2 0 0 0 2 2h4 M14 16a6 6 0 1 1-12 0 6 6 0 0 1 12 0Z M9.5 17.5 8 16.2V13.5'
 
+export const compactionIconPath = 'M3 3h18M3 21h18M12 3v7m-3-3 3 3 3-3M12 21v-7m-3 3 3-3 3 3'
+
 export const infoIconPath = 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18ZM12 11v5M12 8h.01'
 
 export const trustIconPath =

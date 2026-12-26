@@ -1,7 +1,10 @@
-import { mkdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises'
-import { dirname, join } from 'node:path'
 import type { McpServer, McpSource, McpStatus, McpToggleRequest, McpTool } from '../../shared/mcp'
-import { claudeHome } from '../providers/cli-homes'
+import {
+  claudeSettingsPath,
+  isPlainObject,
+  readClaudeSettings,
+  updateClaudeSettings,
+} from '../providers/claude-settings'
 import { nonEmptyString } from './non-empty-string'
 
 const claudeMcpCommand = [
@@ -62,12 +65,6 @@ type ClaudeMcpSettings = {
 const connectorNamePrefix = 'claude.ai '
 const pluginNamePrefix = 'plugin:'
 
-const defaultClaudeSettingsPath = claudeHome + '/settings.json'
-
-function isPlainObject(value: unknown): value is Record<string, unknown> {
-  return !!value && typeof value === 'object' && !Array.isArray(value)
-}
-
 function simpleDeniedServerName(entry: unknown) {
   if (!isPlainObject(entry)) return ''
   const keys = Object.keys(entry)
@@ -81,33 +78,10 @@ function isSimpleServerNameDeny(entry: unknown, serverName: string) {
   return keys.length === 1 && keys[0] === 'serverName' && entry.serverName === serverName
 }
 
-function isNotFound(error: unknown) {
-  return (error as NodeJS.ErrnoException | null)?.code === 'ENOENT'
-}
-
-async function readClaudeSettingsFile(settingsPath: string): Promise<{
-  settings: Record<string, unknown>
-  mode: number
-}> {
-  let raw: string
-  let mode = 0o600
-  try {
-    raw = await readFile(settingsPath, 'utf8')
-    mode = (await stat(settingsPath)).mode & 0o777
-  } catch (error) {
-    if (isNotFound(error)) return { settings: {}, mode }
-    throw error
-  }
-  if (!raw.trim()) return { settings: {}, mode }
-  const parsed: unknown = JSON.parse(raw)
-  if (!isPlainObject(parsed)) throw new Error('Invalid Claude settings format')
-  return { settings: parsed, mode }
-}
-
 export async function readClaudeMcpSettings(
-  settingsPath = defaultClaudeSettingsPath,
+  settingsPath = claudeSettingsPath,
 ): Promise<ClaudeMcpSettings> {
-  const { settings } = await readClaudeSettingsFile(settingsPath)
+  const { settings } = await readClaudeSettings(settingsPath)
   const connectorsEnabled = settings.disableClaudeAiConnectors !== true
   const deniedServerNames: string[] = []
   const seen = new Set<string>()
@@ -124,17 +98,18 @@ export async function readClaudeMcpSettings(
 
 export async function writeClaudeMcpToggle(
   request: McpToggleRequest,
-  settingsPath = defaultClaudeSettingsPath,
+  settingsPath = claudeSettingsPath,
 ): Promise<void> {
   if (request.target === 'server') {
     if (!nonEmptyString(request.id) || request.id.startsWith(pluginNamePrefix))
       throw new Error('Unsupported Claude MCP toggle target')
   }
-  const { settings, mode } = await readClaudeSettingsFile(settingsPath)
-  if (request.target === 'connectors') {
-    if (request.enabled) delete settings.disableClaudeAiConnectors
-    else settings.disableClaudeAiConnectors = true
-  } else {
+  await updateClaudeSettings(settingsPath, (settings) => {
+    if (request.target === 'connectors') {
+      if (request.enabled) delete settings.disableClaudeAiConnectors
+      else settings.disableClaudeAiConnectors = true
+      return
+    }
     if (settings.deniedMcpServers !== undefined && !Array.isArray(settings.deniedMcpServers))
       throw new Error('Invalid deniedMcpServers format')
     const current = Array.isArray(settings.deniedMcpServers) ? settings.deniedMcpServers : []
@@ -145,20 +120,7 @@ export async function writeClaudeMcpToggle(
     } else if (!current.some((entry) => isSimpleServerNameDeny(entry, request.id))) {
       settings.deniedMcpServers = [...current, { serverName: request.id }]
     }
-  }
-  const dir = dirname(settingsPath)
-  await mkdir(dir, { recursive: true, mode: 0o700 })
-  const tempPath = join(
-    dir,
-    `.settings.${process.pid}.${Date.now()}.${Math.random().toString(16).slice(2)}.tmp`,
-  )
-  try {
-    await writeFile(tempPath, JSON.stringify(settings, null, 2) + '\n', { mode })
-    await rename(tempPath, settingsPath)
-  } catch (error) {
-    await rm(tempPath, { force: true })
-    throw error
-  }
+  })
 }
 
 function claudeSource(server: RawClaudeServer, name: string): McpSource {

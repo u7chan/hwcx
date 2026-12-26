@@ -7,11 +7,12 @@ import {
 } from './history-store'
 import { canPostponeCompaction, type Agent } from '../../shared/project'
 import { ModeSwitch } from '../mode-switch'
+import { compactionLengthsText } from '../settings/app-settings-store'
 import { restartWithCompaction } from './projects-store'
 import { InfoHint } from './info-hint'
 import { shortTokens } from './short-tokens'
 import { Spinner } from './status-icon'
-import { StrokeIcon } from './stroke-icon'
+import { StrokeIcon, compactionIconPath } from './stroke-icon'
 
 function UnknownContextMeter({ window }: { window?: number }) {
   return (
@@ -132,6 +133,7 @@ export function ContextMeter({ agent }: { agent: Agent }) {
                 }}
               />
               <small>切り替えると再起動して会話を続けます</small>
+              <small>次の起動から{compactionLengthsText.value}</small>
             </div>
           )}
           <button
@@ -143,14 +145,7 @@ export function ContextMeter({ agent }: { agent: Agent }) {
               void sendMessage('/compact')
             }}
           >
-            {compacting.value ? (
-              <Spinner />
-            ) : (
-              <StrokeIcon
-                size={16}
-                path="M3 3h18M3 21h18M12 3v7m-3-3 3 3 3-3M12 21v-7m-3 3 3-3 3 3"
-              />
-            )}
+            {compacting.value ? <Spinner /> : <StrokeIcon size={16} path={compactionIconPath} />}
             コンテキストを圧縮
           </button>
         </>

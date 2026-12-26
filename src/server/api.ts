@@ -19,6 +19,7 @@ import { notificationRoutes } from './notifications/routes'
 import { createLauncher } from './projects/launch'
 import { agentSelector, projectRoutes, workspaceSelector } from './projects/routes'
 import { appSettingsRoutes } from './app-settings/routes'
+import { saveClaudeCompactionWindow } from './providers/claude-settings'
 import { sendQueuedNow, sendMessage, stopMessage, trustFolder } from './terminal/messages'
 import { NotInstalledError, requireHc } from './terminal/installation'
 import {
@@ -69,6 +70,7 @@ type Dependencies = {
   env: Record<string, string | undefined>
   getAgentTerminals: typeof agentTerminals
   dockerCache: ReturnType<typeof createDockerCache>
+  saveStandardCompaction: typeof saveClaudeCompactionWindow
 }
 
 export function createApi(dir: string, overrides: Partial<Dependencies> = {}) {
@@ -92,6 +94,7 @@ export function createApi(dir: string, overrides: Partial<Dependencies> = {}) {
     env = process.env,
     getAgentTerminals = agentTerminals,
     dockerCache = createDockerCache(),
+    saveStandardCompaction = saveClaudeCompactionWindow,
   } = overrides
   const messages = overrides.messages ?? new AgentMessages(dir, events)
   const scheduled = overrides.scheduled ?? new ScheduledMessages(dir, events, messages.queues, send)
@@ -171,7 +174,7 @@ export function createApi(dir: string, overrides: Partial<Dependencies> = {}) {
         reservations,
       }),
     )
-    .route('/', appSettingsRoutes(dir))
+    .route('/', appSettingsRoutes(dir, saveStandardCompaction))
     .route('/', selfRestartRoutes(selfRestart))
     .route('/', dockerCacheRoutes(onServer, dockerCache))
     .route('/', notificationRoutes(dir, notifier))

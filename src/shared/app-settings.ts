@@ -1,6 +1,12 @@
 export const usageDisplays = ['used', 'remaining', 'hidden'] as const
 export type UsageDisplay = (typeof usageDisplays)[number]
 
+export const standardCompactionWindows = [400_000, 700_000] as const
+export type StandardCompactionWindow = (typeof standardCompactionWindows)[number]
+
+export const postponedCompactionWindows = [700_000, 1_000_000] as const
+export type PostponedCompactionWindow = (typeof postponedCompactionWindows)[number]
+
 export const maxTitleLength = 30
 
 export type AppSettings = {
@@ -10,6 +16,8 @@ export type AppSettings = {
   showToolCalls: boolean
   autoInterrupt: boolean
   autoStartAgents: boolean
+  standardCompactionWindow: StandardCompactionWindow
+  postponedCompactionWindow: PostponedCompactionWindow
   splitDiff: boolean
   indentGuides: boolean
 }
@@ -21,6 +29,8 @@ export const defaultAppSettings: AppSettings = {
   showToolCalls: true,
   autoInterrupt: false,
   autoStartAgents: false,
+  standardCompactionWindow: 400_000,
+  postponedCompactionWindow: 700_000,
   splitDiff: false,
   indentGuides: true,
 }

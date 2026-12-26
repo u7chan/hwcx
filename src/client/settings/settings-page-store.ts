@@ -9,6 +9,7 @@ import {
 
 const topHash = '#settings'
 const subpages = [
+  'compaction',
   'system-prompt',
   'environment',
   'delegation-prompts',

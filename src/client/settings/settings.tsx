@@ -20,6 +20,7 @@ import {
 import { pageRevision } from '../core/revision-store'
 import { maxTitleLength, type UsageDisplay } from '../../shared/app-settings'
 import { appSettings, changeAppSettings, defaultTitle } from './app-settings-store'
+import { CompactionPage, CompactionRow } from './compaction'
 import { DelegationPromptPage, DelegationPromptsPage } from './delegation-prompts'
 import { DockerCacheRow } from './docker-cache'
 import { EnvironmentPage } from './environment'
@@ -37,6 +38,7 @@ import { RuntimePage } from './runtime'
 import { RestartButton, SelfRestartFailure, SelfRestartPage } from './self-restart'
 import { selfRestartFailure, selfRestartSettings } from './self-restart-store'
 import {
+  ChoiceRow,
   SettingsGroup,
   SettingsLabel,
   SettingsLayout,
@@ -91,28 +93,6 @@ const usageDisplays: [UsageDisplay, string][] = [
   ['remaining', '残り'],
   ['used', '使った量'],
 ]
-
-function ChoiceRow({
-  icon,
-  label,
-  hint,
-  children,
-}: {
-  icon: string
-  label: string
-  hint?: Child
-  children: Child
-}) {
-  return (
-    <div class="settings-row settings-choice">
-      <span class="settings-choice-label">
-        <SettingsLabel icon={icon}>{label}</SettingsLabel>
-        {hint}
-      </span>
-      {children}
-    </div>
-  )
-}
 
 function TitleRow() {
   const { title } = appSettings.value
@@ -253,6 +233,7 @@ function TopPage() {
           on={settings.autoStartAgents}
           onChange={(autoStartAgents) => changeAppSettings({ autoStartAgents })}
         />
+        <CompactionRow />
         <SettingsLink
           icon={systemPromptIconPath}
           label="システムプロンプト"
@@ -367,6 +348,7 @@ export function SettingsButton() {
 
 const pages: Record<SettingsPage, () => Child> = {
   top: TopPage,
+  compaction: CompactionPage,
   'system-prompt': SystemPromptPage,
   environment: EnvironmentPage,
   'delegation-prompts': DelegationPromptsPage,
