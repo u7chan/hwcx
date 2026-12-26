@@ -70,15 +70,19 @@ export function editsEnvFile({ path, withheld }: Pick<WorkspaceFile, 'path' | 'w
   return withheld === 'credential' && isEnvPath(path)
 }
 
+export function isInsideIgnoredFolder(path: string, files = presentFiles.value ?? []) {
+  return files.some(
+    (file) => file.folder && file.ignored && !file.withheld && path.startsWith(file.path + '/'),
+  )
+}
+
 export function canCreateEnvFile(path: string, files = presentFiles.value ?? []) {
   const folder = splitPath(path).folder
   return (
     isEnvPath(path) &&
     !folder.split('/').some((name) => name.startsWith('.')) &&
-    !files.some(
-      (file) =>
-        file.path === path || (file.folder && file.ignored && folder.startsWith(file.path + '/')),
-    )
+    !isInsideIgnoredFolder(path, files) &&
+    !files.some((file) => file.path === path)
   )
 }
 
@@ -297,9 +301,34 @@ export async function loadIgnoredFolder(path: string, refresh = false) {
     next = { status: 'error', error: 'ファイルの一覧を取得できません' }
   }
   const updated = new Map(ignoredFolders.peek())
-  if (next) updated.set(path, next)
-  else updated.delete(path)
+  const childFolders =
+    next?.status === 'ready'
+      ? next.files
+          .filter((file) => file.folder && file.ignored && !file.withheld)
+          .map((file) => file.path)
+      : []
+  if (next) {
+    updated.set(path, next)
+    if (next.status === 'ready') {
+      for (const existing of updated.keys()) {
+        if (
+          existing.startsWith(path + '/') &&
+          !childFolders.some((child) => existing === child || existing.startsWith(child + '/'))
+        )
+          updated.delete(existing)
+      }
+    }
+  } else updated.delete(path)
   ignoredFolders.value = updated
+  if (next?.status === 'ready') {
+    const opened = openFolders.peek()
+    for (const child of childFolders) {
+      if (!opened.has(child)) continue
+      const state = updated.get(child)
+      if (!state || state.status === 'error' || (refresh && state.status === 'ready'))
+        void loadIgnoredFolder(child, refresh)
+    }
+  }
 }
 
 export function toggleFolder(path: string, ignored?: boolean) {
@@ -348,20 +377,19 @@ export async function loadWorkspaceFiles() {
       workspaceFiles.value = data.files
       files = data.files
       const opened = openFolders.peek()
-      const currentIgnored = ignoredFolders.peek()
+      const openTopIgnored = data.files.filter(
+        (file) => file.folder && file.ignored && !file.withheld && opened.has(file.path),
+      )
       const kept = new Map<string, IgnoredFolderState>()
-      const refreshPaths = new Set<string>()
-      for (const [path, state] of currentIgnored) {
-        if (!opened.has(path)) continue
-        kept.set(path, state)
-        refreshPaths.add(path)
-      }
-      for (const file of data.files) {
-        if (file.folder && file.ignored && !file.withheld && opened.has(file.path))
-          refreshPaths.add(file.path)
+      for (const [path, state] of ignoredFolders.peek()) {
+        if (
+          opened.has(path) &&
+          openTopIgnored.some((file) => path === file.path || path.startsWith(file.path + '/'))
+        )
+          kept.set(path, state)
       }
       ignoredFolders.value = kept
-      for (const path of refreshPaths) void loadIgnoredFolder(path, true)
+      for (const file of openTopIgnored) void loadIgnoredFolder(file.path, true)
     } else error = data.error
   } catch {
     error = 'ファイルの一覧を取得できません'
