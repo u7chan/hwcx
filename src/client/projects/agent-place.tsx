@@ -1,15 +1,28 @@
+import { CopyButton } from './copy-button'
 import { BranchIcon, BranchName, currentBranch } from './branch'
 import { getSelectedAgent, projectsState, type WorktreeRef } from './projects-store'
 import './agent-place.css'
 
-export function WorktreePlace({ projectId, worktreeId }: WorktreeRef) {
+export function WorktreePlace({
+  projectId,
+  worktreeId,
+  copyPath,
+}: WorktreeRef & { copyPath?: boolean }) {
   const state = projectsState.value
   if (state.status !== 'ready') return null
   const project = state.projects.find((item) => item.id === projectId)
   const tree = project?.worktrees.find((item) => item.id === worktreeId)
   return (
     <span class="agent-place">
-      <span class="place-project">{project?.name}</span>
+      {copyPath && tree?.path ? (
+        <CopyButton
+          key={tree.path}
+          text={tree.path}
+          label={<span class="place-project">{project?.name}</span>}
+        />
+      ) : (
+        <span class="place-project">{project?.name}</span>
+      )}
       {tree && (
         <>
           <BranchIcon worktreeId={tree.id} />
