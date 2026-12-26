@@ -65,7 +65,7 @@ export function FavoritePathsDialog() {
       <form method="dialog">
         <strong>
           <span>{state?.projectName ?? ''}</span>
-          <small>よく使うパス</small>
+          <small>お気に入りのパス</small>
         </strong>
         <div class="dialog-body">
           {state?.status === 'loading' && (
@@ -75,7 +75,7 @@ export function FavoritePathsDialog() {
           )}
           {state?.status === 'error' && (
             <div class="cleanup-state">
-              <small role="alert">よく使うパスを取得できませんでした</small>
+              <small role="alert">お気に入りのパスを取得できませんでした</small>
               <button
                 type="button"
                 class="cleanup-retry"

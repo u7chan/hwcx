@@ -23,6 +23,7 @@ import {
   favoriteIconPath,
   fetchIconPath,
   fileIconPath,
+  folderIconPath,
   keyIconPath,
   promptIconPath,
   pullIconPath,
@@ -164,7 +165,9 @@ export function ProjectMenu({ project }: { project: Project }) {
   const { repository } = project
   const [removing, setRemoving] = useState(false)
   const [copied, setCopied] = useState(false)
-  const [submenu, setSubmenu] = useState<'github' | 'worktrees' | 'branches' | null>(null)
+  const [submenu, setSubmenu] = useState<'github' | 'worktrees' | 'branches' | 'favorites' | null>(
+    null,
+  )
   const menu = useRef<HTMLDivElement>(null)
   const projectPath = repository.kind === 'local' ? repository.path : project.worktrees[0]?.path
   const github = repository.kind === 'remote' ? githubRepositoryUrl(repository.url) : undefined
@@ -178,7 +181,7 @@ export function ProjectMenu({ project }: { project: Project }) {
     ),
   ]
   const rows = Math.max(
-    7 + (github ? 1 : 0),
+    6 + (github ? 1 : 0),
     3 + (hasRemote ? 2 : 0),
     viewableTrees.length + 1,
     github ? githubPages.length + 2 : 0,
@@ -246,6 +249,33 @@ export function ProjectMenu({ project }: { project: Project }) {
               {copied ? 'コピーしました' : 'URL をコピー'}
             </button>
           )}
+        </>
+      ),
+    },
+    favorites: {
+      label: 'お気に入り',
+      items: (
+        <>
+          <button
+            type="button"
+            onClick={() => {
+              menu.current?.hidePopover()
+              openFavoritePaths(project)
+            }}
+          >
+            <StrokeIcon path={folderIconPath} />
+            パス
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              menu.current?.hidePopover()
+              openFavoritePrompts(project)
+            }}
+          >
+            <StrokeIcon path={promptIconPath} />
+            プロンプト
+          </button>
         </>
       ),
     },
@@ -324,26 +354,13 @@ export function ProjectMenu({ project }: { project: Project }) {
           >
             {submenus.branches.items}
           </Submenu>
-          <button
-            type="button"
-            onClick={() => {
-              menu.current?.hidePopover()
-              openFavoritePaths(project)
-            }}
+          <Submenu
+            icon={<StrokeIcon path={favoriteIconPath} />}
+            label={submenus.favorites.label}
+            onSlide={() => slideTo('favorites')}
           >
-            <StrokeIcon path={favoriteIconPath} />
-            よく使うパス
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              menu.current?.hidePopover()
-              openFavoritePrompts(project)
-            }}
-          >
-            <StrokeIcon path={promptIconPath} />
-            よく使うプロンプト
-          </button>
+            {submenus.favorites.items}
+          </Submenu>
           <button
             type="button"
             onClick={() => {
