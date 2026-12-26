@@ -1,4 +1,4 @@
-import type { ShownFolder, UsableTools } from '../../shared/isolation'
+import type { GivenTools, ShownFolder } from '../../shared/isolation'
 import './visible-scope.css'
 
 const maxListed = 6
@@ -15,7 +15,7 @@ export function VisibleScope({
 }: {
   folder: string
   shown: ShownFolder[]
-  tools?: UsableTools[]
+  tools?: GivenTools[]
 }) {
   return (
     <div class="visible-scope">

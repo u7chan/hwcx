@@ -141,11 +141,9 @@ export function forgetRecordedCount(dir: string, agentId: string) {
 
 export function keepNameInToolLog(dir: string, agentId: string, name: string) {
   const path = logPath(dir, agentId)
-  try {
+  logFailure(agentId, () => {
     if (existsSync(path)) appendLines(path, [{ name }])
-  } catch (error) {
-    console.error('tool log', agentId, error)
-  }
+  })
 }
 
 function withResult(
@@ -192,11 +190,21 @@ function sweepToolLog(path: string, now: number) {
   renameSync(path + '.tmp', path)
 }
 
+function logFailure(name: string, action: () => void) {
+  try {
+    action()
+  } catch (error) {
+    console.error('tool log', name, error)
+  }
+}
+
 export function removeExpiredCalls(dir: string, now = Date.now()) {
-  for (const agentId of loggedToolUsers(dir))
-    try {
-      sweepToolLog(logPath(dir, agentId), now)
-    } catch (error) {
-      console.error('tool log', agentId, error)
-    }
+  logFailure('folder', () => {
+    if (!existsSync(logsDir(dir))) return
+    for (const file of readdirSync(logsDir(dir)))
+      if (file.endsWith('.tmp'))
+        logFailure(file, () => rmSync(logsDir(dir) + '/' + file, { force: true }))
+    for (const agentId of loggedToolUsers(dir))
+      logFailure(agentId, () => sweepToolLog(logPath(dir, agentId), now))
+  })
 }

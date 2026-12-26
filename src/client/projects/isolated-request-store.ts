@@ -1,14 +1,17 @@
 import { computed, signal } from 'hono/jsx/signal'
 import {
   isolatedProviders,
+  isRegisteredAs,
   isolationUnavailableReason,
   type Folder,
+  type GivenTools,
   type NewIsolatedAgent,
 } from '../../shared/isolation'
+import type { RemoteMcpServer } from '../../shared/mcp'
 import { agentHash, type Provider } from '../../shared/project'
 import { api } from '../api'
 import { isolationSettings } from '../settings/isolation-store'
-import { loadRemoteMcp } from '../settings/remote-mcp-store'
+import { loadRemoteMcp, remoteMcpServers } from '../settings/remote-mcp-store'
 import { foldersWithFiles, type RootChoice } from './folder-selection'
 import { navigate } from './navigation-store'
 import { updateProjects } from './projects-store'
@@ -23,7 +26,12 @@ export const creatingIsolatedAgent = signal(false)
 export const requestTask = signal('')
 export const editedFolder = signal(newFolder)
 export const shownFolders = signal<ReadonlySet<string>>(new Set())
-export const requestTools = signal<ReadonlyMap<string, ReadonlySet<string>>>(new Map())
+const chosenTools = signal<GivenTools[]>([])
+export const requestTools = computed(() =>
+  chosenTools.value.filter((item) =>
+    remoteMcpServers.value?.some((server) => isRegisteredAs(server, item)),
+  ),
+)
 
 const chosenProvider = signal<Provider | null>(null)
 
@@ -66,16 +74,16 @@ export function setFoldersShown(paths: string[], shown: boolean) {
   shownFolders.value = next
 }
 
-export function setToolsUsable(server: string, tools: string[], usable: boolean) {
-  const names = new Set(requestTools.value.get(server))
-  for (const name of tools) {
-    if (usable) names.add(name)
-    else names.delete(name)
-  }
-  const next = new Map(requestTools.value)
-  if (names.size) next.set(server, names)
-  else next.delete(server)
-  requestTools.value = next
+export function setToolsUsable(
+  { name: server, url }: RemoteMcpServer,
+  tools: string[],
+  usable: boolean,
+) {
+  const chosen = requestTools.value.find((item) => item.server === server)?.tools ?? []
+  const others = requestTools.value.filter((item) => item.server !== server)
+  const kept = chosen.filter((name) => !tools.includes(name))
+  const next = usable ? [...kept, ...tools] : kept
+  chosenTools.value = next.length ? [...others, { server, url, tools: next }] : others
 }
 
 export function chooseShownFolders(root: Folder, choice: RootChoice) {
@@ -96,7 +104,7 @@ export async function openIsolatedRequest(agentId: string, workspaceKey: string)
     requestTask.value = ''
     editedFolder.value = newFolder
     shownFolders.value = new Set()
-    requestTools.value = new Map()
+    chosenTools.value = []
   }
   void loadRemoteMcp()
   try {
@@ -129,6 +137,7 @@ export async function createIsolatedAgent(
     const agent = await response.json()
     if ('error' in agent) {
       requestError.value = agent.error
+      if (input.tools.length) void loadRemoteMcp()
       return false
     }
     updateProjects((projects) =>
@@ -139,7 +148,7 @@ export async function createIsolatedAgent(
       ),
     )
     editedFolder.value = { ...editedFolder.value, name: '', existing: '' }
-    requestTools.value = new Map()
+    chosenTools.value = []
     if (!input.task) navigate(agentHash(source.projectId, agent.id), 'GUI')
     return true
   } catch {

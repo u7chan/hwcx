@@ -1,17 +1,16 @@
 import { Hono } from 'hono'
 import { validator } from 'hono/validator'
-import type { RemoteMcpServer } from '../../shared/mcp'
+import { hwcxMcpName, type RemoteMcpServer } from '../../shared/mcp'
 import type { AuthBindings } from '../auth/auth'
 import { checkRemoteMcp } from './remote-check'
 import { readRemoteMcp, writeRemoteMcp } from './remote-registry'
 
 const namePattern = /^[A-Za-z0-9_-]{1,40}$/
-const builtinName = 'hwcx'
 
 function nameError(name: unknown) {
   if (typeof name !== 'string' || !namePattern.test(name))
     return '名前は半角の英数字、ハイフン、アンダースコアを使い、40文字以内で入力してください'
-  if (name === builtinName) return `${builtinName} は使えない名前です`
+  if (name === hwcxMcpName) return `${hwcxMcpName} は使えない名前です`
 }
 
 function urlError(url: unknown) {

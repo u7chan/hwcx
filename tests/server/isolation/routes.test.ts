@@ -280,19 +280,21 @@ test('Only tools of registered and enabled servers can be given to an isolated a
   ])
   const create = (tools: unknown, folder: string) =>
     send('POST', '/agents/claude/isolated-agents', { ...request, folder, tools })
-  const media = { server: 'media', tools: ['draw'] }
+  const media = { server: 'media', url, tools: ['draw'] }
   for (const tools of [
     'media',
-    [{ server: 'media', tools: [] }],
-    [{ server: 'media', tools: [1] }],
+    [{ ...media, tools: [] }],
+    [{ ...media, tools: [1] }],
+    [{ ...media, url: undefined }],
     [media, media],
   ])
     expect((await create(tools, 'apps/refused')).status).toBe(400)
-  for (const server of ['off', 'other'])
-    expect((await create([{ server, tools: ['draw'] }], 'apps/refused')).status).toBe(409)
+  const changed = { url: 'http://192.0.2.99/mcp' }
+  for (const difference of [{ server: 'off' }, { server: 'other' }, changed])
+    expect((await create([{ ...media, ...difference }], 'apps/refused')).status).toBe(409)
   expect(existsSync(root + '/apps/refused')).toBe(false)
-  const { body } = await create([{ ...media, url: 'http://192.0.2.99/mcp' }], 'apps/with-tools')
-  expect(body.isolation.tools).toEqual([{ ...media, url }])
+  const { body } = await create([media], 'apps/with-tools')
+  expect(body.isolation.tools).toEqual([media])
   const target = findTarget(dir, body.id)!
   const isolated = { ...target, isolation: target.isolation! }
   const options = claudeCli.options(isolated, { dir })
@@ -305,8 +307,9 @@ test('Only tools of registered and enabled servers can be given to an isolated a
 
 test('Tool calls appear in the log without their input, which is opened one at a time', async () => {
   enable()
-  writeRemoteMcp(dir, [{ name: 'media', url: 'http://192.0.2.10:8000/mcp' }])
-  const tools = [{ server: 'media', tools: ['draw'] }]
+  const url = 'http://192.0.2.10:8000/mcp'
+  writeRemoteMcp(dir, [{ name: 'media', url }])
+  const tools = [{ server: 'media', url, tools: ['draw'] }]
   const { body } = await send('POST', '/agents/claude/isolated-agents', { ...request, tools })
   const agent = savedAgents(dir).find(({ id }) => id === body.id)!
   recordAccess(dir, agent, 'allowed.example', true)

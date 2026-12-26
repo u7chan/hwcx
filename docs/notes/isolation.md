@@ -21,7 +21,7 @@
 - 中継のソケットは hwcx のプロセスが持つ。hwcx を再起動してもコンテナは動き続けるため、起動時に開き直さないと、動作中の隔離エージェントが通信できなくなる（`src/server/isolation/relays.ts`、#102）。
 - ソケットはファイルではなくフォルダーごとマウントする。開き直すとファイルが別物になり、ファイルのマウントでは古いほうを指したままになる（`src/server/isolation/container.ts`、#102）。
 - 外側の `~/.claude` は、書き込み可で共有しない。中から設定やフックを書き換えると、隔離されていない Claude Code がそれを実行する。`~/.gemini` も同じ（`src/server/isolation/claude-cli.ts`、`src/server/isolation/agy-cli.ts`、#87）。
-- HWCX の MCP は渡さない。`request` で、隔離されていないエージェントに作業を頼めてしまう（`src/server/messaging/messages.ts`、#103）。
+- HWCX の MCP は渡さない。`request` で、隔離されていないエージェントに作業を頼めてしまう。別の名前で登録されていることもあるため、名前ではなく、接続したときに相手が名乗る名前で見分ける（`src/server/isolation/tool-relay.ts`、#103）。
 - agy の認証は、空の `antigravity-oauth-token-unified-session` もそろっていないと未ログインとして扱われる（`src/server/isolation/agy-login.ts`、#87）。
 - agy は、最初の発言を送る前に `www.googleapis.com` で利用資格を確かめる。つながらないと、発言を送らないまま待機中になる（`src/server/isolation/agy-cli.ts`、#102）。
 - Google のサーバーは、許可した接続先につないだまま、`Host` を変えるだけでほかのサービスの応答も返す。中継は TLS の中身を見られず防げないため、承諾の画面で伝える（`src/server/isolation/relay.ts`、`src/client/settings/isolation.tsx`、#102）。
@@ -42,3 +42,4 @@
 - 生成物を、hwcx から作品のフォルダーに書かない。コンテナの中でリンクに差し替えられると、外側の別の場所を書き換える（`src/server/isolation/generated-files.ts`、#103）。
 - 生成物を保存するときに、置き場のフォルダーを作り直さない。隔離エージェントの終了後に結果が届くと、消したフォルダーが復活して残り続ける（`src/server/isolation/generated-files.ts`、#103）。
 - コンテナの中では `NO_PROXY` に `127.0.0.1` を入れる。ないと、Claude Code は `HTTPS_PROXY` を `http://127.0.0.1` への接続にも使い、MCP の要求が別の形で中継に届いて拒否される（`isolation/launch.ts`、#103）。
+- 選んだ MCP は、名前と URL の両方が今の登録と一致するときだけ使う。名前だけで照合すると、同じ名前で登録し直した別の MCP に入力が送られる（`src/shared/isolation.ts`、#103）。

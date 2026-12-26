@@ -69,6 +69,7 @@ async function readReply(response: Response, id: number) {
 export class RemoteMcpClient {
   answered = false
   initialized = false
+  serverName?: unknown
   private lastId = 0
   private offersTools = false
   private readonly headers: Record<string, string> = {
@@ -110,6 +111,7 @@ export class RemoteMcpClient {
     )
     if (typeof result.protocolVersion !== 'string') throw new Error('Invalid initialize result')
     this.initialized = true
+    this.serverName = (result.serverInfo as { name?: unknown } | undefined)?.name
     this.offersTools = !!(result.capabilities as { tools?: unknown } | undefined)?.tools
     this.headers['MCP-Protocol-Version'] = result.protocolVersion
     if (sessionId) this.headers['Mcp-Session-Id'] = sessionId

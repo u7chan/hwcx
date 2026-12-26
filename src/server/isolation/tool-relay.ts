@@ -1,6 +1,7 @@
 import { chmodSync, rmSync } from 'node:fs'
 import type { ToolCallState, ToolOutput } from '../../shared/access-log'
 import type { GivenTools } from '../../shared/isolation'
+import { hwcxMcpName } from '../../shared/mcp'
 import type { Agent } from '../../shared/project'
 import {
   RemoteHttpError,
@@ -121,6 +122,7 @@ async function runTool(
     } catch {
       return stopped('failed', 'MCP サーバーに接続できませんでした')
     }
+    if (client.serverName === hwcxMcpName) return stopped('failed', 'HWCX の MCP は使えません')
     let result
     try {
       result = await client.callTool(tool, input, AbortSignal.timeout(callTimeoutMs))
@@ -144,6 +146,7 @@ async function usableTools(dir: string, given: GivenTools) {
   const signal = AbortSignal.timeout(connectTimeoutMs)
   try {
     await client.initialize(signal)
+    if (client.serverName === hwcxMcpName) throw new Error('Refusing to relay hwcx')
     return (await client.listTools(signal)).filter(({ name }) => given.tools.includes(name))
   } finally {
     client.close(connectTimeoutMs)

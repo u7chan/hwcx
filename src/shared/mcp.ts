@@ -1,5 +1,7 @@
 import type { Provider } from './project'
 
+export const hwcxMcpName = 'hwcx'
+
 export type McpSource = 'builtin' | 'user' | 'plugin' | 'connector'
 
 export type McpStatus = 'enabled' | 'disabled' | 'connected' | 'pending' | 'needs-auth' | 'failed'

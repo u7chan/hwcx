@@ -1,3 +1,4 @@
+import { hwcxMcpName } from '../../shared/mcp'
 import { publicAgentId } from '../../shared/messaging'
 import { negotiatedVersion } from '../mcp/remote-client'
 import { agentInstructions, validCaller } from './config'
@@ -54,7 +55,7 @@ export async function handleMcp(
     return reply({
       protocolVersion: negotiatedVersion(params?.protocolVersion),
       capabilities: { tools: {} },
-      serverInfo: { name: 'hwcx', version: '1.0.0' },
+      serverInfo: { name: hwcxMcpName, version: '1.0.0' },
       instructions: agentInstructions(env),
     })
   }

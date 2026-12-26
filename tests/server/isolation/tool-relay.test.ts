@@ -35,11 +35,13 @@ let url: string
 let agent: Agent
 let received: Rpc[]
 let answer: (call: Rpc) => unknown
+let serverName: string
 let upstream: { stop: (force: boolean) => unknown }
 
 beforeEach(async () => {
   dir = await createSandbox()
   received = []
+  serverName = 'media'
   answer = () => ({ content: [{ type: 'text', text: 'done' }] })
   const server = Bun.serve({
     port: 0,
@@ -50,7 +52,13 @@ beforeEach(async () => {
       const reply = (result: unknown) =>
         Response.json({ jsonrpc: '2.0', id: message.id, ...(result as object) })
       if (message.method === 'initialize')
-        return reply({ result: { protocolVersion: '2025-06-18', capabilities: { tools: {} } } })
+        return reply({
+          result: {
+            protocolVersion: '2025-06-18',
+            capabilities: { tools: {} },
+            serverInfo: { name: serverName, version: '1' },
+          },
+        })
       if (message.id === undefined) return new Response(null, { status: 202 })
       if (message.method === 'tools/list')
         return reply({
@@ -177,6 +185,15 @@ test('Disabling, removing, or replacing the registration stops a running agent a
   expect(await call('draw')).not.toHaveProperty('isError')
 })
 
+test('The MCP server of hwcx is not relayed even when it is registered under another name', async () => {
+  serverName = 'hwcx'
+  expect(await call('draw')).toMatchObject({ isError: true })
+  expect(await (await send({ method: 'tools/list' })).json()).toMatchObject({ error: {} })
+  expect(received.map(({ method }) => method)).not.toContain('tools/call')
+  expect(received.map(({ method }) => method)).not.toContain('tools/list')
+  expect(calls()).toMatchObject([{ state: 'failed', reason: 'HWCX の MCP は使えません' }])
+})
+
 test('Credentials given to the container never leave through a tool or into the log', async () => {
   for (const input of [{ prompt: `a ${token} b` }, { deep: [{ [token]: 1 }] }])
     expect(await call('draw', input)).toMatchObject({ isError: true })
@@ -297,6 +314,21 @@ test('Calls beyond the limit are refused without being executed or recorded', as
   setSystemTime(Date.now() + 91 * dayMs)
   removeExpiredCalls(dir)
   expect(await call('draw')).not.toHaveProperty('isError')
+})
+
+test('Clearing out old calls survives an unreadable folder and removes leftovers', async () => {
+  await call('draw')
+  const leftover = `${dir}/tool-log/${id}.jsonl.tmp`
+  await Bun.write(leftover, 'cut off')
+  const errors = spyOn(console, 'error').mockImplementation(() => {})
+  chmodSync(dir + '/tool-log', 0)
+  expect(() => removeExpiredCalls(dir)).not.toThrow()
+  expect(await call('draw')).toMatchObject({ isError: true })
+  chmodSync(dir + '/tool-log', 0o700)
+  errors.mockRestore()
+  removeExpiredCalls(dir)
+  expect(existsSync(leftover)).toBe(false)
+  expect(calls()).toHaveLength(1)
 })
 
 test('Expired calls are removed one by one, and damaged lines do not hide the others', async () => {

@@ -4,11 +4,11 @@ import { basename, dirname } from 'node:path'
 import {
   isInsideFolder,
   isIsolatedProvider,
+  isRegisteredAs,
   maxTaskLength,
   type GivenTools,
   type NewIsolatedAgent,
   type ShownFolder,
-  type UsableTools,
 } from '../../shared/isolation'
 import type { Agent } from '../../shared/project'
 import { readRemoteMcp } from '../mcp/remote-registry'
@@ -40,10 +40,11 @@ function isShownFolder(value: unknown): value is ShownFolder {
   return typeof directOnly === 'boolean' && (path === '' || isFolderPath(path))
 }
 
-function isUsableTools(value: unknown): value is UsableTools {
-  const { server, tools } = (value ?? {}) as Partial<UsableTools>
+function isGivenTools(value: unknown): value is GivenTools {
+  const { server, url, tools } = (value ?? {}) as Partial<GivenTools>
   return (
     typeof server === 'string' &&
+    typeof url === 'string' &&
     Array.isArray(tools) &&
     tools.length > 0 &&
     tools.length <= maxTools &&
@@ -62,7 +63,7 @@ export function parseNewIsolatedAgent(body: NewIsolatedAgent): NewIsolatedAgent 
     shown.every(isShownFolder) &&
     Array.isArray(tools) &&
     tools.length <= maxToolServers &&
-    tools.every(isUsableTools) &&
+    tools.every(isGivenTools) &&
     new Set(tools.map(({ server }) => server)).size === tools.length &&
     typeof task === 'string' &&
     task.length <= maxTaskLength
@@ -74,7 +75,7 @@ export function parseNewIsolatedAgent(body: NewIsolatedAgent): NewIsolatedAgent 
     folder,
     createsFolder,
     shown: shown.map(({ path, directOnly }) => ({ path, directOnly })),
-    tools: tools.map(({ server, tools: names }) => ({ server, tools: names })),
+    tools: tools.map(({ server, url, tools: names }) => ({ server, url, tools: names })),
     task: task.trim(),
   }
 }
@@ -107,13 +108,13 @@ function requireUnusedFolder(dir: string, { agent, root }: Source, folder: strin
   if (used) throw new IsolationError(`${folder} は、ほかの隔離エージェントが編集しています`)
 }
 
-function giveTools(dir: string, tools: UsableTools[]): GivenTools[] {
+function requireRegistered(dir: string, tools: GivenTools[]) {
   const registered = readRemoteMcp(dir)
-  return tools.map((item) => {
-    const server = registered.find(({ name, enabled }) => enabled && name === item.server)
-    if (!server) throw new IsolationError(`${item.server} は使えません。ツールを選び直してください`)
-    return { ...item, url: server.url }
-  })
+  const changed = tools.find((item) => !registered.some((server) => isRegisteredAs(server, item)))
+  if (changed)
+    throw new IsolationError(
+      `${changed.server} の登録が変わったか、無効です。ツールを選び直してください`,
+    )
 }
 
 async function prepareAgent(
@@ -121,8 +122,8 @@ async function prepareAgent(
   { agent, root }: Source,
   request: NewIsolatedAgent,
 ): Promise<{ id: string; settings: NewAgentSettings }> {
-  const { provider, model, effort, folder, shown, task } = request
-  const tools = giveTools(dir, request.tools)
+  const { provider, model, effort, folder, shown, tools, task } = request
+  requireRegistered(dir, tools)
   await prepareFolder(root, request)
   const id = newAgentId(dir)
   const agentDir = isolatedDir(dir, id)

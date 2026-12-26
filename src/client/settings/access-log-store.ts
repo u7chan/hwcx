@@ -65,7 +65,10 @@ export function openToolCall(id: string) {
   openSettingsPage('isolation/log/detail/call')
 }
 
+let latestCallRequest = 0
+
 export async function loadOpenedCall() {
+  const request = ++latestCallRequest
   const id = openedLogId.value!
   const callId = openedCallId.value!
   accessLogError.value = ''
@@ -74,10 +77,12 @@ export async function loadOpenedCall() {
       param: { id, callId },
     })
     const data = await response.json()
-    if ('error' in data) throw new Error(data.error)
-    if (openedCallId.value === callId) fetchedCall.value = data
+    if (request !== latestCallRequest) return
+    if (response.status === 404) fetchedCall.value = null
+    if ('error' in data) accessLogError.value = data.error
+    else fetchedCall.value = data
   } catch {
-    if (openedCallId.value === callId) accessLogError.value = '記録を取得できませんでした'
+    if (request === latestCallRequest) accessLogError.value = '記録を取得できませんでした'
   }
 }
 

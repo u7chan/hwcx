@@ -9,16 +9,16 @@ import { Spinner } from './status-icon'
 import { StrokeIcon, refreshIconPath } from './stroke-icon'
 import './isolated-tools.css'
 
-function listedTools(server: string, chosen: ReadonlySet<string>): McpTool[] {
+function listedTools(server: string, chosen: string[]): McpTool[] {
   const check = remoteMcpChecks.value[server]
   const offered = check && check !== 'checking' && check.ok ? check.tools : []
-  const missing = [...chosen].filter((name) => !offered.some((tool) => tool.name === name))
+  const missing = chosen.filter((name) => !offered.some((tool) => tool.name === name))
   return [...offered, ...missing.map((name) => ({ name }))]
 }
 
-function selectionOf(tools: McpTool[], chosen: ReadonlySet<string>): Selection {
-  if (!chosen.size) return 'none'
-  return tools.every(({ name }) => chosen.has(name)) ? 'all' : 'some'
+function selectionOf(tools: McpTool[], chosen: string[]): Selection {
+  if (!chosen.length) return 'none'
+  return tools.every(({ name }) => chosen.includes(name)) ? 'all' : 'some'
 }
 
 function ServerState({ server }: { server: RemoteMcpServer }) {
@@ -55,7 +55,7 @@ function ToolRow({
 
 function ToolServer({ server }: { server: RemoteMcpServer }) {
   const [open, setOpen] = useState(true)
-  const chosen = requestTools.value.get(server.name) ?? new Set<string>()
+  const chosen = requestTools.value.find((item) => item.server === server.name)?.tools ?? []
   const check = remoteMcpChecks.value[server.name]
   const tools = listedTools(server.name, chosen)
   const selection = selectionOf(tools, chosen)
@@ -75,7 +75,7 @@ function ToolServer({ server }: { server: RemoteMcpServer }) {
           <ServerState server={server} />
           {selection === 'some' && (
             <span class="scope-detail">
-              {chosen.size} / {tools.length}
+              {chosen.length} / {tools.length}
             </span>
           )}
         </button>
@@ -91,7 +91,7 @@ function ToolServer({ server }: { server: RemoteMcpServer }) {
             aria-pressed={selection === 'all' ? 'true' : 'false'}
             onClick={() =>
               setToolsUsable(
-                server.name,
+                server,
                 tools.map(({ name }) => name),
                 selection !== 'all',
               )
@@ -106,8 +106,8 @@ function ToolServer({ server }: { server: RemoteMcpServer }) {
           <ToolRow
             key={tool.name}
             tool={tool}
-            chosen={chosen.has(tool.name)}
-            onToggle={() => setToolsUsable(server.name, [tool.name], !chosen.has(tool.name))}
+            chosen={chosen.includes(tool.name)}
+            onToggle={() => setToolsUsable(server, [tool.name], !chosen.includes(tool.name))}
           />
         ))}
     </div>

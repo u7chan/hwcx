@@ -343,7 +343,7 @@ function RequestForm({
   const task = requestTask.value
   const saving = creatingIsolatedAgent.value
   const shown = root ? toShownFolders(root, shownFolders.value, edited) : []
-  const tools = [...requestTools.value].map(([server, names]) => ({ server, tools: [...names] }))
+  const tools = requestTools.value
   const toolNames = tools.flatMap((item) => item.tools)
   const models = catalog.value?.[provider] ?? []
   const model = models.find(({ id }) => id === modelId)
