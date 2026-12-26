@@ -259,6 +259,20 @@
     }
   }
 
+  & .command-directory {
+    display: flex;
+    gap: var(--space-sm);
+    padding: 0 var(--space-lg) var(--space-md);
+    color: var(--color-text-subtle);
+    font-size: 12px;
+    overflow-wrap: anywhere;
+
+    & svg {
+      flex: none;
+      margin-top: 0.2em;
+    }
+  }
+
   & .unrecorded-output {
     margin: 0;
     padding: var(--space-md) var(--space-lg);
