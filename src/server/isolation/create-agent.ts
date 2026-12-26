@@ -3,6 +3,7 @@ import { mkdir } from 'node:fs/promises'
 import { basename, dirname } from 'node:path'
 import {
   isInsideFolder,
+  isIsolatedProvider,
   maxTaskLength,
   type NewIsolatedAgent,
   type ShownFolder,
@@ -37,7 +38,7 @@ function isShownFolder(value: unknown): value is ShownFolder {
 export function parseNewIsolatedAgent(body: NewIsolatedAgent): NewIsolatedAgent | undefined {
   const { provider, model, effort, folder, createsFolder, shown, task } = body ?? {}
   const valid =
-    provider === 'claude' &&
+    isIsolatedProvider(provider) &&
     isFolderPath(folder) &&
     typeof createsFolder === 'boolean' &&
     Array.isArray(shown) &&

@@ -2,6 +2,7 @@ import { signal } from 'hono/jsx/signal'
 import {
   daysUntilTokenExpiry,
   expiryNoticeDays,
+  type IsolatedProvider,
   type IsolationSettings,
 } from '../../shared/isolation'
 import { api } from '../api'
@@ -9,7 +10,7 @@ import { api } from '../api'
 export const isolationSettings = signal<IsolationSettings | null>(null)
 export const isolationError = signal('')
 export const savingIsolation = signal(false)
-export const askingConsent = signal(false)
+export const askingConsent = signal<IsolatedProvider | null>(null)
 export const tokenDraft = signal('')
 export const replacingToken = signal(false)
 
@@ -43,20 +44,20 @@ async function saveSettings(
 
 export function loadIsolation() {
   isolationError.value = ''
-  askingConsent.value = false
+  askingConsent.value = null
   return requestSettings(api.isolation.$get(), '隔離モードの設定を取得できませんでした')
 }
 
-export async function setIsolationEnabled(enabled: boolean) {
+export async function setIsolationEnabled(provider: IsolatedProvider, enabled: boolean) {
   await saveSettings(
-    api.isolation.$put({ json: { enabled } }),
+    api.isolation.$put({ json: { provider, enabled } }),
     '隔離モードの設定を保存できませんでした',
   )
-  askingConsent.value = false
+  askingConsent.value = null
 }
 
-export function askConsent(asking: boolean) {
-  askingConsent.value = asking
+export function askConsent(provider: IsolatedProvider | null) {
+  askingConsent.value = provider
 }
 
 export function changeTokenDraft(token: string) {

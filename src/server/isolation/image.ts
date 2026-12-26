@@ -4,7 +4,7 @@ import { IsolationError } from './isolation-error'
 
 const repository = 'hwcx-isolated'
 const context = resolve(import.meta.dir, '../../../isolation')
-const sources = ['Dockerfile', 'launch.ts']
+const sources = ['Dockerfile', 'launch.ts', 'home-folder.ts']
 
 let building: Promise<string> | undefined
 

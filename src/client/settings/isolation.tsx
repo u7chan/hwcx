@@ -1,6 +1,6 @@
 import type { Child } from 'hono/jsx'
 import { useRef } from 'hono/jsx'
-import { tokenExpiresAt } from '../../shared/isolation'
+import { tokenExpiresAt, type IsolatedProvider } from '../../shared/isolation'
 import { providerLabels, type Provider } from '../../shared/project'
 import { Dialog, showDialog } from '../dialog'
 import { CopyButton } from '../projects/copy-button'
@@ -43,24 +43,44 @@ function ProviderLabel({ id }: { id: Provider }) {
   )
 }
 
-function Consent() {
+const consents: Record<IsolatedProvider, { summary: string; points: string[] }> = {
+  claude: {
+    summary: '登録した長期トークンを、隔離したエージェントに渡します',
+    points: [
+      '隔離したエージェントは、渡したトークンを読めます',
+      '通信先は制限しますが、トークンの持ち出しは防ぎきれません',
+      '普段のログインは渡しません',
+    ],
+  },
+  agy: {
+    summary: '普段のログインの認証ファイルを、起動のたびにコピーして渡します',
+    points: [
+      '隔離したエージェントは、コピーした認証とメールアドレスを読めます',
+      '通信先は制限しますが、認証の持ち出しは防ぎきれません。Google のほかのサービスに接続できる場合もあります',
+      '普段のログインはそのまま使えます',
+    ],
+  },
+}
+
+function Consent({ provider }: { provider: IsolatedProvider }) {
+  const { summary, points } = consents[provider]
   return (
     <div class="isolation-consent">
-      <strong>登録した長期トークンを、隔離したエージェントに渡します</strong>
+      <strong>{summary}</strong>
       <ul>
-        <li>隔離したエージェントは、渡したトークンを読めます</li>
-        <li>通信先は制限しますが、トークンの持ち出しは防ぎきれません</li>
-        <li>普段のログインは渡しません</li>
+        {points.map((point) => (
+          <li key={point}>{point}</li>
+        ))}
       </ul>
       <div>
-        <button type="button" disabled={savingIsolation.value} onClick={() => askConsent(false)}>
+        <button type="button" disabled={savingIsolation.value} onClick={() => askConsent(null)}>
           キャンセル
         </button>
         <button
           type="button"
           class="primary"
           disabled={savingIsolation.value}
-          onClick={() => void setIsolationEnabled(true)}
+          onClick={() => void setIsolationEnabled(provider, true)}
         >
           承諾してオンにする
         </button>
@@ -69,12 +89,28 @@ function Consent() {
   )
 }
 
-function UnavailableProvider({ id }: { id: Provider }) {
-  return <ToggleSwitch label={<ProviderLabel id={id} />} on={false} disabled onChange={() => {}} />
+function ProviderSwitch({ provider }: { provider: IsolatedProvider }) {
+  const mode = isolationSettings.value?.[provider]
+  return (
+    <>
+      <ToggleSwitch
+        label={<ProviderLabel id={provider} />}
+        on={!!mode?.enabled}
+        disabled={!mode || savingIsolation.value}
+        onChange={(on) => {
+          if (on && !mode?.agreed) askConsent(provider)
+          else void setIsolationEnabled(provider, on)
+        }}
+      />
+      {askingConsent.value === provider && <Consent provider={provider} />}
+    </>
+  )
 }
 
 export function IsolationPage() {
-  const claude = isolationSettings.value?.claude
+  const settings = isolationSettings.value
+  const claude = settings?.claude
+  const agy = settings?.agy
   const notice = tokenNotice(claude?.tokenRegisteredAt)
   return (
     <SettingsLayout page="isolation" title="隔離モード">
@@ -83,17 +119,8 @@ export function IsolationPage() {
         は、会話の「＋」から「隔離エージェントに依頼」で使えます。普段のエージェントには影響しません
       </p>
       {isolationError.value && <span role="alert">{isolationError.value}</span>}
-      <SettingsGroup note="オフにすると、隔離エージェントは新しく起動・再開できなくなります。動作中のものは止まりません">
-        <ToggleSwitch
-          label={<ProviderLabel id="claude" />}
-          on={!!claude?.enabled}
-          disabled={!claude || savingIsolation.value}
-          onChange={(on) => {
-            if (on && !claude?.agreed) askConsent(true)
-            else void setIsolationEnabled(on)
-          }}
-        />
-        {askingConsent.value && <Consent />}
+      <SettingsGroup>
+        <ProviderSwitch provider="claude" />
         {claude?.enabled && (
           <button
             type="button"
@@ -109,13 +136,32 @@ export function IsolationPage() {
         )}
       </SettingsGroup>
       <SettingsGroup>
-        <UnavailableProvider id="agy" />
-        <UnavailableProvider id="codex" />
+        <ProviderSwitch provider="agy" />
+        {agy?.enabled && (
+          <div class="settings-row">
+            <SettingsLabel icon={keyIconPath}>認証</SettingsLabel>
+            <span class="settings-row-note" data-tone={agy.loggedIn ? 'ok' : 'warning'}>
+              {agy.loggedIn ? '普段のログインを使用' : '未ログイン'}
+            </span>
+          </div>
+        )}
+      </SettingsGroup>
+      <SettingsGroup>
+        <ToggleSwitch
+          label={<ProviderLabel id="codex" />}
+          on={false}
+          disabled
+          onChange={() => {}}
+        />
         <div class="settings-row isolation-pending">
           <StrokeIcon path={infoIconPath} size={18} />
           <span>まだ使えません</span>
         </div>
       </SettingsGroup>
+      <p class="settings-note">
+        オフにすると、その CLI
+        の隔離エージェントは新しく起動・再開できなくなります。動作中のものは止まりません
+      </p>
     </SettingsLayout>
   )
 }
@@ -164,7 +210,9 @@ function TokenForm() {
 function isolatedAgentCount() {
   const state = projectsState.value
   if (state.status !== 'ready') return 0
-  return state.projects.flatMap(({ agents }) => agents).filter(({ isolation }) => isolation).length
+  return state.projects
+    .flatMap(({ agents }) => agents)
+    .filter(({ provider, isolation }) => isolation && provider === 'claude').length
 }
 
 function TokenDetails({ registeredAt }: { registeredAt: number }) {
@@ -210,8 +258,8 @@ function TokenDetails({ registeredAt }: { registeredAt: number }) {
         }}
       >
         {count
-          ? `隔離エージェントが${count}件あります。動作中のものは続きますが、次の起動と再開はできなくなります`
-          : '登録し直すまで、隔離エージェントは使えなくなります'}
+          ? `Claude Code の隔離エージェントが${count}件あります。動作中のものは続きますが、次の起動と再開はできなくなります`
+          : '登録し直すまで、Claude Code の隔離エージェントは使えなくなります'}
       </Dialog>
     </>
   )

@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, expect, test } from 'bun:test'
 import { rmSync } from 'node:fs'
 import {
-  offerToken,
+  offerCredentials,
   relayDir,
   restoreRelays,
   startRelay,
@@ -26,16 +26,16 @@ function claim() {
   return fetch('http://hwcx/credentials', { unix: relayDir(dir, id) + '/relay.sock' })
 }
 
-test('A token can be claimed once per launch', async () => {
-  await startRelay(dir, id)
+test('Credentials can be claimed once per launch', async () => {
+  await startRelay(dir, { id, cli: 'claude' })
   expect((await claim()).status).toBe(404)
-  offerToken(id, 'first')
-  expect(await (await claim()).json()).toEqual({ CLAUDE_CODE_OAUTH_TOKEN: 'first' })
+  offerCredentials(id, { env: { TOKEN: 'first' } })
+  expect(await (await claim()).json()).toEqual({ env: { TOKEN: 'first' } })
   expect((await claim()).status).toBe(404)
 })
 
 test('Containers that outlive a server restart cannot claim the current token', async () => {
-  setIsolationEnabled(dir, true)
+  setIsolationEnabled(dir, 'claude', true)
   saveClaudeToken(dir, 'current')
   await Bun.write(
     dir + '/agents.json',

@@ -105,28 +105,30 @@ test('Codex applies tool namespace changes to the announced list', () => {
 test('Antigravity reads the lists from its prompt and not from the conversation', async () => {
   const base = await mkdtemp(tmpdir() + '/hwcx-agy-')
   const id = crypto.randomUUID()
-  await mkdir(base + '/conversations')
-  const db = new Database(base + '/conversations/' + id + '.db')
+  const home = { root: base, rootSeenByCli: '/home/agent', imageSource: 'agy' }
+  const conversations = base + '/.gemini/antigravity-cli/conversations/'
+  await mkdir(conversations, { recursive: true })
+  const db = new Database(conversations + id + '.db')
   db.run('create table gen_metadata (idx integer primary key, data blob)')
   const save = (idx: number, text: string) =>
     db.run('insert into gen_metadata values (?, ?)', [idx, new TextEncoder().encode(text)])
   const skills = '<skills>\n- pdf (/work/.agents/skills/pdf/SKILL.md): Reads (files)\n</skills>'
   const conversation = '<mcp_servers>\n# fake\n</mcp_servers>\n<skills>\n- fake (/x)\n</skills>'
   try {
-    expect(await agyCapabilities(crypto.randomUUID(), '/work', base, base)).toBeUndefined()
+    expect(await agyCapabilities(crypto.randomUUID(), '/work', home)).toBeUndefined()
     save(0, 'summary')
-    expect(await agyCapabilities(id, '/work', base, base)).toBeUndefined()
+    expect(await agyCapabilities(id, '/work', home)).toBeUndefined()
     save(1, skills + conversation)
-    expect(await agyCapabilities(id, '/work', base, base)).toEqual({
+    expect(await agyCapabilities(id, '/work', home)).toEqual({
       skills: [{ source: 'project', names: ['pdf'] }],
       mcpServers: [],
     })
     const servers =
       '<mcp_servers>\n# <serverName>\n# hwcx_docs\nLazy:\nread\n# mine\n</mcp_servers>'
-    await Bun.write(base + '/mcp_config.json', '{"mcpServers":{"mine":{}}}')
+    await Bun.write(base + '/.gemini/config/mcp_config.json', '{"mcpServers":{"mine":{}}}')
     save(2, servers + skills + conversation)
     save(3, 'summary')
-    expect(await agyCapabilities(id, '/work', base, base)).toEqual({
+    expect(await agyCapabilities(id, '/work', home)).toEqual({
       skills: [{ source: 'project', names: ['pdf'] }],
       mcpServers: [
         { source: 'user', names: ['mine'] },

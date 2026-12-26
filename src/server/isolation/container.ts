@@ -1,60 +1,53 @@
-import { existsSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs'
-import { homedir } from 'node:os'
-import { resolve } from 'node:path'
-import type { Isolation } from '../../shared/isolation'
+import {
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from 'node:fs'
+import { dirname } from 'node:path'
+import { isolationUnavailableReason, type Isolation } from '../../shared/isolation'
+import { providerLabels, type Provider } from '../../shared/project'
 import { authDir } from '../auth/credentials'
 import type { Target } from '../projects/agents'
-import { claudeHome } from '../providers/cli-homes'
 import { launchCommand } from '../providers/commands'
-import { readSettings, writeSettings } from '../settings'
-import { readSystemPromptSettings, systemPromptArgs } from '../system-prompt/system-prompt'
 import { findWithheld, requireRealFolder } from './folders'
 import { prepareImage } from './image'
+import { optInside, type IsolatedTarget } from './isolated-cli'
+import { isolatedCli } from './isolated-clis'
 import { IsolationError } from './isolation-error'
-import { offerToken, relayDir, startRelay, stopRelay } from './relays'
-import { readClaudeToken, readIsolationSettings } from './settings'
+import { homeInside, isolatedHome } from './paths'
+import { offerCredentials, relayDir, startRelay, stopRelay } from './relays'
+import { readIsolationSettings } from './settings'
 
-const plugin = resolve(import.meta.dir, '../../../claude-mod')
-const homeInside = '/home/agent'
-const claudeHomeInside = homeInside + '/.claude'
-const pluginInside = '/opt/hwcx/claude-mod'
-const configInside = '/opt/hwcx/config'
-const sharedInside = '/opt/hwcx/shared'
-const sharedSettings = ['model', 'modelSettings', 'theme', 'language']
-
-type IsolatedTarget = Target & { isolation: Isolation & { dir: string } }
+const configInside = optInside + '/config'
+const sharedInside = optInside + '/shared'
+const maxWrapperBytes = 16 * 1024
 
 function isolationGuide({ folder }: Isolation) {
   return `この環境は、作業に必要なフォルダーだけを見せる隔離環境です。環境についての説明がほかにあっても、こちらを優先してください。
 
 - 書き込めるのは \`${folder}\` の中だけです。ほかに見えるフォルダーは読み取り専用です
-- インターネットには接続できず、パッケージの追加はできません
+- 接続できるのは CLI の提供元だけです。Web 検索が使えても、ページを開くことやパッケージの追加はできません
 - 成果物は、ビルドせずにブラウザーでそのまま開ける HTML、CSS、JavaScript にしてください
+- 作品で使う画像などの素材は、作品のフォルダーの中に置き、相対パスで参照してください
 - 開発サーバーを起動しても、利用者からは見えません
 `
 }
 
-function readGuide(path: string) {
-  return existsSync(path) ? '\n' + readFileSync(path, 'utf8') : ''
-}
-
-function prepareConfig({ cwd, isolation }: IsolatedTarget) {
-  const config = isolation.dir + '/config'
-  mkdirSync(config, { recursive: true, mode: 0o700 })
-  mkdirSync(isolation.dir + '/home', { recursive: true, mode: 0o700 })
-  writeSettings(config + '/claude.json', {
-    hasCompletedOnboarding: true,
-    projects: { [cwd]: { hasTrustDialogAccepted: true } },
-  })
-  const settings = readSettings<Record<string, unknown>>(claudeHome + '/settings.json', {})
-  writeSettings(config + '/settings.json', {
-    ...Object.fromEntries(sharedSettings.map((key) => [key, settings[key]])),
-    skipDangerousModePermissionPrompt: true,
-  })
-  writeFileSync(
-    config + '/CLAUDE.md',
-    isolationGuide(isolation) + readGuide(claudeHome + '/CLAUDE.md'),
-  )
+function prepareConfig(agent: IsolatedTarget, dir: string) {
+  const config = agent.isolation.dir + '/config'
+  rmSync(config, { recursive: true, force: true })
+  mkdirSync(isolatedHome(agent.isolation.dir), { recursive: true, mode: 0o700 })
+  const files = isolatedCli(agent.cli).homeFiles(agent, isolationGuide(agent.isolation), dir)
+  for (const [kind, contents] of Object.entries(files))
+    for (const [path, content] of Object.entries(contents)) {
+      const file = [config, kind, path].join('/')
+      mkdirSync(dirname(file), { recursive: true, mode: 0o700 })
+      writeFileSync(file, content, { mode: 0o600 })
+    }
   return config
 }
 
@@ -78,8 +71,9 @@ async function maskWithheld({ cwd, isolation }: IsolatedTarget) {
   )
 }
 
-async function mounts(dir: string, agent: IsolatedTarget, claude: string) {
+async function mounts(dir: string, agent: IsolatedTarget, executable: string) {
   const { cwd, isolation } = agent
+  const { sharedFolders, toolFolders = [] } = isolatedCli(agent.cli)
   const edited = await requireRealFolder(cwd, isolation.folder)
   const attachments = isolation.dir + '/attachments'
   mkdirSync(attachments, { recursive: true, mode: 0o700 })
@@ -87,29 +81,42 @@ async function mounts(dir: string, agent: IsolatedTarget, claude: string) {
     ...mount(isolation.dir + '/view', cwd),
     ...mount(edited, cwd + '/' + isolation.folder, { writable: true }),
     ...(await maskWithheld(agent)),
-    ...mount(prepareConfig(agent), configInside),
-    ...mount(isolation.dir + '/home', homeInside, { writable: true }),
+    ...mount(prepareConfig(agent, dir), configInside),
+    ...mount(isolatedHome(isolation.dir), homeInside, { writable: true }),
     ...mount(relayDir(dir, agent.id), '/relay'),
     ...mount(attachments, dir + '/attachments'),
-    ...mount(claude, '/usr/local/bin/claude'),
-    ...mount(plugin, pluginInside),
-    ...mountIfPresent(claudeHome + '/skills', sharedInside + '/.claude/skills'),
-    ...mountIfPresent(homedir() + '/.agents', sharedInside + '/.agents'),
+    ...mount(executable, '/usr/local/bin/' + agent.cli),
+    ...toolFolders.flatMap(({ source, target }) => mount(source, target)),
+    ...sharedFolders.flatMap(({ source, path }) =>
+      mountIfPresent(source, sharedInside + '/' + path),
+    ),
     ...mountIfPresent('/etc/localtime', '/etc/localtime'),
   ]
+}
+
+function wrappedExecutable(path: string) {
+  if (statSync(path).size > maxWrapperBytes) return path
+  const wrapper = readFileSync(path, 'utf8')
+  return /^\s*exec\s+"?(\/[^\s"]+)/m.exec(wrapper)?.[1]
+}
+
+export function findExecutable(cli: Provider, path = process.env.PATH) {
+  const command = Bun.which(cli, { PATH: path })
+  if (!command) throw new IsolationError(`${cli} コマンドが見つかりません`)
+  const executable = wrappedExecutable(realpathSync(command))
+  if (!executable || !existsSync(executable))
+    throw new IsolationError(`${providerLabels[cli]} の本体が見つかりません`)
+  return realpathSync(executable)
 }
 
 function isolatedLaunch(agent: Target) {
   return launchCommand({ ...agent, compactionPostponed: undefined })
 }
 
-export function requireIsolation(dir: string) {
-  const { claude } = readIsolationSettings(dir)
-  if (!claude.enabled) throw new IsolationError('Claude Code の隔離モードがオフです')
-  if (!claude.tokenRegisteredAt) throw new IsolationError('長期トークンが未登録です')
-  const token = readClaudeToken(dir)
-  if (!token) throw new IsolationError('長期トークンを読み出せません。登録し直してください')
-  return token
+export function requireIsolation(dir: string, cli: Provider) {
+  const reason = isolationUnavailableReason(readIsolationSettings(dir), cli)
+  if (reason) throw new IsolationError(reason)
+  return isolatedCli(cli).credentials(dir)
 }
 
 export async function prepareIsolatedCommand(
@@ -118,38 +125,33 @@ export async function prepareIsolatedCommand(
   dir = authDir,
 ) {
   const target = agent as IsolatedTarget
-  const { cwd, isolation } = target
-  const token = requireIsolation(dir)
-  const claude = Bun.which('claude', { PATH: process.env.PATH })
-  if (!claude) throw new IsolationError('claude コマンドが見つかりません')
+  const { cli, cwd, isolation } = target
+  const credentials = requireIsolation(dir, cli)
+  const { env, options } = isolatedCli(cli)
+  const executable = findExecutable(cli)
   const image = await prepareImage()
   await removeContainer(agent)
-  await startRelay(dir, agent.id)
-  const mountArgs = await mounts(dir, target, realpathSync(claude))
-  offerToken(agent.id, token)
-  const [, ...launchArgs] = isolatedLaunch(agent)
+  await startRelay(dir, target)
+  const mountArgs = await mounts(dir, target, executable)
+  offerCredentials(agent.id, credentials)
+  const task = resumedThread ? undefined : isolation.unsentTask
   return [
     ...['docker', 'run', '-it', '--rm', '--init', '--name', agent.name],
     ...['--network', 'none', '--read-only', '--tmpfs', '/tmp:mode=1777'],
     ...['--cap-drop', 'ALL', '--security-opt', 'no-new-privileges', '--pids-limit', '512'],
     ...['--user', `${process.getuid!()}:${process.getgid!()}`],
     ...['-e', 'TERM', '-e', 'COLORTERM'],
-    ...['-e', `CLAUDE_CONFIG_DIR=${claudeHomeInside}`],
-    ...['-e', 'CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1'],
+    ...Object.entries(env).flatMap(([name, value]) => ['-e', `${name}=${value}`]),
     ...mountArgs,
-    ...['-w', cwd, image, 'claude', ...launchArgs],
-    '--settings',
-    JSON.stringify({ env: { HWCX_CONTEXT_DIR: claudeHomeInside + '/hwcx-context' } }),
-    ...['--plugin-dir', pluginInside],
-    ...systemPromptArgs(agent.cli, readSystemPromptSettings(dir).text),
-    ...(resumedThread ? ['--resume', resumedThread] : []),
-    ...(!resumedThread && isolation.unsentTask ? ['--', isolation.unsentTask] : []),
+    ...['-w', cwd, image],
+    ...isolatedLaunch(agent),
+    ...options(target, { dir, resumedThread, task }),
   ]
 }
 
 export function matchesIsolatedCommand(agent: Target, launchedArgs: string[]) {
   const name = launchedArgs.indexOf('--name')
-  const start = launchedArgs.indexOf('claude')
+  const start = launchedArgs.indexOf(agent.cli)
   const expected = isolatedLaunch(agent)
   return (
     launchedArgs[0] === 'docker' &&

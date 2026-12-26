@@ -2,6 +2,8 @@ import { rmSync } from 'node:fs'
 import { afterEach, beforeEach, expect, test } from 'bun:test'
 import { changeAppSettings } from '../../../src/server/app-settings/app-settings'
 import { saveAgentSession } from '../../../src/server/projects/sessions'
+import type { Target } from '../../../src/server/projects/agents'
+import { startFirstAgyConversation } from '../../../src/server/projects/launch'
 import { restoreAgentsOnStartup } from '../../../src/server/projects/startup'
 import { HistoryEvents } from '../../../src/server/conversation/events'
 import { createSandbox } from '../../helpers'
@@ -91,6 +93,23 @@ test('restoreAgentsOnStartup opens an initial Antigravity conversation when no s
   })
   await Bun.sleep(0)
   expect(startedAgy).toEqual(['agy'])
+})
+
+test('An isolated Antigravity that still holds its task is not sent /new', () => {
+  const started: string[] = []
+  const agent = (unsentTask?: string) => ({
+    id: 'isolated',
+    cli: 'agy' as const,
+    cwd: dir,
+    name: 'isolated',
+    isolation: { sourceAgentId: 'claude', folder: 'app', shown: [], dir, unsentTask },
+  })
+  const start = async ({ isolation }: Target) => {
+    started.push(isolation?.unsentTask ?? 'no task')
+  }
+  startFirstAgyConversation(dir, new HistoryEvents(), agent('Build'), 't1', start)
+  startFirstAgyConversation(dir, new HistoryEvents(), agent(), 't1', start)
+  expect(started).toEqual(['no task'])
 })
 
 test('restoreAgentsOnStartup survives an Antigravity conversation that fails to start', async () => {

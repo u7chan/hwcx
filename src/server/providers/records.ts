@@ -1,4 +1,5 @@
 import { stat } from 'node:fs/promises'
+import { readHomeFile } from '../isolation/home-files'
 
 export function* completeRecords(content: string) {
   for (const line of content.split('\n')) {
@@ -19,7 +20,9 @@ export function fileReaderCachedByMtime<T>(parse: (content: string, path: string
     if (mtimeMs === undefined) return
     const cached = known.get(path)
     if (cached?.mtimeMs === mtimeMs) return cached.value
-    const value = parse(await Bun.file(path).text(), path)
+    const content = await readHomeFile(path)
+    if (content === undefined) return
+    const value = parse(content, path)
     known.set(path, { mtimeMs, value })
     return value
   }

@@ -9,7 +9,7 @@ import {
 import { isolatedDir } from '../isolation/paths'
 import { agentIdOfTerminal, terminalName } from '../projects/agent-id'
 import { forgetUnsentTask, type Target } from '../projects/agents'
-import { resumableSavedSession, syncAgentSession } from '../projects/sessions'
+import { readAgentSession, resumableSavedSession, syncAgentSession } from '../projects/sessions'
 import { providerOf } from '../providers/providers'
 import { readAppSettings } from '../app-settings/app-settings'
 import { matchesCommand, prepareCommand } from '../providers/commands'
@@ -68,7 +68,7 @@ type ReportedStatus = {
   status_ms?: number | null
 }
 
-type Runner = Pick<Target, 'cli' | 'isolation'>
+type Runner = Pick<Target, 'id' | 'cli' | 'isolation'>
 
 export async function currentTurn(agent: Runner, info: ReportedStatus, session?: string) {
   const { state = null, msg = '' } = info.status ?? {}
@@ -79,7 +79,6 @@ export async function currentTurn(agent: Runner, info: ReportedStatus, session?:
     state,
     sinceMs: info.status_ms ?? undefined,
     repliedAtMs,
-    prompted: !!times?.promptedAtMs,
     onlyBackgroundTasks: false,
   }
   if (state !== 'working') return reported
@@ -101,19 +100,21 @@ async function terminalStatus(
   try {
     const info = await Bun.$`hc get --json ${terminal.address}`.quiet().json()
     const runner = {
+      id,
       cli: provider,
       ...(isolation ? { isolation: { ...isolation, dir: isolatedDir(dir ?? authDir, id) } } : {}),
     }
     const definition = providerOf(runner)
     const session = await definition.session(info, info.cwd)
-    const { state, sinceMs, prompted } =
+    const { state, sinceMs } =
       info.status?.state === reported
         ? await currentTurn(runner, info, session)
         : { state: reported }
-    if (dir && prompted && isolation?.unsentTask) forgetUnsentTask(dir, id)
     const since = (state === 'working' || state === 'done') && sinceMs ? { sinceMs } : {}
     if (dir && session)
       await syncAgentSession(dir, id, info.cwd, session, definition.resumableThread)
+    const prompted = isolation && session && (await definition.prompted?.(session, info.cwd))
+    if (dir && prompted && isolation.unsentTask) forgetUnsentTask(dir, id)
     const title = session ? await definition.title?.(session, info.cwd) : null
     const titled = title ? { title } : {}
     const launchedPrompt =
@@ -130,7 +131,7 @@ async function terminalStatus(
         : undefined
     const prompt = {
       ...(outdated ? { systemPromptOutdated: outdated } : {}),
-      ...(isolation && prompted ? { prompted } : {}),
+      ...(prompted ? { prompted } : {}),
     }
     if (state === 'working') return { state, ...since, ...titled, ...prompt }
     if (!session && state !== 'done') return { state: isStarting(info) ? 'starting' : 'confirm' }
@@ -270,17 +271,15 @@ export async function restartTerminal(
     const terminal = await findTerminal(agent)
     if (terminal?.starting) return 'busy'
     if (resume && terminal?.address !== resume.address) return 'busy'
-    const thread = resume
-      ? resume.thread
-      : terminal
-        ? ((terminal.threadPrefix &&
-            (await providerOf(agent).resumableThread(terminal.threadPrefix, agent.cwd))) ??
-          null)
-        : undefined
+    const { sendsToUnknownConversation, resumableThread } = providerOf(agent)
+    const mayBeNewConversation = !!terminal && sendsToUnknownConversation
+    const saved = dir && !mayBeNewConversation ? readAgentSession(dir, agent.id) : undefined
+    const current = terminal?.threadPrefix ?? saved
+    const thread = resume ? resume.thread : current && (await resumableThread(current, agent.cwd))
     const { warning } = await closeTerminal(agent, '')
     if (warning) return 'busy'
-    await openTerminal(updateSettings(), thread, dir)
-    return 'restarted'
+    const address = await openTerminal(updateSettings(), thread || null, dir)
+    return { address, resumed: !!thread }
   } finally {
     restarting.delete(agent.id)
   }

@@ -1,4 +1,5 @@
 import type { Target } from '../projects/agents'
+import { readHomeJson } from '../isolation/home-files'
 import { claudeHomeOf } from './claude'
 import { uuidPattern } from '../uuid'
 import type { Provider, permissionLabels } from '../../shared/project'
@@ -101,9 +102,7 @@ export async function readModelSources(agent: Target, address: string | undefine
   const [result, saved] = await Promise.all([
     address ? Bun.$`hc read ${address}`.quiet().nothrow() : null,
     agent.cli === 'claude' && uuidPattern.test(thread)
-      ? Bun.file(claudeHomeOf(agent).contextDir + '/' + thread + '.model.json')
-          .json()
-          .catch(() => null)
+      ? readHomeJson(claudeHomeOf(agent).contextDir + '/' + thread + '.model.json')
       : null,
   ])
   return {

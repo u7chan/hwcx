@@ -9,11 +9,16 @@ import {
   agyContext,
   agyModel,
   agySession,
+  agySessionFromTitle,
   agyTitle,
   applyAgyStops,
+  isolatedAgyHome,
   listAgyThreads,
+  listIsolatedAgyThreads,
   readAgyHistory,
   recordAgyStop,
+  userAgyHome,
+  type AgyHome,
 } from './agy'
 import {
   claudeCacheExpiry,
@@ -92,6 +97,7 @@ type Definition = {
     terminalContext?: ContextUsage | null,
   ): Promise<History | null>
   resumableThread(threadPrefix: string, cwd: string): Promise<string | undefined>
+  prompted?(threadPrefix: string, cwd: string): Promise<boolean>
 }
 
 function givenMcpServers({ remoteMcpServers = [] }: HistoryOwner) {
@@ -130,6 +136,40 @@ function claudeDefinition(
     readHistory: (id, agent) => readClaudeHistory(id, agent.cwd, givenMcpServers(agent), home),
     resumableThread: async (id, cwd) =>
       (await readClaudeHistory(id, cwd, undefined, home)).messages.length ? id : undefined,
+    prompted: async (id, cwd) => !!(await claudeTurnTimes(id, cwd, home))?.promptedAtMs,
+  }
+}
+
+function agyDefinition(
+  home: AgyHome,
+  session: Definition['session'],
+  listThreads: Definition['listThreads'],
+): Definition {
+  return {
+    statusApp: 'antigravity',
+    tuiNotice: `TUIで${providerLabels.agy}を開き、確認を済ませてください`,
+    trustPrompt: {
+      question: /^ *Do you trust the contents of this project\? *$/m,
+      accept: /^ *> Yes, I trust this folder *$/m,
+    },
+    newConversationCommand: '/new',
+    allowsSlashCommandsFromGui: false,
+    startsConversationFromGui: true,
+    sendsToUnknownConversation: false,
+    sendQueuedNowKey: 'enter',
+    returnsQueuedTextOnInterrupt: true,
+    stopLog: { record: recordAgyStop, apply: applyAgyStops },
+    session,
+    context: agyContext,
+    modelFromTitle: agyModel,
+    title: (id) => agyTitle(id, home),
+    recordedCapabilities: (id, { cwd }) => agyCapabilities(id, cwd, home),
+    listThreads,
+    readHistory: (id, _agent, _active, context) => readAgyHistory(id, context, home),
+    resumableThread: async (id) =>
+      (await readAgyHistory(id, null, home)).messages.length ? id : undefined,
+    prompted: async (id) =>
+      (await readAgyHistory(id, null, home)).messages.some(({ role }) => role === 'user'),
   }
 }
 
@@ -154,39 +194,19 @@ export const providers: Record<Provider, Definition> = {
     list: listClaudeProjectThreads,
     copy: copyClaudeProjectThread,
   }),
-  agy: {
-    statusApp: 'antigravity',
-    tuiNotice: `TUIで${providerLabels.agy}を開き、確認を済ませてください`,
-    trustPrompt: {
-      question: /^ *Do you trust the contents of this project\? *$/m,
-      accept: /^ *> Yes, I trust this folder *$/m,
-    },
-    newConversationCommand: '/new',
-    allowsSlashCommandsFromGui: false,
-    startsConversationFromGui: true,
-    sendsToUnknownConversation: false,
-    sendQueuedNowKey: 'enter',
-    returnsQueuedTextOnInterrupt: true,
-    stopLog: { record: recordAgyStop, apply: applyAgyStops },
-    session: (info, cwd) => agySession(info.pid, cwd),
-    context: agyContext,
-    modelFromTitle: agyModel,
-    title: agyTitle,
-    recordedCapabilities: (id, { cwd }) => agyCapabilities(id, cwd),
-    listThreads: listAgyThreads,
-    readHistory: (id, _agent, _active, context) => readAgyHistory(id, context),
-    resumableThread: async (id) => ((await readAgyHistory(id)).messages.length ? id : undefined),
-  },
+  agy: agyDefinition(userAgyHome, (info, cwd) => agySession(info.pid, cwd), listAgyThreads),
 }
 
-export function providerOf({
-  cli,
-  isolation,
-}: {
-  cli: Provider
-  isolation?: { dir: string }
-}): Definition {
+export function providerOf({ id, cli, isolation }: Pick<Target, 'id' | 'cli' | 'isolation'>) {
   if (!isolation) return providers[cli]
+  if (cli === 'agy') {
+    const home = isolatedAgyHome({ id, isolation })
+    return agyDefinition(
+      home,
+      ({ title }) => agySessionFromTitle(title),
+      () => listIsolatedAgyThreads(home),
+    )
+  }
   const home = claudeHomeOf({ isolation })
   return claudeDefinition(home, (_info, cwd) => onlyClaudeSession(home, cwd))
 }
