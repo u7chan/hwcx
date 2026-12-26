@@ -409,9 +409,12 @@ export function rememberedListScroll() {
 }
 
 export function fileTreeState() {
+  const loaded = new Map(
+    Array.from(ignoredFolders.peek()).filter(([, state]) => state.status !== 'loading'),
+  )
   return {
     files: workspaceFiles.peek(),
-    ignoredFolders: ignoredFolders.peek(),
+    ignoredFolders: loaded,
     openFolders: openFolders.peek(),
     changedFolderStates: changedFolderStates.peek(),
     search: fileSearch.peek(),
