@@ -1,6 +1,15 @@
 import { constants } from 'node:fs'
-import { copyFile, lstat, mkdir, readdir, readlink, realpath, symlink } from 'node:fs/promises'
-import { basename, dirname } from 'node:path'
+import {
+  copyFile,
+  lstat,
+  mkdir,
+  open,
+  readdir,
+  readlink,
+  realpath,
+  symlink,
+} from 'node:fs/promises'
+import { basename, dirname, relative } from 'node:path'
 import { isInsideFolder, type Folder, type ShownFolder } from '../../shared/isolation'
 import { IsolationError } from './isolation-error'
 
@@ -68,16 +77,40 @@ function isShown(path: string, shown: ShownFolder[]) {
   )
 }
 
-async function copyEntry(from: string, to: string, isCopied: (path: string) => boolean) {
-  const entry = await lstat(from).catch(() => null)
-  if (!entry?.isFile() && !entry?.isSymbolicLink()) return
-  if (entry.isSymbolicLink()) {
-    const target = await realpath(from).catch(() => null)
-    if (!target || !isCopied(target)) return
+export async function copyRegularFile(from: string, to: string) {
+  const flags = constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK
+  const file = await open(from, flags).catch(() => null)
+  if (!file) return
+  try {
+    const opened = `/proc/self/fd/${file.fd}`
+    if (!(await file.stat()).isFile() || (await readlink(opened)) !== from) return
+    await mkdir(dirname(to), { recursive: true })
+    await copyFile(opened, to)
+  } finally {
+    await file.close()
   }
+}
+
+async function copyLink(path: string, from: string, to: string, copied: ReadonlySet<string>) {
+  const root = from.slice(0, -path.length)
+  const target = await realpath(from).catch(() => '')
+  const targetPath = target.startsWith(root) && target.slice(root.length)
+  if (!targetPath || !copied.has(targetPath)) return
   await mkdir(dirname(to), { recursive: true })
-  if (entry.isSymbolicLink()) await symlink(await readlink(from), to)
-  else await copyFile(from, to, constants.COPYFILE_FICLONE)
+  await symlink(relative(dirname(path), targetPath), to)
+}
+
+async function copyEntry(
+  root: string,
+  destination: string,
+  path: string,
+  copied: ReadonlySet<string>,
+) {
+  const from = root + '/' + path
+  const to = destination + '/' + path
+  const entry = await lstat(from).catch(() => null)
+  if (entry?.isSymbolicLink()) await copyLink(path, from, to, copied)
+  else if (entry?.isFile()) await copyRegularFile(from, to)
 }
 
 export async function copyShownFolders(
@@ -91,14 +124,12 @@ export async function copyShownFolders(
     (path) => isShown(path, shown) && !isInsideFolder(path, folder),
   )
   const realRoot = await realpath(root)
-  const copied = new Set(paths.map((path) => realRoot + '/' + path))
+  const copied = new Set(paths)
   for (let start = 0; start < paths.length; start += copiesAtOnce)
     await Promise.all(
       paths
         .slice(start, start + copiesAtOnce)
-        .map((path) =>
-          copyEntry(root + '/' + path, destination + '/' + path, (target) => copied.has(target)),
-        ),
+        .map((path) => copyEntry(realRoot, destination, path, copied)),
     )
 }
 

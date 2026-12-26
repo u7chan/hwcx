@@ -1,9 +1,9 @@
 import { afterEach, beforeEach, expect, test } from 'bun:test'
 import {
   existsSync,
-  lstatSync,
   mkdtempSync,
   readFileSync,
+  readlinkSync,
   readdirSync,
   renameSync,
   rmSync,
@@ -11,6 +11,7 @@ import {
 } from 'node:fs'
 import { tmpdir } from 'node:os'
 import {
+  copyRegularFile,
   copyShownFolders,
   findWithheld,
   isWithheld,
@@ -91,13 +92,15 @@ test('Showing everything still leaves out the edited folder and Git history', as
 test('Links are copied only when they point to a file that is also shown', async () => {
   symlinkSync('../apps/old/index.html', root + '/assets/hidden.html')
   symlinkSync('/etc/hostname', root + '/assets/outside')
-  symlinkSync('logo.svg', root + '/assets/shown.svg')
+  symlinkSync('../apps/old/through.svg', root + '/assets/shown.svg')
+  symlinkSync('../../assets/logo.svg', root + '/apps/old/through.svg')
   await copyShownFolders(root, view, {
     folder: 'apps/mine',
     shown: [{ path: 'assets', directOnly: true }],
   })
   expect(readdirSync(view + '/assets').sort()).toEqual(['.env.example', 'logo.svg', 'shown.svg'])
-  expect(lstatSync(view + '/assets/shown.svg').isSymbolicLink()).toBe(true)
+  expect(readlinkSync(view + '/assets/shown.svg')).toBe('logo.svg')
+  expect(readFileSync(view + '/assets/shown.svg', 'utf8')).toBe('assets/logo.svg')
 })
 
 test('A folder replaced by a link is never followed, even while Git still lists its files', async () => {
@@ -114,6 +117,20 @@ test('A folder replaced by a link is never followed, even while Git still lists 
   expect((await filesIn(view)).filter((path) => path.startsWith('assets'))).toEqual([])
   expect(readFileSync(outside + '/logo.svg', 'utf8')).toBe('secret')
   expect((await readFolders(root)).folders.map(({ path }) => path)).toEqual(['apps', 'moved'])
+  rmSync(outside, { recursive: true })
+})
+
+test('A file is copied only if it is still inside its own folder when opened', async () => {
+  const outside = view + '-outside'
+  await Bun.write(outside + '/logo.svg', 'secret')
+  symlinkSync(outside, root + '/switched')
+  symlinkSync(outside + '/logo.svg', root + '/assets/switched.svg')
+  await Bun.$`mkfifo ${root}/assets/pipe`
+  for (const path of ['switched/logo.svg', 'assets/switched.svg', 'assets/pipe', 'missing'])
+    await copyRegularFile(root + '/' + path, view + '/' + path)
+  expect(await filesIn(view)).toEqual([])
+  await copyRegularFile(root + '/assets/logo.svg', view + '/assets/logo.svg')
+  expect(readFileSync(view + '/assets/logo.svg', 'utf8')).toBe('assets/logo.svg')
   rmSync(outside, { recursive: true })
 })
 

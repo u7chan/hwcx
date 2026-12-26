@@ -65,7 +65,7 @@ const reservationErrors = {
   notGitHub: 'GitHub のリポジトリではないため、PR を待つ予約はできません',
 }
 
-function startFailureReason(error: unknown) {
+function knownFailureReason(error: unknown) {
   if (error instanceof NotInstalledError || error instanceof IsolationError) return error.message
 }
 
@@ -158,7 +158,7 @@ export function projectRoutes(
         } as const
     } catch (error) {
       console.error('restart', agent.id, error)
-      const reason = startFailureReason(error) ?? 'エージェントを再起動できませんでした'
+      const reason = knownFailureReason(error) ?? 'エージェントを再起動できませんでした'
       return { error: reason, status: 503 } as const
     } finally {
       events.changed()
@@ -577,7 +577,8 @@ export function projectRoutes(
           return c.json(result, 200)
         } catch (error) {
           console.error(c.req.path, error)
-          return c.json({ error: 'エージェントを閉じられませんでした' }, 503)
+          const reason = knownFailureReason(error) ?? 'エージェントを閉じられませんでした'
+          return c.json({ error: reason }, 503)
         }
       },
     )
@@ -594,7 +595,7 @@ export function projectRoutes(
         return c.json({ ok: true }, 200)
       } catch (error) {
         console.error(c.req.path, error)
-        const reason = startFailureReason(error) ?? 'エージェントを起動できませんでした'
+        const reason = knownFailureReason(error) ?? 'エージェントを起動できませんでした'
         return c.json({ error: reason }, 503)
       } finally {
         events.changed()

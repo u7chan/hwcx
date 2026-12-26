@@ -123,8 +123,8 @@ export async function prepareIsolatedCommand(
   const claude = Bun.which('claude', { PATH: process.env.PATH })
   if (!claude) throw new IsolationError('claude コマンドが見つかりません')
   const image = await prepareImage()
+  await removeContainer(agent)
   await startRelay(dir, agent.id)
-  await Bun.$`docker rm -f ${agent.name}`.quiet().nothrow()
   const mountArgs = await mounts(dir, target, realpathSync(claude))
   offerToken(agent.id, token)
   const [, ...launchArgs] = isolatedLaunch(agent)
@@ -160,6 +160,12 @@ export function matchesIsolatedCommand(agent: Target, launchedArgs: string[]) {
 }
 
 export async function removeContainer({ id, name }: Pick<Target, 'id' | 'name'>) {
-  await Bun.$`docker rm -f ${name}`.quiet().nothrow()
   await stopRelay(id)
+  await Bun.$`docker rm -f ${name}`.quiet().nothrow()
+  const sameName = `name=^/${name}$`
+  const remaining = await Bun.$`docker container ls -aq --filter ${sameName}`.quiet().nothrow()
+  if (remaining.exitCode !== 0 || remaining.text().trim())
+    throw new IsolationError(
+      '隔離環境を終了できませんでした。Docker の状態を確認してからお試しください',
+    )
 }
