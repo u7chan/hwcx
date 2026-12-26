@@ -23,9 +23,9 @@ export const compactionLengths: Record<
   1_000_000: '97万',
 }
 
-export const compactionLengthsHint = computed(() => {
+export const compactionLengthsText = computed(() => {
   const { standardCompactionWindow, postponedCompactionWindow } = appSettings.value
-  return `標準は約${compactionLengths[standardCompactionWindow]}、長めは約${compactionLengths[postponedCompactionWindow]}トークンで圧縮`
+  return `標準は約${compactionLengths[standardCompactionWindow]}、長めは約${compactionLengths[postponedCompactionWindow]}`
 })
 
 let savedSettings = defaultAppSettings

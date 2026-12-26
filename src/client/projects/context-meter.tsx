@@ -7,7 +7,7 @@ import {
 } from './history-store'
 import { canPostponeCompaction, type Agent } from '../../shared/project'
 import { ModeSwitch } from '../mode-switch'
-import { compactionLengthsHint } from '../settings/app-settings-store'
+import { compactionLengthsText } from '../settings/app-settings-store'
 import { restartWithCompaction } from './projects-store'
 import { InfoHint } from './info-hint'
 import { shortTokens } from './short-tokens'
@@ -132,8 +132,8 @@ export function ContextMeter({ agent }: { agent: Agent }) {
                   void restartWithCompaction(agent.id, postponed)
                 }}
               />
-              <small>{compactionLengthsHint.value}</small>
               <small>切り替えると再起動して会話を続けます</small>
+              <small>次の起動から{compactionLengthsText.value}</small>
             </div>
           )}
           <button

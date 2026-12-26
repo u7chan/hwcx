@@ -24,6 +24,7 @@
 - 開いたままの会話の配信も端末を起動引数で照合するため、更新のたびに設定を読み直す。接続時の設定を使い続けると、切り替え後の端末を見失う（`src/server/conversation/routes.ts`）。
 - 圧縮は指定した値の約3.3万トークン手前で始まるため、画面では 40万・70万・100万 を 37万・67万・97万 と案内する。値を変えるときは文言も直す（`src/client/settings/app-settings-store.ts`）。
 - 「標準」は `settings.json` の `autoCompactWindow` に書く。同じファイルの `modelSettings` にモデルごとの値があるとそちらが優先されるため、一緒に消す。Claude Code の `/autocompact` や、40万への変更を確かめる画面の「Keep」は、モデルごとの値を書く（`src/server/providers/claude-settings.ts`）。
+- `settings.json` は MCP の切り替えでも書き換えるため、読み込みから置き換えまでを1件ずつ行う。並行すると、後から終わったほうが先の変更を消す。リンクのときは実体を置き換え、リンク切れなら書かない（`src/server/providers/claude-settings.ts`）。
 - 「標準」と「長め」の選択肢は、どう選んでも「長め」のほうが短くならない範囲にする（`src/shared/app-settings.ts`）。
 - 起動時に `settings.json` をそろえるのは `HWCX_SERVER=1` のときだけにする。常にそろえると、確認用に別のサーバーを起動しただけで、普段の設定が書き換わる（`src/server/index.tsx`）。
 

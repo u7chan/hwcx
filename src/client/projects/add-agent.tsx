@@ -24,7 +24,7 @@ import {
   type DelegationTrigger,
 } from '../../shared/delegation'
 import { githubRepositoryUrl } from '../../shared/remote'
-import { compactionLengthsHint } from '../settings/app-settings-store'
+import { compactionLengthsText } from '../settings/app-settings-store'
 import { delegationPrompts, delegationPromptsError } from '../settings/delegation-prompts-store'
 import { currentBranch } from './branch'
 import { ProviderIcon } from './provider-icons'
@@ -594,7 +594,7 @@ function AddAgentForm({
                 />
                 <small>
                   {canPostponeCompaction(provider)
-                    ? compactionLengthsHint.value
+                    ? compactionLengthsText.value + 'トークンで圧縮'
                     : 'Claude Code だけで選べます'}
                 </small>
               </div>

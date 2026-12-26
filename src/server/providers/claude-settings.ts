@@ -1,4 +1,4 @@
-import { mkdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises'
+import { lstat, mkdir, readFile, realpath, rename, rm, stat, writeFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import { claudeHome } from './cli-homes'
 
@@ -33,7 +33,34 @@ export async function readClaudeSettings(settingsPath: string): Promise<{
   return { settings: parsed, mode }
 }
 
-export async function updateClaudeSettings(
+async function resolveLinkedFile(path: string) {
+  try {
+    return await realpath(path)
+  } catch (error) {
+    if (!isNotFound(error)) throw error
+    const isBrokenLink = await lstat(path).then(
+      () => true,
+      () => false,
+    )
+    if (isBrokenLink) throw error
+    return path
+  }
+}
+
+let lastUpdate: Promise<unknown> = Promise.resolve()
+
+export function updateClaudeSettings(
+  settingsPath: string,
+  change: (settings: ClaudeSettings) => void,
+) {
+  const update = lastUpdate.then(async () =>
+    replaceClaudeSettings(await resolveLinkedFile(settingsPath), change),
+  )
+  lastUpdate = update.catch(() => {})
+  return update
+}
+
+async function replaceClaudeSettings(
   settingsPath: string,
   change: (settings: ClaudeSettings) => void,
 ) {
