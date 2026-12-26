@@ -1,7 +1,7 @@
 import { toggleDetails } from './toggle-details'
 import { shortAgentId, type Exchange } from '../../shared/messaging'
 import { agentHash } from '../../shared/project'
-import { projectsState } from './projects-store'
+import { getSelectedAgent, projectsState, worktreePath } from './projects-store'
 import { memo } from 'hono/jsx/dom'
 import { formatClock } from './clock'
 import { splitCommandNames } from './command-names'
@@ -11,11 +11,12 @@ import { FileLinks, messageFileLink } from './file-links'
 import { openCommitPreview } from './file-preview-store'
 import type { HistoryMessage } from './history-store'
 import { ImagePreview } from './image-preview'
+import { splitLeadingDirectory } from './leading-directory'
 import { Markdown } from './markdown'
 import { ReferenceChip } from './reference-chip'
 import { agentPage, linkAgentIds } from './agent-id-link'
 import { Spinner } from './status-icon'
-import { StrokeIcon, fileIconPath } from './stroke-icon'
+import { StrokeIcon, fileIconPath, folderIconPath } from './stroke-icon'
 import './message-item.css'
 
 function AssistantBody({ message }: { message: HistoryMessage }) {
@@ -61,8 +62,19 @@ const longCommandMs = 1000
 
 type MessageProps = { message: HistoryMessage; inProgress?: boolean }
 
+function shellCommandParts(message: HistoryMessage) {
+  const command = message.content.value
+  if (message.ranBy !== 'agent') return { command }
+  const agent = getSelectedAgent()
+  return splitLeadingDirectory(command, agent ? worktreePath(agent) : '')
+}
+
 function CommandBody({ message, inProgress }: MessageProps) {
   const awaitingResult = inProgress && message.ranBy === 'agent' && message.output === undefined
+  const isShellCommand = message.role === 'command' && !message.slashCommand && !message.mcpTool
+  const { command, directory } = isShellCommand
+    ? shellCommandParts(message)
+    : { command: message.content.value }
   return (
     <details data-failed={message.commandFailed || message.taskStatus === 'failed' || undefined}>
       <summary
@@ -102,11 +114,11 @@ function CommandBody({ message, inProgress }: MessageProps) {
             ) : (
               !message.slashCommand && '$ '
             )}
-            {message.role === 'command' && !message.slashCommand && !message.mcpTool
-              ? splitCommandNames(message.content.value).map(({ text, isName }) =>
+            {isShellCommand
+              ? splitCommandNames(command).map(({ text, isName }) =>
                   isName ? <span class="command-name">{text}</span> : text,
                 )
-              : message.content.value}
+              : command}
           </span>
         </span>
         {!!message.exitCode && (
@@ -116,6 +128,12 @@ function CommandBody({ message, inProgress }: MessageProps) {
           <small class="command-meta">{formatElapsed(message.durationMs)}</small>
         )}
       </summary>
+      {directory && (
+        <div class="command-directory">
+          <StrokeIcon path={folderIconPath} size={14} />
+          <span>{directory}</span>
+        </div>
+      )}
       {message.output && <pre>{message.output}</pre>}
       {message.outputUnrecorded && (
         <p class="unrecorded-output">Antigravity は出力を記録しないため、TUI で確認してください</p>
