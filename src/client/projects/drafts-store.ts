@@ -38,6 +38,24 @@ export async function saveDraftFiles(hash: string, files: File[]) {
 
 export const draftRestorations = signal(0)
 
+const submittingDrafts = new Set<string>()
+
+export function isSubmittingDraft(hash: string) {
+  return submittingDrafts.has(hash)
+}
+
+export function startSubmittingDraft(hash: string) {
+  submittingDrafts.add(hash)
+}
+
+export function finishSubmittingDraft(hash: string) {
+  submittingDrafts.delete(hash)
+}
+
+export function reloadDraft(hash: string) {
+  if (chatHash.value === hash) draftRestorations.value++
+}
+
 export async function restoreDraft(
   projectId: string,
   agentId: string,
