@@ -31,6 +31,7 @@ export type Folder = {
   path: string
   files: number
   fileNames?: string[]
+  links?: { name: string; target: string }[]
   folders: Folder[]
 }
 

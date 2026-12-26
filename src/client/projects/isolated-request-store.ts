@@ -12,7 +12,7 @@ import { agentHash, type Provider } from '../../shared/project'
 import { api } from '../api'
 import { isolationSettings } from '../settings/isolation-store'
 import { loadRemoteMcp, remoteMcpServers } from '../settings/remote-mcp-store'
-import { foldersWithFiles, rootFileKey, type RootChoice } from './folder-selection'
+import { foldersWithFiles, rootFileKey, rootFiles, type RootChoice } from './folder-selection'
 import { navigate } from './navigation-store'
 import { updateProjects } from './projects-store'
 
@@ -97,8 +97,8 @@ export function chooseShownFolders(root: Folder, choice: RootChoice) {
   const paths =
     choice === 'all'
       ? foldersWithFiles(root, editedPath.value)
-      : choice === 'direct' && root.files
-        ? (root.fileNames?.map(rootFileKey) ?? [])
+      : choice === 'direct'
+        ? rootFiles(root).map(rootFileKey)
         : []
   shownFolders.value = new Set(paths)
 }

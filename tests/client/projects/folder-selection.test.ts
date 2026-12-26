@@ -61,3 +61,23 @@ test('A folder that contains the edited one is never sent as a whole', () => {
     { path: 'assets', directOnly: false },
   ])
 })
+
+test('Root links require both names and only follow selected targets', () => {
+  const linked = {
+    ...root,
+    links: [
+      { name: 'CLAUDE.md', target: 'AGENTS.md' },
+      { name: 'icon.svg', target: 'assets/icons/icon.svg' },
+    ],
+  }
+  const paths = (keys: string[]) =>
+    toShownFolders(linked, new Set(keys), '').map((item) => item.path)
+  expect(paths(['/CLAUDE.md'])).toEqual([])
+  expect(paths(['/AGENTS.md'])).toEqual(['AGENTS.md'])
+  expect(paths(['/AGENTS.md', '/README.md', '/CLAUDE.md', '/icon.svg'])).toEqual([
+    'AGENTS.md',
+    'README.md',
+    'CLAUDE.md',
+  ])
+  expect(paths(foldersWithFiles(linked, ''))).toContain('icon.svg')
+})

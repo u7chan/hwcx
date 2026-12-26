@@ -23,6 +23,7 @@ import {
   rootFileKey,
   rootChoice,
   selectionOf,
+  targetShown,
   toShownFolders,
   type RootChoice,
   type Selection,
@@ -217,11 +218,28 @@ function ShownFoldersPage({ root, onBack }: { root: Folder; onBack: () => void }
               }
             />
           ))}
+          {root.links?.map(({ name, target }) => {
+            const key = rootFileKey(name)
+            const selected = shownFolders.value.has(key)
+            const missing = selected && !targetShown(target, shownFolders.value, edited)
+            return (
+              <ScopeRow
+                key={name}
+                label={name + ' → ' + target}
+                detail={missing ? 'リンク先未選択' : undefined}
+                depth={0}
+                isFiles
+                selection={missing ? 'some' : selected ? 'all' : 'none'}
+                onToggle={() => setFoldersShown([key], !selected)}
+              />
+            )
+          })}
           {root.folders.map((folder) => (
             <FolderBranch key={folder.path} folder={folder} depth={0} />
           ))}
         </div>
         <small>
+          {!!root.links?.length && 'リンクはリンク先も選ぶと共有されます。'}
           作成時点の内容を読み取り専用で共有します。後から追加されたファイル、.env、node_modules、Git
           履歴、.gitignore の対象は含まれません
         </small>
