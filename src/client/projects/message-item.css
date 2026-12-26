@@ -575,7 +575,7 @@
 .user-text-toggle {
   display: flex;
   align-items: center;
-  justify-content: center;
+  justify-content: flex-end;
   gap: 4px;
   width: 100%;
   min-height: 44px;
