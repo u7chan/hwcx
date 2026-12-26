@@ -59,7 +59,7 @@ export function SettingsGroup({
   note,
   children,
 }: {
-  title?: string
+  title?: Child
   note?: string
   children: Child
 }) {

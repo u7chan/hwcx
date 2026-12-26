@@ -99,10 +99,17 @@
   gap: 8px;
 
   & h3 {
+    display: flex;
+    align-items: center;
+    gap: 6px;
     margin: 0 4px;
     font-size: 13px;
     font-weight: 600;
     color: var(--color-text-muted);
+
+    & > svg {
+      flex: none;
+    }
   }
 }
 
