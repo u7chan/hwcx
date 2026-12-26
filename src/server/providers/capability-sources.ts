@@ -2,6 +2,7 @@ import { existsSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { dirname, join } from 'node:path'
 import type { CapabilityGroup, CapabilitySource } from '../../shared/capabilities'
+import { readHomeFile } from '../isolation/home-files'
 
 export type CapabilityOrigin = { source: CapabilitySource; plugin?: string }
 
@@ -80,9 +81,9 @@ export async function configuredServerNames(
   parse: (content: string) => unknown,
   serversIn: (config: McpConfig) => object | undefined,
 ) {
-  if (!existsSync(path)) return []
   try {
-    return Object.keys(serversIn(parse(await Bun.file(path).text()) as McpConfig) ?? {})
+    const content = await readHomeFile(path)
+    return content === undefined ? [] : Object.keys(serversIn(parse(content) as McpConfig) ?? {})
   } catch {
     return []
   }

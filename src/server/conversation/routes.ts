@@ -12,7 +12,7 @@ import {
   referencedPaths,
   withAttachments,
 } from './attachments'
-import { generatedImageFile } from './generated-images'
+import { readGeneratedImage } from './generated-images'
 import { withMentionedFiles } from './mentioned-files'
 import { imageResponse, privateHeaders } from './private-response'
 import type { TemporaryFiles } from './workspace-routes'
@@ -572,7 +572,8 @@ export function conversationRoutes(
     })
     .get('/conversation/generated-images/:source/:threadId/:name', async (c) => {
       const { source, threadId, name } = c.req.param()
-      return (await imageResponse(generatedImageFile(source, threadId, name, dir))) ?? c.notFound()
+      const image = await readGeneratedImage(source, threadId, name, dir)
+      return image ? new Response(image, { headers: privateHeaders }) : c.notFound()
     })
     .get('/conversation/history', selectAgent, async (c) => {
       try {

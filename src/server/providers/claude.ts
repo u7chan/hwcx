@@ -4,6 +4,7 @@ import { readdir, stat } from 'node:fs/promises'
 import { basename } from 'node:path'
 import { existsSync } from 'node:fs'
 import type { Capabilities } from '../../shared/capabilities'
+import { readHomeFile, readHomeJson, withHomeFile } from '../isolation/home-files'
 import { isolatedHome } from '../isolation/paths'
 import type { Message } from '../conversation/history'
 import { unwrapPastedContent } from '../conversation/pasted-content'
@@ -49,9 +50,7 @@ export async function claudeSession(pid: number, cwd: string) {
 export async function onlyClaudeSession({ dir }: ClaudeHome, cwd: string) {
   for (const name of await namesIn(dir + '/sessions')) {
     if (!name.endsWith('.json')) continue
-    const data = await Bun.file(dir + '/sessions/' + name)
-      .json()
-      .catch(() => null)
+    const data = await readHomeJson(dir + '/sessions/' + name)
     if (data?.cwd === cwd && uuid.test(data.sessionId)) return String(data.sessionId)
   }
 }
@@ -363,8 +362,8 @@ export async function claudeRejectedCommand(
   sinceMs: number,
   home = userClaudeHome,
 ) {
-  const file = Bun.file(transcriptPath(id, cwd, home))
-  return (await file.exists()) && hasUnknownClaudeCommand(await file.text(), command, sinceMs)
+  const content = await readHomeFile(transcriptPath(id, cwd, home))
+  return content !== undefined && hasUnknownClaudeCommand(content, command, sinceMs)
 }
 
 function claudeInput(screen: string) {
@@ -404,12 +403,9 @@ export async function readClaudeHistory(
   home = userClaudeHome,
 ) {
   if (!uuid.test(id)) throw new Error('Invalid session')
-  const file = Bun.file(transcriptPath(id, cwd, home))
-  const content = (await file.exists()) ? await file.text() : ''
+  const content = (await readHomeFile(transcriptPath(id, cwd, home))) ?? ''
   const history = parseClaudeHistory(content, id, cwd, givenMcpServers)
-  const saved = await Bun.file(home.contextDir + '/' + id + '.json')
-    .json()
-    .catch(() => null)
+  const saved = await readHomeJson(home.contextDir + '/' + id + '.json')
   return { ...history, context: claudeContext(history.contextTokens, saved) }
 }
 
@@ -441,7 +437,9 @@ async function readThreadSummary(path: string, mtimeMs: number, id: string, cwd:
   const key = cwd + ':' + path
   const known = knownSummaries.get(key)
   if (known?.mtimeMs === mtimeMs) return known.summary
-  const summary = summarizeThread(await Bun.file(path).text(), id, cwd)
+  const content = await readHomeFile(path)
+  if (content === undefined) return null
+  const summary = summarizeThread(content, id, cwd)
   knownSummaries.set(key, { mtimeMs, summary })
   return summary
 }
@@ -648,12 +646,14 @@ function lastAiTitle(content: string) {
 }
 
 export async function readClaudeTitle(path: string) {
-  const file = Bun.file(path)
-  if (!(await file.exists())) return null
-  const title =
-    lastAiTitle(await file.slice(-titleTailBytes).text()) ??
-    knownTitles.get(path) ??
-    lastAiTitle(await file.text())
+  const title = await withHomeFile(path, async (opened) => {
+    const file = Bun.file(opened)
+    return (
+      lastAiTitle(await file.slice(-titleTailBytes).text()) ??
+      knownTitles.get(path) ??
+      lastAiTitle(await file.text())
+    )
+  })
   if (!title) return null
   knownTitles.set(path, title)
   return title

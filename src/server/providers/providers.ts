@@ -97,6 +97,7 @@ type Definition = {
     terminalContext?: ContextUsage | null,
   ): Promise<History | null>
   resumableThread(threadPrefix: string, cwd: string): Promise<string | undefined>
+  prompted?(threadPrefix: string, cwd: string): Promise<boolean>
 }
 
 function givenMcpServers({ remoteMcpServers = [] }: HistoryOwner) {
@@ -135,6 +136,7 @@ function claudeDefinition(
     readHistory: (id, agent) => readClaudeHistory(id, agent.cwd, givenMcpServers(agent), home),
     resumableThread: async (id, cwd) =>
       (await readClaudeHistory(id, cwd, undefined, home)).messages.length ? id : undefined,
+    prompted: async (id, cwd) => !!(await claudeTurnTimes(id, cwd, home))?.promptedAtMs,
   }
 }
 
@@ -166,6 +168,8 @@ function agyDefinition(
     readHistory: (id, _agent, _active, context) => readAgyHistory(id, context, home),
     resumableThread: async (id) =>
       (await readAgyHistory(id, null, home)).messages.length ? id : undefined,
+    prompted: async (id) =>
+      (await readAgyHistory(id, null, home)).messages.some(({ role }) => role === 'user'),
   }
 }
 

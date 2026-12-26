@@ -1,5 +1,6 @@
 import { join } from 'node:path'
 import { authDir } from '../auth/credentials'
+import { withHomeFile } from '../isolation/home-files'
 import { homeInside, isolatedDir, isolatedHome } from '../isolation/paths'
 import type { Target } from '../projects/agents'
 import { agyFolder, agyHome, codexHome } from '../providers/cli-homes'
@@ -26,6 +27,17 @@ export function generatedImageFile(source: string, threadId: string, name: strin
   const folder = imageFolder(source, dir)
   if (!folder || !uuidPattern.test(threadId) || !namePattern.test(name)) return null
   return Bun.file(join(folder, threadId, name))
+}
+
+export async function readGeneratedImage(...image: Parameters<typeof generatedImageFile>) {
+  const file = generatedImageFile(...image)
+  return (
+    file &&
+    withHomeFile(
+      file.name!,
+      async (opened) => new Blob([await Bun.file(opened).arrayBuffer()], { type: file.type }),
+    )
+  )
 }
 
 export function generatedImageUrl(source: string, threadId: string, name: string) {

@@ -3,7 +3,7 @@
 ## CLI の起動
 
 - 再起動時は、終了する前に再開対象の会話 ID を確定させる。Codex の端末タイトルに出る ID は途中で切れることがあるため、app-server の一覧から完全な ID を引く。発言のない会話は CLI が保存しておらず再開できないため、ID を渡さずに起動する（`src/server/terminal/terminal.ts`）。
-- 未起動になっても直前の会話を表示・再開できるよう、エージェントごとに最後に観測した完全な会話 ID を `agent-sessions.json` に保存する。Antigravity を保存済みの会話で起動するときは、ロックを取る前に `/new` を送らないよう、初期の会話を作らない（`src/server/projects/sessions.ts`、`src/server/projects/startup.ts`）。
+- 未起動になっても直前の会話を表示・再開できるよう、エージェントごとに最後に観測した完全な会話 ID を `agent-sessions.json` に保存する。Antigravity を保存済みの会話で起動するときは、ロックを取る前に `/new` を送らないよう、初期の会話を作らない。再起動しても会話を再開しなかったときは、会話 ID がないままになるため `/new` を送る（`src/server/projects/sessions.ts`、`src/server/projects/startup.ts`、`src/server/projects/routes.ts`）。
 - ホスト起動直後は `hc` の起動が hwcx より遅れることがあるため、起動時の端末一覧取得は失敗時に数回リトライする（`src/server/projects/startup.ts`）。
 - 起動してから会話を特定できるまで、Codex は2秒ほど、Claude Code は1秒弱かかる。この間を確認待ちと区別するため、端末の起動から5秒間は「起動中」として扱う（`src/server/terminal/terminal.ts`）。
 - フォルダーの信頼確認が出ている間、Claude Code と Antigravity の状態は blocked になるが、Codex の状態は空のままで、hc のイベントも出ない。そのため5秒後に状態を読み直し、会話が見つからなければ TUI での確認を案内する（`src/server/conversation/events.ts`）。

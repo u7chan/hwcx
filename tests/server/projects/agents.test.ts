@@ -8,6 +8,7 @@ import {
   setCompactionPostponed,
   type Target,
 } from '../../../src/server/projects/agents'
+import { readAgentSession, saveAgentSession } from '../../../src/server/projects/sessions'
 import { AgentMessages } from '../../../src/server/messaging/messages'
 import { HistoryEvents } from '../../../src/server/conversation/events'
 import { authorized, createSandbox, messageForm, submit } from '../../helpers'
@@ -323,7 +324,7 @@ test('restarting keeps the agent and refuses while it is busy', async () => {
   const app = createApi(dir, {
     restart: async ({ id }) => {
       if (id === 'agy') throw new Error('failed')
-      return id === 'codex' ? 'busy' : 'restarted'
+      return id === 'codex' ? 'busy' : { address: 't1', resumed: true }
     },
   })
   const headers = { cookie: '' }
@@ -343,6 +344,21 @@ test('restarting keeps the agent and refuses while it is busy', async () => {
   ])
 })
 
+test('restarting an unused Antigravity conversation forgets it and opens a new one', async () => {
+  let resumed = true
+  const app = createApi(dir, { restart: async () => ({ address: 't1', resumed }) })
+  const cookie = (await submit(app, 'register')).headers.get('set-cookie')!.split(';')[0]!
+  const restart = async () =>
+    (await app.request('/agents/agy/restart', { method: 'POST', headers: { cookie } })).status
+  const session = crypto.randomUUID()
+  saveAgentSession(dir, 'agy', session)
+  expect(await restart()).toBe(200)
+  expect(readAgentSession(dir, 'agy')).toBe(session)
+  resumed = false
+  expect(await restart()).toBe(200)
+  expect(readAgentSession(dir, 'agy')).toBeUndefined()
+})
+
 test('switching compaction saves the setting only when the agent is restarted', async () => {
   let outcome: 'busy' | 'restarted' | 'failed' = 'busy'
   let restarts = 0
@@ -353,7 +369,7 @@ test('switching compaction saves the setting only when the agent is restarted', 
       if (outcome === 'busy') return 'busy'
       updateSettings?.()
       if (outcome === 'failed') throw new Error('failed')
-      return 'restarted'
+      return { address: 't1', resumed: true }
     },
   })
   const headers = { 'Content-Type': 'application/json', cookie: '' }

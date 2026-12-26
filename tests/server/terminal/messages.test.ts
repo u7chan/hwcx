@@ -69,7 +69,7 @@ function prepare(
     },
     restart: async (_, resume) => {
       restarted.push(resume?.thread)
-      return 'restarted'
+      return { address: 't1', resumed: true }
     },
     interrupt: async () => {
       interrupted++
@@ -336,7 +336,7 @@ function prepareTrust(cli: Provider, screens: string[], before: Partial<Found> =
       status: pressed.includes('enter') ? 'idle' : 'blocked',
       ...before,
     }),
-    restart: async () => 'restarted',
+    restart: async () => ({ address: 't1', resumed: true }),
     interrupt: async () => true,
     sleep: async () => {},
     readScreen: async () => {

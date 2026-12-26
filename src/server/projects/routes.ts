@@ -53,6 +53,7 @@ import {
   findWorktreeWorkspace,
 } from './agents'
 import { startFirstAgyConversation, type Launch } from './launch'
+import { removeAgentSession } from './sessions'
 import type { AgentMessages } from '../messaging/messages'
 import { findDelegationPrompt, normalizeDelegationMessage } from '../messaging/delegation-prompts'
 import type { DelegationReservations } from '../messaging/delegation-reservations'
@@ -151,11 +152,16 @@ export function projectRoutes(
       if (agent.isolation) requireIsolation(dir, agent.cli)
       const result = restart(agent, undefined, dir, updateSettings)
       events.changed()
-      if ((await result) === 'busy')
+      const restarted = await result
+      if (restarted === 'busy')
         return {
           error: '作業中・入力待ち・起動中のエージェントは再起動できません',
           status: 409,
         } as const
+      if (agent.cli === 'agy' && !restarted.resumed) {
+        removeAgentSession(dir, agent.id)
+        startFirstAgyConversation(dir, events, agent, restarted.address)
+      }
     } catch (error) {
       console.error('restart', agent.id, error)
       const reason = knownFailureReason(error) ?? 'エージェントを再起動できませんでした'

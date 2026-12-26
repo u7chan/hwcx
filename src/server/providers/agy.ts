@@ -1,6 +1,6 @@
 import { Database } from 'bun:sqlite'
-import { appendFile, readdir, readlink } from 'node:fs/promises'
-import { homedir } from 'node:os'
+import { appendFile, mkdtemp, readdir, readlink, rm } from 'node:fs/promises'
+import { homedir, tmpdir } from 'node:os'
 import type { Capabilities } from '../../shared/capabilities'
 import type { Message } from '../conversation/history'
 import { contextUsage, type ContextUsage } from '../conversation/context'
@@ -8,6 +8,7 @@ import { generatedImageUrl, isolatedAgyImages } from '../conversation/generated-
 import { uuidPattern as uuid } from '../uuid'
 import { maxThreads, replyExcerpt, threadTitle, type ThreadSummary } from '../conversation/threads'
 import { configuredServerNames, groupByOrigin, skillFileOrigin } from './capability-sources'
+import { copyHomeFile, isInIsolatedHome, readHomeFile } from '../isolation/home-files'
 import { isolatedHome, homeInside } from '../isolation/paths'
 import { agyConfigFolder, agyFolder, agyHome } from './cli-homes'
 import { completeRecords } from './records'
@@ -97,7 +98,7 @@ export async function agySession(pid: number, cwd: string) {
   const ids = await openPresenceLockIds(pid)
   if (ids.size !== 1) return
   const [id] = ids
-  if (!(await transcript(id).exists())) return id
+  if (!(await Bun.file(transcriptPath(id)).exists())) return id
   if ((await workspaceThreads(cwd)).some((thread) => thread.id === id)) return id
 }
 
@@ -136,9 +137,9 @@ async function recordedThreads(
 ) {
   const threads: ThreadSummary[] = []
   for (const { id, title, updatedAt } of candidates) {
-    const file = transcript(id, 'transcript.jsonl', home)
-    if (await file.exists()) {
-      const { firstPrompt, ...stats } = agyThreadStats(await file.text())
+    const content = await readHomeFile(transcriptPath(id, 'transcript.jsonl', home))
+    if (content !== undefined) {
+      const { firstPrompt, ...stats } = agyThreadStats(content)
       threads.push({ id, title: title ?? threadTitle(firstPrompt), updatedAt, ...stats })
     }
     if (threads.length === maxThreads) break
@@ -355,19 +356,19 @@ export function insertByTime(messages: Message[], additions: Message[]) {
   return result
 }
 
-function transcript(
+function transcriptPath(
   id: string,
   name: 'transcript.jsonl' | 'transcript_full.jsonl' = 'transcript.jsonl',
   home = userAgyHome,
 ) {
   if (!uuid.test(id)) throw new Error('Invalid session')
-  return Bun.file(agyDir(home) + '/brain/' + id + '/.system_generated/logs/' + name)
+  return agyDir(home) + '/brain/' + id + '/.system_generated/logs/' + name
 }
 
 async function readTranscript(id: string, home: AgyHome) {
   for (const name of ['transcript_full.jsonl', 'transcript.jsonl'] as const) {
-    const file = transcript(id, name, home)
-    if (await file.exists()) return file.text()
+    const content = await readHomeFile(transcriptPath(id, name, home))
+    if (content !== undefined) return content
   }
   return ''
 }
@@ -377,15 +378,13 @@ export async function readAgyHistory(
   context: ContextUsage | null = null,
   home = userAgyHome,
 ) {
-  const history = Bun.file(agyDir(home) + '/history.jsonl')
+  const history = await readHomeFile(agyDir(home) + '/history.jsonl')
   const { messages, contextPending } = parseAgyHistory(
     await readTranscript(id, home),
     id,
     home.imageSource,
   )
-  const commands = (await history.exists())
-    ? parseAgyUserShellCommands(await history.text(), id)
-    : []
+  const commands = parseAgyUserShellCommands(history ?? '', id)
   return {
     messages: insertByTime(messages, commands),
     context: contextPending ? null : context,
@@ -409,12 +408,31 @@ function parseAgyCapabilities(prompt: string) {
   }
 }
 
-async function readAgyCapabilities(id: string, home: AgyHome) {
-  if (!uuid.test(id)) throw new Error('Invalid session')
-  const path = agyDir(home) + '/conversations/' + id + '.db'
+async function queryDatabase<T>(path: string, query: (db: Database) => T) {
+  if (!isInIsolatedHome(path)) return queryDatabaseAt(path, query)
+  const folder = await mkdtemp(tmpdir() + '/hwcx-agy-db-')
+  try {
+    await copyHomeFile(path + '-wal', folder + '/db-wal')
+    if (await copyHomeFile(path, folder + '/db'))
+      return await queryDatabaseAt(folder + '/db', query)
+  } finally {
+    await rm(folder, { recursive: true, force: true })
+  }
+}
+
+async function queryDatabaseAt<T>(path: string, query: (db: Database) => T) {
   if (!(await Bun.file(path).exists())) return
   const db = new Database(path, { readonly: true })
   try {
+    return query(db)
+  } finally {
+    db.close()
+  }
+}
+
+async function readAgyCapabilities(id: string, home: AgyHome) {
+  if (!uuid.test(id)) throw new Error('Invalid session')
+  return queryDatabase(agyDir(home) + '/conversations/' + id + '.db', (db) => {
     const row = db
       .query<{ data: Uint8Array }, []>(
         `select data from gen_metadata
@@ -422,9 +440,7 @@ async function readAgyCapabilities(id: string, home: AgyHome) {
       )
       .get()
     return row ? parseAgyCapabilities(new TextDecoder().decode(row.data)) : undefined
-  } finally {
-    db.close()
-  }
+  })
 }
 
 export async function agyCapabilities(
@@ -458,16 +474,13 @@ export async function agyCapabilities(
 }
 
 async function querySummaries<Row>(home: AgyHome, sql: string, ...values: string[]) {
-  const path = agyDir(home) + '/conversation_summaries.db'
-  if (!(await Bun.file(path).exists())) return []
-  let db: Database | undefined
   try {
-    db = new Database(path, { readonly: true })
-    return db.query<Row, string[]>(sql).all(...values)
+    const rows = await queryDatabase(agyDir(home) + '/conversation_summaries.db', (db) =>
+      db.query<Row, string[]>(sql).all(...values),
+    )
+    return rows ?? []
   } catch {
     return []
-  } finally {
-    db?.close()
   }
 }
 

@@ -9,7 +9,7 @@ import {
 import { isolatedDir } from '../isolation/paths'
 import { agentIdOfTerminal, terminalName } from '../projects/agent-id'
 import { forgetUnsentTask, type Target } from '../projects/agents'
-import { readAgentSession, resumableSavedSession, syncAgentSession } from '../projects/sessions'
+import { resumableSavedSession, syncAgentSession } from '../projects/sessions'
 import { providerOf } from '../providers/providers'
 import { readAppSettings } from '../app-settings/app-settings'
 import { matchesCommand, prepareCommand } from '../providers/commands'
@@ -113,8 +113,8 @@ async function terminalStatus(
     const since = (state === 'working' || state === 'done') && sinceMs ? { sinceMs } : {}
     if (dir && session)
       await syncAgentSession(dir, id, info.cwd, session, definition.resumableThread)
-    const prompted = !!dir && !!session && readAgentSession(dir, id) === session
-    if (prompted && isolation?.unsentTask) forgetUnsentTask(dir, id)
+    const prompted = isolation && session && (await definition.prompted?.(session, info.cwd))
+    if (dir && prompted && isolation.unsentTask) forgetUnsentTask(dir, id)
     const title = session ? await definition.title?.(session, info.cwd) : null
     const titled = title ? { title } : {}
     const launchedPrompt =
@@ -131,7 +131,7 @@ async function terminalStatus(
         : undefined
     const prompt = {
       ...(outdated ? { systemPromptOutdated: outdated } : {}),
-      ...(isolation && prompted ? { prompted } : {}),
+      ...(prompted ? { prompted } : {}),
     }
     if (state === 'working') return { state, ...since, ...titled, ...prompt }
     if (!session && state !== 'done') return { state: isStarting(info) ? 'starting' : 'confirm' }
@@ -274,14 +274,13 @@ export async function restartTerminal(
     const thread = resume
       ? resume.thread
       : terminal
-        ? ((terminal.threadPrefix &&
-            (await providerOf(agent).resumableThread(terminal.threadPrefix, agent.cwd))) ??
-          null)
-        : undefined
+        ? terminal.threadPrefix &&
+          (await providerOf(agent).resumableThread(terminal.threadPrefix, agent.cwd))
+        : dir && (await resumableSavedSession(dir, agent))
     const { warning } = await closeTerminal(agent, '')
     if (warning) return 'busy'
-    await openTerminal(updateSettings(), thread, dir)
-    return 'restarted'
+    const address = await openTerminal(updateSettings(), thread || null, dir)
+    return { address, resumed: !!thread }
   } finally {
     restarting.delete(agent.id)
   }

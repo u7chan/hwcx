@@ -1,6 +1,6 @@
-import { copyFile, exists, mkdir, rm, symlink, writeFile } from 'node:fs/promises'
+import { copyFile, exists, mkdir, symlink, writeFile } from 'node:fs/promises'
 import { connect, createServer, type Socket } from 'node:net'
-import { dirname } from 'node:path'
+import { replaceInHome } from './home-folder'
 
 const relaySocket = '/relay/relay.sock'
 const proxyPort = 3128
@@ -8,13 +8,6 @@ const config = '/opt/hwcx/config'
 const shared = '/opt/hwcx/shared'
 const home = process.env.HOME!
 const sharedFolders = ['.agents', '.claude/skills', '.gemini/config/skills']
-
-async function replace(path: string, create: (target: string) => Promise<void>) {
-  const target = home + '/' + path
-  await rm(target, { recursive: true, force: true })
-  await mkdir(dirname(target), { recursive: true })
-  await create(target)
-}
 
 async function configFiles(folder: string) {
   const root = config + '/' + folder
@@ -24,16 +17,16 @@ async function configFiles(folder: string) {
 }
 
 async function prepareHome() {
-  await rm(home + '/.claude/sessions', { recursive: true, force: true })
+  await replaceInHome(home, '.claude/sessions', mkdir)
+  await replaceInHome(home, '.claude/hwcx-context/.keep', (target) => writeFile(target, ''))
   for (const { path, source } of await configFiles('replaced'))
-    await replace(path, (target) => copyFile(source, target))
+    await replaceInHome(home, path, (target) => copyFile(source, target))
   for (const { path, source } of await configFiles('initial'))
     if (!(await exists(home + '/' + path)))
-      await replace(path, (target) => copyFile(source, target))
+      await replaceInHome(home, path, (target) => copyFile(source, target))
   for (const path of sharedFolders)
     if (await exists(shared + '/' + path))
-      await replace(path, (target) => symlink(shared + '/' + path, target))
-  await mkdir(home + '/.claude/hwcx-context', { recursive: true })
+      await replaceInHome(home, path, (target) => symlink(shared + '/' + path, target))
 }
 
 function join(client: Socket, relay: Socket) {
@@ -58,7 +51,7 @@ const credentials = (await response.json()) as {
   files?: Record<string, string>
 }
 for (const [path, content] of Object.entries(credentials.files ?? {}))
-  await replace(path, (target) => writeFile(target, content, { mode: 0o600 }))
+  await replaceInHome(home, path, (target) => writeFile(target, content, { mode: 0o600 }))
 
 const [command, ...args] = process.argv.slice(2)
 const cli = Bun.spawn([command!, ...args], {

@@ -1,17 +1,8 @@
-import { constants } from 'node:fs'
-import {
-  copyFile,
-  lstat,
-  mkdir,
-  open,
-  readdir,
-  readlink,
-  realpath,
-  symlink,
-} from 'node:fs/promises'
+import { copyFile, lstat, mkdir, readdir, realpath, symlink } from 'node:fs/promises'
 import { basename, dirname, relative } from 'node:path'
 import { isInsideFolder, type Folder, type ShownFolder } from '../../shared/isolation'
 import { IsolationError } from './isolation-error'
+import { openedPath, openRealFile } from './real-file'
 
 const copiesAtOnce = 32
 const envFile = /^\.env(?:rc|\..+)?$/i
@@ -78,14 +69,11 @@ function isShown(path: string, shown: ShownFolder[]) {
 }
 
 export async function copyRegularFile(from: string, to: string) {
-  const flags = constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK
-  const file = await open(from, flags).catch(() => null)
+  const file = await openRealFile(from)
   if (!file) return
   try {
-    const opened = `/proc/self/fd/${file.fd}`
-    if (!(await file.stat()).isFile() || (await readlink(opened)) !== from) return
     await mkdir(dirname(to), { recursive: true })
-    await copyFile(opened, to)
+    await copyFile(openedPath(file), to)
   } finally {
     await file.close()
   }

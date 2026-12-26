@@ -275,7 +275,7 @@ async function switchConversation(
   if (resumeId && threadPrefix && resumeId.startsWith(threadPrefix)) return 'sent'
   if (codex && resumeId && codexConversationLocked(await terminal.readScreen(address))) {
     const result = await terminal.restart(agent, { address, thread: resumeId })
-    return result === 'restarted' ? 'sent' : 'changed'
+    return result === 'busy' ? 'changed' : 'sent'
   }
   const { reply, close } = terminal.submitText(address, text, target.status === 'idle')
   try {
