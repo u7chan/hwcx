@@ -197,6 +197,7 @@ function MessageForm({
   const canSchedule = !shellMode && !hasFiles && !scheduledMessage.value && !!currentThread.value
   const scheduling = schedulingOn.value && canSchedule
   const [draggingFiles, setDraggingFiles] = useState(false)
+  const [submitting, setSubmitting] = useState(false)
   function applyInput(field: HTMLTextAreaElement, composing: boolean) {
     const entersShellMode = !shellMode && !composing && isShellCommand(agent.provider, field.value)
     if (entersShellMode) {
@@ -272,6 +273,7 @@ function MessageForm({
         const text = (shellMode ? '!' : '') + typed
         field.value = ''
         setShellMode(false)
+        setSubmitting(hasFiles)
         const sent = scheduling
           ? await scheduleMessage(text)
           : await submit(
@@ -279,6 +281,7 @@ function MessageForm({
               attachments.map((attachment) => attachment.file),
               references,
             )
+        setSubmitting(false)
         if (!sent) {
           field.value = typed
           setShellMode(shellMode)
@@ -291,7 +294,7 @@ function MessageForm({
         }
       }}
     >
-      <AttachmentList draft={draft} busy={busy} />
+      <AttachmentList draft={draft} busy={busy} hidden={submitting} />
       <textarea
         ref={input}
         name="text"
