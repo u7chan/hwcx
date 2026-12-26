@@ -29,7 +29,8 @@ import { delegationPrompts, delegationPromptsError } from '../settings/delegatio
 import { currentBranch } from './branch'
 import { ProviderIcon } from './provider-icons'
 import { closeNextAgentDialog, createAgent, nextAgentDialog } from './projects-store'
-import { catalog, loadModels } from './models-store'
+import { ModelSelect, useModelChoice } from './model-select'
+import { catalog } from './models-store'
 import { ModeSwitch } from '../mode-switch'
 import { SelectBox } from '../select-box'
 import { ToggleSwitch } from '../toggle-switch'
@@ -167,12 +168,9 @@ function AddAgentForm({
     const mode = read('permission:' + id)
     const [firstMode, secondMode] = permissionModes[id]
     const defaultMode = firstMode === 'bypass' && !lastChoicesLoaded.value ? secondMode : firstMode
-    const savedModelId = read('model:' + id)
     return {
       permissionMode: isPermissionMode(id, mode) && mode !== 'bypass' ? mode : defaultMode,
       skillsOn: read('skills:' + id) !== 'off',
-      modelId: savedModelId,
-      level: read('effort:' + id + ':' + savedModelId),
       remoteMcpChoice: read('remote-mcp:' + id) ? read('remote-mcp:' + id).split(',') : undefined,
     }
   }
@@ -185,25 +183,15 @@ function AddAgentForm({
   const permissionUnsaved = project.id + ':permission:' + provider in unsavedChoices.value
   const [skillsOn, setSkillsOn] = useState(initial.skillsOn)
   const [compactionPostponed, setCompactionPostponed] = useState(false)
-  const [modelId, setModelId] = useState(initial.modelId)
-  const [level, setLevel] = useState(initial.level)
-  const models = catalog.value?.[provider]
-  const model = models?.find((m) => m.id === modelId)
-  const efforts = model?.efforts ?? []
-  const effort = efforts.includes(level) ? level : (model?.defaultEffort ?? efforts[0])
+  const choice = useModelChoice(project.id, provider)
+  const { model, effort, efforts, selectEffort } = choice
   const index = effort ? efforts.indexOf(effort) : 0
-  function selectModel(id: Provider, value: string) {
-    setModelId(value)
-    setLevel(read('effort:' + id + ':' + value))
-  }
   function selectProvider(id: Provider) {
     const choices = savedChoices(id)
     setProvider(id)
     setPermissionMode(choices.permissionMode)
     setSkillsOn(choices.skillsOn)
     if (id !== provider) setCompactionPostponed(false)
-    setModelId(choices.modelId)
-    setLevel(choices.level)
     setRemoteMcpChoice(choices.remoteMcpChoice)
   }
   const [remoteMcpOn, setRemoteMcpOn] = useState(false)
@@ -215,7 +203,7 @@ function AddAgentForm({
     ? registeredMcpNames.filter((name) => remoteMcpChoice.includes(name))
     : registeredMcpNames
   const advancedChanged = !skillsOn || compactionPostponed || remoteMcpOn
-  const waitingForModel = !!modelId && catalog.value === undefined
+  const waitingForModel = catalog.value === undefined
   const registeredPrompts = delegationPrompts.value
   const prompts = [...(registeredPrompts ?? []), connectionCheckPrompt]
   const [savedPromptId, setSavedPromptId] = useState(() => readLastChoice('delegation-prompt'))
@@ -417,42 +405,7 @@ function AddAgentForm({
               {!canCreateTree && <small>新しいワークツリーは初回コミット後に作れます</small>}
             </div>
           )}
-          {models?.length ? (
-            <label>
-              モデル
-              <SelectBox>
-                <select
-                  disabled={saving}
-                  value={model?.id ?? ''}
-                  onChange={(e) => {
-                    const value = (e.target as HTMLSelectElement).value
-                    save('model:' + provider, value)
-                    selectModel(provider, value)
-                  }}
-                >
-                  <option value="">CLI の設定を使う</option>
-                  {models.map((m) => (
-                    <option key={m.id} value={m.id}>
-                      {m.name}
-                    </option>
-                  ))}
-                </select>
-              </SelectBox>
-            </label>
-          ) : catalog.value === undefined ? (
-            <small>
-              <Spinner />
-            </small>
-          ) : (
-            <>
-              <small>モデル一覧を取得できないため、CLI の設定を使います</small>
-              {catalog.value === null && (
-                <button type="button" onClick={loadModels}>
-                  モデルを再取得
-                </button>
-              )}
-            </>
-          )}
+          <ModelSelect choice={choice} saving={saving} />
           {effort && (
             <div class="effort-control">
               <div>
@@ -483,8 +436,7 @@ function AddAgentForm({
                     disabled={saving}
                     onInput={(e) => {
                       const value = efforts[(e.target as HTMLInputElement).valueAsNumber]!
-                      setLevel(value)
-                      save('effort:' + provider + ':' + modelId, value)
+                      selectEffort(value)
                     }}
                   />
                 </div>

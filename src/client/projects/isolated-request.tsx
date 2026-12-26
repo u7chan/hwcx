@@ -7,12 +7,11 @@ import {
   maxTaskLength,
   type Folder,
 } from '../../shared/isolation'
-import { providerLabels, type Agent, type Model, type Provider } from '../../shared/project'
+import { providerLabels, type Agent, type Provider } from '../../shared/project'
 import { DialogFrame } from '../dialog'
 import { ModeSwitch } from '../mode-switch'
 import { SelectBox } from '../select-box'
 import { isolationSettings } from '../settings/isolation-store'
-import { readLastChoice, saveLastChoice } from '../settings/last-choices-store'
 import { openSettingsPage } from '../settings/settings-page-store'
 import { ThreeChoices } from '../settings/three-choices'
 import { FileIcon, FolderIcon } from './file-icon'
@@ -42,6 +41,7 @@ import {
   shownFolders,
   unavailableReason,
 } from './isolated-request-store'
+import { ModelSelect, useModelChoice } from './model-select'
 import { catalog } from './models-store'
 import { ProviderIcon } from './provider-icons'
 import { slideMenu } from './slide-menu'
@@ -327,10 +327,6 @@ function EditedFolderPage({ root, onBack }: { root: Folder; onBack: () => void }
   )
 }
 
-function preferredEffort({ efforts, defaultEffort }: Model, saved: string) {
-  return efforts.includes(saved) ? saved : (defaultEffort ?? efforts[0])
-}
-
 function ExpiryNotice() {
   const registeredAt = isolationSettings.value?.claude.tokenRegisteredAt
   if (!registeredAt) return null
@@ -353,21 +349,21 @@ function RequestForm({
   dialogRef: RefObject<HTMLDialogElement | null>
 }) {
   const provider = requestProvider.value
-  const modelKey = source.projectId + ':model:' + provider
-  const [chosenModels, setChosenModels] = useState<Partial<Record<Provider, string>>>({})
-  const modelId = chosenModels[provider] ?? readLastChoice(modelKey)
+  const choice = useModelChoice(source.projectId, provider)
   const [subpage, setSubpage] = useState<'edited' | 'shown' | null>(null)
   const root = requestFolders.value
   const edited = editedPath.value
   const task = requestTask.value
   const saving = creatingIsolatedAgent.value
   const shown = root ? toShownFolders(root, shownFolders.value, edited) : []
-  const models = catalog.value?.[provider] ?? []
-  const model = models.find(({ id }) => id === modelId)
-  const savedEffort = readLastChoice(`${source.projectId}:effort:${provider}:${modelId}`)
   const reason = unavailableReason(provider)
   const submitDisabled =
-    saving || !!reason || !isolationSettings.value || !root || !edited || !catalog.value
+    saving ||
+    !!reason ||
+    !isolationSettings.value ||
+    !root ||
+    !edited ||
+    catalog.value === undefined
   const openSubpage = (page: 'edited' | 'shown') =>
     slideMenu(dialogRef.current!, 'submenu', () => setSubpage(page))
   const closeSubpage = () => slideMenu(dialogRef.current!, 'parent', () => setSubpage(null))
@@ -380,8 +376,8 @@ function RequestForm({
           if (submitDisabled) return
           const created = await createIsolatedAgent(source, {
             provider,
-            model: model?.id,
-            effort: model && preferredEffort(model, savedEffort),
+            model: choice.model?.id,
+            effort: choice.effort,
             folder: edited,
             createsFolder: editedFolder.value.creating,
             shown,
@@ -454,27 +450,7 @@ function RequestForm({
             />
             {edited && <VisibleScope folder={edited} shown={shown} />}
           </div>
-          <label>
-            モデル
-            <SelectBox>
-              <select
-                value={model?.id ?? ''}
-                disabled={saving}
-                onChange={(event) => {
-                  const { value } = event.target as HTMLSelectElement
-                  saveLastChoice(modelKey, value)
-                  setChosenModels({ ...chosenModels, [provider]: value })
-                }}
-              >
-                <option value="">CLI の設定を使う</option>
-                {models.map(({ id, name }) => (
-                  <option key={id} value={id}>
-                    {name}
-                  </option>
-                ))}
-              </select>
-            </SelectBox>
-          </label>
+          <ModelSelect choice={choice} saving={saving} />
           <small class="isolation-return">
             作業先は今の会話と同じです。できあがったら、今の会話に知らせます
           </small>
