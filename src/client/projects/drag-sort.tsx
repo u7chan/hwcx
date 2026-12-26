@@ -51,7 +51,7 @@ export function pressRow(event: PointerEvent, reorder: Reorder) {
       if (Math.abs(move.clientY - startY) < rowDragThreshold) return
       press.abort()
       swallowClickAfterDrag(handle)
-      dragItem(handle, event.pointerId, startY, reorder)
+      dragItem(handle, event.pointerId, startY, reorder, move.clientY)
     },
     { signal },
   )
@@ -77,7 +77,13 @@ function swallowClickAfterDrag(handle: HTMLElement) {
   )
 }
 
-function dragItem(handle: HTMLElement, pointerId: number, startY: number, reorder: Reorder) {
+function dragItem(
+  handle: HTMLElement,
+  pointerId: number,
+  startY: number,
+  reorder: Reorder,
+  pointerY = startY,
+) {
   const dragged = handle.closest<HTMLElement>('[data-drag-id]')!
   const list = dragged.parentElement!
   const scroller = list.closest('.project-scroll, .page-body')!
@@ -91,12 +97,11 @@ function dragItem(handle: HTMLElement, pointerId: number, startY: number, reorde
       ? others[start]!.offsetTop - dragged.offsetTop
       : bottomOf(dragged) - bottomOf(others[start - 1]!)
   const centers = others.map((item) => item.offsetTop - items[0]!.offsetTop + item.offsetHeight / 2)
-  let pointerY = startY
   let shift = 0
   let target = start
   let frame = 0
 
-  const follow = () => {
+  const scrollAtEdge = () => {
     const visibleTop = Math.max(scroller.getBoundingClientRect().top, 0)
     const visibleBottom = innerHeight - 64
     const { top: listTop, bottom: listBottom } = list.getBoundingClientRect()
@@ -110,6 +115,9 @@ function dragItem(handle: HTMLElement, pointerId: number, startY: number, reorde
       scrollBy(0, edgeScroll)
       scroller.scrollBy(0, edgeScroll)
     }
+  }
+
+  const placeItems = () => {
     const bounds = list.getBoundingClientRect()
     const top = Math.min(
       Math.max(pointerY - grabOffset, bounds.top),
@@ -127,6 +135,11 @@ function dragItem(handle: HTMLElement, pointerId: number, startY: number, reorde
         i < start ? (i >= target ? vacatedHeight : 0) : i < target ? -vacatedHeight : 0
       item.style.transform = `translateY(${makeRoom}px)`
     })
+  }
+
+  const follow = () => {
+    scrollAtEdge()
+    placeItems()
     frame = requestAnimationFrame(follow)
   }
 
@@ -139,6 +152,7 @@ function dragItem(handle: HTMLElement, pointerId: number, startY: number, reorde
   }
   handle.onlostpointercapture = () => {
     cancelAnimationFrame(frame)
+    placeItems()
     handle.onpointermove = null
     handle.onlostpointercapture = null
     const tops = itemTops(list)

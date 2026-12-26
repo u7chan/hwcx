@@ -85,7 +85,7 @@ test('delegation prompts can be reordered and the order survives edits and resta
   const custom = (await ids(await call('POST', '', input))).at(-1)
   const order = [custom, 'implementation', 'review']
   expect(await ids(await reorder({ ids: order }))).toEqual(order)
-  for (const invalid of [order.slice(1), [custom, custom, 'review']])
+  for (const invalid of [order.slice(1), [custom, custom, 'review'], [...order, 'removed']])
     expect((await reorder({ ids: invalid })).status).toBe(409)
   expect((await reorder({})).status).toBe(400)
   await call('PUT', '/review', { ...input, name: 'レビュー' })

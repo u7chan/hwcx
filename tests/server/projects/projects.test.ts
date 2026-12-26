@@ -76,7 +76,11 @@ test('projects can be reordered and the order survives restart', async () => {
       app.request('/projects/order', { method: 'PUT', headers, body: JSON.stringify(order) })
     expect((await reorder({ ids: [ids.c, ids.a, ids.b] })).status).toBe(200)
     expect(await list()).toEqual(['c', 'a', 'b'])
-    for (const order of [{ ids: [ids.a, ids.b] }, { ids: [ids.a, ids.a, ids.b] }])
+    for (const order of [
+      { ids: [ids.a, ids.b] },
+      { ids: [ids.a, ids.a, ids.b] },
+      { ids: [ids.a, ids.b, ids.c, 'removed'] },
+    ])
       expect((await reorder(order)).status).toBe(409)
     expect((await reorder({})).status).toBe(400)
     expect(await list()).toEqual(['c', 'a', 'b'])
@@ -113,6 +117,7 @@ test('agents can be reordered within their project and the order survives restar
       ['agy', 'codex'],
       ['agy', 'agy', 'codex'],
       ['agy', 'codex', 'other'],
+      ['agy', 'codex', 'claude', 'removed'],
     ])
       expect((await reorder({ ids })).status).toBe(409)
     expect((await reorder({})).status).toBe(400)
