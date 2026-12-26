@@ -43,3 +43,17 @@
 - 生成物を保存するときに、置き場のフォルダーを作り直さない。隔離エージェントの終了後に結果が届くと、消したフォルダーが復活して残り続ける（`src/server/isolation/generated-files.ts`、#103）。
 - コンテナの中では `NO_PROXY` に `127.0.0.1` を入れる。ないと、Claude Code は `HTTPS_PROXY` を `http://127.0.0.1` への接続にも使い、MCP の要求が別の形で中継に届いて拒否される（`isolation/launch.ts`、#103）。
 - 選んだ MCP は、名前と URL の両方が今の登録と一致するときだけ使う。名前だけで照合すると、同じ名前で登録し直した別の MCP に入力が送られる（`src/shared/isolation.ts`、#103）。
+- Codex には認証を渡さず、hwcx が要求にトークンを付けて送る。更新用のトークンは使うたびに入れ替わるため、コンテナに渡すと、中で更新されたときに hwcx と、ほかの隔離エージェントのログインが切れる（`src/server/isolation/chatgpt-relay.ts`、#110）。
+- ChatGPT のトークンの更新は、同時に1つだけにする。同じ更新用のトークンを2回使うと、ログインごと無効になる（`src/server/isolation/chatgpt-login.ts`、#110）。
+- ログインを期限切れにするのは、更新用のトークンが使えないと OpenAI が答えたときだけにする。通信の失敗や一時的な障害でも消すと、利用者が何度もログインし直すことになる（`src/server/isolation/chatgpt-login.ts`、#110）。
+- ログインの URL は、終わるまで同じものを返す。開くたびに作り直すと、別のタブに戻って画面を読み直しただけで、許可した結果を受け取れなくなる（`src/server/isolation/chatgpt-login.ts`、#110）。
+- ログアウトしたら、発行されたクライアント ID も忘れる。ID は許可したアカウントに結び付いているため、残すと別のアカウントでログインできない（`src/server/isolation/chatgpt-login.ts`、#110）。
+- Codex の本体は、入っているフォルダーごとマウントする。隣にある `codex-code-mode-host` や `rg` を相対パスで探すため、本体だけではコマンドを実行できない（`src/server/isolation/codex-program.ts`、#110）。
+- 隔離した Codex の会話の一覧と履歴は、使い捨てのコンテナで動かした `codex app-server` から読む。外側で動かすと、隔離エージェントが書き換えた設定のフックや MCP が、隔離の外で実行される（`src/server/isolation/codex-program.ts`、#110）。
+- `codex app-server` が返す記録のパスは、隔離エージェントが書き換えられる。専用の HOME の中を指すものだけを読まないと、普段の会話を表示する（`src/server/providers/codex.ts`、#110）。
+- 指示を送り終えたかは、コンテナを使わず、記録のファイルから調べる。状態を確かめるたびに呼ばれるため、毎回コンテナを起動すると表示が遅れる（`src/server/providers/codex.ts`、#110）。
+- Codex の `plugins` と `apps`、利用状況の送信は、設定で切る。残すと、起動のたびに拒否した接続先が増え、エージェントが自分で開こうとした先と見分けにくい（`src/server/isolation/codex-cli.ts`、#110）。
+- 履歴を読むコンテナは、読み終えるたびに名前を指定して強制的に消す。`docker run` を止めても、中の処理が固まっていると、専用の HOME に書き込める状態で残る（`src/server/isolation/codex-program.ts`、#110）。
+- ログインの処理中にログアウトされたら、結果を保存せずに失効させる。保存すると、ログアウトした後に中継がまた使えるようになる（`src/server/isolation/chatgpt-login.ts`、#110）。
+- 401 の後に送り直すのは、最初と同じログインのときだけにする。待つ間に別のアカウントに切り替わっていると、前のアカウントの会話を送ってしまう（`src/server/isolation/chatgpt-login.ts`、#110）。
+- ログインの保存や削除は、更新が動いていないと確かめた直後に、`await` を挟まずに行う。間が空くと、そこで始まった更新が、古いログインを保存し直す（`src/server/isolation/chatgpt-login.ts`、#110）。

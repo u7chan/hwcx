@@ -46,6 +46,7 @@ export function generatedImageUrl(source: string, threadId: string, name: string
 }
 
 export function generatedImageAt(path: string, { id, cli, isolation }: Target) {
+  if (isolation && cli !== 'agy') return
   const [name = '', threadId = ''] = path.split('/').reverse()
   const isIsolatedAgy = cli === 'agy' && !!isolation
   const source = isIsolatedAgy ? isolatedAgyImages(id) : cli

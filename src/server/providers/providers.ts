@@ -40,10 +40,13 @@ import { copyClaudeProjectThread, listClaudeProjectThreads } from './claude-proj
 import {
   codexCapabilities,
   codexSystemPrompt,
+  isolatedCodexHome,
   listCodexThreads,
+  promptedCodexThread,
   readCodexHistory,
   resumableCodexThread,
   threadPrefixFromTitle,
+  type CodexHome,
 } from './codex'
 
 type TerminalInfo = { pid: number; title: string }
@@ -176,23 +179,37 @@ function agyDefinition(
   }
 }
 
+const codexDefinition: Definition = {
+  statusApp: 'codex',
+  tuiNotice: `TUIで${providerLabels.codex}を開き、確認を済ませてください`,
+  trustPrompt: { question: /^ *Folder access *$/m, accept: /^ *› 1\. Trust and continue *$/m },
+  newConversationCommand: '/clear',
+  allowsSlashCommandsFromGui: true,
+  startsConversationFromGui: false,
+  sendsToUnknownConversation: true,
+  returnsQueuedTextOnInterrupt: false,
+  session: (info) => threadPrefixFromTitle(info.title),
+  listThreads: (cwd) => listCodexThreads(cwd),
+  readHistory: (id, { cwd }, active) => readCodexHistory(id, cwd, active),
+  resumableThread: resumableCodexThread,
+  recordedSystemPrompt: codexSystemPrompt,
+  recordedCapabilities: (id, agent) => codexCapabilities(id, agent.cwd, givenMcpServers(agent)),
+}
+
+function isolatedCodexDefinition(home: CodexHome): Definition {
+  return {
+    ...codexDefinition,
+    listThreads: (cwd) => listCodexThreads(cwd, home),
+    readHistory: (id, { cwd }, active) => readCodexHistory(id, cwd, active, home),
+    resumableThread: (id) => promptedCodexThread(id, home),
+    prompted: async (id) => !!(await promptedCodexThread(id, home)),
+    recordedCapabilities: (id, agent) =>
+      codexCapabilities(id, agent.cwd, givenMcpServers(agent), home),
+  }
+}
+
 export const providers: Record<Provider, Definition> = {
-  codex: {
-    statusApp: 'codex',
-    tuiNotice: `TUIで${providerLabels.codex}を開き、確認を済ませてください`,
-    trustPrompt: { question: /^ *Folder access *$/m, accept: /^ *› 1\. Trust and continue *$/m },
-    newConversationCommand: '/clear',
-    allowsSlashCommandsFromGui: true,
-    startsConversationFromGui: false,
-    sendsToUnknownConversation: true,
-    returnsQueuedTextOnInterrupt: false,
-    session: (info) => threadPrefixFromTitle(info.title),
-    listThreads: listCodexThreads,
-    readHistory: (id, { cwd }, active) => readCodexHistory(id, cwd, active),
-    resumableThread: resumableCodexThread,
-    recordedSystemPrompt: codexSystemPrompt,
-    recordedCapabilities: (id, agent) => codexCapabilities(id, agent.cwd, givenMcpServers(agent)),
-  },
+  codex: codexDefinition,
   claude: claudeDefinition(userClaudeHome, (info, cwd) => claudeSession(info.pid, cwd), {
     list: listClaudeProjectThreads,
     copy: copyClaudeProjectThread,
@@ -202,6 +219,7 @@ export const providers: Record<Provider, Definition> = {
 
 export function providerOf({ id, cli, isolation }: Pick<Target, 'id' | 'cli' | 'isolation'>) {
   if (!isolation) return providers[cli]
+  if (cli === 'codex') return isolatedCodexDefinition(isolatedCodexHome({ isolation }))
   if (cli === 'agy') {
     const home = isolatedAgyHome({ id, isolation })
     return agyDefinition(

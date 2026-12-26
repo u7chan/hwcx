@@ -4,9 +4,9 @@ import { resolve } from 'node:path'
 import { claudeHome } from '../providers/cli-homes'
 import { readSettings } from '../settings'
 import { readSystemPromptSettings, systemPromptArgs } from '../system-prompt/system-prompt'
-import { givenMcpUrls, optInside, type IsolatedCli } from './isolated-cli'
+import { givenMcpUrls, type IsolatedCli } from './isolated-cli'
 import { IsolationError } from './isolation-error'
-import { homeInside } from './paths'
+import { homeInside, optInside } from './paths'
 import { readClaudeToken } from './settings'
 
 const plugin = resolve(import.meta.dir, '../../../claude-mod')

@@ -13,18 +13,19 @@ import { providerLabels, type Provider } from '../../shared/project'
 import { authDir } from '../auth/credentials'
 import type { Target } from '../projects/agents'
 import { launchCommand } from '../providers/commands'
+import { readerSuffix } from './codex-program'
+import { confinement, environment, forceRemoveContainers, mount } from './docker'
 import { findWithheld, requireRealFolder } from './folders'
 import { generatedInside, makeGeneratedDir } from './generated-files'
 import { prepareImage } from './image'
-import { optInside, type IsolatedTarget } from './isolated-cli'
+import type { IsolatedTarget } from './isolated-cli'
 import { isolatedCli } from './isolated-clis'
 import { IsolationError } from './isolation-error'
-import { homeInside, isolatedHome } from './paths'
+import { homeInside, isolatedHome, optInside, sharedInside } from './paths'
 import { offerCredentials, relayDir, startRelay, stopRelay } from './relays'
 import { readIsolationSettings } from './settings'
 
 const configInside = optInside + '/config'
-const sharedInside = optInside + '/shared'
 const maxWrapperBytes = 16 * 1024
 
 function toolGuide(tools: GivenTools[]) {
@@ -59,12 +60,6 @@ function prepareConfig(agent: IsolatedTarget, dir: string) {
   return config
 }
 
-function mount(source: string, target: string, { writable = false } = {}) {
-  const fields = ['type=bind', `source=${source}`, `target=${target}`]
-  if (!writable) fields.push('readonly')
-  return ['--mount', fields.map((field) => `"${field.replaceAll('"', '""')}"`).join(',')]
-}
-
 function mountIfPresent(source: string, target: string) {
   return existsSync(source) ? mount(source, target) : []
 }
@@ -79,7 +74,11 @@ async function maskWithheld({ cwd, isolation }: IsolatedTarget) {
   )
 }
 
-async function mounts(dir: string, agent: IsolatedTarget, executable: string) {
+async function mounts(
+  dir: string,
+  agent: IsolatedTarget,
+  program: { source: string; target: string },
+) {
   const { cwd, isolation } = agent
   const { sharedFolders, toolFolders = [] } = isolatedCli(agent.cli)
   const edited = await requireRealFolder(cwd, isolation.folder)
@@ -94,7 +93,7 @@ async function mounts(dir: string, agent: IsolatedTarget, executable: string) {
     ...mount(relayDir(dir, agent.id), '/relay'),
     ...mount(attachments, dir + '/attachments'),
     ...(isolation.tools ? mount(makeGeneratedDir(isolation.dir), generatedInside) : []),
-    ...mount(executable, '/usr/local/bin/' + agent.cli),
+    ...mount(program.source, program.target),
     ...toolFolders.flatMap(({ source, target }) => mount(source, target)),
     ...sharedFolders.flatMap(({ source, path }) =>
       mountIfPresent(source, sharedInside + '/' + path),
@@ -136,21 +135,22 @@ export async function prepareIsolatedCommand(
   const target = agent as IsolatedTarget
   const { cli, cwd, isolation } = target
   const credentials = requireIsolation(dir, cli)
-  const { env, options } = isolatedCli(cli)
-  const executable = findExecutable(cli)
+  const { env, options, program } = isolatedCli(cli)
+  const mountedProgram = program?.() ?? {
+    source: findExecutable(cli),
+    target: '/usr/local/bin/' + cli,
+  }
   const image = await prepareImage()
   await removeContainer(agent)
   await startRelay(dir, target)
-  const mountArgs = await mounts(dir, target, executable)
+  const mountArgs = await mounts(dir, target, mountedProgram)
   offerCredentials(agent.id, credentials)
   const task = resumedThread ? undefined : isolation.unsentTask
   return [
     ...['docker', 'run', '-it', '--rm', '--init', '--name', agent.name],
-    ...['--network', 'none', '--read-only', '--tmpfs', '/tmp:mode=1777'],
-    ...['--cap-drop', 'ALL', '--security-opt', 'no-new-privileges', '--pids-limit', '512'],
-    ...['--user', `${process.getuid!()}:${process.getgid!()}`],
+    ...confinement,
     ...['-e', 'TERM', '-e', 'COLORTERM'],
-    ...Object.entries(env).flatMap(([name, value]) => ['-e', `${name}=${value}`]),
+    ...environment(env),
     ...mountArgs,
     ...['-w', cwd, image],
     ...isolatedLaunch(agent),
@@ -172,11 +172,5 @@ export function matchesIsolatedCommand(agent: Target, launchedArgs: string[]) {
 
 export async function removeContainer({ id, name }: Pick<Target, 'id' | 'name'>) {
   await stopRelay(id)
-  await Bun.$`docker rm -f ${name}`.quiet().nothrow()
-  const sameName = `name=^/${name}$`
-  const remaining = await Bun.$`docker container ls -aq --filter ${sameName}`.quiet().nothrow()
-  if (remaining.exitCode !== 0 || remaining.text().trim())
-    throw new IsolationError(
-      '隔離環境を終了できませんでした。Docker の状態を確認してからお試しください',
-    )
+  await forceRemoveContainers(`${name}(${readerSuffix}.*)?`)
 }

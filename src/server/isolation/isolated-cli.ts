@@ -7,11 +7,19 @@ export type Credentials = { env?: Record<string, string>; files?: Record<string,
 
 export type HomeFiles = { replaced: Record<string, string>; initial?: Record<string, string> }
 
+export type ModelRelay = {
+  path: string
+  host: string
+  open(socketPath: string, dir: string, onForward: () => void): { stop(force?: boolean): unknown }
+}
+
 export type IsolatedCli = {
   hosts: readonly string[]
   env: Record<string, string>
   credentials(dir: string): Credentials
-  secretPattern: RegExp
+  secretPattern?: RegExp
+  program?(): { source: string; target: string }
+  modelRelay?: ModelRelay
   homeFiles(agent: IsolatedTarget, guide: string, dir: string): HomeFiles
   sharedFolders: { source: string; path: string }[]
   toolFolders?: { source: string; target: string }[]
@@ -21,15 +29,11 @@ export type IsolatedCli = {
   ): string[]
 }
 
-export const optInside = '/opt/hwcx'
 export const toolPath = '/mcp/'
-const proxyInside = '127.0.0.1:3128'
+export const relayUrl = 'http://127.0.0.1:3128'
 
 export function givenMcpUrls({ isolation }: IsolatedTarget) {
   return Object.fromEntries(
-    (isolation.tools ?? []).map(({ server }) => [
-      server,
-      `http://${proxyInside}${toolPath}${server}`,
-    ]),
+    (isolation.tools ?? []).map(({ server }) => [server, relayUrl + toolPath + server]),
   )
 }

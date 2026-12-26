@@ -11,6 +11,7 @@ import type { HistoryEvents } from '../conversation/events'
 import { findTarget, readNames, savedAgents } from '../projects/agents'
 import type { Launch } from '../projects/launch'
 import { getCatalog, offersModel } from '../providers/models'
+import { finishChatGptLogin, logOutOfChatGpt, startChatGptLogin } from './chatgpt-login'
 import { requireIsolation } from './container'
 import { createIsolatedAgent, parseNewIsolatedAgent } from './create-agent'
 import { readFolders } from './folders'
@@ -92,6 +93,29 @@ export function isolationRoutes(
     .delete('/isolation/token', (c) => {
       removeClaudeToken(dir)
       return c.json(readIsolationSettings(dir), 200)
+    })
+    .post('/isolation/chatgpt/login', (c) => c.json({ url: startChatGptLogin(dir) }, 200))
+    .put(
+      '/isolation/chatgpt',
+      validator('json', (body: { callbackUrl: string }, c) =>
+        typeof body?.callbackUrl === 'string'
+          ? { callbackUrl: body.callbackUrl }
+          : c.json({ error: 'アドレスを貼り付けてください' }, 400),
+      ),
+      async (c) => {
+        try {
+          await finishChatGptLogin(dir, c.req.valid('json').callbackUrl)
+          return c.json(readIsolationSettings(dir), 200)
+        } catch (error) {
+          if (error instanceof IsolationError) return c.json({ error: error.message }, 400)
+          console.error(c.req.path, error)
+          return c.json({ error: 'ChatGPT に接続できませんでした。もう一度お試しください' }, 503)
+        }
+      },
+    )
+    .delete('/isolation/chatgpt', async (c) => {
+      const revoked = await logOutOfChatGpt(dir)
+      return c.json({ ...readIsolationSettings(dir), revoked }, 200)
     })
     .get('/isolation/logs', (c) => c.json(listUsageLogs(dir, currentAgents(dir)), 200))
     .get('/isolation/logs/:id', (c) => {

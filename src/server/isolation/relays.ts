@@ -3,14 +3,18 @@ import type { Server } from 'node:net'
 import type { Provider } from '../../shared/project'
 import { savedAgents } from '../projects/agents'
 import { closeAccessLog, openAccessLog, recordAccess } from './access-log'
-import type { Credentials } from './isolated-cli'
+import { toolPath, type Credentials } from './isolated-cli'
 import { isolatedCli } from './isolated-clis'
 import { isolatedDir } from './paths'
 import { openRelay } from './relay'
 import { forgetRecordedCount } from './tool-log'
 import { openToolRelay } from './tool-relay'
 
-type Relay = { server: Promise<Server>; tools?: ReturnType<typeof openToolRelay>; dir: string }
+type Relay = {
+  server: Promise<Server>
+  upstreams: { stop(force?: boolean): unknown }[]
+  dir: string
+}
 
 const relays = new Map<string, Relay>()
 const unclaimed = new Map<string, Credentials>()
@@ -34,25 +38,37 @@ export function startRelay(dir: string, { id, cli }: { id: string; cli: Provider
   if (running) return running.server
   mkdirSync(relayDir(dir, id), { recursive: true, mode: 0o700 })
   const agent = savedAgents(dir).find((item) => item.id === id && item.isolation)
-  const toolSocket = isolatedDir(dir, id) + '/tools.sock'
-  const tools = agent?.isolation?.tools && openToolRelay(toolSocket, dir, agent)
+  const { hosts, modelRelay } = isolatedCli(cli)
+  const record = (host: string, allowed: boolean) =>
+    agent && recordAccess(dir, agent, host, allowed)
+  const upstreams: Relay['upstreams'] = []
+  const sockets: Record<string, string> = {}
+  if (agent?.isolation?.tools) {
+    sockets[toolPath] = isolatedDir(dir, id) + '/tools.sock'
+    upstreams.push(openToolRelay(sockets[toolPath], dir, agent))
+  }
+  if (modelRelay) {
+    const { path, host, open } = modelRelay
+    sockets[path] = isolatedDir(dir, id) + '/model.sock'
+    upstreams.push(open(sockets[path], dir, () => record(host, true)))
+  }
   if (agent) openAccessLog(dir, agent)
   const server = openRelay(relayDir(dir, id) + '/relay.sock', {
-    hosts: isolatedCli(cli).hosts,
+    hosts,
     credentials: () => claimCredentials(id),
-    record: (host, allowed) => agent && recordAccess(dir, agent, host, allowed),
-    ...(tools ? { toolSocket } : {}),
+    record,
+    sockets,
   })
-  relays.set(id, { server, tools, dir })
+  relays.set(id, { server, upstreams, dir })
   server.catch(() => {
     relays.delete(id)
-    closeRelay({ tools, dir }, id)
+    closeRelay({ upstreams, dir }, id)
   })
   return server
 }
 
-function closeRelay({ tools, dir }: Pick<Relay, 'tools' | 'dir'>, id: string) {
-  void tools?.stop(true)
+function closeRelay({ upstreams, dir }: Pick<Relay, 'upstreams' | 'dir'>, id: string) {
+  for (const upstream of upstreams) void upstream.stop(true)
   forgetRecordedCount(dir, id)
   closeAccessLog(dir, id)
 }

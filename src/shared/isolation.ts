@@ -26,14 +26,21 @@ export type NewIsolatedAgent = {
 
 export type Folder = { name: string; path: string; files: number; folders: Folder[] }
 
-export const isolatedProviders = ['claude', 'agy'] as const satisfies readonly Provider[]
+export const isolatedProviders = ['claude', 'agy', 'codex'] as const satisfies readonly Provider[]
 export type IsolatedProvider = (typeof isolatedProviders)[number]
 
 type Mode = { enabled: boolean; agreed: boolean }
 
+export type ChatGptLogin = { account: string; loggedInAt: number; expiresAt: number }
+
 export type IsolationSettings = {
   claude: Mode & { tokenRegisteredAt?: number }
   agy: Mode & { loggedIn: boolean }
+  codex: Mode & { login?: ChatGptLogin }
+}
+
+export function isLoginExpired({ expiresAt }: ChatGptLogin, now = Date.now()) {
+  return expiresAt <= now
 }
 
 export function isIsolatedProvider(value: unknown): value is IsolatedProvider {
@@ -42,10 +49,12 @@ export function isIsolatedProvider(value: unknown): value is IsolatedProvider {
 
 export function isolationUnavailableReason(settings: IsolationSettings, provider: Provider) {
   const label = providerLabels[provider]
-  if (!isIsolatedProvider(provider)) return `${label} の隔離モードはまだ使えません`
   if (!settings[provider].enabled) return `${label} の隔離モードがオフです`
   if (provider === 'claude' && !settings.claude.tokenRegisteredAt) return '長期トークンが未登録です'
   if (provider === 'agy' && !settings.agy.loggedIn) return `${label} にログインしていません`
+  if (provider !== 'codex') return
+  if (!settings.codex.login) return 'ChatGPT にログインしていません'
+  if (isLoginExpired(settings.codex.login)) return 'ChatGPT のログインの期限が切れています'
 }
 
 export const maxTaskLength = 10_000
