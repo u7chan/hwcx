@@ -13,9 +13,10 @@ export function createOrderSaver<T extends Record<K, string>, K extends string>(
   error: Signal<string>
 }) {
   let requestedOrder: string[] | null = null
+  let savedOrder: string[] = []
   let savedCount = 0
 
-  const readOrder = () => (items.value ?? []).map((item): string => item[key])
+  const orderOf = (list: T[] | null) => (list ?? []).map((item): string => item[key])
   const showInOrder = (order: string[]) => {
     items.value = inOrder(items.value ?? [], order, key)
   }
@@ -33,8 +34,8 @@ export function createOrderSaver<T extends Record<K, string>, K extends string>(
   }
 
   async function reorder(order: string[]) {
-    let savedOrder = readOrder()
     const alreadySaving = !!requestedOrder
+    if (!alreadySaving) savedOrder = orderOf(items.value)
     requestedOrder = order
     showInOrder(order)
     if (alreadySaving) return
@@ -53,8 +54,10 @@ export function createOrderSaver<T extends Record<K, string>, K extends string>(
   function beginFetch() {
     const savedCountAtStart = savedCount
     return (fetched: T[]) => {
-      const reorderedSinceStart = !!requestedOrder || savedCount !== savedCountAtStart
-      return reorderedSinceStart ? inOrder(fetched, readOrder(), key) : fetched
+      const savedSinceStart = savedCount !== savedCountAtStart
+      if (!savedSinceStart) savedOrder = orderOf(fetched)
+      const keepsShownOrder = !!requestedOrder || savedSinceStart
+      return keepsShownOrder ? inOrder(fetched, orderOf(items.value), key) : fetched
     }
   }
 
