@@ -59,7 +59,10 @@ function hasRunningIsolatedAgent(provider: IsolatedProvider) {
     .flatMap(({ agents }) => agents)
     .some(
       ({ id, provider: agentProvider, isolation }) =>
-        isolation && agentProvider === provider && statuses[id]?.state !== 'stopped',
+        isolation &&
+        agentProvider === provider &&
+        !!statuses[id] &&
+        statuses[id].state !== 'stopped',
     )
 }
 
