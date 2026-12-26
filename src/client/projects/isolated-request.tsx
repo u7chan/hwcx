@@ -43,6 +43,7 @@ import {
   shownFolders,
   unavailableReason,
 } from './isolated-request-store'
+import { EffortSlider } from './effort-slider'
 import { ModelSelect, useModelChoice } from './model-select'
 import { catalog } from './models-store'
 import { IsolatedToolsPage } from './isolated-tools'
@@ -444,6 +445,7 @@ function RequestForm({
             {edited && <VisibleScope folder={edited} shown={shown} tools={tools} />}
           </div>
           <ModelSelect choice={choice} saving={saving} />
+          <EffortSlider choice={choice} saving={saving} />
           <small class="isolation-return">
             作業先は現在の会話と同じです。完了すると、現在の会話に通知されます
           </small>
