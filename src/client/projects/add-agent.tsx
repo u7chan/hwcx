@@ -288,10 +288,10 @@ function AddAgentForm({
               追加メッセージ（任意）
               <textarea
                 value={message}
-                rows={3}
+                rows={1}
                 maxLength={maxDelegationMessageLength}
                 disabled={saving}
-                placeholder="例: 互換性が崩れていないかを重点的に見てほしい"
+                placeholder="例: 互換性を重点的に見てほしい"
                 onInput={(event) => setMessage((event.target as HTMLTextAreaElement).value)}
               />
             </label>

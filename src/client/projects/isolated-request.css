@@ -11,10 +11,6 @@
   }
 }
 
-.create-agent textarea.task-field {
-  min-height: calc(1lh + 26px);
-}
-
 .create-agent :is(label small, .isolation-return, .isolation-reason small) {
   color: var(--color-text-muted);
   text-wrap: pretty;
