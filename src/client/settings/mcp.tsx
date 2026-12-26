@@ -177,7 +177,7 @@ export function CliMcpPage() {
   return (
     <SettingsLayout
       page="cli-mcp"
-      title="CLI の MCP"
+      title="MCP"
       action={
         <RefreshButton
           loading={state.loading}

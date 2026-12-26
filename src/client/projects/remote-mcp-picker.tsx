@@ -43,7 +43,7 @@ export function RemoteMcpPickerSubpage({
         </button>
       </strong>
       <div class="dialog-body">
-        <small>CLI 側で有効にした MCP は、ここで選ばなくても使えます</small>
+        <small>標準の MCP は、ここで選ばなくても使えます</small>
         {servers.map(({ name, url }) => (
           <ToggleSwitch
             key={name}
