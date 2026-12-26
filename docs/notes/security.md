@@ -3,7 +3,8 @@
 ## 認証
 
 - セッション Cookie の値は「有効期限:ランダムな ID」の形式。古い Cookie には有効期限しか入っていないため、先頭の要素だけを有効期限として読む（`src/server/auth/auth.ts`）。
-- Bun は `req.url` を接続のスキームと `Host` ヘッダーから組み立てるため、Caddy などのリバースプロキシが HTTPS を終端して平文で中継すると、ブラウザが送る `Origin`（`https://…`）とスキームだけが食い違う。そのため Origin の確認では、`X-Forwarded-Proto` が `https` のときだけスキームを `https:` に置き換えて比べる。ブラウザは別オリジンのページからこのヘッダーを付けられず（fetch はプリフライトで止まり、WebSocket は任意のヘッダーを付けられない）、直接叩けば `Origin` 自体を自由に付けられるため、送信元の IP では絞らない（`src/server/auth/auth.ts`）。
+- リバースプロキシが HTTPS を終端して平文中継すると Bun の `req.url` が `http:` になりブラウザの `Origin` と食い違うため、`X-Forwarded-Proto` が `https` のときだけスキームを `https:` に置き換えて比べる（`src/server/auth/auth.ts`）。
+- 別オリジンのブラウザからは `X-Forwarded-Proto` を付けられず（fetch はプリフライトで止まり、WebSocket は任意ヘッダー不可）、直接リクエストなら `Origin` 自体を偽装できるため、送信元 IP では絞らない（`src/server/auth/auth.ts`）。
 
 ## HTML プレビュー
 

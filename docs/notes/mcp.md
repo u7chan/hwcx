@@ -2,7 +2,8 @@
 
 - サーバーの作業フォルダーのまま CLI を起動すると、`.mcp.json` などのプロジェクト固有の MCP が混ざる。そのため、空の一時フォルダーを作業フォルダーにして起動する（`src/server/mcp/mcp.ts`）。
 - Codex の `mcpServerStatus/list` は、コネクタをまとめて `codex_apps` という1つのサーバーとして返す。そのため、ツールの `_meta.connector_id` でコネクタごとに分ける。また、`config.apps` で無効にしたコネクタも返すため、有効かどうかは `config/read` の設定と突き合わせて判断する（`src/server/mcp/codex.ts`）。
-- Claude Code の `claude mcp list` は、パイプに出しても制御文字が混ざるため使わず、`stream-json` の `mcp_status` で取る。`mcp_toggle` はプロジェクト単位の設定にしか保存されないため、全体の切り替えは `settings.json` の `disableClaudeAiConnectors` と `deniedMcpServers` に書く。こうして無効にした項目は `mcp_status` から消えるため、`settings.json` を読んで無効の項目として補う（`src/server/mcp/claude.ts`）。
+- Claude Code の `claude mcp list` はパイプ出力にも制御文字が混ざるため使わず、`stream-json` の `mcp_status` で取得する（`src/server/mcp/claude.ts`）。
+- `mcp_toggle` はプロジェクト単位にしか保存されないため全体の切り替えは `settings.json`（`disableClaudeAiConnectors`・`deniedMcpServers`）に書き、`mcp_status` から消える無効項目も `settings.json` から補う（`src/server/mcp/claude.ts`）。
 - Antigravity の `agy mcp list` には `--json` がなく、人向けの表示は解析が不安定なため使わない。`~/.gemini/config/mcp_config.json` と `agy plugin list --json` を読む（`src/server/mcp/agy.ts`）。
 - MCP の設定や CLI のエラー出力には、トークンを含む URL やヘッダーが入りうる。そのため、クライアントには `name`・`source`・`status`・`tools` だけを返し、CLI の `stderr` は返さない。取得には Bun の既定の10秒より長くかかることがあるため、`/api/mcp/*` だけは30秒まで待つ（`src/server/mcp/`、`src/server/app.tsx`）。
 - リモート MCP の応答は、サーバーによって JSON と SSE のどちらでも届く。SSE は返答のあとも接続が開いたままのことがあり、空のイベントや通知が先に届くこともあるため、終わりを待たず、リクエストと同じ `id` の返答が届いた時点で読み終える（`src/server/mcp/remote-check.ts`）。
