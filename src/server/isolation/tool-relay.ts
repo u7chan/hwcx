@@ -57,7 +57,7 @@ function saveMedia(agentDir: string, name: string, content: Content) {
   const kind = content.type === 'image' || content.type === 'audio' ? content.type : 'file'
   const { path, size } = saveGeneratedFile(agentDir, name, mimeType, data)
   const output: ToolOutput = { kind, ...(mimeType ? { mimeType } : {}), size }
-  const saved = `${mediaLabels[kind]}を ${path} に保存しました。作品で使うときは、作品のフォルダーにコピーしてください`
+  const saved = `${mediaLabels[kind]}を ${path} に保存しました。コンテンツで使うときは、コンテンツのフォルダーにコピーしてください`
   return { output, content: textContent(saved) }
 }
 
