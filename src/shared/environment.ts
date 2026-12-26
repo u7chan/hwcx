@@ -22,6 +22,8 @@ const browserExposedPrefixes = [
   'NUXT_PUBLIC_',
   'EXPO_PUBLIC_',
   'REACT_APP_',
+  'VUE_APP_',
+  'GATSBY_',
   'PUBLIC_',
 ]
 

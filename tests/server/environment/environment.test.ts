@@ -77,7 +77,11 @@ test('invalid, duplicate and browser-exposed keys are rejected', async () => {
     { key: 'A', value: 'a', folder: '../apps', projectId: 'sandbox' },
     { key: 'A', value: 'a', folder: '/apps', projectId: 'sandbox' },
     { key: 'A', value: 'a', folder: 'apps/', projectId: 'sandbox' },
-    { key: 'VITE_TOKEN', value: 'a', secret: true },
+    ...['VITE_', 'VUE_APP_', 'GATSBY_'].map((prefix) => ({
+      key: prefix + 'TOKEN',
+      value: 'a',
+      secret: true,
+    })),
   ])
     expect((await add(variable)).status).toBe(400)
   expect((await add({ key: 'A', value: 'a', projectId: 'unknown' })).status).toBe(404)
@@ -95,7 +99,8 @@ test('a variable is changed without revealing or losing its secret, then removed
   const change = (id: string, body: object) => send('PUT', '/environment/' + id, body)
   expect((await change(plain.id, { folder: '', key: 'PORT', value: '' })).status).toBe(400)
   expect((await change(plain.id, { folder: '', key: 'TOKEN', value: 'a' })).status).toBe(409)
-  expect((await change(secret.id, { folder: '', key: 'VITE_A' })).status).toBe(400)
+  for (const key of ['VITE_A', 'VUE_APP_A', 'GATSBY_A'])
+    expect((await change(secret.id, { folder: '', key })).status).toBe(400)
   expect((await change('unknown', { folder: '', key: 'A', value: 'a' })).status).toBe(404)
 
   expect((await change(secret.id, { folder: 'apps', key: 'RENAMED' })).status).toBe(200)
@@ -171,6 +176,18 @@ test('a command does not start when its secret cannot be decrypted', async () =>
   expect(failed.stdout).toBe('')
   expect(failed.stderr).toContain('TOKEN')
   expect((await run(home, ['--', 'echo', 'started'], { TOKEN: 'a' })).exitCode).toBe(0)
+})
+
+test('keys that match built-in object properties are passed like any other key', async () => {
+  const keys = ['constructor', 'toString', '__proto__']
+  for (const [index, key] of keys.entries())
+    await add({ key, value: 'registered-' + key, secret: index > 0 })
+  const lengths = keys.map((key) => `printenv ${key} | wc -c`).join('; ')
+  const { stdout, stderr } = await run(home, ['--', 'sh', '-c', lengths])
+  expect(stdout.trim().split(/\s+/).map(Number)).toEqual(
+    keys.map((key) => `registered-${key}\n`.length),
+  )
+  expect(stderr).toBe('')
 })
 
 test('list shows names and scopes without secret values', async () => {

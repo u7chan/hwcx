@@ -30,13 +30,13 @@ function list(dir: string) {
 }
 
 function resolveValues(dir: string) {
-  const values: Record<string, string> = {}
+  const values: Record<string, string> = Object.create(null)
   const secrets: string[] = []
   const setByShell: string[] = []
   const unreadable: string[] = []
   for (const variable of variablesAt(dir, process.cwd())) {
     const { key, secret } = variable
-    const shellValue = process.env[key]
+    const shellValue = Object.hasOwn(process.env, key) ? process.env[key] : undefined
     const value = shellValue ?? plainValue(dir, variable)
     if (value === null) unreadable.push(key)
     else {
