@@ -9,7 +9,7 @@ import {
 import { isolatedDir } from '../isolation/paths'
 import { agentIdOfTerminal, terminalName } from '../projects/agent-id'
 import { forgetUnsentTask, type Target } from '../projects/agents'
-import { resumableSavedSession, syncAgentSession } from '../projects/sessions'
+import { readAgentSession, resumableSavedSession, syncAgentSession } from '../projects/sessions'
 import { providerOf } from '../providers/providers'
 import { readAppSettings } from '../app-settings/app-settings'
 import { matchesCommand, prepareCommand } from '../providers/commands'
@@ -271,12 +271,11 @@ export async function restartTerminal(
     const terminal = await findTerminal(agent)
     if (terminal?.starting) return 'busy'
     if (resume && terminal?.address !== resume.address) return 'busy'
-    const thread = resume
-      ? resume.thread
-      : terminal
-        ? terminal.threadPrefix &&
-          (await providerOf(agent).resumableThread(terminal.threadPrefix, agent.cwd))
-        : dir && (await resumableSavedSession(dir, agent))
+    const { sendsToUnknownConversation, resumableThread } = providerOf(agent)
+    const mayBeNewConversation = !!terminal && sendsToUnknownConversation
+    const saved = dir && !mayBeNewConversation ? readAgentSession(dir, agent.id) : undefined
+    const current = terminal?.threadPrefix ?? saved
+    const thread = resume ? resume.thread : current && (await resumableThread(current, agent.cwd))
     const { warning } = await closeTerminal(agent, '')
     if (warning) return 'busy'
     const address = await openTerminal(updateSettings(), thread || null, dir)

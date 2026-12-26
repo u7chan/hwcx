@@ -69,7 +69,7 @@ function isShown(path: string, shown: ShownFolder[]) {
 }
 
 export async function copyRegularFile(from: string, to: string) {
-  const file = await openRealFile(from)
+  const file = await openRealFile(from).catch(() => undefined)
   if (!file) return
   try {
     await mkdir(dirname(to), { recursive: true })

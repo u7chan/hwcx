@@ -1,4 +1,5 @@
 import type { PermissionRequest } from '../../shared/permission-request'
+import { readHomeJson } from '../isolation/home-files'
 
 const statusDelayToleranceMs = 3_000
 const deletionCommand = /(^|[\s;&|({`'"/\\])rm(dir)?($|[\s;&|)}`'"])/
@@ -28,8 +29,6 @@ export async function readPermissionRequest(
   sessionId: string,
   blockedSinceMs: number,
 ) {
-  const record = await Bun.file(`${contextDir}/${sessionId}.permission.json`)
-    .json()
-    .catch(() => null)
+  const record = await readHomeJson(`${contextDir}/${sessionId}.permission.json`)
   return parsePermissionRequest(record, blockedSinceMs)
 }

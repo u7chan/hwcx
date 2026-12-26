@@ -49,7 +49,7 @@ export async function claudeSession(pid: number, cwd: string) {
 
 export async function onlyClaudeSession({ dir }: ClaudeHome, cwd: string) {
   for (const name of await namesIn(dir + '/sessions')) {
-    if (!name.endsWith('.json')) continue
+    if (!/^\d+\.json$/.test(name)) continue
     const data = await readHomeJson(dir + '/sessions/' + name)
     if (data?.cwd === cwd && uuid.test(data.sessionId)) return String(data.sessionId)
   }

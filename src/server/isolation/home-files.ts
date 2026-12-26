@@ -1,21 +1,21 @@
 import { copyFile, open, realpath } from 'node:fs/promises'
-import { openedPath, openRealFile } from './real-file'
+import { openedPath, openRealFile, undefinedIfMissing } from './real-file'
 
-const isolatedHomeFile = /^(.+\/isolated\/[a-f0-9]{24}\/home)(\/.+)$/
+const outermostIsolatedHome = /^.*?\/isolated\/[a-f0-9]{24}\/home(?=\/)/s
+
+function isolatedHomeOf(path: string) {
+  return outermostIsolatedHome.exec(path)?.[0]
+}
 
 export function isInIsolatedHome(path: string) {
-  return isolatedHomeFile.test(path)
+  return isolatedHomeOf(path) !== undefined
 }
 
 async function openHomeFile(path: string) {
-  const [, home, pathInHome] = isolatedHomeFile.exec(path) ?? []
-  if (home) {
-    const realHome = await realpath(home).catch(() => null)
-    return realHome ? openRealFile(realHome + pathInHome) : undefined
-  }
-  return open(path).catch((error) => {
-    if (error.code !== 'ENOENT') throw error
-  })
+  const home = isolatedHomeOf(path)
+  if (!home) return open(path).catch(undefinedIfMissing)
+  const realHome = await realpath(home).catch(undefinedIfMissing)
+  return realHome && openRealFile(realHome + path.slice(home.length))
 }
 
 export async function withHomeFile<T>(path: string, use: (openedPath: string) => Promise<T>) {
