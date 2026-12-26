@@ -3,6 +3,7 @@ import { readAppSettings } from './app-settings/app-settings'
 import { authDir } from './auth/credentials'
 import { runInBackground } from './background'
 import { HistoryEvents } from './conversation/events'
+import { expireAccessLogs, saveAccessLogs } from './isolation/access-log'
 import { restoreRelays } from './isolation/relays'
 import { restoreAgentsOnStartup } from './projects/startup'
 import { saveClaudeCompactionWindow } from './providers/claude-settings'
@@ -11,6 +12,13 @@ import { startedRevision } from './self-restart/revision'
 const events = new HistoryEvents()
 const server = Bun.serve(createServer(authDir, events))
 console.log(`hwcx ready: ${server.url} (${startedRevision})`)
+
+expireAccessLogs(authDir)
+for (const signal of ['SIGTERM', 'SIGINT', 'SIGHUP'] as const)
+  process.once(signal, () => {
+    saveAccessLogs()
+    process.kill(process.pid, signal)
+  })
 
 async function applyStandardCompaction() {
   if (process.env.HWCX_SERVER !== '1') return

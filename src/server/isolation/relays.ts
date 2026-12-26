@@ -2,7 +2,7 @@ import { mkdirSync } from 'node:fs'
 import type { Server } from 'node:net'
 import type { Provider } from '../../shared/project'
 import { savedAgents } from '../projects/agents'
-import { closeAccessLog, openAccessLog, removeExpiredLogs } from './access-log'
+import { closeAccessLog, openAccessLog } from './access-log'
 import type { Credentials } from './isolated-cli'
 import { isolatedCli } from './isolated-clis'
 import { isolatedDir } from './paths'
@@ -50,7 +50,6 @@ export async function stopRelay(id: string) {
 }
 
 export async function restoreRelays(dir: string) {
-  removeExpiredLogs(dir)
   for (const { id, provider, isolation } of savedAgents(dir)) {
     if (!isolation) continue
     try {

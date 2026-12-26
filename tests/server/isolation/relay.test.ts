@@ -66,6 +66,15 @@ test('Connections to other hosts, ports, and plain HTTP are refused', async () =
   ])
 })
 
+test('Overlong requests are dropped without being recorded', async () => {
+  const host = 'a'.repeat(17_000)
+  expect(await exchange(`CONNECT ${host}:443 HTTP/1.1\r\n\r\n`)).toBe('')
+  expect(await exchange('CONNECT ftp://x HTTP/1.1\r\n\r\n')).toStartWith('HTTP/1.1 403')
+  expect(await exchange('GET ftp://files.example/ HTTP/1.1\r\n\r\n')).toStartWith('HTTP/1.1 403')
+  expect(recorded).not.toContainEqual(['files.example', false])
+  expect(recorded.every(([name]) => name.length < 100)).toBe(true)
+})
+
 test('Only the owner can open the relay socket', () => {
   expect(statSync(dir + '/relay.sock').mode & 0o777).toBe(0o600)
 })

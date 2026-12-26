@@ -54,6 +54,8 @@ export function openAccessLog(id: string) {
   openSettingsPage('isolation/log/detail')
 }
 
+let latestConversationRequest = 0
+
 const isolatedAgentTurn = computed(() => {
   const agent = getSelectedAgent()
   return agent?.isolation ? `${agent.id} ${agentStatuses.value[agent.id]?.state}` : ''
@@ -62,8 +64,11 @@ const isolatedAgentTurn = computed(() => {
 export function refreshConversationLog() {
   const [agentId] = isolatedAgentTurn.value.split(' ')
   if (!agentId) return
+  const request = ++latestConversationRequest
   void fetchLog(agentId).then(
-    (log) => (conversationLog.value = log),
+    (log) => {
+      if (request === latestConversationRequest) conversationLog.value = log
+    },
     () => {},
   )
 }

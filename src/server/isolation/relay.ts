@@ -12,8 +12,8 @@ export type RelayPolicy = {
 }
 
 function requestedHost(method: string | undefined, target: string) {
-  const url = method === 'CONNECT' ? 'https://' + target : target
-  return URL.parse(url)?.host
+  const url = URL.parse(method === 'CONNECT' ? 'https://' + target : target)
+  return url && /^https?:$/.test(url.protocol) ? url.host : undefined
 }
 
 function respond(client: Socket, status: string, body = '') {
@@ -64,10 +64,8 @@ export function openRelay(path: string, policy: RelayPolicy) {
     client.on('data', function readHead(chunk: Buffer) {
       received = Buffer.concat([received, chunk])
       const end = received.indexOf(endOfHead)
-      if (end < 0) {
-        if (received.length > maxHeadBytes) client.destroy()
-        return
-      }
+      if ((end < 0 ? received.length : end) > maxHeadBytes) client.destroy()
+      if (end < 0 || client.destroyed) return
       client.off('data', readHead)
       client.pause()
       serve(

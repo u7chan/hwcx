@@ -93,8 +93,13 @@ export function isolationRoutes(
     })
     .get('/isolation/logs', (c) => c.json(listAccessLogs(dir, currentNames(dir)), 200))
     .get('/isolation/logs/:id', (c) => {
-      const log = readAccessLog(dir, c.req.param('id'), currentNames(dir))
-      return log ? c.json(log, 200) : c.json({ error: '記録が見つかりません' }, 404)
+      try {
+        const log = readAccessLog(dir, c.req.param('id'), currentNames(dir))
+        return log ? c.json(log, 200) : c.json({ error: '記録が見つかりません' }, 404)
+      } catch (error) {
+        console.error(c.req.path, error)
+        return c.json({ error: '記録を読み取れませんでした' }, 503)
+      }
     })
     .get('/agents/:id/folders', async (c) => {
       const source = findSource(c.req.param('id'))
