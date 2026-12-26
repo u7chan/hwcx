@@ -1,0 +1,5 @@
+#!/usr/bin/env -S bun --no-env-file --config=/dev/null
+import { authDir } from '../src/server/auth/credentials'
+import { runEnvironmentCommand } from '../src/server/environment/command'
+
+process.exit(await runEnvironmentCommand(authDir, process.argv.slice(2)))

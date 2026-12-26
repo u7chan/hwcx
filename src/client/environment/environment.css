@@ -1,0 +1,218 @@
+.environment-summary {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  gap: 4px;
+
+  & .environment-key {
+    font-family: var(--font-mono);
+    font-size: 13.5px;
+    font-weight: 600;
+    color: var(--color-text-strong);
+    overflow-wrap: anywhere;
+  }
+
+  & small {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    min-width: 0;
+    font-size: 12px;
+    color: var(--color-text-muted);
+
+    & svg {
+      flex: none;
+      color: var(--color-text-subtle);
+    }
+  }
+
+  & .environment-value {
+    min-width: 0;
+    overflow: hidden;
+    font-family: var(--font-mono);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}
+
+.environment-dialog {
+  & .cleanup-item > svg {
+    flex: none;
+    color: var(--color-text-subtle);
+  }
+
+  & .environment-group {
+    display: grid;
+    gap: 6px;
+
+    & h3 {
+      margin: 0 4px;
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--color-text-muted);
+    }
+  }
+
+  & .environment-rows {
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+    overflow: hidden;
+  }
+
+  & .environment-editor {
+    gap: 18px;
+  }
+
+  & label,
+  & .environment-field {
+    flex: none;
+    display: grid;
+    gap: 6px;
+    min-width: 0;
+    font-size: 14px;
+
+    & small {
+      font-size: 12.5px;
+      line-height: 1.5;
+      color: var(--color-text-muted);
+      text-wrap: auto;
+    }
+  }
+
+  & .environment-folder {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 48px;
+    padding-inline: 12px;
+    border: 1px solid var(--color-border);
+    text-align: left;
+
+    & > span {
+      flex: 1;
+      min-width: 0;
+      overflow-wrap: anywhere;
+    }
+
+    & > svg {
+      flex: none;
+      color: var(--color-text-subtle);
+    }
+
+    &:enabled:active {
+      background: var(--color-active);
+    }
+  }
+
+  & .environment-examples {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    max-height: 152px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+
+    & button {
+      max-width: 100%;
+      border: 1px solid var(--color-border);
+      padding-inline: 12px;
+      font-family: var(--font-mono);
+      font-size: 13px;
+      overflow-wrap: anywhere;
+      outline-offset: -2px;
+
+      &:enabled:active,
+      &[aria-pressed='true'] {
+        background: var(--color-active);
+      }
+
+      &[aria-pressed='true'] {
+        border-color: var(--color-primary);
+      }
+    }
+  }
+
+  & label > input {
+    font-family: var(--font-mono);
+  }
+
+  & .environment-value-field {
+    display: flex;
+    align-items: flex-start;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+
+    &:focus-within {
+      background: var(--color-fill-focus);
+      border-color: var(--color-primary);
+    }
+
+    & textarea {
+      flex: 1;
+      min-width: 0;
+      min-height: 46px;
+      max-height: 160px;
+      box-sizing: border-box;
+      padding: 12px;
+      border: 0;
+      outline: none;
+      background: transparent;
+      color: inherit;
+      font-family: var(--font-mono);
+      font-size: 16px;
+      line-height: 1.4;
+      field-sizing: content;
+      resize: none;
+      overflow-wrap: anywhere;
+
+      &[data-masked='true'] {
+        -webkit-text-security: disc;
+      }
+
+      &::placeholder {
+        font-family: inherit;
+        font-size: 14px;
+      }
+    }
+
+    & button {
+      flex: none;
+      display: grid;
+      place-items: center;
+      width: 44px;
+      min-height: 46px;
+      padding: 0;
+      background: transparent;
+      color: var(--color-text-muted);
+
+      &:active {
+        background: var(--color-active);
+      }
+    }
+  }
+
+  & .environment-remove {
+    flex: none;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    color: var(--color-danger);
+
+    &:enabled:active {
+      background: var(--color-active);
+    }
+  }
+
+  & .environment-folder-choice {
+    min-height: 48px;
+
+    & > span {
+      flex: 1;
+      min-width: 0;
+      overflow-wrap: anywhere;
+      font-size: 14px;
+    }
+  }
+}

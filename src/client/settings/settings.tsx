@@ -11,6 +11,7 @@ import {
   StrokeIcon,
   bellIconPath,
   infoIconPath,
+  keyIconPath,
   refreshIconPath,
   remoteIconPath,
   systemPromptIconPath,
@@ -21,6 +22,7 @@ import { maxTitleLength, type UsageDisplay } from '../../shared/app-settings'
 import { appSettings, changeAppSettings, defaultTitle } from './app-settings-store'
 import { DelegationPromptPage, DelegationPromptsPage } from './delegation-prompts'
 import { DockerCacheRow } from './docker-cache'
+import { EnvironmentPage } from './environment'
 import { CliMcpPage, McpToolsPage } from './mcp'
 import { NotificationKindsPage, NotificationKindsRow } from './notifications'
 import {
@@ -258,6 +260,11 @@ function TopPage() {
           onOpen={() => openSettingsPage('system-prompt')}
         />
         <SettingsLink
+          icon={keyIconPath}
+          label="環境変数"
+          onOpen={() => openSettingsPage('environment')}
+        />
+        <SettingsLink
           icon={delegationIconPath}
           label="エージェントへの依頼"
           onOpen={() => openSettingsPage('delegation-prompts')}
@@ -361,6 +368,7 @@ export function SettingsButton() {
 const pages: Record<SettingsPage, () => Child> = {
   top: TopPage,
   'system-prompt': SystemPromptPage,
+  environment: EnvironmentPage,
   'delegation-prompts': DelegationPromptsPage,
   'delegation-prompts/edit': DelegationPromptPage,
   'cli-mcp': CliMcpPage,
