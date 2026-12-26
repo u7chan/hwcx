@@ -17,6 +17,6 @@
 - `hc` コマンドがないときは端末の有無を確かめられない。この状態で作ったエージェントも片付けられるよう、端末はないものとして終了とワークツリーの削除を通す。端末の起動後に `hc` だけが PATH から外れた場合は、動いている端末が残る（`src/server/terminal/terminal.ts`）。
 - `hc get` の `status_ms` は、状態（working・done など）が最後に変わった時刻を表し、作業内容の表示（`status.msg`）が変わっても更新されない。画面を閉じている間の変化も反映されるため、一覧の経過時間と終わった時刻にはこの値を使い、hwcx 側では記録しない。なお、`status_ms` は `hc ls` には含まれない（`src/server/terminal/terminal.ts`）。
 - 端末名は `hwcx-<エージェント ID>` で、`hc` のサーバーは hwcx のコピー（プレビュー用に別の場所から起動したものなど）とも共有される。コピーが同じエージェントを起動すると、`--plugin-dir` や MCP のトークンが違う端末が同じ名前で残る。接続や送信では起動引数が一致しない端末を拒否するが、終了は名前だけで判断して閉じる（`src/server/terminal/terminal.ts`）。
-- `hc ls` には PID がないため `hc get` の `pid` から親をたどって待ち受けプロセスのエージェントを特定する（`src/server/ports/ports.ts`）。
+- `hc ls` には PID がないため、待ち受けプロセスから親をたどって `hc get` の `pid` と一致した端末のエージェントを特定する（`src/server/ports/ports.ts`）。
 - `nohup`・`setsid` や親シェル終了で親が systemd に付け替えられたプロセスは、hc が子孫へ引き継ぐ `HC_TERMINAL_ID` で特定する。アドレスは hc 再起動後に使い回されうるため、端末の作成より前に起動したプロセスは除外する（`src/server/ports/ports.ts`）。
 - 待ち受けプロセスは `ss -ltnpH` で取得する（非 root では自ユーザーのプロセスのみ名前と PID が付く）。Bun の子プロセスは親と同じプロセスグループに入りグループ停止で親まで止まるため、hwcx・端末とその祖先を含むグループはプロセスと子孫だけを止める（`src/server/ports/ports.ts`）。

@@ -29,7 +29,7 @@
 ## 状態・中断・権限
 
 - 権限モードはモデル行のすぐ下に `⏸ manual mode on` や `⏵⏵ auto mode on (shift+tab to cycle)` の形で表示される。manual のときもこの行は出る（`src/server/providers/model-info.ts`）。
-- 返答前の中断では発言が TUI 入力欄へ戻り、複数行や長文は `[Pasted text #1 +3 lines]` と略されるため、本文は会話記録から GUI に返し、入力欄は Ctrl+C 1回で消す。空欄での Ctrl+C は終了操作になるため、記録上の最後の発言が入力欄に残っていることを確認してから送る（`src/server/providers/claude.ts`、`src/server/terminal/messages.ts`）。
+- 返答前の中断では発言が TUI 入力欄へ戻って次の送信とつながり、複数行や長文は `[Pasted text #1 +3 lines]` と略されるため、本文は会話記録から GUI に返し入力欄は Ctrl+C 1回で消す。空欄での Ctrl+C は終了操作になるため、記録上の最後の発言が入力欄に残っていることを確認してから送る（`src/server/providers/claude.ts`、`src/server/terminal/messages.ts`）。
 - 待機中の発言がある状態で中断すると、発言は入力欄へ戻らず続けて読み取られる（`src/server/terminal/messages.ts`）。
 - バックグラウンドのシェルや Monitor が残ると応答後も `working`（`status.msg` が `1 shell still running` / `1 monitor still running`）のままになるため、この文言は完了扱いとする。サブエージェント待機中は文言のない `working` のため完了にしない（`src/server/terminal/terminal.ts`）。
 - その間は hc の `turn` が増えず、次のターンが始まっても `status_ms` は最初のターンの開始時刻のまま変わらない。`turn_duration` の行も短いターンでは記録されないため、開始と終了の時刻は、`origin.kind` が `human` の最後の発言と最後の応答から求める（`src/server/providers/claude.ts`、`src/server/messaging/delegation-reservations.ts`）。
