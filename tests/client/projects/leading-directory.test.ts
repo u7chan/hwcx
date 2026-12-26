@@ -21,12 +21,23 @@ test('a leading cd to another place is reported as written', () => {
   })
 })
 
+test('a command may continue on the line after &&', () => {
+  expect(splitLeadingDirectory('cd /tmp &&\nls', workspace)).toEqual({
+    command: 'ls',
+    directory: '/tmp',
+  })
+})
+
 test('other forms of cd stay in the command', () => {
   for (const command of [
     'cd /tmp',
     'cd /tmp; ls',
     'cd /tmp || exit',
     'cd - && ls',
+    'cd "-" && ls',
+    "cd '-L' && ls",
+    'cd\nls && pwd',
+    'cd /tmp\n&& ls',
     'cd "$HOME/app" && ls',
     'cd $(mktemp -d) && ls',
     'cd /tmp 2>/dev/null && ls',
