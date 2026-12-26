@@ -71,7 +71,7 @@ export function FavoritePromptsDialog() {
       <form method="dialog" data-covered={String(view !== 'list')}>
         <strong>
           <span>{state?.projectName ?? ''}</span>
-          <small>よく使うプロンプト</small>
+          <small>お気に入りのプロンプト</small>
         </strong>
         <div class="dialog-body">
           {prompts.length ? (

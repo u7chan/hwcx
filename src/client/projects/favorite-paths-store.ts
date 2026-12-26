@@ -37,7 +37,7 @@ export async function addFavoritePath(projectId: string, path: string) {
     showFavoritePaths(projectId, data)
     return ''
   } catch {
-    return 'よく使うパスに追加できませんでした'
+    return 'お気に入りのパスに追加できませんでした'
   }
 }
 
@@ -52,7 +52,7 @@ export async function removeFavoritePaths(projectId: string, paths: string[]) {
     showFavoritePaths(projectId, data)
     return ''
   } catch {
-    return 'よく使うパスから外せませんでした'
+    return 'お気に入りのパスから外せませんでした'
   }
 }
 

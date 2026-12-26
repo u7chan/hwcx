@@ -44,7 +44,7 @@ function FavoriteItem({ path, close }: { path: string; close: () => void }) {
       }}
     >
       <StrokeIcon path={favoriteIconPath} />
-      {added ? 'よく使うパスから外す' : 'よく使うパスに追加'}
+      {added ? 'お気に入りのパスから外す' : 'お気に入りのパスに追加'}
     </button>
   )
 }
