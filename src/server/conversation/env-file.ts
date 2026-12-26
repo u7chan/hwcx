@@ -1,5 +1,15 @@
 import { randomUUID } from 'node:crypto'
-import { chmod, lstat, realpath, rename, rm, writeFile } from 'node:fs/promises'
+import {
+  appendFile,
+  chmod,
+  lstat,
+  mkdir,
+  readFile,
+  realpath,
+  rename,
+  rm,
+  writeFile,
+} from 'node:fs/promises'
 import { basename, dirname, join, relative, resolve, sep } from 'node:path'
 import {
   type EnvEntry,
@@ -10,7 +20,7 @@ import {
 } from '../../shared/env-file'
 import { maxTextPreviewBytes } from '../../shared/previews'
 import { isCredentialFile } from './credential-files'
-import { isHidden } from './workspace-tree'
+import { gitOutput, isHidden } from './workspace-tree'
 
 export class EnvFileError extends Error {
   constructor(
@@ -168,6 +178,23 @@ function isIgnored(folder: string, file: string) {
   }).success
 }
 
+async function locateInGit(folder: string, ...query: string[]) {
+  const output = await gitOutput(folder, 'rev-parse', '--path-format=absolute', ...query)
+  return output.toString().replace(/\n$/, '')
+}
+
+async function excludeFromLocalGit(folder: string, name: string) {
+  const path = (await locateInGit(folder, '--show-prefix')) + name
+  if (/\p{Cc}/u.test(path))
+    throw new EnvFileError(400, '改行などの制御文字を含む場所には作成できません')
+  const pattern = '/' + path.replace(/[\\*?[ ]/g, '\\$&')
+  const excludeFile = await locateInGit(folder, '--git-path', 'info/exclude')
+  const text = await readFile(excludeFile, 'utf8').catch(() => '')
+  if (text.split('\n').includes(pattern)) return
+  await mkdir(dirname(excludeFile), { recursive: true })
+  await appendFile(excludeFile, (text && !text.endsWith('\n') ? '\n' : '') + pattern + '\n')
+}
+
 export async function readEnvFile(cwd: string, path: string): Promise<EnvFile> {
   const { folder, file } = await envLocation(cwd, path)
   const current = await readRegularFile(file)
@@ -202,6 +229,7 @@ export async function writeEnvFile(
   const current = await readRegularFile(file)
   if ((current?.version ?? null) !== version) throw new EnvFileError(409, 'ほかで変更されています')
   const text = withValues(current?.text ?? (await exampleText(folder)), values)
+  if (!current && !isIgnored(folder, file)) await excludeFromLocalGit(folder, basename(file))
   const temporary = `${file}.${randomUUID()}.tmp`
   try {
     await writeFile(temporary, text, { flag: 'wx', mode: privateMode })

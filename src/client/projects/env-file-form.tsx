@@ -22,6 +22,7 @@ import {
   StrokeIcon,
   eyeIconPath,
   eyeOffIconPath,
+  infoIconPath,
   lockIconPath,
   plusIconPath,
   warningIconPath,
@@ -159,6 +160,20 @@ function SaveBar({ editor }: { editor: EnvEditor }) {
   )
 }
 
+function NotIgnoredNotice({ creating }: { creating: boolean }) {
+  return (
+    <div class="env-notice" data-tone={creating ? 'info' : 'warning'}>
+      <StrokeIcon path={creating ? infoIconPath : warningIconPath} size={22} />
+      <span>
+        <b>.gitignore に入っていません</b>
+        {creating
+          ? '作成時に、このサーバーの Git だけで除外します。.gitignore は変わりません'
+          : 'コミットされる恐れがあります。ワークツリーの削除もできなくなります'}
+      </span>
+    </div>
+  )
+}
+
 export function EnvFileForm() {
   const editor = envEditor.value
   if (envLoadError.value)
@@ -185,15 +200,7 @@ export function EnvFileForm() {
       }}
     >
       <fieldset disabled={editor.status === 'saving'}>
-        {!editor.ignored && (
-          <div class="env-warning">
-            <StrokeIcon path={warningIconPath} size={22} />
-            <span>
-              <b>.gitignore に入っていません</b>
-              コミットされる恐れがあります。ワークツリーの削除もできなくなります
-            </span>
-          </div>
-        )}
+        {!editor.ignored && <NotIgnoredNotice creating={!editor.version} />}
         {editor.rows.map((row) => (
           <Row key={row.id} row={row} creating={!editor.version} />
         ))}
