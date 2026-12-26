@@ -14,6 +14,7 @@ const subpages = [
   'environment',
   'isolation',
   'isolation/token',
+  'isolation/chatgpt',
   'isolation/log',
   'isolation/log/detail',
   'isolation/log/detail/call',

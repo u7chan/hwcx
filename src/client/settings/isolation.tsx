@@ -6,13 +6,7 @@ import { Dialog, showDialog } from '../dialog'
 import { CopyButton } from '../projects/copy-button'
 import { ProviderIcon } from '../projects/provider-icons'
 import { projectsState } from '../projects/projects-store'
-import {
-  StrokeIcon,
-  infoIconPath,
-  keyIconPath,
-  listIconPath,
-  trashIconPath,
-} from '../projects/stroke-icon'
+import { StrokeIcon, keyIconPath, listIconPath, trashIconPath } from '../projects/stroke-icon'
 import { ToggleSwitch } from '../toggle-switch'
 import {
   askConsent,
@@ -20,6 +14,7 @@ import {
   changeTokenDraft,
   isolationError,
   isolationSettings,
+  loginNotice,
   removeToken,
   replaceToken,
   replacingToken,
@@ -41,7 +36,7 @@ import './isolation.css'
 
 const issueCommand = 'claude setup-token'
 
-function formatDate(time: number) {
+export function formatDate(time: number) {
   const date = new Date(time)
   return `${date.getFullYear()}/${date.getMonth() + 1}/${date.getDate()}`
 }
@@ -70,6 +65,15 @@ const consents: Record<IsolatedProvider, { summary: string; points: string[] }> 
       '隔離したエージェントは、コピーした認証とメールアドレスを読めます',
       '通信先は制限しますが、認証の持ち出しは防ぎきれません。Google のほかのサービスに接続できる場合もあります',
       '普段のログインはそのまま使えます',
+    ],
+  },
+  codex: {
+    summary: 'HWCX から ChatGPT にログインし、プランの利用枠で動かします',
+    points: [
+      'ログイン情報は、隔離したエージェントに渡しません',
+      '利用枠は、普段の Codex と共通です',
+      'Web 検索と画像の生成は使えません',
+      '普段の Codex のログインには影響しません',
     ],
   },
 }
@@ -123,7 +127,9 @@ export function IsolationPage() {
   const settings = isolationSettings.value
   const claude = settings?.claude
   const agy = settings?.agy
+  const codex = settings?.codex
   const notice = tokenNotice(claude?.tokenRegisteredAt)
+  const login = loginNotice(codex?.login)
   return (
     <SettingsLayout page="isolation" title="隔離モード">
       <p class="settings-note">
@@ -159,16 +165,20 @@ export function IsolationPage() {
         )}
       </SettingsGroup>
       <SettingsGroup>
-        <ToggleSwitch
-          label={<ProviderLabel id="codex" />}
-          on={false}
-          disabled
-          onChange={() => {}}
-        />
-        <div class="settings-row isolation-pending">
-          <StrokeIcon path={infoIconPath} size={18} />
-          <span>まだ使えません</span>
-        </div>
+        <ProviderSwitch provider="codex" />
+        {codex?.enabled && (
+          <button
+            type="button"
+            class="settings-row"
+            onClick={() => openSettingsPage('isolation/chatgpt')}
+          >
+            <SettingsLabel icon={keyIconPath}>ChatGPT ログイン</SettingsLabel>
+            <span class="settings-row-note" data-tone={login.tone}>
+              {login.text}
+            </span>
+            <StrokeIcon path="m9 18 6-6-6-6" size={16} />
+          </button>
+        )}
       </SettingsGroup>
       <SettingsGroup note="隔離エージェントが、どこに接続しようとしたかを確かめられます">
         <SettingsLink
@@ -185,7 +195,7 @@ export function IsolationPage() {
   )
 }
 
-function Fact({ label, children }: { label: string; children: Child }) {
+export function Fact({ label, children }: { label: string; children: Child }) {
   return (
     <div class="settings-row">
       <SettingsLabel>{label}</SettingsLabel>
@@ -226,18 +236,18 @@ function TokenForm() {
   )
 }
 
-function isolatedAgentCount() {
+export function isolatedAgentCount(cli: IsolatedProvider) {
   const state = projectsState.value
   if (state.status !== 'ready') return 0
   return state.projects
     .flatMap(({ agents }) => agents)
-    .filter(({ provider, isolation }) => isolation && provider === 'claude').length
+    .filter(({ provider, isolation }) => isolation && provider === cli).length
 }
 
 function TokenDetails({ registeredAt }: { registeredAt: number }) {
   const dialog = useRef<HTMLDialogElement>(null)
   const notice = tokenNotice(registeredAt)
-  const count = isolatedAgentCount()
+  const count = isolatedAgentCount('claude')
   return (
     <>
       {isolationError.value && <span role="alert">{isolationError.value}</span>}

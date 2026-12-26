@@ -151,10 +151,12 @@ export function RefreshButton({
 }
 
 export function SaveButton({
+  label = '保存',
   saving,
   unsaved,
   onSave,
 }: {
+  label?: string
   saving: boolean
   unsaved: boolean
   onSave: () => Promise<boolean>
@@ -169,7 +171,7 @@ export function SaveButton({
       }}
     >
       {saving && <Spinner />}
-      保存
+      {label}
     </button>
   )
 }

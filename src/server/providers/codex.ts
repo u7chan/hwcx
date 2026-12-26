@@ -1,3 +1,4 @@
+import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 import type { Capabilities } from '../../shared/capabilities'
 import type { Message } from '../conversation/history'
@@ -12,10 +13,31 @@ import {
   type CapabilityOrigin,
   type SkillFile,
 } from './capability-sources'
+import { codexReaderCommand } from '../isolation/codex-program'
+import { readHomeFile, withHomeFile } from '../isolation/home-files'
+import { homeInside, isolatedHome, sharedInside } from '../isolation/paths'
 import { codexHome } from './cli-homes'
 import { completeRecords, fileReaderCachedByMtime } from './records'
 import { untaggedSystemPrompt } from '../system-prompt/system-prompt'
 import { mcpCallMessage } from './mcp-call'
+
+export type CodexHome = {
+  dir: string
+  dirSeenByCli: string
+  userDirSeenByCli?: string
+  readerCommand?: () => Promise<string[]>
+}
+
+export const userCodexHome: CodexHome = { dir: codexHome, dirSeenByCli: codexHome }
+
+export function isolatedCodexHome({ isolation }: { isolation: { dir: string } }): CodexHome {
+  return {
+    dir: isolatedHome(isolation.dir) + '/.codex',
+    dirSeenByCli: homeInside + '/.codex',
+    userDirSeenByCli: sharedInside,
+    readerCommand: () => codexReaderCommand(isolation.dir),
+  }
+}
 
 type Page<T> = { data: T[]; nextCursor: string | null }
 type Thread = {
@@ -189,10 +211,10 @@ export function codexMessages(turn: Turn) {
 
 type Call = <T>(method: string, params: object) => Promise<T>
 
-type CodexOptions = { cwd?: string; timeoutMs?: number }
+type CodexOptions = { cwd?: string; timeoutMs?: number; command?: string[] }
 
 export async function withCodex<T>(read: (call: Call) => Promise<T>, options: CodexOptions = {}) {
-  const proc = Bun.spawn(['codex', 'app-server', '--stdio'], {
+  const proc = Bun.spawn(options.command ?? ['codex', 'app-server', '--stdio'], {
     ...(options.cwd ? { cwd: options.cwd } : {}),
     stdin: 'pipe',
     stdout: 'pipe',
@@ -242,8 +264,20 @@ const threadFilter = {
   sortDirection: 'desc',
 }
 
-export function listCodexThreads(cwd: string) {
-  return withCodex(async (call) => {
+async function withCodexHome<T>(home: CodexHome, read: (call: Call) => Promise<T>) {
+  return withCodex(read, { command: await home.readerCommand?.() })
+}
+
+function rolloutPath(
+  { path }: Pick<Thread, 'path'>,
+  { dir, dirSeenByCli, readerCommand }: CodexHome,
+) {
+  if (!readerCommand) return path
+  return path?.startsWith(dirSeenByCli + '/') ? dir + path.slice(dirSeenByCli.length) : undefined
+}
+
+export function listCodexThreads(cwd: string, home = userCodexHome) {
+  return withCodexHome(home, async (call) => {
     const page = await call<Page<Thread>>('thread/list', {
       ...threadFilter,
       cwd,
@@ -256,18 +290,15 @@ export function listCodexThreads(cwd: string) {
           id: thread.id,
           title: threadTitle(thread.name?.trim() || thread.preview?.trim() || '無題の会話'),
           updatedAt: thread.updatedAt,
-          ...codexThreadStats(await readRollout(thread.path)),
+          ...codexThreadStats(await readRollout(rolloutPath(thread, home))),
         })),
     )
   })
 }
 
-function readRollout(path?: string | null) {
-  return path
-    ? Bun.file(path)
-        .text()
-        .catch(() => '')
-    : Promise.resolve('')
+async function readRollout(path?: string | null) {
+  const content = path && (await readHomeFile(path).catch(() => undefined))
+  return content || ''
 }
 
 export function codexThreadStats(content: string) {
@@ -326,8 +357,17 @@ export function resumableCodexThread(threadPrefix: string, cwd: string) {
   })
 }
 
-export function readCodexHistory(threadPrefix: string, cwd: string, active: boolean) {
-  return withCodex(async (call) => {
+function withoutGeneratedImages(turn: Turn): Turn {
+  return { ...turn, items: turn.items.filter(({ type }) => type !== 'imageGeneration') }
+}
+
+export function readCodexHistory(
+  threadPrefix: string,
+  cwd: string,
+  active: boolean,
+  home = userCodexHome,
+) {
+  return withCodexHome(home, async (call) => {
     const thread = await findThread(call, threadPrefix, cwd)
     if (thread === 'ambiguous') return null
     if (!thread) return { messages: [] as Message[], context: null, modelId: null }
@@ -342,13 +382,13 @@ export function readCodexHistory(threadPrefix: string, cwd: string, active: bool
         limit: 50,
         cursor,
       })
-      turns.push(...page.data)
+      turns.push(...(home.readerCommand ? page.data.map(withoutGeneratedImages) : page.data))
       cursor = page.nextCursor
     } while (cursor)
     return {
       sessionId: thread.id,
       messages: codexHistoryMessages(turns.reverse(), active),
-      context: await readCodexContextFromTail(thread.path),
+      context: await readCodexContextFromTail(rolloutPath(thread, home)),
       modelId: null,
       selection: { model: thread.model ?? undefined, effort: thread.reasoningEffort ?? undefined },
     }
@@ -382,23 +422,23 @@ export function codexContext(content: string) {
 
 export async function readCodexContextFromTail(path?: string | null) {
   if (!path) return null
-  try {
-    const file = Bun.file(path)
-    let suffix = ''
-    for (let end = file.size; end > 0;) {
-      const start = Math.max(0, end - 65536)
-      const chunk = (await file.slice(start, end).text()) + suffix
-      const boundary = start === 0 ? 0 : chunk.indexOf('\n') + 1
-      if (boundary || !start) {
-        const usage = codexContext(chunk.slice(boundary))
-        if (usage !== undefined) return usage
-      }
-      suffix = boundary ? chunk.slice(0, boundary) : chunk
-      end = start
+  const usage = await withHomeFile(path, contextFromTail).catch(() => null)
+  return usage ?? null
+}
+
+async function contextFromTail(path: string) {
+  const file = Bun.file(path)
+  let suffix = ''
+  for (let end = file.size; end > 0;) {
+    const start = Math.max(0, end - 65536)
+    const chunk = (await file.slice(start, end).text()) + suffix
+    const boundary = start === 0 ? 0 : chunk.indexOf('\n') + 1
+    if (boundary || !start) {
+      const usage = codexContext(chunk.slice(boundary))
+      if (usage !== undefined) return usage
     }
-    return null
-  } catch {
-    return null
+    suffix = boundary ? chunk.slice(0, boundary) : chunk
+    end = start
   }
 }
 
@@ -424,17 +464,20 @@ export function parseCodexSystemPrompt(content: string) {
 }
 
 const readCodexSystemPrompt = fileReaderCachedByMtime(parseCodexSystemPrompt)
-const codexSessionsDir = codexHome + '/sessions'
+const readCodexStats = fileReaderCachedByMtime(codexThreadStats)
 const knownRollouts = new Map<string, string>()
 
-async function findRollout(threadPrefix: string) {
-  const known = knownRollouts.get(threadPrefix)
+async function findRollout(threadPrefix: string, { dir } = userCodexHome) {
+  const sessionsDir = dir + '/sessions'
+  const key = sessionsDir + '/' + threadPrefix
+  const known = knownRollouts.get(key)
   if (known) return known
+  if (!existsSync(sessionsDir)) return
   for await (const path of new Bun.Glob(`*/*/*/rollout-*-${threadPrefix}*.jsonl`).scan({
-    cwd: codexSessionsDir,
+    cwd: sessionsDir,
     absolute: true,
   })) {
-    knownRollouts.set(threadPrefix, path)
+    knownRollouts.set(key, path)
     return path
   }
 }
@@ -442,6 +485,12 @@ async function findRollout(threadPrefix: string) {
 export async function codexSystemPrompt(threadPrefix: string) {
   const path = await findRollout(threadPrefix)
   return path ? readCodexSystemPrompt(path) : undefined
+}
+
+export async function promptedCodexThread(threadPrefix: string, home: CodexHome) {
+  const path = await findRollout(threadPrefix, home)
+  if (!path || !(await readCodexStats(path))?.turns) return
+  return /-([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})\.jsonl$/.exec(path)?.[1]
 }
 
 function applyToolNamespaces(mcpServers: Set<string>, announcement: string) {
@@ -520,17 +569,23 @@ export async function codexCapabilities(
   threadPrefix: string,
   cwd: string,
   givenServers: string[],
+  home = userCodexHome,
 ): Promise<Capabilities | undefined> {
-  const path = await findRollout(threadPrefix)
+  const path = await findRollout(threadPrefix, home)
   const recorded = path && (await readCodexCapabilities(path))
   if (!recorded) return
-  const mcpOriginOf = await codexMcpOrigins(cwd, givenServers)
+  const mcpOriginOf = await codexMcpOrigins(cwd, givenServers, home.dir)
   return {
     skills: groupByOrigin(recorded.skills, ({ path }) =>
-      skillFileOrigin(path, cwd, {
-        builtinDir: codexHome + '/skills/.system',
-        pluginsDir: codexHome + '/plugins',
-      }),
+      skillFileOrigin(
+        path,
+        cwd,
+        {
+          builtinDir: home.dirSeenByCli + '/skills/.system',
+          pluginsDir: home.dirSeenByCli + '/plugins',
+        },
+        home.userDirSeenByCli,
+      ),
     ),
     mcpServers: groupByOrigin(
       recorded.mcpServers.map((name) => ({ name })),

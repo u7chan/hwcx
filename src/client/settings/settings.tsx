@@ -27,6 +27,7 @@ import { CompactionPage, CompactionRow } from './compaction'
 import { DelegationPromptPage, DelegationPromptsPage } from './delegation-prompts'
 import { DockerCacheRow } from './docker-cache'
 import { EnvironmentPage } from './environment'
+import { ChatGptLoginPage } from './chatgpt-login'
 import { IsolationPage, IsolationTokenPage } from './isolation'
 import { isolationSettings } from './isolation-store'
 import { CliMcpPage, McpToolsPage } from './mcp'
@@ -370,6 +371,7 @@ const pages: Record<SettingsPage, () => Child> = {
   environment: EnvironmentPage,
   isolation: IsolationPage,
   'isolation/token': IsolationTokenPage,
+  'isolation/chatgpt': ChatGptLoginPage,
   'isolation/log': AccessLogsPage,
   'isolation/log/detail': AccessLogPage,
   'isolation/log/detail/call': ToolCallPage,

@@ -111,7 +111,7 @@ test('Turning the mode off withholds the token and keeps it registered', async (
 
 test('Each CLI is turned on separately without losing the token', async () => {
   enable()
-  expect((await send('PUT', '/isolation', { provider: 'codex', enabled: true })).status).toBe(400)
+  expect((await send('PUT', '/isolation', { provider: 'other', enabled: true })).status).toBe(400)
   const { body } = await send('PUT', '/isolation', { provider: 'agy', enabled: true })
   expect(body).toMatchObject({ claude: { enabled: true }, agy: { enabled: true, agreed: true } })
   expect(readClaudeToken(dir)).toBe(token)
@@ -123,6 +123,7 @@ test('Each CLI is turned on separately without losing the token', async () => {
   expect(readIsolationSettings(dir, false)).toEqual({
     claude: { enabled: true, agreed: true },
     agy: { enabled: false, agreed: true, loggedIn: false },
+    codex: { enabled: false, agreed: false },
   })
 })
 
@@ -176,7 +177,7 @@ test('Folders outside the project, links, and folders in use are refused', async
   for (const folder of ['', '../outside', '/etc', 'apps/../x', 'apps/node_modules', '.git/x'])
     expect(await post({ folder })).toBe(400)
   expect(await post({ shown: [{ path: '../outside', directOnly: false }] })).toBe(400)
-  expect(await post({ provider: 'codex' })).toBe(400)
+  expect(await post({ provider: 'other' })).toBe(400)
   expect(await post({ folder: 'apps/link', createsFolder: false })).toBe(409)
   expect(await post({ folder: 'apps/link/x' })).toBe(409)
   expect(await post({ folder: 'apps/old' })).toBe(409)

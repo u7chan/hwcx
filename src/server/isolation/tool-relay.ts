@@ -178,13 +178,13 @@ export function openToolRelay(path: string, dir: string, agent: ToolRelayAgent) 
   const servers = agent.isolation?.tools ?? []
   const { secretPattern } = isolatedCli(agent.provider)
   const hideSecrets = (text: string) =>
-    text.replaceAll(new RegExp(secretPattern, 'g'), hiddenSecret)
+    secretPattern ? text.replaceAll(new RegExp(secretPattern, 'g'), hiddenSecret) : text
 
   function refusalOf(given: GivenTools | undefined, tool: string, input: string) {
     if (!given?.tools.includes(tool)) return 'この依頼で選ばれていないツールです'
     const unregistered = unregisteredReason(dir, given)
     if (unregistered) return unregistered
-    if (secretPattern.test(input)) return '隔離エージェントに渡した認証が、入力に含まれています'
+    if (secretPattern?.test(input)) return '隔離エージェントに渡した認証が、入力に含まれています'
   }
 
   async function finish(callId: string, running: Promise<ToolResult>) {

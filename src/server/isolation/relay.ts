@@ -1,6 +1,6 @@
 import { chmodSync, rmSync } from 'node:fs'
 import { connect, createServer, type Server, type Socket } from 'node:net'
-import { toolPath, type Credentials } from './isolated-cli'
+import type { Credentials } from './isolated-cli'
 
 const maxHeadBytes = 16 * 1024
 const endOfHead = '\r\n\r\n'
@@ -9,7 +9,7 @@ export type RelayPolicy = {
   hosts: readonly string[]
   credentials: () => Credentials | undefined
   record: (host: string, allowed: boolean) => void
-  toolSocket?: string
+  sockets?: Record<string, string>
 }
 
 function requestedHost(method: string | undefined, target: string) {
@@ -52,8 +52,8 @@ function serve(client: Socket, received: Buffer, headEnd: number, policy: RelayP
       ? respond(client, '200 OK', JSON.stringify(credentials))
       : respond(client, '404 Not Found')
   }
-  if (policy.toolSocket && target.startsWith(toolPath))
-    return join(client, connect(policy.toolSocket), received)
+  const served = Object.entries(policy.sockets ?? {}).find(([path]) => target.startsWith(path))
+  if (served) return join(client, connect(served[1]), received)
   const allowed = policy.hosts.find((host) => method === 'CONNECT' && target === host + ':443')
   const requested = allowed ?? requestedHost(method, target)
   if (requested) policy.record(requested, !!allowed)

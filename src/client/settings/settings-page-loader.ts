@@ -18,7 +18,12 @@ import {
 import { loadDockerCache } from './docker-cache-store'
 import { openMcp, selectedMcpServer } from './mcp-store'
 import { dismissRemoteMcpError, loadRemoteMcp, selectedRemoteMcp } from './remote-mcp-store'
-import { isolationSettings, loadIsolation, openTokenForm } from './isolation-store'
+import {
+  isolationSettings,
+  loadIsolation,
+  openChatGptLogin,
+  openTokenForm,
+} from './isolation-store'
 import { loadRuntime } from './runtime-store'
 import {
   discardSelfRestartChanges,
@@ -58,6 +63,7 @@ const prepare: Partial<Record<SettingsPage, () => void>> = {
     if (isolationSettings.value) openTokenForm()
     else leaveUnavailablePage()
   },
+  'isolation/chatgpt': () => void openChatGptLogin(),
   'isolation/log': () => void loadAccessLogs(),
   'isolation/log/detail': () => {
     if (openedLogId.value) void loadOpenedLog()
