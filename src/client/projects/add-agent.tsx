@@ -202,7 +202,9 @@ function AddAgentForm({
   const remoteMcpNames = remoteMcpChoice
     ? registeredMcpNames.filter((name) => remoteMcpChoice.includes(name))
     : registeredMcpNames
-  const advancedChanged = !skillsOn || compactionPostponed || remoteMcpOn
+  const [name, setName] = useState('')
+  const advancedChanged =
+    !!name.trim() || (canDisableSkills(provider) && !skillsOn) || compactionPostponed || remoteMcpOn
   const waitingForModel = catalog.value === undefined
   const registeredPrompts = delegationPrompts.value
   const prompts = [...(registeredPrompts ?? []), connectionCheckPrompt]
@@ -230,7 +232,6 @@ function AddAgentForm({
           trigger: reserving ? trigger : undefined,
         }
       : undefined
-  const [name, setName] = useState('')
   const [error, setError] = useState('')
   const [preferNewTree, setPreferNewTree] = useState(read('worktree-mode') !== 'existing')
   const canCreateTree = !!project.worktreeBase
@@ -440,18 +441,6 @@ function AddAgentForm({
               !lastChoicesLoaded.value && <small>前回の選択を読み込めませんでした</small>
             )}
           </label>
-          <label>
-            エージェント名
-            <input
-              maxLength={64}
-              placeholder={
-                delegation ? '未入力の場合は依頼の名前を使用' : '未入力の場合はモデル名を使用'
-              }
-              value={name}
-              disabled={saving}
-              onInput={(event) => setName((event.target as HTMLInputElement).value)}
-            />
-          </label>
           <details
             class="advanced-settings"
             onToggle={(event: Event) => {
@@ -465,15 +454,29 @@ function AddAgentForm({
               {advancedChanged && <span class="advanced-changed">変更あり</span>}
             </summary>
             <div class="advanced-content">
-              <ToggleSwitch
-                label="スキル"
-                on={skillsOn}
-                disabled={saving || !canDisableSkills(provider)}
-                onChange={(on) => {
-                  save('skills:' + provider, on ? 'on' : 'off')
-                  setSkillsOn(on)
-                }}
-              />
+              <label>
+                エージェント名
+                <input
+                  maxLength={64}
+                  placeholder={
+                    delegation ? '未入力の場合は依頼の名前を使用' : '未入力の場合はモデル名を使用'
+                  }
+                  value={name}
+                  disabled={saving}
+                  onInput={(event) => setName((event.target as HTMLInputElement).value)}
+                />
+              </label>
+              {canDisableSkills(provider) && (
+                <ToggleSwitch
+                  label="スキル"
+                  on={skillsOn}
+                  disabled={saving}
+                  onChange={(on) => {
+                    save('skills:' + provider, on ? 'on' : 'off')
+                    setSkillsOn(on)
+                  }}
+                />
+              )}
               {remoteMcpError.value ? (
                 <small>{remoteMcpError.value}</small>
               ) : (
@@ -497,23 +500,21 @@ function AddAgentForm({
                   </div>
                 )
               )}
-              <div class="compaction-picker">
-                自動圧縮
-                <ModeSwitch
-                  value={compactionPostponed}
-                  options={[
-                    [false, '標準'],
-                    [true, '長め'],
-                  ]}
-                  disabled={saving || !canPostponeCompaction(provider)}
-                  onChange={setCompactionPostponed}
-                />
-                <small>
-                  {canPostponeCompaction(provider)
-                    ? compactionLengthsText.value + 'トークンで圧縮'
-                    : 'Claude Code だけで選べます'}
-                </small>
-              </div>
+              {canPostponeCompaction(provider) && (
+                <div class="compaction-picker">
+                  自動圧縮
+                  <ModeSwitch
+                    value={compactionPostponed}
+                    options={[
+                      [false, '標準'],
+                      [true, '長め'],
+                    ]}
+                    disabled={saving}
+                    onChange={setCompactionPostponed}
+                  />
+                  <small>{compactionLengthsText.value}トークンで圧縮</small>
+                </div>
+              )}
             </div>
           </details>
         </div>
