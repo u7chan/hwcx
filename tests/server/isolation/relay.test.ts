@@ -8,13 +8,16 @@ import { openRelay } from '../../../src/server/isolation/relay'
 let dir: string
 let relay: Server
 let credentials: Credentials | undefined
+let recorded: [string, boolean][]
 
 beforeEach(async () => {
   dir = mkdtempSync(tmpdir() + '/hwcx-relay-')
+  recorded = []
   credentials = { env: { TOKEN: 'secret' } }
   relay = await openRelay(dir + '/relay.sock', {
     hosts: ['allowed.example'],
     credentials: () => credentials,
+    record: (host, allowed) => recorded.push([host, allowed]),
   })
 })
 
@@ -47,9 +50,29 @@ test('Connections to other hosts, ports, and plain HTTP are refused', async () =
     'CONNECT allowed.example.other.example:443',
     'CONNECT 127.0.0.1:3000',
     'GET http://allowed.example/',
+    'CONNECT user@Other.example:8443',
+    'CONNECT a b',
     'POST /credentials',
   ])
     expect(await exchange(request + ' HTTP/1.1\r\n\r\n')).toStartWith('HTTP/1.1 403')
+  expect(recorded).toEqual([
+    ['other.example', false],
+    ['allowed.example:80', false],
+    ['allowed.example.other.example', false],
+    ['127.0.0.1:3000', false],
+    ['allowed.example', false],
+    ['other.example:8443', false],
+    ['a', false],
+  ])
+})
+
+test('Overlong requests are dropped without being recorded', async () => {
+  const host = 'a'.repeat(17_000)
+  expect(await exchange(`CONNECT ${host}:443 HTTP/1.1\r\n\r\n`)).toBe('')
+  expect(await exchange('CONNECT ftp://x HTTP/1.1\r\n\r\n')).toStartWith('HTTP/1.1 403')
+  expect(await exchange('GET ftp://files.example/ HTTP/1.1\r\n\r\n')).toStartWith('HTTP/1.1 403')
+  expect(recorded).not.toContainEqual(['files.example', false])
+  expect(recorded.every(([name]) => name.length < 100)).toBe(true)
 })
 
 test('Only the owner can open the relay socket', () => {

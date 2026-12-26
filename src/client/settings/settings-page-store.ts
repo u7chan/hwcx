@@ -14,6 +14,8 @@ const subpages = [
   'environment',
   'isolation',
   'isolation/token',
+  'isolation/log',
+  'isolation/log/detail',
   'delegation-prompts',
   'delegation-prompts/edit',
   'cli-mcp',
@@ -44,7 +46,7 @@ export const settingsPage = computed<SettingsPage | null>(() => {
 
 export function parentPage(page: SettingsPage): SettingsPage | null {
   if (page === 'top') return null
-  return subpages.find((parent) => page.startsWith(parent + '/')) ?? 'top'
+  return subpages.findLast((parent) => page.startsWith(parent + '/')) ?? 'top'
 }
 
 export function openSettings() {

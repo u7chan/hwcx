@@ -1,4 +1,5 @@
 import { untracked } from 'hono/jsx/signal'
+import { loadAccessLogs, loadOpenedLog, openedLogId } from './access-log-store'
 import { loadEnvironment } from '../environment/environment-store'
 import { confirmLeaveWhen, finishLeaving } from '../projects/navigation-store'
 import {
@@ -49,6 +50,11 @@ const prepare: Partial<Record<SettingsPage, () => void>> = {
   isolation: () => void loadIsolation(),
   'isolation/token': () => {
     if (isolationSettings.value) openTokenForm()
+    else leaveUnavailablePage()
+  },
+  'isolation/log': () => void loadAccessLogs(),
+  'isolation/log/detail': () => {
+    if (openedLogId.value) void loadOpenedLog()
     else leaveUnavailablePage()
   },
   'delegation-prompts': () => void loadDelegationPrompts(),

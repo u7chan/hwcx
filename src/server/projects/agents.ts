@@ -4,6 +4,7 @@ import { shortAgentId } from '../../shared/messaging'
 import { isGeneratedAgentId, terminalName } from './agent-id'
 import type { Isolation } from '../../shared/isolation'
 import type { Agent, Provider } from '../../shared/project'
+import { keepNameInLog } from '../isolation/access-log'
 import { isolatedDir } from '../isolation/paths'
 import { registeredProject, registeredProjects } from './registry'
 import { removeAgentSession } from './sessions'
@@ -56,9 +57,12 @@ export function removeAgent(dir: string, id: string) {
     if (agent.provider === 'agy')
       rmSync(dir + '/messaging/agy-' + id, { recursive: true, force: true })
   }
-  if (agent.isolation) rmSync(isolatedDir(dir, id), { recursive: true, force: true })
   const names = readNames(dir)
   const key = agent.projectId + '/' + id
+  if (agent.isolation) {
+    rmSync(isolatedDir(dir, id), { recursive: true, force: true })
+    keepNameInLog(dir, id, names[key] ?? agent.name)
+  }
   if (key in names) {
     delete names[key]
     writeSettings(dir + '/agent-names.json', names)

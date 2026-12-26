@@ -17,7 +17,7 @@
 - [環境変数](environment.md) — `hwcx-env` での受け渡し、出力の伏せ字、暗号化
 - [通知](notifications.md) — Web Push の購読、送信、Service Worker
 - [サーバーの負荷](host-load.md) — CPU とメモリの使用率
-- [隔離エージェント](isolation.md) — コンテナ、中継、認証の渡し方、見せるフォルダー
+- [隔離エージェント](isolation.md) — コンテナ、中継、認証の渡し方、見せるフォルダー、接続先の記録
 - [Git](git.md) — Git の操作と状態の取得
 - [自己再起動](self-restart.md) — 画面からの再起動
 - [Bun](bun.md) — サーバーの実行環境に依存する事情

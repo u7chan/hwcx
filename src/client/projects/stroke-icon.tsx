@@ -83,6 +83,8 @@ export const compactionIconPath = 'M3 3h18M3 21h18M12 3v7m-3-3 3 3 3-3M12 21v-7m
 
 export const boxIconPath = 'M21 8 12 3 3 8v8l9 5 9-5ZM3 8l9 5 9-5M12 13v8'
 
+export const listIconPath = 'M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01'
+
 export const infoIconPath = 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18ZM12 11v5M12 8h.01'
 
 export const trustIconPath =

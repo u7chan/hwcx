@@ -8,6 +8,12 @@ const endOfHead = '\r\n\r\n'
 export type RelayPolicy = {
   hosts: readonly string[]
   credentials: () => Credentials | undefined
+  record: (host: string, allowed: boolean) => void
+}
+
+function requestedHost(method: string | undefined, target: string) {
+  const url = URL.parse(method === 'CONNECT' ? 'https://' + target : target)
+  return url && /^https?:$/.test(url.protocol) ? url.host : undefined
 }
 
 function respond(client: Socket, status: string, body = '') {
@@ -44,8 +50,10 @@ function serve(client: Socket, head: string, rest: Buffer, policy: RelayPolicy) 
       ? respond(client, '200 OK', JSON.stringify(credentials))
       : respond(client, '404 Not Found')
   }
-  const allowed = policy.hosts.find((host) => target === host + ':443')
-  if (method !== 'CONNECT' || !allowed) return respond(client, '403 Forbidden')
+  const allowed = policy.hosts.find((host) => method === 'CONNECT' && target === host + ':443')
+  const requested = allowed ?? requestedHost(method, target)
+  if (requested) policy.record(requested, !!allowed)
+  if (!allowed) return respond(client, '403 Forbidden')
   tunnel(client, allowed, rest)
 }
 
@@ -56,10 +64,8 @@ export function openRelay(path: string, policy: RelayPolicy) {
     client.on('data', function readHead(chunk: Buffer) {
       received = Buffer.concat([received, chunk])
       const end = received.indexOf(endOfHead)
-      if (end < 0) {
-        if (received.length > maxHeadBytes) client.destroy()
-        return
-      }
+      if ((end < 0 ? received.length : end) > maxHeadBytes) client.destroy()
+      if (end < 0 || client.destroyed) return
       client.off('data', readHead)
       client.pause()
       serve(
