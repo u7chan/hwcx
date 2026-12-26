@@ -12,6 +12,7 @@ import {
   askConsent,
   askingConsent,
   changeTokenDraft,
+  disabledWhileRunning,
   isolationError,
   isolationSettings,
   loginNotice,
@@ -123,6 +124,12 @@ function ProviderSwitch({ provider }: { provider: IsolatedProvider }) {
   )
 }
 
+function disabledNote(provider: IsolatedProvider) {
+  return disabledWhileRunning.value.has(provider)
+    ? '動作中の隔離エージェントは止まりません'
+    : undefined
+}
+
 export function IsolationPage() {
   const settings = isolationSettings.value
   const claude = settings?.claude
@@ -132,12 +139,8 @@ export function IsolationPage() {
   const login = loginNotice(codex?.login)
   return (
     <SettingsLayout page="isolation" title="隔離モード">
-      <p class="settings-note">
-        選んだフォルダーだけを見せて、別のエージェントに作らせます。ここでオンにした CLI
-        は、会話の「＋」から「隔離エージェントを作成」で使えます。普段のエージェントには影響しません
-      </p>
       {isolationError.value && <span role="alert">{isolationError.value}</span>}
-      <SettingsGroup>
+      <SettingsGroup note={disabledNote('claude')}>
         <ProviderSwitch provider="claude" />
         {claude?.enabled && (
           <button
@@ -153,7 +156,7 @@ export function IsolationPage() {
           </button>
         )}
       </SettingsGroup>
-      <SettingsGroup>
+      <SettingsGroup note={disabledNote('agy')}>
         <ProviderSwitch provider="agy" />
         {agy?.enabled && (
           <div class="settings-row">
@@ -164,7 +167,7 @@ export function IsolationPage() {
           </div>
         )}
       </SettingsGroup>
-      <SettingsGroup>
+      <SettingsGroup note={disabledNote('codex')}>
         <ProviderSwitch provider="codex" />
         {codex?.enabled && (
           <button
@@ -180,17 +183,13 @@ export function IsolationPage() {
           </button>
         )}
       </SettingsGroup>
-      <SettingsGroup note="隔離エージェントが、どこに接続しようとしたかを確かめられます">
+      <SettingsGroup>
         <SettingsLink
           icon={listIconPath}
           label="実行履歴"
           onOpen={() => openSettingsPage('isolation/log')}
         />
       </SettingsGroup>
-      <p class="settings-note">
-        オフにすると、その CLI
-        の隔離エージェントは新しく起動・再開できなくなります。動作中のものは止まりません
-      </p>
     </SettingsLayout>
   )
 }
