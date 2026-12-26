@@ -100,6 +100,43 @@ test('a missing file is created from the example with owner-only access', async 
   expect(existsSync(cwd + '/.env')).toBe(false)
 })
 
+test('a new file that Git would track is excluded locally in every worktree', async () => {
+  const excludeFile = cwd + '/.git/info/exclude'
+  await Bun.write(cwd + '/apps/[web]/index.ts', '')
+  await Bun.$`git add -A && git -c user.name=a -c user.email=a@example.com commit -qm a && git worktree add -q ${dir}/tree -b tree`
+    .cwd(cwd)
+    .quiet()
+  await Bun.write(excludeFile, '# kept')
+  const path = 'apps/[web]/.env'
+  const values = [{ key: 'A', value: '1' }]
+  const create = (root: string) => writeEnvFile(root, path, { version: null, values })
+  const status = (root: string) => Bun.$`git status --porcelain`.cwd(root).text()
+
+  expect((await readEnvFile(dir + '/tree', path)).ignored).toBe(false)
+  expect((await create(dir + '/tree')).ignored).toBe(true)
+  await create(cwd)
+  await deleteEnvFile(cwd, path)
+  await create(cwd)
+  expect(await Bun.file(excludeFile).text()).toBe('# kept\n/apps/\\[web]/.env\n')
+  expect(await status(cwd)).toBe('')
+  expect(await status(dir + '/tree')).toBe('')
+})
+
+test('a file that cannot be excluded stays reported, and existing files are left alone', async () => {
+  const excludeFile = cwd + '/.git/info/exclude'
+  const original = await Bun.file(excludeFile).text()
+  await Bun.write(cwd + '/.env', 'A=1\n')
+  expect((await save({ A: '2' })).ignored).toBe(false)
+  expect(await Bun.file(excludeFile).text()).toBe(original)
+
+  await deleteEnvFile(cwd, '.env')
+  rmSync(cwd + '/.git/info', { recursive: true })
+  await Bun.write(cwd + '/.gitignore', '!.env\n')
+  expect((await save({ A: '1' })).ignored).toBe(false)
+  expect((await save({ A: '2' })).ignored).toBe(false)
+  expect(await Bun.file(excludeFile).text()).toBe('/.env\n')
+})
+
 test('changes made elsewhere stop a save', async () => {
   await Bun.write(cwd + '/.env', 'A=1\n')
   const { version } = await readEnvFile(cwd, '.env')

@@ -1,5 +1,15 @@
 import { randomUUID } from 'node:crypto'
-import { chmod, lstat, realpath, rename, rm, writeFile } from 'node:fs/promises'
+import {
+  appendFile,
+  chmod,
+  lstat,
+  mkdir,
+  readFile,
+  realpath,
+  rename,
+  rm,
+  writeFile,
+} from 'node:fs/promises'
 import { basename, dirname, join, relative, resolve, sep } from 'node:path'
 import {
   type EnvEntry,
@@ -10,7 +20,7 @@ import {
 } from '../../shared/env-file'
 import { maxTextPreviewBytes } from '../../shared/previews'
 import { isCredentialFile } from './credential-files'
-import { isHidden } from './workspace-tree'
+import { gitOutput, isHidden } from './workspace-tree'
 
 export class EnvFileError extends Error {
   constructor(
@@ -168,6 +178,23 @@ function isIgnored(folder: string, file: string) {
   }).success
 }
 
+async function excludeFromLocalGit(folder: string, name: string) {
+  const location = await gitOutput(
+    folder,
+    'rev-parse',
+    '--path-format=absolute',
+    '--show-prefix',
+    '--git-path',
+    'info/exclude',
+  )
+  const [prefix, excludeFile] = location.toString().split('\n') as [string, string]
+  const pattern = '/' + (prefix + name).replace(/[\\*?[]/g, '\\$&')
+  const text = await readFile(excludeFile, 'utf8').catch(() => '')
+  if (text.split('\n').includes(pattern)) return
+  await mkdir(dirname(excludeFile), { recursive: true })
+  await appendFile(excludeFile, (text && !text.endsWith('\n') ? '\n' : '') + pattern + '\n')
+}
+
 export async function readEnvFile(cwd: string, path: string): Promise<EnvFile> {
   const { folder, file } = await envLocation(cwd, path)
   const current = await readRegularFile(file)
@@ -202,6 +229,7 @@ export async function writeEnvFile(
   const current = await readRegularFile(file)
   if ((current?.version ?? null) !== version) throw new EnvFileError(409, 'ほかで変更されています')
   const text = withValues(current?.text ?? (await exampleText(folder)), values)
+  if (!current && !isIgnored(folder, file)) await excludeFromLocalGit(folder, basename(file))
   const temporary = `${file}.${randomUUID()}.tmp`
   try {
     await writeFile(temporary, text, { flag: 'wx', mode: privateMode })
