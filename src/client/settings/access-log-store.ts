@@ -32,9 +32,16 @@ export async function loadAccessLogs() {
   }
 }
 
+function forgetLog(id: string) {
+  if (openedLogDetail.value?.agentId === id) openedLogDetail.value = null
+  if (conversationLog.value?.agentId === id) conversationLog.value = null
+}
+
 async function fetchLog(id: string) {
   try {
-    return await (await api.isolation.logs[':id'].$get({ param: { id } })).json()
+    const response = await api.isolation.logs[':id'].$get({ param: { id } })
+    if (response.status === 404) forgetLog(id)
+    return await response.json()
   } catch {
     return { error: '記録を取得できませんでした' }
   }

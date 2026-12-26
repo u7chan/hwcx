@@ -5,11 +5,7 @@ import {
   generatedImageAt,
   generatedImageFile,
 } from '../../../src/server/conversation/generated-images'
-import {
-  createAccessLog,
-  recordAccess,
-  saveAccessLogs,
-} from '../../../src/server/isolation/access-log'
+import { recordAccess, saveAccessLogs } from '../../../src/server/isolation/access-log'
 import { matchesIsolatedCommand } from '../../../src/server/isolation/container'
 import { createIsolatedAgent } from '../../../src/server/isolation/create-agent'
 import { isolationRoutes } from '../../../src/server/isolation/routes'
@@ -259,8 +255,9 @@ test('Access logs are listed without their hosts and opened one at a time', asyn
   enable()
   const { body } = await send('POST', '/agents/claude/isolated-agents', request)
   const agent = savedAgents(dir).find(({ id }) => id === body.id)!
-  createAccessLog(dir, agent)
+  expect((await send('GET', '/isolation/logs/' + agent.id)).status).toBe(404)
   recordAccess(dir, agent, 'other.example', false)
+  saveAccessLogs()
   const list = await send('GET', '/isolation/logs')
   expect(list.body).toEqual([
     expect.objectContaining({ agentId: agent.id, name: 'drum-pad', ended: false, hostCount: 1 }),
@@ -269,5 +266,4 @@ test('Access logs are listed without their hosts and opened one at a time', asyn
   const detail = await send('GET', '/isolation/logs/' + agent.id)
   expect(detail.body.hosts).toMatchObject([{ host: 'other.example', allowed: false }])
   expect((await send('GET', '/isolation/logs/' + 'b'.repeat(24))).status).toBe(404)
-  saveAccessLogs()
 })

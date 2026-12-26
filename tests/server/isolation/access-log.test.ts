@@ -12,7 +12,6 @@ import {
 import { connect } from 'node:net'
 import type { HostAccess } from '../../../src/shared/access-log'
 import {
-  createAccessLog,
   listAccessLogs,
   readAccessLog,
   recordAccess,
@@ -75,7 +74,6 @@ const savedCounts = () =>
   JSON.parse(readFileSync(path, 'utf8')).hosts.map(({ host, count }: HostAccess) => [host, count])
 
 test('Connections are counted per host, and allowed and refused ones are kept apart', () => {
-  createAccessLog(dir, agent)
   allow('api.example')
   allow('api.example')
   refuse('api.example')
@@ -101,7 +99,8 @@ test('Connections are counted per host, and allowed and refused ones are kept ap
 })
 
 test('Reading a log does not write to it', () => {
-  createAccessLog(dir, agent)
+  allow('api.example')
+  saveAccessLogs()
   allow('api.example')
   const before = readFileSync(path, 'utf8')
   readAccessLog(dir, id, current)
@@ -110,7 +109,6 @@ test('Reading a log does not write to it', () => {
 })
 
 test('Connections during an outage are kept across relays and added afterwards', async () => {
-  createAccessLog(dir, agent)
   allow('one.example')
   saveAccessLogs()
   const saved = readFileSync(path, 'utf8')
@@ -144,7 +142,6 @@ test('Files with an unexpected shape neither stop the relay nor get replaced', a
 })
 
 test('Known hosts keep counting past the limit, and only new ones are gathered', () => {
-  createAccessLog(dir, agent)
   allow('known.example')
   saveAccessLogs()
   for (let index = 0; index < 250; index++) refuse(`host-${index}.example`)
@@ -169,8 +166,26 @@ test('Known hosts keep counting past the limit, and only new ones are gathered',
   expect(statSync(path).size).toBeLessThan(30_000)
 })
 
+test('Known hosts are remembered while the saved log cannot be read', () => {
+  allow('known.example')
+  saveAccessLogs()
+  chmodSync(path, 0)
+  for (let index = 0; index < 200; index++) refuse(`host-${index}.example`)
+  saveAccessLogs()
+  chmodSync(path, 0o600)
+  setSystemTime(new Date(Date.now() + 5000))
+  allow('known.example')
+  saveAccessLogs()
+  expect(countOf('known.example', true)).toBe(2)
+  expect(countOf('*', true)).toBeUndefined()
+  expect(countOf('*', false)).toBe(1)
+  expect(readAccessLog(dir, id, current)?.hosts[0]).toMatchObject({
+    host: 'known.example',
+    lastAt: Date.now(),
+  })
+})
+
 test('Logs outlive the agent under its last name, even when a connection is recorded late', () => {
-  createAccessLog(dir, agent)
   allow('api.example')
   writeSettings(dir + '/agent-names.json', { ['sandbox/' + id]: 'Last name' })
   removeAgent(dir, id)
@@ -212,6 +227,7 @@ test('Each host expires 90 days after its last connection, and then the log itse
   removeExpiredLogs(dir)
   saveAccessLogs()
   await stopRelay(id)
+  await restoreRelays(dir)
   expect(existsSync(path)).toBe(false)
   allow('new.example')
   expect(readAccessLog(dir, id, current)).toMatchObject({
@@ -222,7 +238,6 @@ test('Each host expires 90 days after its last connection, and then the log itse
 
 test('A log that cannot be written never stops the connection', async () => {
   await Bun.write(dir + '/isolation-log', 'not a folder')
-  expect(() => createAccessLog(dir, agent)).not.toThrow()
   expect(() => allow('api.example')).not.toThrow()
   expect(() => saveAccessLogs()).not.toThrow()
   rmSync(dir + '/isolation-log')
@@ -231,7 +246,8 @@ test('A log that cannot be written never stops the connection', async () => {
 })
 
 test('Only agent IDs name a log', () => {
-  createAccessLog(dir, agent)
+  allow('api.example')
+  saveAccessLogs()
   for (const name of ['../agents', '', 'claude', id + '/../../agents'])
     expect(readAccessLog(dir, name, current)).toBeUndefined()
 })

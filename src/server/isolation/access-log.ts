@@ -20,7 +20,7 @@ const saveIntervalMs = 1000
 const sweepIntervalMs = 3_600_000
 const keptMs = accessLogDays * 86_400_000
 const retryIntervalMs = 30_000
-const unsaved = new Map<string, UnsavedAccess>()
+const recorders = new Map<string, AccessRecorder>()
 
 const logsDir = (dir: string) => dir + '/isolation-log'
 const logPath = (dir: string, id: string) => `${logsDir(dir)}/${id}.json`
@@ -82,23 +82,21 @@ function addAccess(hosts: Map<string, HostAccess>, added: HostAccess, listed: Se
   })
 }
 
-class UnsavedAccess {
-  private readonly hosts = new Map<string, HostAccess>()
-  private readonly listed: Set<string>
+class AccessRecorder {
+  private readonly unsaved = new Map<string, HostAccess>()
+  private listed = new Set<string>()
   private pendingSave?: Timer
   private failed = false
 
   constructor(
     private readonly path: string,
     private readonly agent: Omit<StoredLog, 'startedAt' | 'hosts'>,
-  ) {
-    const saved = this.readSaved()
-    this.listed = listedKeys((saved && keptPart(saved)?.hosts) ?? [])
-  }
+  ) {}
 
-  private readSaved() {
+  private refreshListed() {
     try {
-      return readStoredLog(this.path)
+      const saved = readStoredLog(this.path)
+      this.listed = listedKeys((saved && keptPart(saved)?.hosts) ?? [])
     } catch (error) {
       this.reportFailure(error)
     }
@@ -114,13 +112,14 @@ class UnsavedAccess {
   }
 
   record(host: string, allowed: boolean) {
-    addAccess(this.hosts, { host, allowed, count: 1, lastAt: Date.now() }, this.listed)
+    if (!this.unsaved.size) this.refreshListed()
+    addAccess(this.unsaved, { host, allowed, count: 1, lastAt: Date.now() }, this.listed)
     this.saveAfter(saveIntervalMs)
   }
 
   addedTo(stored: StoredLog | undefined): StoredLog | undefined {
     const kept = stored && keptPart(stored)
-    const added = [...this.hosts.values()].filter(({ lastAt }) => isKept(lastAt))
+    const added = [...this.unsaved.values()].filter(({ lastAt }) => isKept(lastAt))
     if (!added.length) return kept
     const log = kept ?? {
       ...this.agent,
@@ -137,10 +136,12 @@ class UnsavedAccess {
   save() {
     clearTimeout(this.pendingSave)
     this.pendingSave = undefined
+    if (!this.unsaved.size) return
     try {
       const log = this.addedTo(readStoredLog(this.path))
       if (log) writeLog(this.path, log)
-      unsaved.delete(this.path)
+      this.unsaved.clear()
+      this.failed = false
     } catch (error) {
       this.reportFailure(error)
       this.saveAfter(retryIntervalMs)
@@ -160,29 +161,23 @@ function agentInfo({ name, provider, model, isolation }: LoggedAgent) {
   return { name, provider, model, folder: isolation!.folder }
 }
 
-export function createAccessLog(dir: string, agent: LoggedAgent) {
-  logFailure(() => {
-    const path = logPath(dir, agent.id)
-    if (existsSync(path)) return
-    writeLog(path, { ...agentInfo(agent), startedAt: Date.now(), hosts: [] })
-  })
-}
-
 export function recordAccess(dir: string, agent: LoggedAgent, host: string, allowed: boolean) {
   const path = logPath(dir, agent.id)
-  const access = unsaved.get(path) ?? new UnsavedAccess(path, agentInfo(agent))
-  unsaved.set(path, access)
-  access.record(host, allowed)
+  const recorder = recorders.get(path) ?? new AccessRecorder(path, agentInfo(agent))
+  recorders.set(path, recorder)
+  recorder.record(host, allowed)
 }
 
 export function saveAccessLogs() {
-  for (const access of [...unsaved.values()]) access.save()
+  for (const recorder of recorders.values()) recorder.save()
 }
 
 export function keepNameInLog(dir: string, id: string, name: string) {
+  const path = logPath(dir, id)
+  recorders.get(path)?.save()
   logFailure(() => {
-    const stored = readStoredLog(logPath(dir, id))
-    if (stored) writeLog(logPath(dir, id), { ...stored, name })
+    const stored = readStoredLog(path)
+    if (stored) writeLog(path, { ...stored, name })
   })
 }
 
@@ -220,8 +215,8 @@ export function readAccessLog(
   if (!isGeneratedAgentId(id)) return
   const path = logPath(dir, id)
   const stored = readStoredLog(path)
-  const added = unsaved.get(path)
-  const log = added ? added.addedTo(stored) : stored && keptPart(stored)
+  const recorder = recorders.get(path)
+  const log = recorder ? recorder.addedTo(stored) : stored && keptPart(stored)
   if (!log) return
   return {
     ...log,

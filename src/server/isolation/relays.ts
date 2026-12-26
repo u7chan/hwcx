@@ -2,7 +2,7 @@ import { mkdirSync } from 'node:fs'
 import type { Server } from 'node:net'
 import type { Provider } from '../../shared/project'
 import { savedAgents } from '../projects/agents'
-import { createAccessLog, recordAccess } from './access-log'
+import { recordAccess } from './access-log'
 import type { Credentials } from './isolated-cli'
 import { isolatedCli } from './isolated-clis'
 import { isolatedDir } from './paths'
@@ -30,7 +30,6 @@ export function startRelay(dir: string, { id, cli }: { id: string; cli: Provider
   if (running) return running
   mkdirSync(relayDir(dir, id), { recursive: true, mode: 0o700 })
   const agent = savedAgents(dir).find((item) => item.id === id && item.isolation)
-  if (agent) createAccessLog(dir, agent)
   const relay = openRelay(relayDir(dir, id) + '/relay.sock', {
     hosts: isolatedCli(cli).hosts,
     credentials: () => claimCredentials(id),
