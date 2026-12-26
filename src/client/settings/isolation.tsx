@@ -12,6 +12,7 @@ import {
   askConsent,
   askingConsent,
   changeTokenDraft,
+  disabledWhileRunning,
   isolationError,
   isolationSettings,
   loginNotice,
@@ -123,6 +124,12 @@ function ProviderSwitch({ provider }: { provider: IsolatedProvider }) {
   )
 }
 
+function disabledNote(provider: IsolatedProvider) {
+  return disabledWhileRunning.value.has(provider)
+    ? '動作中の隔離エージェントは止まりません'
+    : undefined
+}
+
 export function IsolationPage() {
   const settings = isolationSettings.value
   const claude = settings?.claude
@@ -133,7 +140,7 @@ export function IsolationPage() {
   return (
     <SettingsLayout page="isolation" title="隔離モード">
       {isolationError.value && <span role="alert">{isolationError.value}</span>}
-      <SettingsGroup>
+      <SettingsGroup note={disabledNote('claude')}>
         <ProviderSwitch provider="claude" />
         {claude?.enabled && (
           <button
@@ -149,7 +156,7 @@ export function IsolationPage() {
           </button>
         )}
       </SettingsGroup>
-      <SettingsGroup>
+      <SettingsGroup note={disabledNote('agy')}>
         <ProviderSwitch provider="agy" />
         {agy?.enabled && (
           <div class="settings-row">
@@ -160,7 +167,7 @@ export function IsolationPage() {
           </div>
         )}
       </SettingsGroup>
-      <SettingsGroup>
+      <SettingsGroup note={disabledNote('codex')}>
         <ProviderSwitch provider="codex" />
         {codex?.enabled && (
           <button

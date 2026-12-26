@@ -8,11 +8,14 @@ import {
   type IsolationSettings,
 } from '../../shared/isolation'
 import { api } from '../api'
+import { agentStatuses } from '../projects/agent-status-store'
+import { projectsState } from '../projects/projects-store'
 
 export const isolationSettings = signal<IsolationSettings | null>(null)
 export const isolationError = signal('')
 export const savingIsolation = signal(false)
 export const askingConsent = signal<IsolatedProvider | null>(null)
+export const disabledWhileRunning = signal<ReadonlySet<IsolatedProvider>>(new Set())
 export const tokenDraft = signal('')
 export const replacingToken = signal(false)
 export const chatGptLoginUrl = signal('')
@@ -48,18 +51,36 @@ async function saveSettings(
   return saved
 }
 
+function hasRunningIsolatedAgent(provider: IsolatedProvider) {
+  const state = projectsState.value
+  if (state.status !== 'ready') return false
+  const statuses = agentStatuses.value
+  return state.projects
+    .flatMap(({ agents }) => agents)
+    .some(
+      ({ id, provider: agentProvider, isolation }) =>
+        isolation && agentProvider === provider && statuses[id]?.state !== 'stopped',
+    )
+}
+
 export function loadIsolation() {
   isolationError.value = ''
   askingConsent.value = null
+  disabledWhileRunning.value = new Set()
   return requestSettings(api.isolation.$get(), '隔離モードの設定を取得できませんでした')
 }
 
 export async function setIsolationEnabled(provider: IsolatedProvider, enabled: boolean) {
-  await saveSettings(
+  const saved = await saveSettings(
     api.isolation.$put({ json: { provider, enabled } }),
     '隔離モードの設定を保存できませんでした',
   )
   askingConsent.value = null
+  if (!saved) return
+  const next = new Set(disabledWhileRunning.value)
+  if (!enabled && hasRunningIsolatedAgent(provider)) next.add(provider)
+  else next.delete(provider)
+  disabledWhileRunning.value = next
 }
 
 export function askConsent(provider: IsolatedProvider | null) {
