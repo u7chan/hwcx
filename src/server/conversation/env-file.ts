@@ -178,17 +178,17 @@ function isIgnored(folder: string, file: string) {
   }).success
 }
 
+async function locateInGit(folder: string, ...query: string[]) {
+  const output = await gitOutput(folder, 'rev-parse', '--path-format=absolute', ...query)
+  return output.toString().replace(/\n$/, '')
+}
+
 async function excludeFromLocalGit(folder: string, name: string) {
-  const location = await gitOutput(
-    folder,
-    'rev-parse',
-    '--path-format=absolute',
-    '--show-prefix',
-    '--git-path',
-    'info/exclude',
-  )
-  const [prefix, excludeFile] = location.toString().split('\n') as [string, string]
-  const pattern = '/' + (prefix + name).replace(/[\\*?[]/g, '\\$&')
+  const path = (await locateInGit(folder, '--show-prefix')) + name
+  if (/\p{Cc}/u.test(path))
+    throw new EnvFileError(400, '改行などの制御文字を含む場所には作成できません')
+  const pattern = '/' + path.replace(/[\\*?[ ]/g, '\\$&')
+  const excludeFile = await locateInGit(folder, '--git-path', 'info/exclude')
   const text = await readFile(excludeFile, 'utf8').catch(() => '')
   if (text.split('\n').includes(pattern)) return
   await mkdir(dirname(excludeFile), { recursive: true })

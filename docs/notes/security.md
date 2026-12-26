@@ -19,4 +19,5 @@
 - 二重引用符の中の `\n` や `${NAME}` は、読み込むライブラリが展開する。単一引用符に変えると展開されなくなるため、元の引用符で書ける値は引用符を変えない（`src/server/conversation/env-file.ts`）。
 - `git check-ignore` は `--literal-pathspecs` を付けると必ず失敗し、除外済みの `.env` にも警告が出る（`src/server/conversation/env-file.ts`）。
 - `.gitignore` に `!.env` があると、`.git/info/exclude` に書いても除外されない。そのため、除外されたかどうかは書いた内容ではなく `git check-ignore` で判定し、除外できなければ警告を出す（`src/server/conversation/env-file.ts`）。
+- `.git/info/exclude` は1行が1つのルールで、`!` で始まる行は除外を取り消す。改行を含むパスを書くと、ほかの `.env` の除外まで外れるため、制御文字を含むパスは拒否する。`git rev-parse` もフォルダー名の改行をそのまま出すため、1回の呼び出しで複数の項目を取らない（`src/server/conversation/env-file.ts`）。
 - 伏せ字に `type="password"` を使うと、ブラウザがパスワードの保存を提案する。そのため `-webkit-text-security` で伏せる（`src/client/projects/env-file-form.css`）。

@@ -1,4 +1,12 @@
-import { chmodSync, existsSync, readdirSync, rmSync, statSync, symlinkSync } from 'node:fs'
+import {
+  chmodSync,
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  rmSync,
+  statSync,
+  symlinkSync,
+} from 'node:fs'
 import { afterEach, beforeEach, expect, test } from 'bun:test'
 import {
   deleteEnvFile,
@@ -135,6 +143,30 @@ test('a file that cannot be excluded stays reported, and existing files are left
   expect((await save({ A: '1' })).ignored).toBe(false)
   expect((await save({ A: '2' })).ignored).toBe(false)
   expect(await Bun.file(excludeFile).text()).toBe('/.env\n')
+})
+
+test('paths with line breaks are rejected before anything is written', async () => {
+  const excludeFile = cwd + '/.git/info/exclude'
+  await save({ A: '1' })
+  const excluded = await Bun.file(excludeFile).text()
+  const outside = dir + '/outside'
+  const folder = `a\n${outside}\nb`
+  mkdirSync(`${cwd}/${folder}`, { recursive: true })
+  for (const path of [folder + '/.env', '.env.secret\n!.env', '.env.secret\r']) {
+    await expect(
+      writeEnvFile(cwd, path, { version: null, values: [{ key: 'A', value: '1' }] }),
+    ).rejects.toMatchObject({ status: 400 })
+    expect(existsSync(`${cwd}/${path}`)).toBe(false)
+  }
+  expect(existsSync(outside)).toBe(false)
+  expect(await Bun.file(excludeFile).text()).toBe(excluded)
+  expect((await readEnvFile(cwd, '.env')).ignored).toBe(true)
+})
+
+test('a name that ends with a space is excluded as it is', async () => {
+  const created = await writeEnvFile(cwd, '.env.local ', { version: null, values: [] })
+  expect(created.ignored).toBe(true)
+  expect((await readEnvFile(cwd, '.env.local')).ignored).toBe(false)
 })
 
 test('changes made elsewhere stop a save', async () => {
