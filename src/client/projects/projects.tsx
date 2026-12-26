@@ -5,7 +5,7 @@ import { toggleDetails } from './toggle-details'
 import { gitStates } from './git-store'
 import { GitHubIcon } from './github-icon'
 import { ProjectMenu } from './project-menu'
-import { pressHeading, pressRow } from './drag-sort'
+import { pressHeading, pressRow, preventTouchDefaultWhileDragging } from './drag-sort'
 import { StrokeIcon, infoIconPath, systemPromptOutdatedIconPath } from './stroke-icon'
 import { computed } from 'hono/jsx/signal'
 import { AgentMenu } from './agent-menu'
@@ -246,10 +246,6 @@ function AgentFamilyItem({
   )
 }
 
-function preventScrollWhileDragging(event: TouchEvent) {
-  if ((event.currentTarget as Element).closest('.dragging')) event.preventDefault()
-}
-
 function IdleProjects({
   projects,
   open,
@@ -280,7 +276,7 @@ function IdleProjects({
               key={project.id}
               data-drag-id={project.id}
               onPointerDown={(event: PointerEvent) => pressHeading(event, reorder)}
-              onTouchMove={preventScrollWhileDragging}
+              onTouchMove={preventTouchDefaultWhileDragging}
               onContextMenu={(event: Event) => event.preventDefault()}
             >
               <RepositoryIcon repository={project.repository} />
@@ -335,7 +331,7 @@ function ActiveList({ projects }: { projects: Project[] }) {
               <div class="active-heading">
                 <h3
                   onPointerDown={(event: PointerEvent) => pressHeading(event, reorderActive)}
-                  onTouchMove={preventScrollWhileDragging}
+                  onTouchMove={preventTouchDefaultWhileDragging}
                   onContextMenu={(event: Event) => event.preventDefault()}
                 >
                   <RepositoryIcon repository={repository} />

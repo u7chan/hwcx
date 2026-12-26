@@ -67,6 +67,32 @@ test('delegation prompts start with a review and keep additions, edits and remov
   expect(findDelegationPrompt(dir, connectionCheckPrompt.id)).toEqual(connectionCheckPrompt)
 })
 
+test('delegation prompts can be reordered and the order survives edits and restart', async () => {
+  const headers = { 'Content-Type': 'application/json', cookie: '' }
+  const app = createApi(dir)
+  const call = (method: string, path = '', body?: object) =>
+    app.request('/delegation-prompts' + path, {
+      method,
+      headers,
+      body: body && JSON.stringify(body),
+    })
+  const reorder = (order: unknown) => call('PUT', '/order', order as object)
+  expect((await reorder({ ids: [] })).status).toBe(401)
+  headers.cookie = (await submit(app, 'register')).headers.get('set-cookie')!.split(';')[0]!
+  const ids = async (response: Response) =>
+    (await response.json()).prompts.map(({ id }: { id: string }) => id)
+  const { id: _, ...input } = { ...reviewPrompt, name: 'テスト' }
+  const custom = (await ids(await call('POST', '', input))).at(-1)
+  const order = [custom, 'implementation', 'review']
+  expect(await ids(await reorder({ ids: order }))).toEqual(order)
+  for (const invalid of [order.slice(1), [custom, custom, 'review'], [...order, 'removed']])
+    expect((await reorder({ ids: invalid })).status).toBe(409)
+  expect((await reorder({})).status).toBe(400)
+  await call('PUT', '/review', { ...input, name: 'レビュー' })
+  const restarted = await createApi(dir).request('/delegation-prompts', { headers })
+  expect(await ids(restarted)).toEqual(order)
+})
+
 test('missing built-in prompts are restored alongside saved prompts', () => {
   const custom = { ...reviewPrompt, id: 'custom', name: 'テスト' }
   writeFileSync(dir + '/delegation-prompts.json', JSON.stringify([custom]))
