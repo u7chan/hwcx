@@ -30,8 +30,13 @@
 - 返答が始まる前に中断すると、送った発言が TUI の入力欄へ戻り、残しておくと次の送信内容とつながってしまう。複数行や長い文は `[Pasted text #1 +3 lines]` のように略されるため、本文は会話の記録から取得して GUI に返し、入力欄は Ctrl+C 1回で消す。入力欄が空のときの Ctrl+C は終了の操作になるため、記録上の最後の発言が入力欄に残っていることを確かめてから送る。なお、待機中の発言があるときは、入力欄に戻さず続けて読み取る（`src/server/providers/claude.ts`、`src/server/terminal/messages.ts`）。
 - バックグラウンドのシェルや Monitor が残っていると、応答を終えても端末の状態は `working` のままで、`status.msg` が `1 shell still running` や `1 monitor still running` になる。この文言のときは完了として扱わないと、開発サーバーを残しただけで処理中が終わらない。サブエージェントを待つ間は文言のない `working` で、作業が続いているため完了にしない（`src/server/terminal/terminal.ts`）。
 - その間は hc の `turn` が増えず、次のターンが始まっても `status_ms` は最初のターンの開始時刻のまま変わらない。`turn_duration` の行も短いターンでは記録されないため、開始と終了の時刻は、`origin.kind` が `human` の最後の発言と最後の応答から求める（`src/server/providers/claude.ts`、`src/server/messaging/delegation-reservations.ts`）。
-- 権限の確認待ちの間は実行前のツール呼び出しが会話の記録に書かれないため、内容は `classic.PermissionRequest` で保存する。フックが返事をすると TUI の確認に代わって決まるため、必ず `next` に渡す（`claude-mod/hooks/register.mjs`、#30）。
-- 保存した確認の内容は消さないため、確認待ちになった時刻より前のものは使わない（`src/server/conversation/permission-request.ts`、#30）。
+
+### 権限確認
+
+調査・実測の記録は #30 を参照。
+
+- 権限の確認待ちの間は実行前のツール呼び出しが会話の記録に書かれないため、内容は `classic.PermissionRequest` で保存する。フックが返事をすると TUI の確認に代わって決まるため、必ず `next` に渡す（`claude-mod/hooks/register.mjs`）。
+- 保存した確認の内容は消さないため、確認待ちになった時刻より前のものは使わない（`src/server/conversation/permission-request.ts`）。
 
 ## スキルと MCP
 
