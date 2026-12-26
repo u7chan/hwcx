@@ -227,7 +227,7 @@
   line-height: 1.5;
   resize: none;
   field-sizing: content;
-  min-height: calc(3lh + 26px);
+  min-height: calc(1lh + 26px);
   max-height: calc(8lh + 26px);
   overscroll-behavior: contain;
   scrollbar-width: thin;

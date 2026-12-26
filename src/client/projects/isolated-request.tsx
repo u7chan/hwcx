@@ -407,12 +407,11 @@ function RequestForm({
           <label>
             指示（任意）
             <textarea
-              class="task-field"
               rows={1}
               value={task}
               maxLength={maxTaskLength}
               disabled={saving}
-              placeholder="例: ドラムパッドを作って"
+              placeholder="例: 資料を読んで要点をまとめて"
               onInput={(event) => changeTask((event.target as HTMLTextAreaElement).value)}
             />
             <small>
