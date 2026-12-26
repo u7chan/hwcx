@@ -107,7 +107,7 @@ export function SelfRestartPage() {
             </SelectBox>
           </label>
           <ToggleSwitch
-            label={<SettingsLabel icon={pullIconPath}>プル成功後に実行</SettingsLabel>}
+            label={<SettingsLabel icon={pullIconPath}>プル後に自動で再起動</SettingsLabel>}
             on={afterPull}
             disabled={saving}
             onChange={(on) => editSelfRestart({ afterPull: on })}

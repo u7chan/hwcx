@@ -266,9 +266,9 @@ export function ToolCallPage() {
               <CallState state={call.state} />
             </ValueRow>
             <ValueRow label="MCP">{call.server}</ValueRow>
-            <ValueRow label="呼び出した時刻">{formatTime(call.startedAt)}</ValueRow>
+            <ValueRow label="実行時刻">{formatTime(call.startedAt)}</ValueRow>
             {call.endedAt !== undefined && call.state !== 'refused' && (
-              <ValueRow label="かかった時間">
+              <ValueRow label="所要時間">
                 {Math.max(1, Math.round((call.endedAt - call.startedAt) / 1000))} 秒
               </ValueRow>
             )}

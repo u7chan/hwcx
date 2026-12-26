@@ -40,7 +40,7 @@ function PromptSummary({ name, text }: { name: string; text: string }) {
 export function DelegationPromptsPage() {
   const error = delegationPromptsError.value
   return (
-    <SettingsLayout page="delegation-prompts" title="エージェントへの依頼">
+    <SettingsLayout page="delegation-prompts" title="依頼テンプレート">
       {error && <McpError>{error}</McpError>}
       <SettingsGroup note="会話画面の「＋」にある「エージェントに依頼」で選べます">
         {delegationPrompts.value?.map((prompt) => (

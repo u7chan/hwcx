@@ -483,7 +483,7 @@ function AddAgentForm({
                 !!enabledRemoteMcpServers.length && (
                   <div class="remote-mcp-picker">
                     <ToggleSwitch
-                      label="HWCX に登録した MCP"
+                      label="動的 MCP"
                       on={remoteMcpOn}
                       disabled={saving}
                       onChange={setRemoteMcpOn}
