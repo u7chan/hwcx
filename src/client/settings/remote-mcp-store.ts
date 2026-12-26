@@ -1,7 +1,6 @@
 import { computed, signal } from 'hono/jsx/signal'
 import type { RegisteredRemoteMcpServer, RemoteMcpCheck, RemoteMcpServer } from '../../shared/mcp'
 import { api } from '../api'
-import { inOrder } from '../projects/projects-store'
 import { createOrderSaver } from './order-saver'
 
 const emptyDraft: RemoteMcpServer = { name: '', url: '' }
@@ -39,10 +38,19 @@ function pruneChecks(servers: RegisteredRemoteMcpServer[]) {
   remoteMcpChecks.value = kept
 }
 
+const { reorder: reorderRemoteMcp, beginFetch } = createOrderSaver({
+  items: remoteMcpServers,
+  key: 'name',
+  requestSave: (names) => api['remote-mcp'].order.$put({ json: { ids: names } }),
+  error: remoteMcpError,
+})
+export { reorderRemoteMcp }
+
 async function requestServers(
   request: Promise<{ json: () => Promise<unknown> }>,
   failureMessage: string,
 ) {
+  const keepLatestOrder = beginFetch()
   try {
     const data = (await (await request).json()) as
       | { servers: RegisteredRemoteMcpServer[] }
@@ -51,7 +59,7 @@ async function requestServers(
       remoteMcpError.value = data.error
       remoteMcpInvalidFields.value = data.invalidFields ?? []
     } else {
-      remoteMcpServers.value = data.servers
+      remoteMcpServers.value = keepLatestOrder(data.servers)
       pruneChecks(data.servers)
       dismissRemoteMcpError()
       return true
@@ -94,15 +102,6 @@ export async function loadRemoteMcp() {
   if (!(await loadRemoteMcpServers())) return
   for (const server of remoteMcpServers.value ?? []) if (server.enabled) void checkRemoteMcp(server)
 }
-
-export const reorderRemoteMcp = createOrderSaver({
-  readOrder: () => remoteMcpServers.value?.map(({ name }) => name) ?? [],
-  showInOrder: (names) => {
-    remoteMcpServers.value = inOrder(remoteMcpServers.value ?? [], names, 'name')
-  },
-  requestSave: (names) => api['remote-mcp'].order.$put({ json: { ids: names } }),
-  error: remoteMcpError,
-})
 
 export function selectRemoteMcp(server: RegisteredRemoteMcpServer) {
   selectedRemoteMcpName.value = server.name

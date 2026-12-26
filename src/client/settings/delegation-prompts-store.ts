@@ -5,7 +5,6 @@ import {
   type DelegationPromptInput,
 } from '../../shared/delegation'
 import { api } from '../api'
-import { inOrder } from '../projects/projects-store'
 import { createOrderSaver } from './order-saver'
 
 const emptyPrompt: DelegationPromptInput = {
@@ -40,14 +39,23 @@ function hasSameContent(left: DelegationPromptInput, right: DelegationPromptInpu
   )
 }
 
+const { reorder: reorderDelegationPrompts, beginFetch } = createOrderSaver({
+  items: delegationPrompts,
+  key: 'id',
+  requestSave: (ids) => api['delegation-prompts'].order.$put({ json: { ids } }),
+  error: delegationPromptsError,
+})
+export { reorderDelegationPrompts }
+
 async function requestPrompts(
   request: Promise<{ json: () => Promise<{ prompts: DelegationPrompt[] } | { error: string }> }>,
   failureMessage: string,
 ) {
+  const keepLatestOrder = beginFetch()
   try {
     const result = await (await request).json()
     if ('prompts' in result) {
-      delegationPrompts.value = result.prompts
+      delegationPrompts.value = keepLatestOrder(result.prompts)
       delegationPromptsError.value = ''
       return true
     }
@@ -61,15 +69,6 @@ async function requestPrompts(
 export function loadDelegationPrompts() {
   return requestPrompts(api['delegation-prompts'].$get(), '依頼の一覧を取得できませんでした')
 }
-
-export const reorderDelegationPrompts = createOrderSaver({
-  readOrder: () => delegationPrompts.value?.map(({ id }) => id) ?? [],
-  showInOrder: (ids) => {
-    delegationPrompts.value = inOrder(delegationPrompts.value ?? [], ids)
-  },
-  requestSave: (ids) => api['delegation-prompts'].order.$put({ json: { ids } }),
-  error: delegationPromptsError,
-})
 
 export function openDelegationPrompt(prompt: EditedPrompt = emptyPrompt) {
   openedDelegationPrompt.value = prompt
