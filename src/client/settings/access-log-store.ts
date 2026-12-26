@@ -33,20 +33,20 @@ export async function loadAccessLogs() {
 }
 
 async function fetchLog(id: string) {
-  const data = await (await api.isolation.logs[':id'].$get({ param: { id } })).json()
-  if ('error' in data) throw new Error(data.error)
-  return data
+  try {
+    return await (await api.isolation.logs[':id'].$get({ param: { id } })).json()
+  } catch {
+    return { error: '記録を取得できませんでした' }
+  }
 }
 
 export async function loadOpenedLog() {
   const id = openedLogId.value!
   accessLogError.value = ''
-  try {
-    const log = await fetchLog(id)
-    if (openedLogId.value === id) openedLogDetail.value = log
-  } catch {
-    if (openedLogId.value === id) accessLogError.value = '記録を取得できませんでした'
-  }
+  const log = await fetchLog(id)
+  if (openedLogId.value !== id) return
+  if ('error' in log) accessLogError.value = log.error
+  else openedLogDetail.value = log
 }
 
 export function openAccessLog(id: string) {
@@ -65,10 +65,7 @@ export function refreshConversationLog() {
   const [agentId] = isolatedAgentTurn.value.split(' ')
   if (!agentId) return
   const request = ++latestConversationRequest
-  void fetchLog(agentId).then(
-    (log) => {
-      if (request === latestConversationRequest) conversationLog.value = log
-    },
-    () => {},
-  )
+  void fetchLog(agentId).then((log) => {
+    if (request === latestConversationRequest && !('error' in log)) conversationLog.value = log
+  })
 }

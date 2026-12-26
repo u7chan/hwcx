@@ -1,4 +1,5 @@
 import { existsSync, mkdirSync, readdirSync, rmSync, statSync } from 'node:fs'
+import { dirname } from 'node:path'
 import {
   accessLogDays,
   otherHosts,
@@ -18,7 +19,8 @@ const maxHostLength = 260
 const saveIntervalMs = 1000
 const sweepIntervalMs = 3_600_000
 const keptMs = accessLogDays * 86_400_000
-const recorders = new Map<string, AccessRecorder>()
+const retryIntervalMs = 30_000
+const unsaved = new Map<string, UnsavedAccess>()
 
 const logsDir = (dir: string) => dir + '/isolation-log'
 const logPath = (dir: string, id: string) => `${logsDir(dir)}/${id}.json`
@@ -47,6 +49,12 @@ function readStoredLog(path: string): StoredLog | undefined {
   return log
 }
 
+function writeLog(path: string, log: StoredLog) {
+  const folder = dirname(path)
+  if (!existsSync(folder)) mkdirSync(folder, { mode: 0o700 })
+  writeSettings(path, log)
+}
+
 function isKept(timeMs: number, now = Date.now()) {
   return now - timeMs <= keptMs
 }
@@ -58,10 +66,14 @@ function keptPart(log: StoredLog, now?: number): StoredLog | undefined {
 
 const keyOf = ({ host, allowed }: Pick<HostAccess, 'host' | 'allowed'>) => allowed + ' ' + host
 
-function addAccess(hosts: Map<string, HostAccess>, added: HostAccess) {
-  const listed =
-    added.host.length <= maxHostLength && (hosts.has(keyOf(added)) || hosts.size < maxHosts)
-  const access = listed ? added : { ...added, host: otherHosts }
+const listedKeys = (hosts: Iterable<HostAccess>) =>
+  new Set([...hosts].filter(({ host }) => host !== otherHosts).map(keyOf))
+
+function addAccess(hosts: Map<string, HostAccess>, added: HostAccess, listed: Set<string>) {
+  const fits = listed.has(keyOf(added)) || listed.size < maxHosts
+  const named = added.host !== otherHosts && added.host.length <= maxHostLength && fits
+  const access = named ? added : { ...added, host: otherHosts }
+  if (named) listed.add(keyOf(access))
   const known = hosts.get(keyOf(access))
   hosts.set(keyOf(access), {
     ...access,
@@ -70,30 +82,55 @@ function addAccess(hosts: Map<string, HostAccess>, added: HostAccess) {
   })
 }
 
-class AccessRecorder {
-  private unsaved = new Map<string, HostAccess>()
+class UnsavedAccess {
+  private readonly hosts = new Map<string, HostAccess>()
+  private readonly listed: Set<string>
   private pendingSave?: Timer
   private failed = false
 
   constructor(
     private readonly path: string,
     private readonly agent: Omit<StoredLog, 'startedAt' | 'hosts'>,
-  ) {}
-
-  record(host: string, allowed: boolean) {
-    addAccess(this.unsaved, { host, allowed, count: 1, lastAt: Date.now() })
-    this.pendingSave ??= setTimeout(() => this.save(), saveIntervalMs)
+  ) {
+    const saved = this.readSaved()
+    this.listed = listedKeys((saved && keptPart(saved)?.hosts) ?? [])
   }
 
-  withUnsaved(stored: StoredLog | undefined): StoredLog {
-    const log = (stored && keptPart(stored)) ?? {
+  private readSaved() {
+    try {
+      return readStoredLog(this.path)
+    } catch (error) {
+      this.reportFailure(error)
+    }
+  }
+
+  private reportFailure(error: unknown) {
+    if (!this.failed) console.error('isolation log', this.path, error)
+    this.failed = true
+  }
+
+  private saveAfter(delayMs: number) {
+    this.pendingSave ??= setTimeout(() => this.save(), delayMs)
+  }
+
+  record(host: string, allowed: boolean) {
+    addAccess(this.hosts, { host, allowed, count: 1, lastAt: Date.now() }, this.listed)
+    this.saveAfter(saveIntervalMs)
+  }
+
+  addedTo(stored: StoredLog | undefined): StoredLog | undefined {
+    const kept = stored && keptPart(stored)
+    const added = [...this.hosts.values()].filter(({ lastAt }) => isKept(lastAt))
+    if (!added.length) return kept
+    const log = kept ?? {
       ...this.agent,
       name: stored?.name ?? this.agent.name,
-      startedAt: Date.now(),
+      startedAt: Math.min(...added.map(({ lastAt }) => lastAt)),
       hosts: [],
     }
     const hosts = new Map(log.hosts.map((access) => [keyOf(access), access]))
-    for (const access of this.unsaved.values()) addAccess(hosts, access)
+    const listed = listedKeys(log.hosts)
+    for (const access of added) addAccess(hosts, access, listed)
     return { ...log, hosts: [...hosts.values()] }
   }
 
@@ -101,14 +138,12 @@ class AccessRecorder {
     clearTimeout(this.pendingSave)
     this.pendingSave = undefined
     try {
-      const stored = readStoredLog(this.path)
-      if (stored && !this.unsaved.size) return
-      writeSettings(this.path, this.withUnsaved(stored))
-      this.unsaved.clear()
-      this.failed = false
+      const log = this.addedTo(readStoredLog(this.path))
+      if (log) writeLog(this.path, log)
+      unsaved.delete(this.path)
     } catch (error) {
-      if (!this.failed) console.error('isolation log', this.path, error)
-      this.failed = true
+      this.reportFailure(error)
+      this.saveAfter(retryIntervalMs)
     }
   }
 }
@@ -121,28 +156,33 @@ function logFailure(action: () => void) {
   }
 }
 
-export function openAccessLog(dir: string, { id, name, provider, model, isolation }: LoggedAgent) {
-  logFailure(() => mkdirSync(logsDir(dir), { recursive: true, mode: 0o700 }))
-  const agent = { name, provider, model, folder: isolation!.folder }
-  const recorder = new AccessRecorder(logPath(dir, id), agent)
-  recorders.set(id, recorder)
-  recorder.save()
-  return recorder
+function agentInfo({ name, provider, model, isolation }: LoggedAgent) {
+  return { name, provider, model, folder: isolation!.folder }
 }
 
-export function closeAccessLog(id: string) {
-  recorders.get(id)?.save()
-  recorders.delete(id)
+export function createAccessLog(dir: string, agent: LoggedAgent) {
+  logFailure(() => {
+    const path = logPath(dir, agent.id)
+    if (existsSync(path)) return
+    writeLog(path, { ...agentInfo(agent), startedAt: Date.now(), hosts: [] })
+  })
+}
+
+export function recordAccess(dir: string, agent: LoggedAgent, host: string, allowed: boolean) {
+  const path = logPath(dir, agent.id)
+  const access = unsaved.get(path) ?? new UnsavedAccess(path, agentInfo(agent))
+  unsaved.set(path, access)
+  access.record(host, allowed)
 }
 
 export function saveAccessLogs() {
-  for (const recorder of recorders.values()) recorder.save()
+  for (const access of [...unsaved.values()]) access.save()
 }
 
 export function keepNameInLog(dir: string, id: string, name: string) {
   logFailure(() => {
     const stored = readStoredLog(logPath(dir, id))
-    if (stored) writeSettings(logPath(dir, id), { ...stored, name })
+    if (stored) writeLog(logPath(dir, id), { ...stored, name })
   })
 }
 
@@ -156,7 +196,7 @@ function sweepLog(path: string, now: number) {
     if (isKept(statSync(path).mtimeMs, now)) return
   }
   if (!kept) rmSync(path, { force: true })
-  else if (kept.hosts.length < stored!.hosts.length) writeSettings(path, kept)
+  else if (kept.hosts.length < stored!.hosts.length) writeLog(path, kept)
 }
 
 export function removeExpiredLogs(dir: string, now = Date.now()) {
@@ -178,9 +218,10 @@ export function readAccessLog(
   currentNames: ReadonlyMap<string, string>,
 ): AccessLog | undefined {
   if (!isGeneratedAgentId(id)) return
-  const stored = readStoredLog(logPath(dir, id))
-  const recorder = recorders.get(id)
-  const log = recorder ? recorder.withUnsaved(stored) : stored && keptPart(stored)
+  const path = logPath(dir, id)
+  const stored = readStoredLog(path)
+  const added = unsaved.get(path)
+  const log = added ? added.addedTo(stored) : stored && keptPart(stored)
   if (!log) return
   return {
     ...log,

@@ -2,7 +2,7 @@ import { mkdirSync } from 'node:fs'
 import type { Server } from 'node:net'
 import type { Provider } from '../../shared/project'
 import { savedAgents } from '../projects/agents'
-import { closeAccessLog, openAccessLog } from './access-log'
+import { createAccessLog, recordAccess } from './access-log'
 import type { Credentials } from './isolated-cli'
 import { isolatedCli } from './isolated-clis'
 import { isolatedDir } from './paths'
@@ -29,12 +29,12 @@ export function startRelay(dir: string, { id, cli }: { id: string; cli: Provider
   const running = relays.get(id)
   if (running) return running
   mkdirSync(relayDir(dir, id), { recursive: true, mode: 0o700 })
-  const agent = savedAgents(dir).find((item) => item.id === id)
-  const log = agent?.isolation && openAccessLog(dir, agent)
+  const agent = savedAgents(dir).find((item) => item.id === id && item.isolation)
+  if (agent) createAccessLog(dir, agent)
   const relay = openRelay(relayDir(dir, id) + '/relay.sock', {
     hosts: isolatedCli(cli).hosts,
     credentials: () => claimCredentials(id),
-    record: (host, allowed) => log?.record(host, allowed),
+    record: (host, allowed) => agent && recordAccess(dir, agent, host, allowed),
   })
   relays.set(id, relay)
   relay.catch(() => relays.delete(id))
@@ -46,7 +46,6 @@ export async function stopRelay(id: string) {
   const relay = relays.get(id)
   relays.delete(id)
   ;(await relay?.catch(() => undefined))?.close()
-  closeAccessLog(id)
 }
 
 export async function restoreRelays(dir: string) {

@@ -95,7 +95,7 @@ export function isolationRoutes(
     .get('/isolation/logs/:id', (c) => {
       try {
         const log = readAccessLog(dir, c.req.param('id'), currentNames(dir))
-        return log ? c.json(log, 200) : c.json({ error: '記録が見つかりません' }, 404)
+        return log ? c.json(log, 200) : c.json({ error: 'まだ記録がありません' }, 404)
       } catch (error) {
         console.error(c.req.path, error)
         return c.json({ error: '記録を読み取れませんでした' }, 503)

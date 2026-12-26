@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, expect, test } from 'bun:test'
+import { afterEach, beforeEach, expect, setSystemTime, test } from 'bun:test'
 import {
   chmodSync,
   existsSync,
@@ -12,11 +12,12 @@ import {
 import { connect } from 'node:net'
 import type { HostAccess } from '../../../src/shared/access-log'
 import {
-  closeAccessLog,
+  createAccessLog,
   listAccessLogs,
-  openAccessLog,
   readAccessLog,
+  recordAccess,
   removeExpiredLogs,
+  saveAccessLogs,
 } from '../../../src/server/isolation/access-log'
 import {
   relayDir,
@@ -59,48 +60,74 @@ beforeEach(async () => {
 
 afterEach(async () => {
   await stopRelay(id)
+  setSystemTime()
+  saveAccessLogs()
   rmSync(dir, { recursive: true, force: true })
 })
 
+const allow = (host: string) => recordAccess(dir, agent, host, true)
+const refuse = (host: string) => recordAccess(dir, agent, host, false)
+const countOf = (host: string, allowed: boolean) =>
+  readAccessLog(dir, id, current)?.hosts.find(
+    (access) => access.host === host && access.allowed === allowed,
+  )?.count
+const savedCounts = () =>
+  JSON.parse(readFileSync(path, 'utf8')).hosts.map(({ host, count }: HostAccess) => [host, count])
+
 test('Connections are counted per host, and allowed and refused ones are kept apart', () => {
-  const log = openAccessLog(dir, agent)
-  log.record('api.example', true)
-  log.record('api.example', true)
-  log.record('api.example', false)
-  expect(readAccessLog(dir, id, current)).toMatchObject({
+  createAccessLog(dir, agent)
+  allow('api.example')
+  allow('api.example')
+  refuse('api.example')
+  const log = {
     agentId: id,
     name: 'Renamed',
     folder: 'apps/drum-pad',
     ended: false,
     hostCount: 2,
-    hosts: [
-      { host: 'api.example', allowed: true, count: 2 },
-      { host: 'api.example', allowed: false, count: 1 },
-    ],
-  })
-  expect(statSync(`${dir}/isolation-log/${id}.json`).mode & 0o777).toBe(0o600)
+    hosts: expect.arrayContaining([
+      expect.objectContaining({ host: 'api.example', allowed: true, count: 2 }),
+      expect.objectContaining({ host: 'api.example', allowed: false, count: 1 }),
+    ]),
+  }
+  expect(readAccessLog(dir, id, current)).toMatchObject(log)
+  expect(readAccessLog(dir, id, current)).toMatchObject(log)
+  saveAccessLogs()
+  saveAccessLogs()
+  expect(readAccessLog(dir, id, current)).toMatchObject(log)
+  allow('api.example')
+  expect(countOf('api.example', true)).toBe(3)
+  expect(statSync(path).mode & 0o777).toBe(0o600)
 })
 
-test('A log continues after a restart', () => {
-  openAccessLog(dir, agent).record('one.example', true)
-  closeAccessLog(id)
-  openAccessLog(dir, agent).record('one.example', true)
-  expect(readAccessLog(dir, id, current)?.hosts).toMatchObject([{ count: 2 }])
+test('Reading a log does not write to it', () => {
+  createAccessLog(dir, agent)
+  allow('api.example')
+  const before = readFileSync(path, 'utf8')
+  readAccessLog(dir, id, current)
+  listAccessLogs(dir, current)
+  expect(readFileSync(path, 'utf8')).toBe(before)
 })
 
-test('A log that cannot be read is kept, and later connections are added once it can', () => {
-  openAccessLog(dir, agent).record('one.example', true)
-  closeAccessLog(id)
+test('Connections during an outage are kept across relays and added afterwards', async () => {
+  createAccessLog(dir, agent)
+  allow('one.example')
+  saveAccessLogs()
+  const saved = readFileSync(path, 'utf8')
   chmodSync(path, 0)
-  const log = openAccessLog(dir, agent)
-  log.record('one.example', true)
-  log.save()
+  allow('one.example')
+  saveAccessLogs()
+  await startRelay(dir, { id, cli: 'claude' })
+  await stopRelay(id)
   expect(() => readAccessLog(dir, id, current)).toThrow()
   expect(listAccessLogs(dir, current)).toEqual([])
   chmodSync(path, 0o600)
-  expect(readAccessLog(dir, id, current)?.hosts).toMatchObject([{ count: 2 }])
-  closeAccessLog(id)
-  expect(JSON.parse(readFileSync(path, 'utf8')).hosts).toMatchObject([{ count: 2 }])
+  expect(readFileSync(path, 'utf8')).toBe(saved)
+  await startRelay(dir, { id, cli: 'claude' })
+  allow('one.example')
+  expect(countOf('one.example', true)).toBe(3)
+  saveAccessLogs()
+  expect(savedCounts()).toEqual([['one.example', 3]])
 })
 
 test('Files with an unexpected shape neither stop the relay nor get replaced', async () => {
@@ -108,48 +135,50 @@ test('Files with an unexpected shape neither stop the relay nor get replaced', a
   for (const content of ['{', 'null', '[]', '{"hosts":{}}', '{"hosts":[null]}']) {
     writeFileSync(path, content)
     await startRelay(dir, { id, cli: 'claude' })
+    refuse('other.example')
+    saveAccessLogs()
     await stopRelay(id)
     expect(readFileSync(path, 'utf8')).toBe(content)
   }
+  rmSync(path)
 })
 
-test('A recorder left over from an earlier launch adds to the current log', () => {
-  const old = openAccessLog(dir, agent)
-  old.record('one.example', true)
-  closeAccessLog(id)
-  const next = openAccessLog(dir, agent)
-  next.record('one.example', true)
-  next.save()
-  old.record('late.example', false)
-  old.save()
-  expect(readAccessLog(dir, id, current)?.hosts.map(({ host, count }) => [host, count])).toEqual(
-    expect.arrayContaining([
-      ['one.example', 2],
-      ['late.example', 1],
-    ]),
-  )
-})
-
-test('Endless new hosts are gathered into one entry', () => {
-  const log = openAccessLog(dir, agent)
-  for (let index = 0; index < 250; index++) log.record(`host-${index}.example`, false)
-  log.record('host-0.example', false)
-  const { hosts } = readAccessLog(dir, id, current)!
-  expect(hosts).toHaveLength(201)
-  expect(hosts.find(({ host }) => host === '*')?.count).toBe(50)
-  expect(hosts.find(({ host }) => host === 'host-0.example')?.count).toBe(2)
-  log.record('a'.repeat(5000), false)
-  log.save()
-  expect(readAccessLog(dir, id, current)?.hosts).toHaveLength(201)
+test('Known hosts keep counting past the limit, and only new ones are gathered', () => {
+  createAccessLog(dir, agent)
+  allow('known.example')
+  saveAccessLogs()
+  for (let index = 0; index < 250; index++) refuse(`host-${index}.example`)
+  allow('known.example')
+  allow('new.example')
+  const expected = () => {
+    expect(countOf('known.example', true)).toBe(2)
+    expect(countOf('host-0.example', false)).toBe(1)
+    expect(countOf('host-198.example', false)).toBe(1)
+    expect(countOf('*', false)).toBe(51)
+    expect(countOf('*', true)).toBe(1)
+    expect(readAccessLog(dir, id, current)?.hosts).toHaveLength(202)
+  }
+  expected()
+  saveAccessLogs()
+  expected()
+  refuse('a'.repeat(5000))
+  refuse('host-0.example')
+  saveAccessLogs()
+  expect(countOf('*', false)).toBe(52)
+  expect(countOf('host-0.example', false)).toBe(2)
   expect(statSync(path).size).toBeLessThan(30_000)
 })
 
-test('Logs outlive the agent under its last name', () => {
-  openAccessLog(dir, agent).record('api.example', true)
-  closeAccessLog(id)
+test('Logs outlive the agent under its last name, even when a connection is recorded late', () => {
+  createAccessLog(dir, agent)
+  allow('api.example')
   writeSettings(dir + '/agent-names.json', { ['sandbox/' + id]: 'Last name' })
   removeAgent(dir, id)
-  expect(listAccessLogs(dir, none)).toMatchObject([{ name: 'Last name', ended: true }])
+  refuse('late.example')
+  saveAccessLogs()
+  expect(listAccessLogs(dir, none)).toMatchObject([
+    { name: 'Last name', ended: true, hostCount: 2 },
+  ])
 })
 
 test('Ending an agent finishes even when its log is broken', () => {
@@ -163,44 +192,46 @@ test('Ending an agent finishes even when its log is broken', () => {
   expect(readAgentSession(dir, id)).toBeUndefined()
 })
 
-test('Expiry follows the last connection, not when the file was touched', () => {
-  const daysAgo = (days: number) => Date.now() - days * dayMs
-  const access = (host: string, days: number): HostAccess => ({
-    host,
-    allowed: true,
-    count: 1,
-    lastAt: daysAgo(days),
-  })
-  const write = (startedDaysAgo: number, hosts: HostAccess[]) => {
-    const { isolation, id: _id, ...info } = agent
-    mkdirSync(dir + '/isolation-log', { recursive: true })
-    const log = { ...info, folder: isolation.folder, startedAt: daysAgo(startedDaysAgo), hosts }
-    writeSettings(path, log)
-  }
-  write(200, [access('old.example', 91), access('recent.example', 89)])
+test('Each host expires 90 days after its last connection, and then the log itself', async () => {
+  const start = Date.now()
+  const advanceTo = (day: number) => setSystemTime(new Date(start + day * dayMs))
+  await startRelay(dir, { id, cli: 'claude' })
+  allow('old.example')
+  advanceTo(50)
+  allow('recent.example')
+  saveAccessLogs()
+  advanceTo(91)
   utimesSync(path, new Date(0), new Date(0))
-  expect(readAccessLog(dir, id, none)?.hosts).toMatchObject([{ host: 'recent.example' }])
+  expect(readAccessLog(dir, id, current)?.hosts).toMatchObject([{ host: 'recent.example' }])
   removeExpiredLogs(dir)
-  expect(readFileSync(path, 'utf8')).not.toContain('old.example')
-  write(200, [access('old.example', 91)])
-  expect(readAccessLog(dir, id, none)).toBeUndefined()
-  openAccessLog(dir, agent)
-  closeAccessLog(id)
+  expect(savedCounts()).toEqual([['recent.example', 1]])
+  advanceTo(141)
+  utimesSync(path, new Date(), new Date())
+  expect(readAccessLog(dir, id, current)).toBeUndefined()
+  expect(listAccessLogs(dir, current)).toEqual([])
   removeExpiredLogs(dir)
+  saveAccessLogs()
+  await stopRelay(id)
   expect(existsSync(path)).toBe(false)
-  openAccessLog(dir, agent).record('new.example', true)
-  expect(readAccessLog(dir, id, current)?.hosts).toHaveLength(1)
+  allow('new.example')
+  expect(readAccessLog(dir, id, current)).toMatchObject({
+    startedAt: Date.now(),
+    hosts: [{ host: 'new.example', count: 1 }],
+  })
 })
 
 test('A log that cannot be written never stops the connection', async () => {
   await Bun.write(dir + '/isolation-log', 'not a folder')
-  const log = openAccessLog(dir, agent)
-  expect(() => log.record('api.example', true)).not.toThrow()
-  expect(() => closeAccessLog(id)).not.toThrow()
+  expect(() => createAccessLog(dir, agent)).not.toThrow()
+  expect(() => allow('api.example')).not.toThrow()
+  expect(() => saveAccessLogs()).not.toThrow()
+  rmSync(dir + '/isolation-log')
+  saveAccessLogs()
+  expect(savedCounts()).toEqual([['api.example', 1]])
 })
 
 test('Only agent IDs name a log', () => {
-  openAccessLog(dir, agent)
+  createAccessLog(dir, agent)
   for (const name of ['../agents', '', 'claude', id + '/../../agents'])
     expect(readAccessLog(dir, name, current)).toBeUndefined()
 })
