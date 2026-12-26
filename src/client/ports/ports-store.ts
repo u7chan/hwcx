@@ -11,10 +11,12 @@ export async function loadPorts() {
   loadingPorts.value = true
   try {
     const response = await api.ports.$get()
-    const data = await response.json()
-    if ('error' in data) portsError.value = data.error
-    else {
+    if (response.status === 503) {
+      const data = await response.json()
       previewPorts.value = data
+      portsError.value = data.error
+    } else {
+      previewPorts.value = await response.json()
       portsError.value = ''
     }
   } catch {
