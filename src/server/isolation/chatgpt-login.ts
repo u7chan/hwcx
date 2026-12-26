@@ -177,8 +177,8 @@ function readCallback(address: string, { clientId, state }: Attempt) {
   return { code, clientId: issuedClientId }
 }
 
-async function untilRenewed(dir: string) {
-  while (renewals.has(dir)) await renewals.get(dir)!.catch(() => {})
+function settledRenewal(dir: string) {
+  return renewals.get(dir)?.catch(() => {})
 }
 
 function loginTimes(expiresInSeconds: number) {
@@ -204,6 +204,7 @@ export async function finishChatGptLogin(dir: string, callbackUrl: string) {
     })
   } catch (error) {
     if (!(error instanceof TokenRequestError) || error.status >= 500) throw error
+    if (error.code === 'invalid_grant') next.clientId = clientId
     throw new IsolationError(
       'このアドレスは使えません。コードは1回しか使えないため、もう一度 ChatGPT を開いてください',
     )
@@ -216,7 +217,7 @@ export async function finishChatGptLogin(dir: string, callbackUrl: string) {
     await discardTokens()
     throw error
   })
-  await untilRenewed(dir)
+  while (renewals.has(dir)) await settledRenewal(dir)
   if (attempts.get(dir) !== next) {
     await discardTokens()
     throw new IsolationError(
@@ -247,7 +248,7 @@ export async function finishChatGptLogin(dir: string, callbackUrl: string) {
 }
 
 export async function logOutOfChatGpt(dir: string) {
-  await untilRenewed(dir)
+  while (renewals.has(dir)) await settledRenewal(dir)
   attempts.delete(dir)
   const login = readChatGptLogin(dir)
   removeChatGptLogin(dir)

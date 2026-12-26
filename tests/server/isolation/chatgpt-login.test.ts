@@ -155,6 +155,28 @@ test('A client ID that OpenAI rejects is not used again', async () => {
   expect(readChatGptLogin(dir)?.clientId).toBe('issued')
 })
 
+test('A new code is requested for the same client after the first one fails', async () => {
+  answers = [Response.json({ error: 'invalid_grant' }, { status: 400 })]
+  await expect(finish(begin())).rejects.toThrow('使えません')
+  const again = begin()
+  expect(again.client_id).toBe('issued')
+  await finish(again)
+  expect(readChatGptLogin(dir)?.clientId).toBe('issued')
+})
+
+test('A renewal requested right after logging out cannot bring the login back', async () => {
+  await finish(begin())
+  const late = Response.json({ access_token: 'late', refresh_token: 'late', expires_in: 3600 })
+  setSystemTime(Date.now() + 3600_000)
+  const loggingOut = logOutOfChatGpt(dir)
+  const renewal = chatGptAccess(dir).catch(() => 'refused' as const)
+  answers = [new Response(), late]
+  expect(await loggingOut).toBe(true)
+  expect(await renewal).toBe('refused')
+  expect(readChatGptLogin(dir)).toBeUndefined()
+  expect(requests.map(({ path }) => path)).toEqual(['token', 'revoke'])
+})
+
 test('Logging out cancels a login that is still being finished', async () => {
   await finish(begin())
   const parameters = begin()
