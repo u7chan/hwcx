@@ -115,7 +115,7 @@ export function ContextMeter({ agent }: { agent: Agent }) {
               </tr>
             </tbody>
           </table>
-          {canPostponeCompaction(agent.provider) && (
+          {canPostponeCompaction(agent.provider) && !agent.isolation && (
             <div class="compaction-timing">
               自動圧縮のタイミング
               <ModeSwitch

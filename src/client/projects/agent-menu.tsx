@@ -109,6 +109,7 @@ export function AgentMenu({
     projectsState.value.status === 'ready'
       ? projectsState.value.projects.find((item) => item.id === projectId)
       : undefined
+  const isolation = project?.agents.find((agent) => agent.id === agentId)?.isolation
   const worktreeAgents = project?.agents.filter((agent) => agent.worktreeId === worktreeId) ?? []
   const sharingAgentIds = worktreeAgents.map((agent) => agent.id).filter((id) => id !== agentId)
   const closingShared = deleting && sharingAgentIds.length > 0
@@ -435,7 +436,11 @@ export function AgentMenu({
             ) : (
               <>
                 <span>「{name}」を終了しますか？</span>
-                <small>端末を終了し、一覧から削除します</small>
+                <small>
+                  {isolation
+                    ? `端末と隔離環境を終了し、会話と一緒に一覧から削除します。${isolation.folder} は残ります`
+                    : '端末を終了し、一覧から削除します'}
+                </small>
               </>
             )}
             {warning === 'blocked' ? (

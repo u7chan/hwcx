@@ -1,0 +1,133 @@
+import { Hono } from 'hono'
+import { validator } from 'hono/validator'
+import type { NewIsolatedAgent } from '../../shared/isolation'
+import type { AuthBindings } from '../auth/auth'
+import { runInBackground } from '../background'
+import type { HistoryEvents } from '../conversation/events'
+import { findTarget, savedAgents } from '../projects/agents'
+import type { Launch } from '../projects/launch'
+import { getCatalog, offersModel } from '../providers/models'
+import { requireIsolation } from './container'
+import { createIsolatedAgent, parseNewIsolatedAgent } from './create-agent'
+import { readFolders } from './folders'
+import { prepareImage } from './image'
+import { IsolationError } from './isolation-error'
+import {
+  readIsolationSettings,
+  removeClaudeToken,
+  saveClaudeToken,
+  setIsolationEnabled,
+} from './settings'
+import { checkClaudeToken, isClaudeToken } from './token-check'
+
+const missingAgentError = '依頼元のエージェントが見つかりません'
+const tokenErrors = {
+  invalid: 'このトークンは使えません。発行し直してください',
+  unconfirmed: 'トークンを確認できませんでした。もう一度お試しください',
+}
+
+type Dependencies = {
+  launch: Launch
+  events: HistoryEvents
+  checkToken?: typeof checkClaudeToken
+  buildImage?: typeof prepareImage
+}
+
+export function isolationRoutes(
+  dir: string,
+  { launch, events, checkToken = checkClaudeToken, buildImage = prepareImage }: Dependencies,
+) {
+  function findSource(id: string) {
+    const agent = savedAgents(dir).find((item) => item.id === id)
+    const target = agent && !agent.isolation && findTarget(dir, id)
+    return target ? { agent, root: target.cwd } : undefined
+  }
+  return new Hono<{ Bindings: AuthBindings }>()
+    .get('/isolation', (c) => c.json(readIsolationSettings(dir), 200))
+    .put(
+      '/isolation',
+      validator('json', (body: { enabled: boolean }, c) =>
+        typeof body?.enabled === 'boolean'
+          ? { enabled: body.enabled }
+          : c.json({ error: '設定を確認してください' }, 400),
+      ),
+      (c) => {
+        const { enabled } = c.req.valid('json')
+        setIsolationEnabled(dir, enabled)
+        if (enabled) runInBackground('isolation image', buildImage())
+        return c.json(readIsolationSettings(dir), 200)
+      },
+    )
+    .put(
+      '/isolation/token',
+      validator('json', (body: { token: string }, c) => {
+        const token = typeof body?.token === 'string' ? body.token.replace(/\s/g, '') : ''
+        return isClaudeToken(token)
+          ? { token }
+          : c.json({ error: 'sk-ant-oat で始まるトークンを貼り付けてください' }, 400)
+      }),
+      async (c) => {
+        const { token } = c.req.valid('json')
+        const result = await checkToken(token).catch(() => 'unconfirmed' as const)
+        if (result !== 'valid')
+          return c.json({ error: tokenErrors[result] }, result === 'invalid' ? 400 : 503)
+        saveClaudeToken(dir, token)
+        return c.json(readIsolationSettings(dir), 200)
+      },
+    )
+    .delete('/isolation/token', (c) => {
+      removeClaudeToken(dir)
+      return c.json(readIsolationSettings(dir), 200)
+    })
+    .get('/agents/:id/folders', async (c) => {
+      const source = findSource(c.req.param('id'))
+      if (!source) return c.json({ error: missingAgentError }, 404)
+      try {
+        return c.json(await readFolders(source.root), 200)
+      } catch (error) {
+        console.error(c.req.path, error)
+        return c.json({ error: 'フォルダーの一覧を取得できませんでした' }, 503)
+      }
+    })
+    .post(
+      '/agents/:id/isolated-agents',
+      validator('json', async (body: NewIsolatedAgent, c) => {
+        const request = parseNewIsolatedAgent(body)
+        if (!request) return c.json({ error: '依頼の内容を確認してください' }, 400)
+        const { provider, model, effort } = request
+        if (model !== undefined || effort !== undefined) {
+          const offered = offersModel(
+            await getCatalog({ allowExpired: true }),
+            provider,
+            model,
+            effort,
+          )
+          if (!offered) return c.json({ error: 'モデルを選び直してください' }, 400)
+        }
+        return request
+      }),
+      async (c) => {
+        const source = findSource(c.req.param('id'))
+        if (!source) return c.json({ error: missingAgentError }, 404)
+        try {
+          requireIsolation(dir)
+          const { agent, started } = await createIsolatedAgent(
+            dir,
+            source,
+            c.req.valid('json'),
+            launch,
+          )
+          events.changed()
+          runInBackground(
+            'isolated agent ' + agent.id,
+            started.finally(() => events.changed()),
+          )
+          return c.json(agent, 201)
+        } catch (error) {
+          if (error instanceof IsolationError) return c.json({ error: error.message }, 409)
+          console.error(c.req.path, error)
+          return c.json({ error: '隔離エージェントを作れませんでした' }, 503)
+        }
+      },
+    )
+}

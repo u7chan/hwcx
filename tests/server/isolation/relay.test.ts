@@ -1,0 +1,56 @@
+import { afterEach, beforeEach, expect, test } from 'bun:test'
+import { mkdtempSync, rmSync, statSync } from 'node:fs'
+import { connect, type Server } from 'node:net'
+import { tmpdir } from 'node:os'
+import { openRelay } from '../../../src/server/isolation/relay'
+
+let dir: string
+let relay: Server
+let credentials: Record<string, string> | undefined
+
+beforeEach(async () => {
+  dir = mkdtempSync(tmpdir() + '/hwcx-relay-')
+  credentials = { TOKEN: 'secret' }
+  relay = await openRelay(dir + '/relay.sock', {
+    hosts: ['allowed.example'],
+    credentials: () => credentials,
+  })
+})
+
+afterEach(() => {
+  relay.close()
+  rmSync(dir, { recursive: true, force: true })
+})
+
+function exchange(request: string) {
+  return new Promise<string>((resolve) => {
+    let received = ''
+    const client = connect(dir + '/relay.sock', () => client.write(request))
+    client.on('data', (chunk) => (received += chunk))
+    client.on('close', () => resolve(received))
+  })
+}
+
+test('The container receives credentials only while they are available', async () => {
+  const response = await exchange('GET /credentials HTTP/1.1\r\nHost: hwcx\r\n\r\n')
+  expect(response).toStartWith('HTTP/1.1 200')
+  expect(response).toEndWith('{"TOKEN":"secret"}')
+  credentials = undefined
+  expect(await exchange('GET /credentials HTTP/1.1\r\n\r\n')).toStartWith('HTTP/1.1 404')
+})
+
+test('Connections to other hosts, ports, and plain HTTP are refused', async () => {
+  for (const request of [
+    'CONNECT other.example:443',
+    'CONNECT allowed.example:80',
+    'CONNECT allowed.example.other.example:443',
+    'CONNECT 127.0.0.1:3000',
+    'GET http://allowed.example/',
+    'POST /credentials',
+  ])
+    expect(await exchange(request + ' HTTP/1.1\r\n\r\n')).toStartWith('HTTP/1.1 403')
+})
+
+test('Only the owner can open the relay socket', () => {
+  expect(statSync(dir + '/relay.sock').mode & 0o777).toBe(0o600)
+})

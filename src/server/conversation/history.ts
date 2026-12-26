@@ -8,7 +8,8 @@ import { requireCli } from '../terminal/installation'
 import { findTerminal, isStartingTerminal } from '../terminal/terminal'
 import { parseModelInfo, readModelSources } from '../providers/model-info'
 import { asksRepositoryTrust, showsTrustPrompt } from '../terminal/trust'
-import { providers } from '../providers/providers'
+import { claudeHomeOf } from '../providers/claude'
+import { providerOf } from '../providers/providers'
 import { uuidPattern } from '../uuid'
 
 export type Message = {
@@ -41,12 +42,12 @@ export function messagesIn(history: Awaited<ReturnType<typeof readConversation>>
   return history && typeof history === 'object' ? history.messages : []
 }
 
-export function listThreads({ cli, cwd }: Target) {
-  return providers[cli].listThreads(cwd)
+export function listThreads(agent: Target) {
+  return providerOf(agent).listThreads(agent.cwd)
 }
 
 function formatConversation(
-  history: NonNullable<Awaited<ReturnType<(typeof providers)[Target['cli']]['readHistory']>>>,
+  history: NonNullable<Awaited<ReturnType<ReturnType<typeof providerOf>['readHistory']>>>,
   modelInfo: ReturnType<typeof parseModelInfo>,
   threadPrefix: string,
   state: {
@@ -83,7 +84,7 @@ export async function readConversation(agent: Target, dir?: string) {
     const saved = dir ? readAgentSession(dir, agent.id) : undefined
     if (!saved) return 'stopped' as const
     const [history, sources] = await Promise.all([
-      providers[cli].readHistory(saved, agent, false, null),
+      providerOf(agent).readHistory(saved, agent, false, null),
       readModelSources(agent, undefined, saved),
     ])
     if (!history?.messages.length) return 'stopped' as const
@@ -105,7 +106,7 @@ export async function readConversation(agent: Target, dir?: string) {
   const { threadPrefix } = terminal
   const active = terminal.status === 'working' || terminal.status === 'blocked'
   const [history, sources] = await Promise.all([
-    providers[cli].readHistory(threadPrefix, agent, active, terminal.context),
+    providerOf(agent).readHistory(threadPrefix, agent, active, terminal.context),
     readModelSources(agent, terminal.address, threadPrefix),
   ])
   if (!history) return null
@@ -122,7 +123,11 @@ export async function readConversation(agent: Target, dir?: string) {
   const blocked = terminal.status === 'blocked'
   const permissionRequest =
     cli === 'claude' && blocked && terminal.statusSinceMs
-      ? await readPermissionRequest(history.sessionId ?? threadPrefix, terminal.statusSinceMs)
+      ? await readPermissionRequest(
+          claudeHomeOf(agent).contextDir,
+          history.sessionId ?? threadPrefix,
+          terminal.statusSinceMs,
+        )
       : undefined
   return formatConversation(history, modelInfo, threadPrefix, {
     statusSinceMs: terminal.statusSinceMs,

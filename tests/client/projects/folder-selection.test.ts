@@ -1,0 +1,48 @@
+import { expect, test } from 'bun:test'
+import {
+  foldersWithFiles,
+  rootChoice,
+  selectionOf,
+  toShownFolders,
+} from '../../../src/client/projects/folder-selection'
+import type { Folder } from '../../../src/shared/isolation'
+
+const folder = (path: string, files: number, folders: Folder[] = []): Folder => ({
+  name: path.split('/').at(-1)!,
+  path,
+  files,
+  folders,
+})
+
+const root = folder('', 2, [
+  folder('apps', 0, [folder('apps/old', 1), folder('apps/mine', 3)]),
+  folder('assets', 1, [folder('assets/icons', 4)]),
+])
+
+test('Choosing only the root files keeps every subfolder hidden', () => {
+  const shown = new Set([''])
+  expect(rootChoice(root, shown, 'apps/new')).toBe('direct')
+  expect(toShownFolders(root, shown, 'apps/new')).toEqual([{ path: '', directOnly: true }])
+})
+
+test('A fully selected folder is sent as one entry and a partial one by its parts', () => {
+  expect(toShownFolders(root, new Set(['assets', 'assets/icons']), '')).toEqual([
+    { path: 'assets', directOnly: false },
+  ])
+  expect(toShownFolders(root, new Set(['assets']), '')).toEqual([
+    { path: 'assets', directOnly: true },
+  ])
+  expect(selectionOf(root, new Set(['assets']), '')).toBe('some')
+  expect(rootChoice(root, new Set(['assets']), '')).toBe('custom')
+})
+
+test('A folder that contains the edited one is never sent as a whole', () => {
+  const all = new Set(foldersWithFiles(root, 'apps/mine'))
+  expect(all.has('apps/mine')).toBe(false)
+  expect(rootChoice(root, all, 'apps/mine')).toBe('all')
+  expect(toShownFolders(root, all, 'apps/mine')).toEqual([
+    { path: '', directOnly: true },
+    { path: 'apps/old', directOnly: false },
+    { path: 'assets', directOnly: false },
+  ])
+})

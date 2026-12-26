@@ -11,6 +11,7 @@ import { Composer } from './composer'
 import { MessageItem, TurnNotice } from './message-item'
 import { ScheduledMessage } from './scheduled-message'
 import { DelegationReservations } from './delegation-reservation'
+import { IsolatedAgents, IsolatedBadge, IsolatedScope } from './isolated-agents'
 import { PermissionRequestDetail } from './permission-request'
 import { ToolGroup, isGroupableToolCall, type KeyedMessage, type ToolRun } from './tool-group'
 import { useEffect, useRef, useState } from 'hono/jsx'
@@ -24,6 +25,7 @@ import { ProviderIcon } from './provider-icons'
 import { conversationMode, openThreadList, setConversationMode } from './navigation-store'
 import {
   getSelectedAgent,
+  isolatedAgentsOf,
   restartingAgentIds,
   startAgent,
   startingAgentIds,
@@ -134,7 +136,9 @@ function HistoryEnd({
   const text = last.content.value
   const queued = queuedMessages.value
   const scheduledAtMs = scheduledMessage.value?.dueAtMs
-  const delegationCount = delegationReservations.value.length
+  const selected = getSelectedAgent()
+  const delegationCount =
+    delegationReservations.value.length + (selected ? isolatedAgentsOf(selected).length : 0)
   useEffect(() => {
     const scroller = end.current?.parentElement
     if (!scroller) return
@@ -179,6 +183,7 @@ function HistoryEnd({
       )}
       <ScheduledMessage />
       <DelegationReservations />
+      <IsolatedAgents />
       <div ref={end} />
       <div class="jump-to-bottom">
         <button
@@ -260,8 +265,10 @@ const History = memo(function History({ agentId }: { agentId: string }) {
     return (
       <>
         <NewConversation />
+        <IsolatedScope />
         <ScheduledMessage />
         <DelegationReservations />
+        <IsolatedAgents />
       </>
     )
   const currentTurnStart = history.findLastIndex((message) => message.role === 'user')
@@ -283,6 +290,7 @@ const History = memo(function History({ agentId }: { agentId: string }) {
 
   return (
     <>
+      <IsolatedScope />
       {rows.map((row) => {
         if ('tools' in row)
           return <ToolGroup key={row.key} tools={row.tools} inProgress={row.inProgress} />
@@ -393,6 +401,7 @@ export function Conversation({ agent }: { agent: Agent & { projectId: string } }
             {name}
           </button>
         </h2>
+        {agent.isolation && <IsolatedBadge />}
         {mode === 'GUI' && (
           <button
             type="button"

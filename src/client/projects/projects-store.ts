@@ -108,6 +108,13 @@ export function viewedWorkspacePath() {
   return place ? worktreePath(place) : ''
 }
 
+export function isolatedAgentsOf({ id, projectId }: { id: string; projectId: string }) {
+  const state = projectsState.value
+  if (state.status !== 'ready') return []
+  const project = state.projects.find((item) => item.id === projectId)
+  return project?.agents.filter(({ isolation }) => isolation?.sourceAgentId === id) ?? []
+}
+
 export const selectedAgentId = computed(() => getSelectedAgent()?.id)
 
 export const viewedWorkspaceKey = computed(() => {
@@ -396,7 +403,8 @@ function inOrder<T extends { id: string }>(items: T[], ids: string[]) {
 }
 
 function delegationRoot(agent: Agent, agents: Agent[]): Agent {
-  const source = agents.find(({ id }) => id === agent.delegatedFrom?.agentId)
+  const sourceId = agent.delegatedFrom?.agentId ?? agent.isolation?.sourceAgentId
+  const source = agents.find(({ id }) => id === sourceId)
   return source ? delegationRoot(source, agents) : agent
 }
 

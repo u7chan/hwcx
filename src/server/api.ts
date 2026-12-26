@@ -31,6 +31,7 @@ import {
 } from './terminal/terminal'
 import { createDockerCache } from './docker-cache/docker-cache'
 import { dockerCacheRoutes } from './docker-cache/routes'
+import { isolationRoutes } from './isolation/routes'
 import { portRoutes } from './ports/routes'
 import { usageRoutes } from './usage/routes'
 import { environmentRoutes } from './environment/routes'
@@ -174,6 +175,7 @@ export function createApi(dir: string, overrides: Partial<Dependencies> = {}) {
         reservations,
       }),
     )
+    .route('/', isolationRoutes(dir, { launch, events }))
     .route('/', appSettingsRoutes(dir, saveStandardCompaction))
     .route('/', selfRestartRoutes(selfRestart))
     .route('/', dockerCacheRoutes(onServer, dockerCache))

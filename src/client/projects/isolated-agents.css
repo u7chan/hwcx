@@ -1,0 +1,139 @@
+.messages:has(> .empty-history):has(> :is(.isolated-agent, .visible-scope)) {
+  align-content: safe center;
+  gap: 16px;
+  padding-block: 16px;
+  overflow-y: auto;
+
+  & > .empty-history {
+    min-height: 0;
+  }
+}
+
+.messages > :is(.isolated-agent, .visible-scope) {
+  box-sizing: border-box;
+  width: 100%;
+  margin-block: 12px;
+}
+
+.isolated-agent {
+  display: grid;
+  gap: 8px;
+  padding: 12px 14px 4px;
+  border: 1px dashed var(--color-border);
+  border-radius: 12px;
+  background: var(--color-surface);
+  color: var(--color-text);
+
+  &[data-progress='done'] {
+    border-style: solid;
+  }
+
+  & header,
+  & p,
+  & .isolated-progress {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  & header {
+    flex-wrap: wrap;
+    font-size: 15px;
+
+    & > svg {
+      flex: none;
+    }
+
+    & > strong {
+      min-width: 0;
+      overflow-wrap: anywhere;
+    }
+
+    & > span {
+      color: var(--color-text-muted);
+      font-size: 13px;
+    }
+  }
+
+  & header > .isolated-progress {
+    margin-left: auto;
+    gap: 6px;
+
+    &[data-progress='done'] {
+      color: var(--color-success);
+    }
+
+    &:is([data-progress='attention'], [data-progress='stopped']) {
+      color: var(--color-warning);
+    }
+  }
+
+  & p {
+    margin: 0;
+    color: var(--color-text-soft);
+    font-size: 14px;
+
+    & > svg {
+      flex: none;
+      color: var(--color-text-muted);
+    }
+
+    & > span {
+      min-width: 0;
+      overflow-wrap: anywhere;
+    }
+  }
+
+  & footer {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-inline: -10px;
+  }
+
+  & button {
+    min-height: 44px;
+    padding-inline: 10px;
+    border: 0;
+    border-radius: var(--radius-md);
+    background: transparent;
+    color: var(--color-link);
+    font-size: 15px;
+    cursor: pointer;
+
+    &:disabled {
+      opacity: 0.5;
+      cursor: default;
+    }
+
+    &:enabled:active {
+      background: var(--color-active);
+    }
+
+    @media (hover: hover) and (pointer: fine) {
+      &:enabled:hover {
+        background: var(--color-hover);
+      }
+    }
+  }
+}
+
+.isolated-badge {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 8px;
+  border-radius: 999px;
+  background: var(--color-active);
+  color: var(--color-link);
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+
+  @media (max-width: 480px) {
+    & > span {
+      display: none;
+    }
+  }
+}

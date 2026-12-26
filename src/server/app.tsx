@@ -168,6 +168,8 @@ export function createServer(dir: string, events = new HistoryEvents()) {
       }
       if (path === '/api/projects/clone') server.timeout(req, 150)
       if (/^\/api\/projects\/[^/]+\/agents$/.test(path)) server.timeout(req, 240)
+      if (path === '/api/isolation/token') server.timeout(req, 45)
+      if (path.endsWith('/isolated-agents')) server.timeout(req, 120)
       if (path === '/api/conversation/send') server.timeout(req, 75)
       if (path === '/api/conversation/pull-request') server.timeout(req, 45)
       if (path === '/api/self-restart/failure') server.timeout(req, 0)

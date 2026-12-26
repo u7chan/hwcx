@@ -18,6 +18,7 @@ import {
 import {
   claudeCacheExpiry,
   claudeCapabilities,
+  claudeHomeOf,
   claudeTitle,
   claudeReturnedPrompt,
   claudeRunsOnlyBackgroundTasks,
@@ -25,7 +26,10 @@ import {
   claudeSystemPrompt,
   claudeTurnTimes,
   listClaudeThreads,
+  onlyClaudeSession,
   readClaudeHistory,
+  userClaudeHome,
+  type ClaudeHome,
 } from './claude'
 import { copyClaudeProjectThread, listClaudeProjectThreads } from './claude-project-threads'
 import {
@@ -94,6 +98,41 @@ function givenMcpServers({ remoteMcpServers = [] }: HistoryOwner) {
   return remoteMcpServers.map(({ name }) => name)
 }
 
+function claudeDefinition(
+  home: ClaudeHome,
+  session: Definition['session'],
+  projectThreads?: Definition['projectThreads'],
+): Definition {
+  return {
+    statusApp: 'claude-code',
+    tuiNotice: `TUIで${providerLabels.claude}を開き、確認を済ませてください`,
+    trustPrompt: {
+      question: /^ *Trust this (?:folder|(?<repository>repository))\? *$/m,
+      accept: /^ *❯ Yes, I trust this (?:folder|repository) *$/m,
+    },
+    newConversationCommand: '/clear',
+    allowsSlashCommandsFromGui: true,
+    startsConversationFromGui: false,
+    sendsToUnknownConversation: false,
+    sendQueuedNowKey: 'ctrl+enter',
+    returnsQueuedTextOnInterrupt: false,
+    returnedPrompt: claudeReturnedPrompt,
+    session,
+    runsOnlyBackgroundTasks: claudeRunsOnlyBackgroundTasks,
+    turnTimes: (id, cwd) => claudeTurnTimes(id, cwd, home),
+    cacheExpiry: (id, cwd) => claudeCacheExpiry(id, cwd, home),
+    title: (id, cwd) => claudeTitle(id, cwd, home),
+    recordedSystemPrompt: (id, cwd) => claudeSystemPrompt(id, cwd, home),
+    recordedCapabilities: (id, agent) =>
+      claudeCapabilities(id, agent.cwd, givenMcpServers(agent), home),
+    listThreads: (cwd) => listClaudeThreads(cwd, home),
+    projectThreads,
+    readHistory: (id, agent) => readClaudeHistory(id, agent.cwd, givenMcpServers(agent), home),
+    resumableThread: async (id, cwd) =>
+      (await readClaudeHistory(id, cwd, undefined, home)).messages.length ? id : undefined,
+  }
+}
+
 export const providers: Record<Provider, Definition> = {
   codex: {
     statusApp: 'codex',
@@ -111,33 +150,10 @@ export const providers: Record<Provider, Definition> = {
     recordedSystemPrompt: codexSystemPrompt,
     recordedCapabilities: (id, agent) => codexCapabilities(id, agent.cwd, givenMcpServers(agent)),
   },
-  claude: {
-    statusApp: 'claude-code',
-    tuiNotice: `TUIで${providerLabels.claude}を開き、確認を済ませてください`,
-    trustPrompt: {
-      question: /^ *Trust this (?:folder|(?<repository>repository))\? *$/m,
-      accept: /^ *❯ Yes, I trust this (?:folder|repository) *$/m,
-    },
-    newConversationCommand: '/clear',
-    allowsSlashCommandsFromGui: true,
-    startsConversationFromGui: false,
-    sendsToUnknownConversation: false,
-    sendQueuedNowKey: 'ctrl+enter',
-    returnsQueuedTextOnInterrupt: false,
-    returnedPrompt: claudeReturnedPrompt,
-    session: (info, cwd) => claudeSession(info.pid, cwd),
-    runsOnlyBackgroundTasks: claudeRunsOnlyBackgroundTasks,
-    turnTimes: claudeTurnTimes,
-    cacheExpiry: claudeCacheExpiry,
-    title: claudeTitle,
-    recordedSystemPrompt: claudeSystemPrompt,
-    recordedCapabilities: (id, agent) => claudeCapabilities(id, agent.cwd, givenMcpServers(agent)),
-    listThreads: listClaudeThreads,
-    projectThreads: { list: listClaudeProjectThreads, copy: copyClaudeProjectThread },
-    readHistory: (id, agent) => readClaudeHistory(id, agent.cwd, givenMcpServers(agent)),
-    resumableThread: async (id, cwd) =>
-      (await readClaudeHistory(id, cwd)).messages.length ? id : undefined,
-  },
+  claude: claudeDefinition(userClaudeHome, (info, cwd) => claudeSession(info.pid, cwd), {
+    list: listClaudeProjectThreads,
+    copy: copyClaudeProjectThread,
+  }),
   agy: {
     statusApp: 'antigravity',
     tuiNotice: `TUIで${providerLabels.agy}を開き、確認を済ませてください`,
@@ -161,4 +177,16 @@ export const providers: Record<Provider, Definition> = {
     readHistory: (id, _agent, _active, context) => readAgyHistory(id, context),
     resumableThread: async (id) => ((await readAgyHistory(id)).messages.length ? id : undefined),
   },
+}
+
+export function providerOf({
+  cli,
+  isolation,
+}: {
+  cli: Provider
+  isolation?: { dir: string }
+}): Definition {
+  if (!isolation) return providers[cli]
+  const home = claudeHomeOf({ isolation })
+  return claudeDefinition(home, (_info, cwd) => onlyClaudeSession(home, cwd))
 }

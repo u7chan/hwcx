@@ -37,13 +37,15 @@ function delegationText({ name, text }: DelegationPrompt, message: string) {
 
 export function destinations(dir: string) {
   return projectList(dir).flatMap((project) =>
-    project.agents.map(({ id, name, provider }) => ({
-      id,
-      name,
-      provider,
-      project: project.name,
-      projectId: project.id,
-    })),
+    project.agents
+      .filter(({ isolation }) => !isolation)
+      .map(({ id, name, provider }) => ({
+        id,
+        name,
+        provider,
+        project: project.name,
+        projectId: project.id,
+      })),
   )
 }
 

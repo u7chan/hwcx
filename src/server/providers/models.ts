@@ -194,3 +194,9 @@ export function createCatalog(discoverAll = discoverCatalog, now = Date.now) {
 }
 
 export const getCatalog = createCatalog()
+
+export function offersModel(catalog: Catalog, provider: Provider, id?: string, effort?: string) {
+  const model = catalog[provider].find((item) => item.id === id)
+  if (!model) return false
+  return model.efforts.length ? !!effort && model.efforts.includes(effort) : effort === undefined
+}
