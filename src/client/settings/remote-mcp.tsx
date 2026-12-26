@@ -17,6 +17,7 @@ import {
   remoteMcpInvalidFields,
   remoteMcpServers,
   removeRemoteMcp,
+  reorderRemoteMcp,
   savingRemoteMcp,
   selectedRemoteMcp,
   selectRemoteMcp,
@@ -24,6 +25,7 @@ import {
 } from './remote-mcp-store'
 import { RefreshButton, SettingsGroup, SettingsLayout } from './settings-layout'
 import { leaveSettingsPage, openSettingsPage } from './settings-page-store'
+import { SortableRow } from './sortable-row'
 
 export const failures: Record<RemoteMcpFailure, { label: string; hint: string }> = {
   unreachable: {
@@ -160,27 +162,30 @@ export function RegisteredMcpPage() {
     >
       {!adding && remoteMcpError.value && <McpError>{remoteMcpError.value}</McpError>}
       <SettingsGroup note="有効な MCP は、エージェントを追加するときに選べます">
-        {servers?.map((server) => (
-          <button
-            key={server.name}
-            type="button"
-            class="settings-row"
-            data-disabled={String(!server.enabled)}
-            onClick={() => {
-              selectRemoteMcp(server)
-              openSettingsPage('registered-mcp/detail')
-            }}
-          >
-            <span class="mcp-server-body">
-              <span class="mcp-server-name">{server.name}</span>
-              <span class="mcp-server-url">{server.url}</span>
-              <span class="mcp-server-meta">
-                <CheckResult enabled={server.enabled} check={checks[server.name]} />
-              </span>
-            </span>
-            <StrokeIcon path="m9 18 6-6-6-6" size={16} />
-          </button>
-        ))}
+        {!!servers?.length && (
+          <ul class="sortable-list">
+            {servers.map((server) => (
+              <SortableRow
+                key={server.name}
+                id={server.name}
+                enabled={server.enabled}
+                reorder={reorderRemoteMcp}
+                onOpen={() => {
+                  selectRemoteMcp(server)
+                  openSettingsPage('registered-mcp/detail')
+                }}
+              >
+                <span class="mcp-server-body">
+                  <span class="mcp-server-name">{server.name}</span>
+                  <span class="mcp-server-url">{server.url}</span>
+                  <span class="mcp-server-meta">
+                    <CheckResult enabled={server.enabled} check={checks[server.name]} />
+                  </span>
+                </span>
+              </SortableRow>
+            ))}
+          </ul>
+        )}
         <button
           type="button"
           class="settings-row settings-command"

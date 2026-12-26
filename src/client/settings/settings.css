@@ -140,7 +140,7 @@
   }
 
   & > :is(.settings-row, .toggle-switch),
-  & > .prompt-list .settings-row {
+  & > .sortable-list .settings-row {
     position: relative;
     box-sizing: border-box;
     display: flex;
@@ -160,7 +160,7 @@
   }
 
   & > button,
-  & > .prompt-list button {
+  & > .sortable-list button {
     &:enabled:active {
       background: var(--color-active);
     }
@@ -173,7 +173,7 @@
   }
 
   & > .settings-row > svg,
-  & > .prompt-list .settings-row > svg {
+  & > .sortable-list .settings-row > svg {
     flex: none;
     color: var(--color-text-subtle);
   }
@@ -438,7 +438,7 @@
   }
 }
 
-.prompt-list {
+.sortable-list {
   list-style: none;
   padding: 0;
   margin: 0;
@@ -637,7 +637,7 @@
   }
 }
 
-.settings-card > .settings-row[data-disabled='true'] .mcp-server-name {
+.settings-card .settings-row[data-disabled='true'] .mcp-server-name {
   color: var(--color-text-muted);
 }
 

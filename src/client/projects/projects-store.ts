@@ -402,8 +402,12 @@ export function updateProjects(update: (projects: Project[]) => Project[]) {
     projectsState.value = { status: 'ready', projects: update(state.projects) }
 }
 
-export function inOrder<T extends { id: string }>(items: T[], ids: string[]) {
-  const rank = ({ id }: T) => (ids.includes(id) ? ids.indexOf(id) : ids.length)
+export function inOrder<T extends Record<K, string>, K extends string = 'id'>(
+  items: T[],
+  ids: string[],
+  key = 'id' as K,
+) {
+  const rank = (item: T) => (ids.includes(item[key]) ? ids.indexOf(item[key]) : ids.length)
   return items.toSorted((a, b) => rank(a) - rank(b))
 }
 

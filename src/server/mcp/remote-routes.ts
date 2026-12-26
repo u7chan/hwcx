@@ -2,6 +2,7 @@ import { Hono } from 'hono'
 import { validator } from 'hono/validator'
 import { hwcxMcpName, type RemoteMcpServer } from '../../shared/mcp'
 import type { AuthBindings } from '../auth/auth'
+import { orderValidator, reorder } from '../order'
 import { checkRemoteMcp } from './remote-check'
 import { readRemoteMcp, writeRemoteMcp } from './remote-registry'
 
@@ -47,6 +48,16 @@ export function remoteMcpRoutes(dir: string) {
         return c.json({ servers: next }, 200)
       },
     )
+    .put('/remote-mcp/order', orderValidator, (c) => {
+      const servers = reorder(readRemoteMcp(dir), c.req.valid('json').ids, 'name')
+      if (!servers)
+        return c.json(
+          { error: 'MCP の一覧が変わっています。再読み込みしてからお試しください' },
+          409,
+        )
+      writeRemoteMcp(dir, servers)
+      return c.json({ servers }, 200)
+    })
     .patch(
       '/remote-mcp/:name',
       validator('json', (body: { enabled?: unknown }, c) =>

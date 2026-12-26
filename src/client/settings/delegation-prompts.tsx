@@ -6,7 +6,6 @@ import {
   maxSourceInstructionLength,
 } from '../../shared/delegation'
 import { DelegationIcon } from '../projects/delegation-icon'
-import { pressButtonRow, preventTouchDefaultWhileDragging } from '../projects/drag-sort'
 import { ToggleSwitch } from '../toggle-switch'
 import { showMessage } from '../dialog-store'
 import { StrokeIcon, plusIconPath, refreshIconPath, trashIconPath } from '../projects/stroke-icon'
@@ -29,6 +28,7 @@ import {
 import { McpError } from './mcp'
 import { SaveButton, SettingsGroup, SettingsLabel, SettingsLayout } from './settings-layout'
 import { leaveSettingsPage, openSettingsPage } from './settings-page-store'
+import { SortableRow } from './sortable-row'
 
 function PromptSummary({ name, text }: { name: string; text: string }) {
   return (
@@ -46,28 +46,20 @@ export function DelegationPromptsPage() {
       {error && <McpError>{error}</McpError>}
       <SettingsGroup note="会話画面の「＋」にある「エージェントに依頼」で選べます">
         {delegationPrompts.value && (
-          <ul class="prompt-list">
+          <ul class="sortable-list">
             {delegationPrompts.value.map((prompt) => (
-              <li key={prompt.id} data-drag-id={prompt.id}>
-                <button
-                  type="button"
-                  class="settings-row"
-                  onClick={() => {
-                    openDelegationPrompt(prompt)
-                    openSettingsPage('delegation-prompts/edit')
-                  }}
-                  onPointerDown={(event: PointerEvent) =>
-                    pressButtonRow(event, reorderDelegationPrompts)
-                  }
-                  onTouchMove={preventTouchDefaultWhileDragging}
-                  onTouchEnd={preventTouchDefaultWhileDragging}
-                  onContextMenu={(event: Event) => event.preventDefault()}
-                >
-                  <DelegationIcon name={prompt.icon} />
-                  <PromptSummary name={prompt.name} text={prompt.text} />
-                  <StrokeIcon path="m9 18 6-6-6-6" size={16} />
-                </button>
-              </li>
+              <SortableRow
+                key={prompt.id}
+                id={prompt.id}
+                reorder={reorderDelegationPrompts}
+                onOpen={() => {
+                  openDelegationPrompt(prompt)
+                  openSettingsPage('delegation-prompts/edit')
+                }}
+              >
+                <DelegationIcon name={prompt.icon} />
+                <PromptSummary name={prompt.name} text={prompt.text} />
+              </SortableRow>
             ))}
           </ul>
         )}

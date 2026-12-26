@@ -1,6 +1,8 @@
 import { computed, signal } from 'hono/jsx/signal'
 import type { RegisteredRemoteMcpServer, RemoteMcpCheck, RemoteMcpServer } from '../../shared/mcp'
 import { api } from '../api'
+import { inOrder } from '../projects/projects-store'
+import { createOrderSaver } from './order-saver'
 
 const emptyDraft: RemoteMcpServer = { name: '', url: '' }
 
@@ -92,6 +94,15 @@ export async function loadRemoteMcp() {
   if (!(await loadRemoteMcpServers())) return
   for (const server of remoteMcpServers.value ?? []) if (server.enabled) void checkRemoteMcp(server)
 }
+
+export const reorderRemoteMcp = createOrderSaver({
+  readOrder: () => remoteMcpServers.value?.map(({ name }) => name) ?? [],
+  showInOrder: (names) => {
+    remoteMcpServers.value = inOrder(remoteMcpServers.value ?? [], names, 'name')
+  },
+  requestSave: (names) => api['remote-mcp'].order.$put({ json: { ids: names } }),
+  error: remoteMcpError,
+})
 
 export function selectRemoteMcp(server: RegisteredRemoteMcpServer) {
   selectedRemoteMcpName.value = server.name
