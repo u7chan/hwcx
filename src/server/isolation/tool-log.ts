@@ -60,8 +60,23 @@ function parseLine(text: string): Line[] {
   }
 }
 
+function unlessMissing<T>(read: () => T, fallback: T) {
+  try {
+    return read()
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error
+    return fallback
+  }
+}
+
 function readLines(path: string) {
-  return existsSync(path) ? readFileSync(path, 'utf8').split('\n').flatMap(parseLine) : []
+  return unlessMissing(() => readFileSync(path, 'utf8'), '')
+    .split('\n')
+    .flatMap(parseLine)
+}
+
+function readLogsDir(dir: string) {
+  return unlessMissing(() => readdirSync(logsDir(dir)), [])
 }
 
 function writeLines(lines: Line[]) {
@@ -103,8 +118,10 @@ export function recordCall(
 ) {
   const path = logPath(dir, agentId)
   const recorded = recordedCounts.get(path) ?? startedCalls(readLines(path)).length
-  recordedCounts.set(path, recorded)
-  if (recorded >= maxToolCalls) return
+  if (recorded >= maxToolCalls) {
+    recordedCounts.set(path, recorded)
+    return
+  }
   const id = randomBytes(8).toString('hex')
   const hasAgent = recorded > 0 && existsSync(path)
   appendLines(path, [
@@ -142,7 +159,7 @@ export function forgetRecordedCount(dir: string, agentId: string) {
 export function keepNameInToolLog(dir: string, agentId: string, name: string) {
   const path = logPath(dir, agentId)
   logFailure(agentId, () => {
-    if (existsSync(path)) appendLines(path, [{ name }])
+    if (readLines(path).length) appendLines(path, [{ name }])
   })
 }
 
@@ -168,8 +185,7 @@ export function readToolLog(dir: string, agentId: string) {
 }
 
 export function loggedToolUsers(dir: string) {
-  if (!existsSync(logsDir(dir))) return []
-  return readdirSync(logsDir(dir)).flatMap((file) =>
+  return readLogsDir(dir).flatMap((file) =>
     file.endsWith('.jsonl') ? file.slice(0, -'.jsonl'.length) : [],
   )
 }
@@ -200,8 +216,7 @@ function logFailure(name: string, action: () => void) {
 
 export function removeExpiredCalls(dir: string, now = Date.now()) {
   logFailure('folder', () => {
-    if (!existsSync(logsDir(dir))) return
-    for (const file of readdirSync(logsDir(dir)))
+    for (const file of readLogsDir(dir))
       if (file.endsWith('.tmp'))
         logFailure(file, () => rmSync(logsDir(dir) + '/' + file, { force: true }))
     for (const agentId of loggedToolUsers(dir))
