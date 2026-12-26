@@ -132,10 +132,6 @@ export function IsolationPage() {
   const login = loginNotice(codex?.login)
   return (
     <SettingsLayout page="isolation" title="隔離モード">
-      <p class="settings-note">
-        選んだフォルダーだけを見せて、別のエージェントに作らせます。ここでオンにした CLI
-        は、会話の「＋」から「隔離エージェントを作成」で使えます。普段のエージェントには影響しません
-      </p>
       {isolationError.value && <span role="alert">{isolationError.value}</span>}
       <SettingsGroup>
         <ProviderSwitch provider="claude" />
@@ -180,17 +176,13 @@ export function IsolationPage() {
           </button>
         )}
       </SettingsGroup>
-      <SettingsGroup note="隔離エージェントが、どこに接続しようとしたかを確かめられます">
+      <SettingsGroup>
         <SettingsLink
           icon={listIconPath}
           label="実行履歴"
           onOpen={() => openSettingsPage('isolation/log')}
         />
       </SettingsGroup>
-      <p class="settings-note">
-        オフにすると、その CLI
-        の隔離エージェントは新しく起動・再開できなくなります。動作中のものは止まりません
-      </p>
     </SettingsLayout>
   )
 }
