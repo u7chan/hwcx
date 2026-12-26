@@ -10,7 +10,7 @@ import { linkedFileResponse, zippedFolder } from './linked-files'
 import { workspacePage, type PagePreviews } from './page-previews'
 import { imageResponse, privateHeaders } from './private-response'
 import { workspaceFile } from './workspace-files'
-import { workspaceDiff, workspaceFiles } from './workspace-tree'
+import { workspaceDiff, workspaceFiles, workspaceFolderFiles } from './workspace-tree'
 
 export type TemporaryFiles = Map<string, Set<string>>
 
@@ -46,14 +46,30 @@ export function workspaceRoutes(
       )
       return (await imageResponse(image && Bun.file(image.file))) ?? c.notFound()
     })
-    .get('/conversation/workspace-tree', selectWorkspace, async (c) => {
-      try {
-        return c.json({ files: await workspaceFiles(c.env.workspace!.cwd) }, 200)
-      } catch (error) {
-        console.error(c.req.path, error)
-        return c.json({ error: 'ファイルの一覧を取得できません' }, 503)
-      }
-    })
+    .get(
+      '/conversation/workspace-tree',
+      selectWorkspace,
+      validator('query', ({ path }: { path?: string }, c) => {
+        if (path === undefined) return {} as { path?: string }
+        return typeof path === 'string' && /[^/]\/$/.test(path)
+          ? { path }
+          : c.json({ error: 'フォルダーを指定してください' }, 400)
+      }),
+      async (c) => {
+        try {
+          const { path } = c.req.valid('query')
+          if (path === undefined)
+            return c.json({ files: await workspaceFiles(c.env.workspace!.cwd) }, 200)
+          const files = await workspaceFolderFiles(c.env.workspace!.cwd, path)
+          return files
+            ? c.json({ files }, 200)
+            : c.json({ error: 'フォルダーが見つかりません' }, 404)
+        } catch (error) {
+          console.error(c.req.path, error)
+          return c.json({ error: 'ファイルの一覧を取得できません' }, 503)
+        }
+      },
+    )
     .get('/conversation/workspace-diff', selectWorkspace, filePathValidator, async (c) => {
       try {
         const diff = await workspaceDiff(c.env.workspace!.cwd, c.req.valid('query').path)

@@ -1,4 +1,4 @@
-import { lstat, realpath, stat } from 'node:fs/promises'
+import { lstat, readdir, realpath, stat } from 'node:fs/promises'
 import { basename, relative, resolve, sep } from 'node:path'
 import { maxTextPreviewBytes } from '../../shared/previews'
 import { isCredentialFile } from './credential-files'
@@ -9,7 +9,7 @@ export type WorkspaceFile = {
   path: string
   change?: FileChange
   ignored?: boolean
-  withheld?: 'ignored' | 'hidden' | 'credential'
+  withheld?: 'hidden' | 'credential'
   folder?: boolean
   link?: FolderLink
   added?: number
@@ -81,7 +81,7 @@ export async function workspaceDiff(cwd: string, path: string) {
 
 const visibleDotFolders = new Set(['.github', '.claude'])
 
-function isHiddenName(name: string) {
+export function isHiddenName(name: string) {
   return name.startsWith('.') && !visibleDotFolders.has(name)
 }
 
@@ -134,9 +134,9 @@ function untrackedFiles(tracked: Iterable<string>, untracked: string[], ignored:
   const folders = new Set([...shown, ...ignored].filter((path) => path.endsWith('/')))
   const insideFolder = (path: string) =>
     Array.from(path.matchAll(/\/(?!$)/g)).some(({ index }) => folders.has(path.slice(0, index + 1)))
-  const entry = (path: string, reason: WorkspaceFile['withheld']): WorkspaceFile => {
+  const entry = (path: string): WorkspaceFile => {
     const folder = path.endsWith('/')
-    const withheld = folder ? reason : withheldReason(path)
+    const withheld = folder ? (topHiddenFolder(path) ? 'hidden' : undefined) : withheldReason(path)
     return {
       path: folder ? path.slice(0, -1) : path,
       ...(withheld && { withheld }),
@@ -146,10 +146,10 @@ function untrackedFiles(tracked: Iterable<string>, untracked: string[], ignored:
   return [
     ...Array.from(shown)
       .filter((path) => !path.endsWith('/') || topHiddenFolder(path))
-      .map((path) => ({ ...entry(path, 'hidden'), change: 'U' as const })),
+      .map((path) => ({ ...entry(path), change: 'U' as const })),
     ...ignored
       .filter((path) => !insideFolder(path))
-      .map((path) => ({ ...entry(path, 'ignored'), ignored: true })),
+      .map((path) => ({ ...entry(path), ignored: true })),
   ]
 }
 
@@ -209,4 +209,53 @@ export async function workspaceFiles(cwd: string): Promise<WorkspaceFile[]> {
       return link ? { ...file, link: listedFolderLink(files, link) } : file
     }),
   )
+}
+
+export async function safeWorkspaceFolder(cwd: string, folder: string) {
+  try {
+    const root = await realpath(cwd)
+    const entry = resolve(root, folder)
+    const target = await realpath(entry)
+    if (!target.startsWith(root + sep) || target !== entry) return null
+    const rel = relative(root, target)
+    if (isHidden(rel + '/')) return null
+    return (await stat(target)).isDirectory() ? { root, target, rel } : null
+  } catch {
+    return null
+  }
+}
+
+export async function workspaceFolderFiles(
+  cwd: string,
+  folder: string,
+): Promise<WorkspaceFile[] | null> {
+  const dir = await safeWorkspaceFolder(cwd, folder)
+  if (!dir) return null
+  const entries = await readdir(dir.target, { withFileTypes: true })
+  const files: WorkspaceFile[] = []
+  for (const entry of entries) {
+    const path = `${dir.rel}/${entry.name}`
+    if (entry.isDirectory()) {
+      const withheld = isHiddenName(entry.name) ? ('hidden' as const) : undefined
+      files.push({ path, folder: true, ignored: true, ...(withheld && { withheld }) })
+    } else if (entry.isSymbolicLink()) {
+      const link = await folderLink(dir.root, path)
+      if (link) {
+        const safeLink =
+          typeof link === 'object' && link.folder && isHidden(link.folder + '/')
+            ? ('unlisted' as const)
+            : link
+        files.push({ path, ignored: true, link: safeLink })
+      } else {
+        const target = await realpath(resolve(dir.root, path)).catch(() => null)
+        const realRel = target?.startsWith(dir.root + sep) ? relative(dir.root, target) : null
+        const withheld = (realRel && withheldReason(realRel)) || withheldReason(path)
+        files.push({ path, ignored: true, ...(withheld && { withheld }) })
+      }
+    } else if (entry.isFile()) {
+      const withheld = withheldReason(path)
+      files.push({ path, ignored: true, ...(withheld && { withheld }) })
+    }
+  }
+  return files
 }
