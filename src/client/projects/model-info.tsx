@@ -185,7 +185,7 @@ export function ModelInfo({ agent }: { agent: Agent }) {
           <InfoHint
             details={() => (
               <span>
-                HWCX に登録した MCP
+                動的 MCP
                 {agent.remoteMcpServers!.map(({ name }) => (
                   <span key={name} class="remote-mcp-name">
                     {name}

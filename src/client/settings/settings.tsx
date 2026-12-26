@@ -97,7 +97,7 @@ const runtimeIconPath =
 const usageDisplays: [UsageDisplay, string][] = [
   ['hidden', '非表示'],
   ['remaining', '残り'],
-  ['used', '使った量'],
+  ['used', '使用量'],
 ]
 
 function TitleRow() {
@@ -198,9 +198,7 @@ function TopPage() {
           onChange={(showHostLoad) => changeAppSettings({ showHostLoad })}
         />
         <ToggleSwitch
-          label={
-            <SettingsLabel icon={terminalIconPath}>実行したコマンドと MCP を表示</SettingsLabel>
-          }
+          label={<SettingsLabel icon={terminalIconPath}>実行したコマンドと MCP</SettingsLabel>}
           on={settings.showToolCalls}
           onChange={(showToolCalls) => changeAppSettings({ showToolCalls })}
         />
@@ -235,7 +233,7 @@ function TopPage() {
           />
         </ChoiceRow>
         <ToggleSwitch
-          label={<SettingsLabel icon={agentIconPath}>起動時に自動起動</SettingsLabel>}
+          label={<SettingsLabel icon={agentIconPath}>自動起動</SettingsLabel>}
           on={settings.autoStartAgents}
           onChange={(autoStartAgents) => changeAppSettings({ autoStartAgents })}
         />
@@ -265,17 +263,13 @@ function TopPage() {
         />
         <SettingsLink
           icon={delegationIconPath}
-          label="エージェントへの依頼"
+          label="依頼テンプレート"
           onOpen={() => openSettingsPage('delegation-prompts')}
         />
-        <SettingsLink
-          icon={mcpIconPath}
-          label="CLI の MCP"
-          onOpen={() => openSettingsPage('cli-mcp')}
-        />
+        <SettingsLink icon={mcpIconPath} label="MCP" onOpen={() => openSettingsPage('cli-mcp')} />
         <SettingsLink
           icon={remoteIconPath}
-          label="HWCX に登録した MCP"
+          label="動的 MCP"
           onOpen={() => openSettingsPage('registered-mcp')}
         />
       </SettingsGroup>

@@ -150,7 +150,7 @@ export function RegisteredMcpPage() {
   return (
     <SettingsLayout
       page="registered-mcp"
-      title="HWCX に登録した MCP"
+      title="動的 MCP"
       action={
         <RefreshButton
           loading={Object.values(checks).includes('checking')}

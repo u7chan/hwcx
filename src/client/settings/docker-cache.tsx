@@ -21,7 +21,7 @@ export function DockerCacheRow() {
         })
       }
     >
-      <SettingsLabel icon={trashIconPath}>ビルドキャッシュを削除</SettingsLabel>
+      <SettingsLabel icon={trashIconPath}>Docker キャッシュを削除</SettingsLabel>
       <span class="settings-row-note">{pruning ? '削除中' : cache.reclaimable}</span>
       {pruning && <Spinner size={16} />}
     </button>
