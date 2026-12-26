@@ -1,5 +1,5 @@
 import { randomBytes } from 'node:crypto'
-import { rmSync } from 'node:fs'
+import { rmdirSync, rmSync } from 'node:fs'
 import { shortAgentId } from '../../shared/messaging'
 import { isGeneratedAgentId, terminalName } from './agent-id'
 import type { Isolation } from '../../shared/isolation'
@@ -48,6 +48,17 @@ export function removeAgent(dir: string, id: string) {
   const saved = savedAgents(dir)
   const agent = saved.find((item) => item.id === id)
   if (!agent) return
+  if (agent.isolation?.agentCreatesFolder) {
+    const target = findTarget(dir, id)
+    if (target) {
+      try {
+        rmdirSync(target.cwd + '/' + agent.isolation.folder)
+      } catch (error) {
+        if (!['ENOENT', 'ENOTEMPTY'].includes((error as NodeJS.ErrnoException).code ?? ''))
+          throw error
+      }
+    }
+  }
   writeSettings(
     dir + '/agents.json',
     saved.filter((item) => item.id !== id),
@@ -70,7 +81,7 @@ export function removeAgent(dir: string, id: string) {
   removeAgentSession(dir, id)
 }
 
-function updateAgent(dir: string, id: string, changes: Partial<Agent>) {
+export function updateAgent(dir: string, id: string, changes: Partial<Agent>) {
   const saved = savedAgents(dir)
   if (!saved.some((agent) => agent.id === id)) return false
   writeSettings(

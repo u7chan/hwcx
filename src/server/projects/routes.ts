@@ -652,7 +652,9 @@ export function projectRoutes(
           for (const [id, waitingTrigger] of reservations.waitingTriggers()) {
             if (next[id]) next[id] = { ...next[id], waitingTrigger }
           }
-          for (const { id, compactionPostponed } of savedAgents(dir)) {
+          for (const { id, compactionPostponed, isolation } of savedAgents(dir)) {
+            if (next[id] && isolation && !isolation.agentCreatesFolder)
+              next[id] = { ...next[id], isolationFolder: isolation.folder }
             if (next[id] && compactionPostponed) next[id] = { ...next[id], compactionPostponed }
           }
         } catch (error) {

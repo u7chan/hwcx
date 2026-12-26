@@ -10,6 +10,7 @@ import {
 import { providerLabels, type Agent, type Provider } from '../../shared/project'
 import { DialogFrame } from '../dialog'
 import { ModeSwitch } from '../mode-switch'
+import { ToggleSwitch } from '../toggle-switch'
 import { SelectBox } from '../select-box'
 import { isolationSettings } from '../settings/isolation-store'
 import { remoteMcpServers } from '../settings/remote-mcp-store'
@@ -19,8 +20,10 @@ import { FileIcon, FolderIcon } from './file-icon'
 import {
   countShown,
   foldersWithFiles,
+  rootFileKey,
   rootChoice,
   selectionOf,
+  targetShown,
   toShownFolders,
   type RootChoice,
   type Selection,
@@ -190,7 +193,7 @@ function ShownFoldersPage({ root, onBack }: { root: Folder; onBack: () => void }
   const edited = editedPath.value
   return (
     <form class="dialog-subpage scope-page">
-      <SubpageTitle title="読み取り専用フォルダー" onBack={onBack} />
+      <SubpageTitle title="読み取り専用" onBack={onBack} />
       <div class="dialog-body">
         <div class="scope-root">
           <span>
@@ -203,12 +206,40 @@ function ShownFoldersPage({ root, onBack }: { root: Folder; onBack: () => void }
           />
         </div>
         <div class="scope-tree">
-          <DirectFilesRow folder={root} depth={0} />
+          {root.fileNames?.map((name) => (
+            <ScopeRow
+              key={name}
+              label={name}
+              depth={0}
+              isFiles
+              selection={shownFolders.value.has(rootFileKey(name)) ? 'all' : 'none'}
+              onToggle={() =>
+                setFoldersShown([rootFileKey(name)], !shownFolders.value.has(rootFileKey(name)))
+              }
+            />
+          ))}
+          {root.links?.map(({ name, target }) => {
+            const key = rootFileKey(name)
+            const selected = shownFolders.value.has(key)
+            const missing = selected && !targetShown(target, shownFolders.value, edited)
+            return (
+              <ScopeRow
+                key={name}
+                label={name + ' → ' + target}
+                detail={missing ? 'リンク先未選択' : undefined}
+                depth={0}
+                isFiles
+                selection={missing ? 'some' : selected ? 'all' : 'none'}
+                onToggle={() => setFoldersShown([key], !selected)}
+              />
+            )
+          })}
           {root.folders.map((folder) => (
             <FolderBranch key={folder.path} folder={folder} depth={0} />
           ))}
         </div>
         <small>
+          {!!root.links?.length && 'リンクはリンク先も選ぶと共有されます。'}
           作成時点の内容を読み取り専用で共有します。後から追加されたファイル、.env、node_modules、Git
           履歴、.gitignore の対象は含まれません
         </small>
@@ -335,6 +366,7 @@ function RequestForm({
   const [subpage, setSubpage] = useState<Subpage | null>(null)
   const root = requestFolders.value
   const edited = editedPath.value
+  const agentCreatesFolder = !!editedFolder.value.agentCreatesFolder
   const task = requestTask.value
   const saving = creatingIsolatedAgent.value
   const shown = root ? toShownFolders(root, shownFolders.value, edited) : []
@@ -346,7 +378,7 @@ function RequestForm({
     !!reason ||
     !isolationSettings.value ||
     !root ||
-    !edited ||
+    (!edited && !agentCreatesFolder) ||
     catalog.value === undefined
   const openSubpage = (page: Subpage) =>
     slideMenu(dialogRef.current!, 'submenu', () => setSubpage(page))
@@ -363,7 +395,8 @@ function RequestForm({
             model: choice.model?.id,
             effort: choice.effort,
             folder: edited,
-            createsFolder: editedFolder.value.creating,
+            agentCreatesFolder,
+            createsFolder: !agentCreatesFolder && editedFolder.value.creating,
             shown,
             tools,
             task: task.trim(),
@@ -421,14 +454,22 @@ function RequestForm({
             </small>
           </label>
           <div class="isolation-picker">
-            <PickerRow
-              label="読み書きフォルダー"
-              value={edited || '未選択'}
-              empty={!edited}
-              onOpen={() => openSubpage('edited')}
+            <ToggleSwitch
+              label="新規フォルダー作成を許可"
+              on={agentCreatesFolder}
+              disabled={saving}
+              onChange={(on) => changeEditedFolder({ agentCreatesFolder: on })}
             />
+            {!agentCreatesFolder && (
+              <PickerRow
+                label="読み書きフォルダー"
+                value={edited || '未選択'}
+                empty={!edited}
+                onOpen={() => openSubpage('edited')}
+              />
+            )}
             <PickerRow
-              label="読み取り専用フォルダー"
+              label="読み取り専用"
               value={shown.length ? `${shown.length} か所` : 'なし'}
               onOpen={() => openSubpage('shown')}
             />
@@ -441,7 +482,9 @@ function RequestForm({
                 onOpen={() => openSubpage('tools')}
               />
             )}
-            {edited && <VisibleScope folder={edited} shown={shown} tools={tools} />}
+            {(edited || agentCreatesFolder) && (
+              <VisibleScope folder={edited} shown={shown} tools={tools} />
+            )}
           </div>
           <ModelSelect choice={choice} saving={saving} />
           <EffortSlider choice={choice} saving={saving} />

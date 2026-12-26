@@ -90,6 +90,7 @@ export type AgentStatus = {
   cacheExpiresAt?: number
   title?: string
   systemPromptOutdated?: SystemPromptOutdated
+  isolationFolder?: string
   compactionPostponed?: true
   prompted?: true
 }

@@ -1,12 +1,13 @@
 import type { RegisteredRemoteMcpServer } from './mcp'
 import { providerLabels, type Provider } from './project'
 
-export type ShownFolder = { path: string; directOnly: boolean }
+export type ShownFolder = { path: string; directOnly: boolean; file?: boolean }
 
 export type GivenTools = { server: string; url: string; tools: string[] }
 
 export type Isolation = {
   sourceAgentId: string
+  agentCreatesFolder?: boolean
   folder: string
   shown: ShownFolder[]
   tools?: GivenTools[]
@@ -17,6 +18,7 @@ export type NewIsolatedAgent = {
   provider: Provider
   model?: string
   effort?: string
+  agentCreatesFolder?: boolean
   folder: string
   createsFolder: boolean
   shown: ShownFolder[]
@@ -24,7 +26,14 @@ export type NewIsolatedAgent = {
   task: string
 }
 
-export type Folder = { name: string; path: string; files: number; folders: Folder[] }
+export type Folder = {
+  name: string
+  path: string
+  files: number
+  fileNames?: string[]
+  links?: { name: string; target: string }[]
+  folders: Folder[]
+}
 
 export const isolatedProviders = ['claude', 'agy', 'codex'] as const satisfies readonly Provider[]
 export type IsolatedProvider = (typeof isolatedProviders)[number]

@@ -9,6 +9,7 @@ export type RelayPolicy = {
   hosts: readonly string[]
   credentials: () => Credentials | undefined
   record: (host: string, allowed: boolean) => void
+  createFolder?: (name: string) => boolean
   sockets?: Record<string, string>
 }
 
@@ -51,6 +52,11 @@ function serve(client: Socket, received: Buffer, headEnd: number, policy: RelayP
     return credentials
       ? respond(client, '200 OK', JSON.stringify(credentials))
       : respond(client, '404 Not Found')
+  }
+  if (method === 'POST' && target === '/folder' && policy.createFolder) {
+    const name = /^X-Folder: ([^\r\n]+)$/im.exec(head)?.[1]
+    if (name && policy.createFolder(name)) return respond(client, '201 Created')
+    return respond(client, '409 Conflict')
   }
   const served = Object.entries(policy.sockets ?? {}).find(([path]) => target.startsWith(path))
   if (served) return join(client, connect(served[1]), received)

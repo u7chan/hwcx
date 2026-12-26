@@ -64,7 +64,7 @@ export function watchAgentStatuses() {
     (statuses) => {
       fetchedAgentStatuses.value = statuses
       syncCompactionPostponed(statuses)
-      void syncProjectAgents(Object.keys(statuses))
+      void syncProjectAgents(statuses)
     },
     () => {
       fetchedAgentStatuses.value = {}

@@ -437,9 +437,11 @@ export function AgentMenu({
               <>
                 <span>「{name}」を終了しますか？</span>
                 <small>
-                  {isolation
-                    ? `端末と隔離環境を終了し、会話と一緒に一覧から削除します。${isolation.folder} は残ります`
-                    : '端末を終了し、一覧から削除します'}
+                  {isolation?.agentCreatesFolder
+                    ? '端末と隔離環境を終了し、会話と一緒に一覧から削除します。仮フォルダーは空の場合だけ削除します'
+                    : isolation
+                      ? `端末と隔離環境を終了し、会話と一緒に一覧から削除します。${isolation.folder} は残ります`
+                      : '端末を終了し、一覧から削除します'}
                 </small>
               </>
             )}

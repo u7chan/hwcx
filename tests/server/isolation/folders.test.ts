@@ -159,3 +159,15 @@ test('The folder tree counts only files that can be shown', async () => {
   expect(tree.folders.map(({ path }) => path)).toEqual(['apps', 'assets'])
   expect(tree.folders[1]).toMatchObject({ files: 2, folders: [{ path: 'assets/icons', files: 1 }] })
 })
+
+test('A root link to a listed rule file can be shared with its target', async () => {
+  symlinkSync('README.md', root + '/CLAUDE.md')
+  symlinkSync('assets/.env', root + '/hidden')
+  symlinkSync('/etc/hostname', root + '/outside')
+  expect((await readFolders(root)).links).toEqual([{ name: 'CLAUDE.md', target: 'README.md' }])
+  await copyShownFolders(root, view, {
+    folder: 'work',
+    shown: ['CLAUDE.md', 'README.md'].map((path) => ({ path, directOnly: true, file: true })),
+  })
+  expect(readlinkSync(view + '/CLAUDE.md')).toBe('README.md')
+})

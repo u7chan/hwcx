@@ -156,10 +156,11 @@ export function forgetRecordedCount(dir: string, agentId: string) {
   recordedCounts.delete(logPath(dir, agentId))
 }
 
-export function keepNameInToolLog(dir: string, agentId: string, name: string) {
+export function keepNameInToolLog(dir: string, agentId: string, name: string, folder?: string) {
   const path = logPath(dir, agentId)
   logFailure(agentId, () => {
-    if (readLines(path).length) appendLines(path, [{ name }])
+    const agent = readLines(path).findLast((line) => line.agent)?.agent
+    if (agent) appendLines(path, [folder ? { agent: { ...agent, name, folder }, name } : { name }])
   })
 }
 
