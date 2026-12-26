@@ -5,6 +5,7 @@ import { createWorktree, uncommittedChanges } from './repositories'
 import { cloneProject } from './clone'
 import { initializeProject } from './initialize'
 import { browse } from './directories'
+import { orderValidator } from '../order'
 import { writeSettings } from '../settings'
 import { readRemoteMcp } from '../mcp/remote-registry'
 import {
@@ -86,11 +87,6 @@ function isWorkspacePath(path: unknown): path is string {
     !/\p{Cc}/u.test(path)
   )
 }
-
-const orderValidator = validator('json', (body: { ids: string[] }, c) => {
-  if (!Array.isArray(body?.ids)) return c.json({ error: '並び順を指定してください' }, 400)
-  return { ids: body.ids }
-})
 
 export function agentSelector(dir: string, closing: Set<string>) {
   return validator('query', (query: { agentId?: string }, c) => {

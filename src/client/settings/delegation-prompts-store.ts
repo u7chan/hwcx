@@ -5,6 +5,7 @@ import {
   type DelegationPromptInput,
 } from '../../shared/delegation'
 import { api } from '../api'
+import { inOrder } from '../projects/projects-store'
 
 const emptyPrompt: DelegationPromptInput = {
   name: '',
@@ -58,6 +59,24 @@ async function requestPrompts(
 
 export function loadDelegationPrompts() {
   return requestPrompts(api['delegation-prompts'].$get(), '依頼の一覧を取得できませんでした')
+}
+
+export async function reorderDelegationPrompts(ids: string[]) {
+  if (!delegationPrompts.value) return
+  const previousIds = delegationPrompts.value.map(({ id }) => id)
+  const showInOrder = (order: string[]) => {
+    delegationPrompts.value = inOrder(delegationPrompts.value ?? [], order)
+  }
+  showInOrder(ids)
+  delegationPromptsError.value = ''
+  try {
+    const response = await api['delegation-prompts'].order.$put({ json: { ids } })
+    if (response.ok) return
+    delegationPromptsError.value = (await response.json()).error
+  } catch {
+    delegationPromptsError.value = '並び順を保存できませんでした'
+  }
+  showInOrder(previousIds)
 }
 
 export function openDelegationPrompt(prompt: EditedPrompt = emptyPrompt) {

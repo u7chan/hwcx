@@ -8,6 +8,7 @@ import { isolatedDir } from '../isolation/paths'
 import { keepNameInUsageLog } from '../isolation/usage-log'
 import { registeredProject, registeredProjects } from './registry'
 import { removeAgentSession } from './sessions'
+import { reorder } from '../order'
 import { readSettings, writeSettings } from '../settings'
 
 export type Target = Pick<
@@ -107,9 +108,11 @@ export function forgetUnsentTask(dir: string, id: string) {
 
 export function reorderAgents(dir: string, projectId: string, ids: string[]) {
   const saved = savedAgents(dir)
-  const current = saved.filter((agent) => agent.projectId === projectId)
-  const reordered = ids.flatMap((id) => current.filter((agent) => agent.id === id))
-  if (reordered.length !== current.length || new Set(ids).size !== ids.length) return false
+  const reordered = reorder(
+    saved.filter((agent) => agent.projectId === projectId),
+    ids,
+  )
+  if (!reordered) return false
   writeSettings(
     dir + '/agents.json',
     saved.map((agent) => (agent.projectId === projectId ? reordered.shift()! : agent)),

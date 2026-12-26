@@ -4,6 +4,7 @@ import { basename, dirname, join, sep } from 'node:path'
 import type { FavoritePrompt } from '../../shared/favorite-prompt'
 import type { FavoritePath, Project, Worktree } from '../../shared/project'
 import { originUrl, repositoryRoot, worktreeBase, worktrees } from './repositories'
+import { reorder } from '../order'
 import { readSettings, writeSettings } from '../settings'
 
 type Registration = {
@@ -131,9 +132,8 @@ export function unregisterProject(dir: string, id: string) {
 }
 
 export function reorderProjects(dir: string, ids: string[]) {
-  const entries = registrations(dir)
-  const reordered = ids.flatMap((id) => entries.filter((item) => item.id === id))
-  if (reordered.length !== entries.length || new Set(ids).size !== ids.length) return false
+  const reordered = reorder(registrations(dir), ids)
+  if (!reordered) return false
   writeSettings(dir + '/projects.json', reordered)
   return true
 }

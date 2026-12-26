@@ -12,6 +12,7 @@ import {
   type DelegationPromptInput,
 } from '../../shared/delegation'
 import type { AuthBindings } from '../auth/auth'
+import { orderValidator, reorder } from '../order'
 import { readSettings, writeSettings } from '../settings'
 
 const unsetOptions = { icon: 'message', acceptsMessage: true, sourceInstruction: '' } as const
@@ -20,11 +21,8 @@ const settingsFile = (dir: string) => dir + '/delegation-prompts.json'
 
 function readPrompts(dir: string) {
   const saved = readSettings<DelegationPrompt[]>(settingsFile(dir), [])
-  const defaults = builtInPrompts.map(
-    (initial) => saved.find(({ id }) => id === initial.id) ?? initial,
-  )
-  const custom = saved.filter(({ id }) => !builtInPrompts.some((prompt) => prompt.id === id))
-  return [...defaults, ...custom].map((prompt) => ({
+  const unsaved = builtInPrompts.filter(({ id }) => !saved.some((prompt) => prompt.id === id))
+  return [...saved, ...unsaved].map((prompt) => ({
     ...unsetOptions,
     ...prompt,
   }))
@@ -88,6 +86,15 @@ export function delegationPromptRoutes(dir: string) {
       const input = c.req.valid('json')
       if (isNameTaken(input.name)) return c.json({ error: duplicateNameError }, 409)
       return c.json(save([...readPrompts(dir), { id: crypto.randomUUID(), ...input }]), 200)
+    })
+    .put('/delegation-prompts/order', orderValidator, (c) => {
+      const prompts = reorder(readPrompts(dir), c.req.valid('json').ids)
+      if (!prompts)
+        return c.json(
+          { error: '依頼の一覧が変わっています。再読み込みしてからお試しください' },
+          409,
+        )
+      return c.json(save(prompts), 200)
     })
     .put('/delegation-prompts/:id', promptValidator, (c) => {
       const id = c.req.param('id')

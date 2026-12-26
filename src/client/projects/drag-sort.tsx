@@ -2,14 +2,22 @@ import { itemTops, slideItems } from './slide-items'
 
 type Reorder = (ids: string[]) => Promise<void>
 
+export function preventTouchDefaultWhileDragging(event: TouchEvent) {
+  if ((event.currentTarget as Element).closest('.dragging')) event.preventDefault()
+}
+
 function hasSiblings(handle: HTMLElement) {
   return handle.closest('[data-drag-id]')!.parentElement!.children.length > 1
 }
 
+function isOnInnerControl(event: PointerEvent, handle: HTMLElement) {
+  const control = (event.target as Element).closest('button, dialog')
+  return !!control && control !== handle
+}
+
 export function pressHeading(event: PointerEvent, reorder: Reorder) {
-  if (event.button !== 0 || (event.target as Element).closest('button, dialog')) return
   const handle = event.currentTarget as HTMLElement
-  if (!hasSiblings(handle)) return
+  if (event.button !== 0 || isOnInnerControl(event, handle) || !hasSiblings(handle)) return
   if (event.pointerType !== 'touch') {
     event.preventDefault()
     dragItem(handle, event.pointerId, event.clientY, reorder)
@@ -30,19 +38,30 @@ const rowDragThreshold = 4
 
 export function pressRow(event: PointerEvent, reorder: Reorder) {
   if (event.pointerType !== 'mouse' || event.button !== 0) return
-  if ((event.target as Element).closest('button, dialog')) return
-  event.preventDefault()
   const handle = event.currentTarget as HTMLElement
+  if (isOnInnerControl(event, handle)) return
+  event.preventDefault()
   if (!hasSiblings(handle)) return
   const startY = event.clientY
-  handle.onpointermove = (move) => {
-    if (Math.abs(move.clientY - startY) < rowDragThreshold) return
-    swallowClickAfterDrag(handle)
-    dragItem(handle, event.pointerId, startY, reorder)
-  }
-  handle.onpointerup = () => {
-    handle.onpointermove = null
-  }
+  const press = new AbortController()
+  const { signal } = press
+  window.addEventListener(
+    'pointermove',
+    (move) => {
+      if (Math.abs(move.clientY - startY) < rowDragThreshold) return
+      press.abort()
+      swallowClickAfterDrag(handle)
+      dragItem(handle, event.pointerId, startY, reorder)
+    },
+    { signal },
+  )
+  window.addEventListener('pointerup', () => press.abort(), { signal })
+  window.addEventListener('pointercancel', () => press.abort(), { signal })
+}
+
+export function pressButtonRow(event: PointerEvent, reorder: Reorder) {
+  if (event.pointerType === 'touch') pressHeading(event, reorder)
+  else pressRow(event, reorder)
 }
 
 function swallowClickAfterDrag(handle: HTMLElement) {
@@ -61,7 +80,7 @@ function swallowClickAfterDrag(handle: HTMLElement) {
 function dragItem(handle: HTMLElement, pointerId: number, startY: number, reorder: Reorder) {
   const dragged = handle.closest<HTMLElement>('[data-drag-id]')!
   const list = dragged.parentElement!
-  const scroller = list.closest('.project-scroll')!
+  const scroller = list.closest('.project-scroll, .page-body')!
   const items = [...list.children] as HTMLElement[]
   const others = items.filter((item) => item !== dragged)
   const start = items.indexOf(dragged)

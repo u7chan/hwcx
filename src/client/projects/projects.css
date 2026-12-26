@@ -1,6 +1,7 @@
 .active-list > .active-band,
 .idle-projects li,
-.agents li {
+.agents li,
+.prompt-list > li {
   position: relative;
 
   &.dragging {
@@ -16,7 +17,8 @@
 @media (prefers-reduced-motion: no-preference) {
   .active-list > .active-band,
   .idle-projects li,
-  .agents li {
+  .agents li,
+  .prompt-list > li {
     transition: opacity 200ms;
   }
 
