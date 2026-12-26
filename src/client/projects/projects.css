@@ -1,7 +1,7 @@
 .active-list > .active-band,
 .idle-projects li,
 .agents li,
-.prompt-list > li {
+.sortable-list > li {
   position: relative;
 
   &.dragging {
@@ -18,7 +18,7 @@
   .active-list > .active-band,
   .idle-projects li,
   .agents li,
-  .prompt-list > li {
+  .sortable-list > li {
     transition: opacity 200ms;
   }
 

@@ -189,6 +189,30 @@ test('remote MCP routes require login, keep unreachable servers and reject unsaf
   expect(await (await send('DELETE', '/remote-mcp/image')).json()).toEqual({ servers: [] })
 })
 
+test('remote MCP registrations can be reordered by name and keep their settings', async () => {
+  const app = createApi(dir)
+  const headers = { 'content-type': 'application/json', cookie: '' }
+  const reorder = (order: unknown) =>
+    app.request('/remote-mcp/order', { method: 'PUT', headers, body: JSON.stringify(order) })
+  expect((await reorder({ ids: [] })).status).toBe(401)
+  headers.cookie = (await submit(app, 'register')).headers.get('set-cookie')!.split(';')[0]!
+  const [a, b, c] = ['a', 'b', 'c'].map((name) => ({
+    name,
+    url: `http://192.0.2.10:8000/${name}`,
+    enabled: name !== 'b',
+  }))
+  writeFileSync(dir + '/remote-mcp.json', JSON.stringify([a, b, c]))
+  expect(await (await reorder({ ids: ['c', 'b', 'a'] })).json()).toEqual({ servers: [c, b, a] })
+  for (const ids of [
+    ['a', 'b'],
+    ['a', 'a', 'b'],
+    ['a', 'b', 'c', 'removed'],
+  ])
+    expect((await reorder({ ids })).status).toBe(409)
+  expect((await reorder({})).status).toBe(400)
+  expect(readRemoteMcp(dir)).toEqual([c!, b!, a!])
+})
+
 test('remote MCP registrations without an enabled flag are treated as enabled', () => {
   writeFileSync(
     dir + '/remote-mcp.json',
