@@ -273,7 +273,7 @@ function MessageForm({
         const text = (shellMode ? '!' : '') + typed
         field.value = ''
         setShellMode(false)
-        setSubmitting(true)
+        setSubmitting(hasFiles)
         const sent = scheduling
           ? await scheduleMessage(text)
           : await submit(
