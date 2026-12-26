@@ -7,6 +7,7 @@
 - 会話の `History` は複数の要素を返すため、`.messages` の中では最後に置く。後ろに兄弟要素があると、更新のたびに全メッセージが入れ直され、表示済みの返答の演出が再生し直される（`src/client/projects/conversation.tsx`）。
 - `useEffect` の処理は `requestAnimationFrame` で遅れて動く。タブが裏にある間などにコンポーネントが表示されてすぐ消えると、消えた後で処理が始まり、クリーンアップも実行されない。その中でタイマーを開始すると、消えたコンポーネントが画面に戻ってしまう。そのため経過時間は、コンポーネントごとにタイマーを持たず、共有の Signal を読んで表示する（`src/client/projects/elapsed.tsx`）。
 - 会話を切り替えたときのスクロール位置の復元は `useEffect` で行う。`useLayoutEffect` の時点では、履歴と同時に表示する入力欄のレイアウトがまだ決まっておらず、会話の表示領域が一時的に高くなる。そのため、下端に近い位置を復元すると、実際の高さに合わずに下へ丸められる（`src/client/projects/conversation.tsx`）。
+- ユーザーメッセージの初回の高さは、`useLayoutEffect` からマイクロタスクに移して測る。`useLayoutEffect` 内では要素がまだ文書に接続されていないことがあり、`ResizeObserver` の通知まで待つとスクロール位置の復元後にボタンが増えて自動追従が外れる（`src/client/projects/message-item.tsx`）。
 
 ## Prism
 
