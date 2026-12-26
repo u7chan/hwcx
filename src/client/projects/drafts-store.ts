@@ -38,18 +38,19 @@ export async function saveDraftFiles(hash: string, files: File[]) {
 
 export const draftRestorations = signal(0)
 
-const submittingDrafts = new Set<string>()
+const submissions = new Map<string, PromiseWithResolvers<void>>()
 
 export function isSubmittingDraft(hash: string) {
-  return submittingDrafts.has(hash)
+  return submissions.has(hash)
 }
 
 export function startSubmittingDraft(hash: string) {
-  submittingDrafts.add(hash)
+  submissions.set(hash, Promise.withResolvers())
 }
 
 export function finishSubmittingDraft(hash: string) {
-  submittingDrafts.delete(hash)
+  submissions.get(hash)?.resolve()
+  submissions.delete(hash)
 }
 
 export function reloadDraft(hash: string) {
@@ -86,6 +87,7 @@ export async function restoreDraft(
       }
     }),
   )
+  await submissions.get(hash)?.promise
   const recovered = files.filter((file) => file !== null)
   if (recovered.length) {
     try {

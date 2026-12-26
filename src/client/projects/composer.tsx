@@ -191,7 +191,6 @@ function MessageForm({
   const [expanded, setExpanded] = useState(false)
   const [submittedElsewhere] = useState(() => isSubmittingDraft(hash))
   const busy = conversationBusy || submittedElsewhere
-  const disabled = sendDisabled || submittedElsewhere
   const mounted = useRef(true)
   useEffect(
     () => () => {
@@ -217,6 +216,8 @@ function MessageForm({
   const scheduling = schedulingOn.value && canSchedule
   const [draggingFiles, setDraggingFiles] = useState(false)
   const [submitting, setSubmitting] = useState(submittedElsewhere)
+  const [attachmentsHidden, setAttachmentsHidden] = useState(submittedElsewhere)
+  const disabled = sendDisabled || submitting
   function applyInput(field: HTMLTextAreaElement, composing: boolean) {
     const entersShellMode = !shellMode && !composing && isShellCommand(agent.provider, field.value)
     if (entersShellMode) {
@@ -292,7 +293,8 @@ function MessageForm({
         const text = (shellMode ? '!' : '') + typed
         field.value = ''
         setShellMode(false)
-        setSubmitting(hasFiles)
+        setSubmitting(true)
+        setAttachmentsHidden(hasFiles)
         startSubmittingDraft(hash)
         const sent = scheduling
           ? await scheduleMessage(text)
@@ -301,13 +303,13 @@ function MessageForm({
               attachments.map((attachment) => attachment.file),
               references,
             )
-        finishSubmittingDraft(hash)
         setSubmitting(false)
+        setAttachmentsHidden(false)
         if (!sent) {
           field.value = typed
           setShellMode(shellMode)
           const storedDraft = readDraft(agent.projectId, agent.id)
-          if (!mounted.current && !storedDraft.includes(text))
+          if (!mounted.current && storedDraft !== text)
             writeDraft(agent.projectId, agent.id, [text, storedDraft].filter(Boolean).join('\n'))
         } else {
           if (!scheduling) draft.clear()
@@ -316,10 +318,11 @@ function MessageForm({
           setEmpty(true)
           if (expanded && field.form) bounceHeight(field.form, () => setExpanded(false))
         }
+        finishSubmittingDraft(hash)
         if (!mounted.current) reloadDraft(hash)
       }}
     >
-      <AttachmentList draft={draft} busy={busy} hidden={submitting} />
+      <AttachmentList draft={draft} busy={busy} hidden={attachmentsHidden} />
       <textarea
         ref={input}
         name="text"
