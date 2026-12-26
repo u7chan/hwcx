@@ -10,6 +10,7 @@ import { loadEnvFile } from './env-file-store'
 import {
   editsEnvFile,
   fileTreeState,
+  isInsideIgnoredFolder,
   loadWorkspaceFiles,
   openFoldersAbove,
   restoreFileTree,
@@ -125,7 +126,7 @@ async function reopenListPreview({ file, raw, diff }: RememberedPreview) {
   const current = filePreview.peek()
   if (!current || current.path !== file.path) return
   const latest = files.find((item) => !item.folder && item.path === file.path)
-  if (!latest && editsEnvFile(current)) return
+  if (!latest && (editsEnvFile(current) || isInsideIgnoredFolder(current.path, files))) return
   if (current.change === latest?.change && current.withheld === latest?.withheld) return
   const updated = {
     ...previewFileOf(current),

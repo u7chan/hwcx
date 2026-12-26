@@ -46,7 +46,7 @@ const readDiff = (path: string) =>
   read('/conversation/workspace-diff?' + new URLSearchParams({ agentId: 'codex', path }))
 
 test('the file list marks changes and names withheld files without listing folders', async () => {
-  await Bun.write(cwd + '/.gitignore', 'dist/\n*.log\n')
+  await Bun.write(cwd + '/.gitignore', 'dist/\n.venv/\n*.log\n')
   await write(
     'same.ts',
     'docs/計画 1.md',
@@ -71,6 +71,7 @@ test('the file list marks changes and names withheld files without listing folde
     '.tool/c.log',
     '.cache/a',
     '.cache/b.log',
+    '.venv/pyvenv.cfg',
     'dist/.git-keep/x',
   )
   await git('add', 'added.ts')
@@ -84,8 +85,9 @@ test('the file list marks changes and names withheld files without listing folde
     '.prettierrc': 'U',
     '.tool/b.json': 'U hidden',
     '.tool/c.log': 'gray hidden',
+    '.venv/': 'gray hidden',
     'added.ts': 'A +1 -0',
-    'dist/': 'gray ignored',
+    'dist/': 'gray',
     'docs/計画 1.md': 'M +1 -1',
     'gone.ts': 'D +0 -1',
     'new/.gitattributes': 'U',
@@ -98,6 +100,55 @@ test('the file list marks changes and names withheld files without listing folde
     'staged-gone.ts': 'D +0 -1',
     'token.log': 'gray credential',
   })
+})
+
+test('an ignored folder lists its direct entries while withholding hidden folders and credentials', async () => {
+  await Bun.write(cwd + '/.gitignore', 'dist/\n.venv/\n')
+  await write(
+    '.env',
+    '.secret/client-a/key',
+    '.venv/pyvenv.cfg',
+    'dist/melody.json',
+    'dist/sub/nested.json',
+    'dist/.cache/a',
+    'dist/.env',
+    'dist/token.json',
+  )
+  symlinkSync('../.env', cwd + '/dist/link-env.txt')
+  symlinkSync('../.secret/client-a', cwd + '/dist/link-secret')
+  symlinkSync(dir, cwd + '/dist/link-outside')
+  symlinkSync('none', cwd + '/dist/link-broken')
+  symlinkSync('dist', cwd + '/dist-link')
+  const listFolder = async (path: string) =>
+    read('/conversation/workspace-tree?' + new URLSearchParams({ agentId: 'codex', path }))
+  const body = await (await listFolder('dist/')).text()
+  expect(body).not.toContain('client-a')
+  const { files } = JSON.parse(body) as { files: WorkspaceFile[] }
+  expect(
+    Object.fromEntries(
+      files.map(({ path, ignored, withheld, folder, link }) => [
+        folder ? path + '/' : path,
+        [ignored && 'gray', withheld, typeof link === 'string' ? link : link?.folder]
+          .filter(Boolean)
+          .join(' '),
+      ]),
+    ),
+  ).toEqual({
+    'dist/.cache/': 'gray hidden',
+    'dist/.env': 'gray credential',
+    'dist/link-broken': 'gray broken',
+    'dist/link-env.txt': 'gray credential',
+    'dist/link-outside': 'gray outside',
+    'dist/link-secret': 'gray unlisted',
+    'dist/melody.json': 'gray',
+    'dist/sub/': 'gray',
+    'dist/token.json': 'gray credential',
+  })
+  const sub = await (await listFolder('dist/sub/')).json()
+  expect(sub.files).toEqual([{ path: 'dist/sub/nested.json', ignored: true }])
+  for (const path of ['.git/', '.venv/', '.secret/', 'dist/.cache/', 'dist-link/', 'none/', '../'])
+    expect((await listFolder(path)).status).toBe(404)
+  for (const path of ['dist', '/', '']) expect((await listFolder(path)).status).toBe(400)
 })
 
 test('an untracked .claude folder opens except for its credentials', async () => {
@@ -226,13 +277,28 @@ test('a diff never reads untracked files or files outside the workspace', async 
 })
 
 test('a folder downloads as a zip of its readable files', async () => {
-  await Bun.write(cwd + '/.gitignore', 'dist/\n*.log\n')
+  await Bun.write(cwd + '/.gitignore', 'dist/\n.venv/\n*.log\n')
   await write('docs/計画 1.md', 'docs/gone.md', 'docs/sub/same.ts', 'docs-other/a.ts')
   await git('add', '-A')
   await git('commit', '-qm', 'first')
   rmSync(cwd + '/docs/gone.md')
-  await write('docs/.env', 'docs/dist/out.js', 'docs/debug.log', 'docs/.secret/key')
+  await write(
+    'docs/.env',
+    'docs/dist/out.js',
+    'docs/dist/sub/data.json',
+    'docs/dist/.env',
+    'docs/dist/token.json',
+    'docs/dist/.cache/x',
+    'docs/debug.log',
+    'docs/.secret/key',
+    '.venv/pyvenv.cfg',
+  )
+  await Bun.write(dir + '/outside.txt', 'outside')
   symlinkSync(cwd + '/docs/.env', cwd + '/docs/innocent.txt')
+  symlinkSync(cwd + '/docs/.env', cwd + '/docs/dist/env-link.json')
+  symlinkSync(cwd + '/docs/dist/token.json', cwd + '/docs/dist/token-link.json')
+  symlinkSync(dir + '/outside.txt', cwd + '/docs/dist/escape.txt')
+  symlinkSync(cwd + '/docs', cwd + '/docs/dist/loop')
   await Bun.write(cwd + '/docs/sub/same.ts', 'x'.repeat(5000))
   const download = (path: string) =>
     read('/conversation/workspace-folders?' + new URLSearchParams({ agentId: 'codex', path }))
@@ -243,7 +309,18 @@ test('a folder downloads as a zip of its readable files', async () => {
     'docs/sub/same.ts': 'x'.repeat(5000),
     'docs/計画 1.md': 'docs/計画 1.md',
   })
-  for (const path of ['docs/dist/', 'docs/.secret/', 'none/', '../'])
+  const distZip = await download('docs/dist/')
+  expect(distZip.headers.get('content-disposition')).toBe("attachment; filename*=UTF-8''dist.zip")
+  expect(zipContents(Buffer.from(await distZip.arrayBuffer()))).toEqual({
+    'dist/out.js': 'docs/dist/out.js',
+    'dist/sub/data.json': 'docs/dist/sub/data.json',
+  })
+  const distSubZip = await download('docs/dist/sub/')
+  expect(distSubZip.headers.get('content-disposition')).toBe("attachment; filename*=UTF-8''sub.zip")
+  expect(zipContents(Buffer.from(await distSubZip.arrayBuffer()))).toEqual({
+    'sub/data.json': 'docs/dist/sub/data.json',
+  })
+  for (const path of ['docs/dist/.cache/', 'docs/.secret/', '.venv/', 'none/', '../'])
     expect((await download(path)).status).toBe(404)
   for (const path of ['', '/', 'docs']) expect((await download(path)).status).toBe(400)
 })

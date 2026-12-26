@@ -11,6 +11,7 @@ import { DownloadLink, PathActions } from './path-actions'
 import { setDraggedReference } from './references-store'
 import {
   type Folder,
+  type IgnoredFolderState,
   type TreeFile,
   changedFiles,
   changedFilesIn,
@@ -21,10 +22,12 @@ import {
   fileSearch,
   fileTree,
   foundFiles,
+  ignoredFolders,
   isChangedFolderOpen,
   isPresent,
   linkedFolderPath,
   linkProblemText,
+  loadIgnoredFolder,
   loadWorkspaceFiles,
   openFolders,
   rememberedListScroll,
@@ -239,6 +242,7 @@ function FolderBranch({
           type="button"
           class="tree-row"
           style={{ '--depth': String(depth) }}
+          data-dimmed={folder.ignored ? 'true' : undefined}
           aria-expanded={expanded ? 'true' : 'false'}
           onClick={toggle}
         >
@@ -255,17 +259,65 @@ function FolderBranch({
   )
 }
 
+function IgnoredFolderBody({
+  folder,
+  state,
+  depth,
+  open,
+}: {
+  folder: Folder
+  state: IgnoredFolderState | undefined
+  depth: number
+  open: OpenFile
+}) {
+  if (!state || state.status === 'loading')
+    return (
+      <p class="withheld-reason" style={{ '--depth': String(depth) }}>
+        <Spinner size={16} />
+        読み込み中
+      </p>
+    )
+  if (state.status === 'error')
+    return (
+      <p class="withheld-reason" style={{ '--depth': String(depth) }}>
+        <span>{state.error}</span>
+        <button
+          type="button"
+          class="folder-retry"
+          onClick={() => void loadIgnoredFolder(folder.path)}
+        >
+          再試行
+        </button>
+      </p>
+    )
+  if (!folder.folders.length && !folder.files.length)
+    return (
+      <p class="withheld-reason" style={{ '--depth': String(depth) }}>
+        ファイルはありません
+      </p>
+    )
+  return <Rows {...folder} depth={depth + 1} open={open} />
+}
+
 function FolderRows({ folder, depth, open }: { folder: Folder; depth: number; open: OpenFile }) {
+  const expanded = openFolders.value.has(folder.path)
+  const ignoredState = folder.ignored ? ignoredFolders.value.get(folder.path) : undefined
+  const emptyIgnored =
+    ignoredState?.status === 'ready' && !folder.folders.length && !folder.files.length
   return (
     <FolderBranch
       folder={folder}
       depth={depth}
-      expanded={openFolders.value.has(folder.path)}
-      downloadable
-      toggle={() => toggleFolder(folder.path)}
+      expanded={expanded}
+      downloadable={!emptyIgnored}
+      toggle={() => toggleFolder(folder.path, folder.ignored)}
       mark={folder.changed && <span class="folder-change" />}
     >
-      <Rows {...folder} depth={depth + 1} open={open} />
+      {folder.ignored ? (
+        <IgnoredFolderBody folder={folder} state={ignoredState} depth={depth} open={open} />
+      ) : (
+        <Rows {...folder} depth={depth + 1} open={open} />
+      )}
     </FolderBranch>
   )
 }
