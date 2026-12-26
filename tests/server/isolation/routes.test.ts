@@ -1,10 +1,16 @@
 import { afterEach, beforeEach, expect, test } from 'bun:test'
 import { existsSync, mkdirSync, readFileSync, rmSync, symlinkSync } from 'node:fs'
 import { HistoryEvents } from '../../../src/server/conversation/events'
+import {
+  generatedImageAt,
+  generatedImageFile,
+} from '../../../src/server/conversation/generated-images'
 import { matchesIsolatedCommand } from '../../../src/server/isolation/container'
+import { createIsolatedAgent } from '../../../src/server/isolation/create-agent'
 import { isolationRoutes } from '../../../src/server/isolation/routes'
 import {
   readClaudeToken,
+  readIsolationSettings,
   saveClaudeToken,
   setIsolationEnabled,
 } from '../../../src/server/isolation/settings'
@@ -14,6 +20,7 @@ import { findTarget, removeAgent, savedAgents } from '../../../src/server/projec
 import { createLauncher } from '../../../src/server/projects/launch'
 import { launchCommand } from '../../../src/server/providers/commands'
 import { providerOf } from '../../../src/server/providers/providers'
+import { isolationUnavailableReason } from '../../../src/shared/isolation'
 import { createSandbox } from '../../helpers'
 
 const token = 'sk-ant-oat01-' + 'a'.repeat(40)
@@ -62,15 +69,13 @@ async function send(method: string, path: string, body?: unknown) {
 }
 
 function enable() {
-  setIsolationEnabled(dir, true)
+  setIsolationEnabled(dir, 'claude', true)
   saveClaudeToken(dir, token)
 }
 
 test('The token is checked, stored encrypted, and never returned', async () => {
-  expect((await send('GET', '/isolation')).body).toEqual({
-    claude: { enabled: false, agreed: false },
-  })
-  await send('PUT', '/isolation', { enabled: true })
+  expect((await send('GET', '/isolation')).body.claude).toEqual({ enabled: false, agreed: false })
+  await send('PUT', '/isolation', { provider: 'claude', enabled: true })
   expect(builds).toBe(1)
   tokenCheck = 'invalid'
   expect((await send('PUT', '/isolation/token', { token })).status).toBe(400)
@@ -92,14 +97,37 @@ test('The token is checked, stored encrypted, and never returned', async () => {
 
 test('Turning the mode off withholds the token and keeps it registered', async () => {
   enable()
-  await send('PUT', '/isolation', { enabled: false })
+  await send('PUT', '/isolation', { provider: 'claude', enabled: false })
   expect(readClaudeToken(dir)).toBeUndefined()
-  await send('PUT', '/isolation', { enabled: true })
+  await send('PUT', '/isolation', { provider: 'claude', enabled: true })
   expect(readClaudeToken(dir)).toBe(token)
   await send('DELETE', '/isolation/token')
-  expect((await send('GET', '/isolation')).body).toEqual({
+  expect((await send('GET', '/isolation')).body.claude).toEqual({ enabled: true, agreed: true })
+})
+
+test('Each CLI is turned on separately without losing the token', async () => {
+  enable()
+  expect((await send('PUT', '/isolation', { provider: 'codex', enabled: true })).status).toBe(400)
+  const { body } = await send('PUT', '/isolation', { provider: 'agy', enabled: true })
+  expect(body).toMatchObject({ claude: { enabled: true }, agy: { enabled: true, agreed: true } })
+  expect(readClaudeToken(dir)).toBe(token)
+  await send('PUT', '/isolation', { provider: 'agy', enabled: false })
+  const agyRequest = { ...request, provider: 'agy' }
+  const refused = await send('POST', '/agents/claude/isolated-agents', agyRequest)
+  expect(refused).toMatchObject({ status: 409, body: { error: expect.stringContaining('オフ') } })
+  await send('DELETE', '/isolation/token')
+  expect(readIsolationSettings(dir, false)).toEqual({
     claude: { enabled: true, agreed: true },
+    agy: { enabled: false, agreed: true, loggedIn: false },
   })
+})
+
+test('Antigravity needs its usual login', () => {
+  setIsolationEnabled(dir, 'agy', true)
+  const reason = (loggedIn: boolean) =>
+    isolationUnavailableReason(readIsolationSettings(dir, loggedIn), 'agy')
+  expect(reason(false)).toContain('ログイン')
+  expect(reason(true)).toBeUndefined()
 })
 
 test('An isolated agent gets its own folder, a copy of the shown ones, and the task', async () => {
@@ -129,7 +157,7 @@ test('An isolated agent gets its own folder, a copy of the shown ones, and the t
 
 test('Nothing is created while the mode is off or without a token', async () => {
   expect((await send('POST', '/agents/claude/isolated-agents', request)).status).toBe(409)
-  setIsolationEnabled(dir, true)
+  setIsolationEnabled(dir, 'claude', true)
   expect((await send('POST', '/agents/claude/isolated-agents', request)).status).toBe(409)
   expect(existsSync(root + '/apps/drum-pad')).toBe(false)
   expect(savedAgents(dir)).toHaveLength(3)
@@ -187,4 +215,37 @@ test('A running container is recognized by its name and launch settings', async 
   expect(matchesIsolatedCommand({ ...target, model: 'opus' }, command)).toBe(false)
   expect(matchesIsolatedCommand({ ...target, name: 'other' }, command)).toBe(false)
   expect(matchesIsolatedCommand(target, launchCommand(target))).toBe(false)
+})
+
+test('An isolated Antigravity reads the conversation and images from its own home', async () => {
+  const source = { agent: savedAgents(dir).find(({ id }) => id === 'agy')!, root }
+  const launch = createLauncher(dir, async () => 't1', new HistoryEvents())
+  const { agent } = await createIsolatedAgent(
+    dir,
+    source,
+    { ...request, provider: 'agy' as const },
+    launch,
+  )
+  const target = findTarget(dir, agent.id)!
+  const definition = providerOf(target)
+  const id = crypto.randomUUID()
+  expect(await definition.session({ pid: 1, title: `agy ${id} 0 0 0 []` }, root)).toBe(id)
+  const brain = dir + '/isolated/' + agent.id + '/home/.gemini/antigravity-cli/brain/' + id
+  const image = `/home/agent/.gemini/antigravity-cli/brain/${id}/cat.png`
+  const rows = [
+    { type: 'USER_INPUT', source: 'USER_EXPLICIT', content: '<USER_REQUEST>\nhi\n</USER_REQUEST>' },
+    { type: 'PLANNER_RESPONSE', source: 'MODEL', content: `![cat](file://${image})` },
+  ]
+  await Bun.write(
+    brain + '/.system_generated/logs/transcript.jsonl',
+    rows.map((row) => JSON.stringify(row)).join('\n'),
+  )
+  await Bun.write(brain + '/cat.png', 'png')
+  expect(await definition.resumableThread(id, root)).toBe(id)
+  const history = await definition.readHistory(id, target, false)
+  const url = `/api/conversation/generated-images/agy-${agent.id}/${id}/cat.png`
+  expect(history!.messages[1]!.images).toEqual([url])
+  expect(generatedImageAt(image, target)?.url).toBe(url)
+  expect(generatedImageFile('agy-' + agent.id, id, 'cat.png', dir)!.name).toBe(brain + '/cat.png')
+  expect(generatedImageFile('agy-../x', id, 'cat.png', dir)).toBeNull()
 })

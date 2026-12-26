@@ -3,6 +3,7 @@ import { useState } from 'hono/jsx'
 import {
   daysUntilTokenExpiry,
   expiryNoticeDays,
+  isIsolatedProvider,
   maxTaskLength,
   type Folder,
 } from '../../shared/isolation'
@@ -27,6 +28,7 @@ import {
 import {
   changeEditedFolder,
   changeTask,
+  chooseProvider,
   chooseShownFolders,
   createIsolatedAgent,
   creatingIsolatedAgent,
@@ -34,9 +36,11 @@ import {
   editedPath,
   requestError,
   requestFolders,
+  requestProvider,
   requestTask,
   setFoldersShown,
   shownFolders,
+  unavailableReason,
 } from './isolated-request-store'
 import { catalog } from './models-store'
 import { ProviderIcon } from './provider-icons'
@@ -327,14 +331,6 @@ function preferredEffort({ efforts, defaultEffort }: Model, saved: string) {
   return efforts.includes(saved) ? saved : (defaultEffort ?? efforts[0])
 }
 
-function unavailableReason(provider: Provider) {
-  if (provider !== 'claude') return `${providerLabels[provider]} の隔離モードはまだ使えません`
-  const claude = isolationSettings.value?.claude
-  if (!claude) return ''
-  if (!claude.enabled) return 'Claude Code の隔離モードがオフです'
-  return claude.tokenRegisteredAt ? '' : '長期トークンが未登録です'
-}
-
 function ExpiryNotice() {
   const registeredAt = isolationSettings.value?.claude.tokenRegisteredAt
   if (!registeredAt) return null
@@ -356,9 +352,10 @@ function RequestForm({
   source: Agent & { projectId: string }
   dialogRef: RefObject<HTMLDialogElement | null>
 }) {
-  const modelKey = source.projectId + ':model:claude'
-  const [provider, setProvider] = useState<Provider>('claude')
-  const [modelId, setModelId] = useState(readLastChoice(modelKey))
+  const provider = requestProvider.value
+  const modelKey = source.projectId + ':model:' + provider
+  const [chosenModels, setChosenModels] = useState<Partial<Record<Provider, string>>>({})
+  const modelId = chosenModels[provider] ?? readLastChoice(modelKey)
   const [subpage, setSubpage] = useState<'edited' | 'shown' | null>(null)
   const root = requestFolders.value
   const edited = editedPath.value
@@ -402,7 +399,7 @@ function RequestForm({
                 type="button"
                 aria-pressed={provider === id ? 'true' : 'false'}
                 disabled={saving}
-                onClick={() => setProvider(id)}
+                onClick={() => chooseProvider(id)}
               >
                 <ProviderIcon id={id} />
                 {providerLabels[id]}
@@ -412,7 +409,7 @@ function RequestForm({
           {reason && (
             <div class="isolation-reason">
               <small>{reason}</small>
-              {provider === 'claude' && (
+              {isIsolatedProvider(provider) && (
                 <button
                   type="button"
                   onClick={() => {
@@ -425,7 +422,7 @@ function RequestForm({
               )}
             </div>
           )}
-          {!reason && <ExpiryNotice />}
+          {!reason && provider === 'claude' && <ExpiryNotice />}
           <label>
             お題（任意）
             <textarea
@@ -466,7 +463,7 @@ function RequestForm({
                 onChange={(event) => {
                   const { value } = event.target as HTMLSelectElement
                   saveLastChoice(modelKey, value)
-                  setModelId(value)
+                  setChosenModels({ ...chosenModels, [provider]: value })
                 }}
               >
                 <option value="">CLI の設定を使う</option>

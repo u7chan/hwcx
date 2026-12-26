@@ -1,15 +1,34 @@
 import { Database } from 'bun:sqlite'
 import { appendFile, readdir, readlink } from 'node:fs/promises'
+import { homedir } from 'node:os'
 import type { Capabilities } from '../../shared/capabilities'
 import type { Message } from '../conversation/history'
 import { contextUsage, type ContextUsage } from '../conversation/context'
-import { generatedImageUrl } from '../conversation/generated-images'
+import { generatedImageUrl, isolatedAgyImages } from '../conversation/generated-images'
 import { uuidPattern as uuid } from '../uuid'
 import { maxThreads, replyExcerpt, threadTitle, type ThreadSummary } from '../conversation/threads'
 import { configuredServerNames, groupByOrigin, skillFileOrigin } from './capability-sources'
-import { agyConfigDir, agyHome } from './cli-homes'
+import { isolatedHome, homeInside } from '../isolation/paths'
+import { agyConfigFolder, agyFolder, agyHome } from './cli-homes'
 import { completeRecords } from './records'
 import { mcpCallMessage } from './mcp-call'
+
+export type AgyHome = { root: string; rootSeenByCli: string; imageSource: string }
+export const userAgyHome: AgyHome = {
+  root: homedir(),
+  rootSeenByCli: homedir(),
+  imageSource: 'agy',
+}
+
+export function isolatedAgyHome({ id, isolation }: { id: string; isolation: { dir: string } }) {
+  return {
+    root: isolatedHome(isolation.dir),
+    rootSeenByCli: homeInside,
+    imageSource: isolatedAgyImages(id),
+  }
+}
+
+const agyDir = ({ root }: AgyHome) => root + '/' + agyFolder
 
 function titleOptions(command: string, cwd?: string) {
   return [
@@ -82,6 +101,11 @@ export async function agySession(pid: number, cwd: string) {
   if ((await workspaceThreads(cwd)).some((thread) => thread.id === id)) return id
 }
 
+export function agySessionFromTitle(title: string) {
+  const id = /^agy (\S+) /.exec(title)?.[1]
+  if (id && uuid.test(id)) return id
+}
+
 export function parseAgyThreads(content: string, cwd: string) {
   const threads = new Map<string, { id: string; title: string; updatedAt: number }>()
   for (const row of completeRecords(content)) {
@@ -106,23 +130,50 @@ async function workspaceThreads(cwd: string) {
   return (await history.exists()) ? parseAgyThreads(await history.text(), cwd) : []
 }
 
-export async function listAgyThreads(cwd: string) {
+async function recordedThreads(
+  candidates: { id: string; title?: string; updatedAt: number }[],
+  home: AgyHome,
+) {
   const threads: ThreadSummary[] = []
-  for (const thread of await workspaceThreads(cwd)) {
-    const file = transcript(thread.id)
-    if (await file.exists()) threads.push({ ...thread, ...agyThreadStats(await file.text()) })
+  for (const { id, title, updatedAt } of candidates) {
+    const file = transcript(id, 'transcript.jsonl', home)
+    if (await file.exists()) {
+      const { firstPrompt, ...stats } = agyThreadStats(await file.text())
+      threads.push({ id, title: title ?? threadTitle(firstPrompt), updatedAt, ...stats })
+    }
     if (threads.length === maxThreads) break
   }
   return threads
 }
 
+export async function listAgyThreads(cwd: string) {
+  return recordedThreads(await workspaceThreads(cwd), userAgyHome)
+}
+
+export async function listIsolatedAgyThreads(home: AgyHome) {
+  const rows = await querySummaries<{ id: string; modifiedAt: string }>(
+    home,
+    `select conversation_id as id, last_modified_time as modifiedAt from conversation_summaries
+     where parent_conversation_id = '' and step_count > 0 order by last_modified_time desc`,
+  )
+  const candidates = rows
+    .filter(({ id }) => uuid.test(id))
+    .map(({ id, modifiedAt }) => ({ id, updatedAt: Date.parse(modifiedAt) / 1000 }))
+  return recordedThreads(candidates, home)
+}
+
 export function agyThreadStats(content: string) {
   const { messages, contextTokens } = parseAgyHistory(content)
-  const turns = messages.filter((message) => message.role === 'user').length
+  const prompts = messages.filter((message) => message.role === 'user')
   const lastReply = replyExcerpt(
     messages.findLast((message) => message.role === 'assistant' && message.text)?.text,
   )
-  return { turns, contextTokens, lastReply }
+  return {
+    firstPrompt: prompts[0]?.text ?? '',
+    turns: prompts.length,
+    contextTokens,
+    lastReply,
+  }
 }
 
 function agyCommandOutput(content: string) {
@@ -185,14 +236,14 @@ function readToolCall({ name, args }: ToolCall, timestampMs: number | null): Mes
 
 const conversationImagePattern = /\/brain\/([0-9a-f-]{36})\/([\w-]+\.(?:png|jpe?g|webp|gif))/g
 
-function conversationImages(content: unknown, id: string) {
+function conversationImages(content: unknown, id: string, source: string) {
   if (typeof content !== 'string') return []
   return [...content.matchAll(conversationImagePattern)].flatMap(([, threadId, name]) =>
-    threadId === id ? (generatedImageUrl('agy', id, name!) ?? []) : [],
+    threadId === id ? (generatedImageUrl(source, id, name!) ?? []) : [],
   )
 }
 
-export function parseAgyHistory(content: string, id = '') {
+export function parseAgyHistory(content: string, id = '', imageSource = userAgyHome.imageSource) {
   let contextTokens: number | null = null
   let contextPending = false
   const messages: Message[] = []
@@ -226,7 +277,7 @@ export function parseAgyHistory(content: string, id = '') {
       contextPending = false
     }
     if (row?.source !== 'USER_EXPLICIT')
-      for (const url of conversationImages(row?.content, id)) {
+      for (const url of conversationImages(row?.content, id, imageSource)) {
         if (foundImages.has(url)) continue
         foundImages.add(url)
         unansweredImages.push(url)
@@ -307,15 +358,15 @@ export function insertByTime(messages: Message[], additions: Message[]) {
 function transcript(
   id: string,
   name: 'transcript.jsonl' | 'transcript_full.jsonl' = 'transcript.jsonl',
-  base = agyHome,
+  home = userAgyHome,
 ) {
   if (!uuid.test(id)) throw new Error('Invalid session')
-  return Bun.file(base + '/brain/' + id + '/.system_generated/logs/' + name)
+  return Bun.file(agyDir(home) + '/brain/' + id + '/.system_generated/logs/' + name)
 }
 
-async function readTranscript(id: string, base: string) {
+async function readTranscript(id: string, home: AgyHome) {
   for (const name of ['transcript_full.jsonl', 'transcript.jsonl'] as const) {
-    const file = transcript(id, name, base)
+    const file = transcript(id, name, home)
     if (await file.exists()) return file.text()
   }
   return ''
@@ -324,10 +375,14 @@ async function readTranscript(id: string, base: string) {
 export async function readAgyHistory(
   id: string,
   context: ContextUsage | null = null,
-  base = agyHome,
+  home = userAgyHome,
 ) {
-  const history = Bun.file(base + '/history.jsonl')
-  const { messages, contextPending } = parseAgyHistory(await readTranscript(id, base), id)
+  const history = Bun.file(agyDir(home) + '/history.jsonl')
+  const { messages, contextPending } = parseAgyHistory(
+    await readTranscript(id, home),
+    id,
+    home.imageSource,
+  )
   const commands = (await history.exists())
     ? parseAgyUserShellCommands(await history.text(), id)
     : []
@@ -354,9 +409,9 @@ function parseAgyCapabilities(prompt: string) {
   }
 }
 
-async function readAgyCapabilities(id: string, base: string) {
+async function readAgyCapabilities(id: string, home: AgyHome) {
   if (!uuid.test(id)) throw new Error('Invalid session')
-  const path = base + '/conversations/' + id + '.db'
+  const path = agyDir(home) + '/conversations/' + id + '.db'
   if (!(await Bun.file(path).exists())) return
   const db = new Database(path, { readonly: true })
   try {
@@ -375,22 +430,26 @@ async function readAgyCapabilities(id: string, base: string) {
 export async function agyCapabilities(
   id: string,
   cwd: string,
-  base = agyHome,
-  configDir = agyConfigDir,
+  home = userAgyHome,
 ): Promise<Capabilities | undefined> {
-  const recorded = await readAgyCapabilities(id, base)
+  const recorded = await readAgyCapabilities(id, home)
   if (!recorded) return
   const userServers = await configuredServerNames(
-    configDir + '/mcp_config.json',
+    [home.root, agyConfigFolder, 'mcp_config.json'].join('/'),
     JSON.parse,
     (config) => config.mcpServers,
   )
   return {
     skills: groupByOrigin(recorded.skills, ({ path }) =>
-      skillFileOrigin(path, cwd, {
-        builtinDir: base + '/builtin',
-        pluginsDir: configDir + '/plugins',
-      }),
+      skillFileOrigin(
+        path,
+        cwd,
+        {
+          builtinDir: [home.rootSeenByCli, agyFolder, 'builtin'].join('/'),
+          pluginsDir: [home.rootSeenByCli, agyConfigFolder, 'plugins'].join('/'),
+        },
+        home.rootSeenByCli,
+      ),
     ),
     mcpServers: groupByOrigin(recorded.mcpServers, ({ name, givenByHwcx }) => ({
       source: givenByHwcx ? 'hwcx' : userServers.includes(name) ? 'user' : 'other',
@@ -398,28 +457,27 @@ export async function agyCapabilities(
   }
 }
 
-export async function readAgyTitle(id: string, base = agyHome) {
-  if (!uuid.test(id)) return null
-  const path = base + '/conversation_summaries.db'
-  if (!(await Bun.file(path).exists())) return null
+async function querySummaries<Row>(home: AgyHome, sql: string, ...values: string[]) {
+  const path = agyDir(home) + '/conversation_summaries.db'
+  if (!(await Bun.file(path).exists())) return []
   let db: Database | undefined
   try {
     db = new Database(path, { readonly: true })
-    const row = db
-      .query<{ title: string | null }, [string]>(
-        'select title from conversation_summaries where conversation_id = ?',
-      )
-      .get(id)
-    return row?.title?.trim() || null
+    return db.query<Row, string[]>(sql).all(...values)
   } catch {
-    return null
+    return []
   } finally {
     db?.close()
   }
 }
 
-export function agyTitle(id: string) {
-  return readAgyTitle(id)
+export async function agyTitle(id: string, home = userAgyHome) {
+  const [row] = await querySummaries<{ title: string | null }>(
+    home,
+    'select title from conversation_summaries where conversation_id = ?',
+    id,
+  )
+  return row?.title?.trim() || null
 }
 
 function stopsPath(dir: string, id: string) {

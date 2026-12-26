@@ -2,15 +2,16 @@ import { afterEach, beforeEach, expect, test } from 'bun:test'
 import { mkdtempSync, rmSync, statSync } from 'node:fs'
 import { connect, type Server } from 'node:net'
 import { tmpdir } from 'node:os'
+import type { Credentials } from '../../../src/server/isolation/isolated-cli'
 import { openRelay } from '../../../src/server/isolation/relay'
 
 let dir: string
 let relay: Server
-let credentials: Record<string, string> | undefined
+let credentials: Credentials | undefined
 
 beforeEach(async () => {
   dir = mkdtempSync(tmpdir() + '/hwcx-relay-')
-  credentials = { TOKEN: 'secret' }
+  credentials = { env: { TOKEN: 'secret' } }
   relay = await openRelay(dir + '/relay.sock', {
     hosts: ['allowed.example'],
     credentials: () => credentials,
@@ -34,7 +35,7 @@ function exchange(request: string) {
 test('The container receives credentials only while they are available', async () => {
   const response = await exchange('GET /credentials HTTP/1.1\r\nHost: hwcx\r\n\r\n')
   expect(response).toStartWith('HTTP/1.1 200')
-  expect(response).toEndWith('{"TOKEN":"secret"}')
+  expect(response).toEndWith('{"env":{"TOKEN":"secret"}}')
   credentials = undefined
   expect(await exchange('GET /credentials HTTP/1.1\r\n\r\n')).toStartWith('HTTP/1.1 404')
 })

@@ -570,9 +570,9 @@ export function conversationRoutes(
       const { batch, name } = c.req.param()
       return (await imageResponse(imageFile(dir, batch, name))) ?? c.notFound()
     })
-    .get('/conversation/generated-images/:cli/:threadId/:name', async (c) => {
-      const { cli, threadId, name } = c.req.param()
-      return (await imageResponse(generatedImageFile(cli, threadId, name))) ?? c.notFound()
+    .get('/conversation/generated-images/:source/:threadId/:name', async (c) => {
+      const { source, threadId, name } = c.req.param()
+      return (await imageResponse(generatedImageFile(source, threadId, name, dir))) ?? c.notFound()
     })
     .get('/conversation/history', selectAgent, async (c) => {
       try {

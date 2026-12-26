@@ -20,6 +20,7 @@ import {
 } from '../projects/stroke-icon'
 import { pageRevision } from '../core/revision-store'
 import { maxTitleLength, type UsageDisplay } from '../../shared/app-settings'
+import { isolatedProviders } from '../../shared/isolation'
 import { appSettings, changeAppSettings, defaultTitle } from './app-settings-store'
 import { CompactionPage, CompactionRow } from './compaction'
 import { DelegationPromptPage, DelegationPromptsPage } from './delegation-prompts'
@@ -253,7 +254,7 @@ function TopPage() {
           label="隔離モード"
           note={
             isolationSettings.value
-              ? isolationSettings.value.claude.enabled
+              ? isolatedProviders.some((id) => isolationSettings.value?.[id].enabled)
                 ? 'オン'
                 : 'オフ'
               : undefined

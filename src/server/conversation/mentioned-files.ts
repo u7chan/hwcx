@@ -3,7 +3,7 @@ import { isAbsolute } from 'node:path'
 import type { Target } from '../projects/agents'
 import { mentionedCommits } from './commits'
 import { imageExtensionPattern } from './attachments'
-import { generatedImageFile, generatedImageUrl } from './generated-images'
+import { generatedImageAt } from './generated-images'
 import type { Message } from './history'
 import { linkedFile } from './linked-files'
 import { localPath, workspaceFile } from './workspace-files'
@@ -12,15 +12,14 @@ const filePathPattern =
   /[^\s`"'<>()[\]「」、。：]+\.(?:png|jpe?g|webp|gif|html?|md|txt|csv|json|ya?ml|log|zip|xlsx|docx|pptx|pdf|wav|mp3|mpeg)(?![\w-]|\.\w)/gi
 
 async function mentionedImageUrl(
-  { id, cli, cwd }: Target,
+  agent: Target,
   path: string,
   mentioned: ReadonlySet<string>,
   temporaryPaths: Set<string>,
 ) {
-  const [name = '', threadId = ''] = path.split('/').reverse()
-  const generated = generatedImageFile(cli, threadId, name)
-  if (generated?.name === path)
-    return (await generated.exists()) ? generatedImageUrl(cli, threadId, name) : undefined
+  const { id, cli, cwd } = agent
+  const generated = generatedImageAt(path, agent)
+  if (generated) return (await generated.file.exists()) ? generated.url : undefined
   const image = await workspaceFile(cwd, path, imageExtensionPattern, mentioned)
   if (!image || (cli === 'claude' && !isAbsolute(image.path))) return
   if (isAbsolute(image.path)) temporaryPaths.add(image.path)

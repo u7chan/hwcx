@@ -1,12 +1,13 @@
 import { chmodSync, rmSync } from 'node:fs'
 import { connect, createServer, type Server, type Socket } from 'node:net'
+import type { Credentials } from './isolated-cli'
 
 const maxHeadBytes = 16 * 1024
 const endOfHead = '\r\n\r\n'
 
 export type RelayPolicy = {
   hosts: readonly string[]
-  credentials: () => Record<string, string> | undefined
+  credentials: () => Credentials | undefined
 }
 
 function respond(client: Socket, status: string, body = '') {

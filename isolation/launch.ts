@@ -1,32 +1,39 @@
-import { copyFile, exists, mkdir, rm, symlink } from 'node:fs/promises'
+import { copyFile, exists, mkdir, rm, symlink, writeFile } from 'node:fs/promises'
 import { connect, createServer, type Socket } from 'node:net'
+import { dirname } from 'node:path'
 
 const relaySocket = '/relay/relay.sock'
 const proxyPort = 3128
 const config = '/opt/hwcx/config'
 const shared = '/opt/hwcx/shared'
 const home = process.env.HOME!
-const claudeHome = process.env.CLAUDE_CONFIG_DIR!
+const sharedFolders = ['.agents', '.claude/skills', '.gemini/config/skills']
 
-async function replace(path: string, create: () => Promise<void>) {
-  await rm(path, { recursive: true, force: true })
-  await create()
+async function replace(path: string, create: (target: string) => Promise<void>) {
+  const target = home + '/' + path
+  await rm(target, { recursive: true, force: true })
+  await mkdir(dirname(target), { recursive: true })
+  await create(target)
+}
+
+async function configFiles(folder: string) {
+  const root = config + '/' + folder
+  if (!(await exists(root))) return []
+  const paths = new Bun.Glob('**/*').scan({ cwd: root, dot: true })
+  return (await Array.fromAsync(paths)).map((path) => ({ path, source: root + '/' + path }))
 }
 
 async function prepareHome() {
-  await rm(claudeHome + '/sessions', { recursive: true, force: true })
-  await mkdir(claudeHome + '/hwcx-context', { recursive: true })
-  for (const name of ['settings.json', 'CLAUDE.md']) {
-    const path = claudeHome + '/' + name
-    await replace(path, () => copyFile(config + '/' + name, path))
-  }
-  const state = claudeHome + '/.claude.json'
-  if (!(await exists(state))) await copyFile(config + '/claude.json', state)
-  for (const [path, target] of [
-    [claudeHome + '/skills', shared + '/.claude/skills'],
-    [home + '/.agents', shared + '/.agents'],
-  ] as const)
-    if (await exists(target)) await replace(path, () => symlink(target, path))
+  await rm(home + '/.claude/sessions', { recursive: true, force: true })
+  for (const { path, source } of await configFiles('replaced'))
+    await replace(path, (target) => copyFile(source, target))
+  for (const { path, source } of await configFiles('initial'))
+    if (!(await exists(home + '/' + path)))
+      await replace(path, (target) => copyFile(source, target))
+  for (const path of sharedFolders)
+    if (await exists(shared + '/' + path))
+      await replace(path, (target) => symlink(shared + '/' + path, target))
+  await mkdir(home + '/.claude/hwcx-context', { recursive: true })
 }
 
 function join(client: Socket, relay: Socket) {
@@ -44,15 +51,21 @@ await prepareHome()
 const bridge = createServer((client) => join(client, connect(relaySocket)))
 await new Promise<void>((resolve) => bridge.listen(proxyPort, '127.0.0.1', resolve))
 
-const credentials = await fetch('http://hwcx/credentials', { unix: relaySocket })
-if (!credentials.ok) throw new Error('認証を受け取れませんでした')
+const response = await fetch('http://hwcx/credentials', { unix: relaySocket })
+if (!response.ok) throw new Error('認証を受け取れませんでした')
+const credentials = (await response.json()) as {
+  env?: Record<string, string>
+  files?: Record<string, string>
+}
+for (const [path, content] of Object.entries(credentials.files ?? {}))
+  await replace(path, (target) => writeFile(target, content, { mode: 0o600 }))
 
 const [command, ...args] = process.argv.slice(2)
 const cli = Bun.spawn([command!, ...args], {
   stdio: ['inherit', 'inherit', 'inherit'],
   env: {
     ...process.env,
-    ...((await credentials.json()) as Record<string, string>),
+    ...credentials.env,
     HTTPS_PROXY: `http://127.0.0.1:${proxyPort}`,
   },
 })

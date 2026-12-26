@@ -6,15 +6,21 @@ import { expect, test } from 'bun:test'
 import {
   agyContext,
   agyModel,
+  agySessionFromTitle,
   agyTitleOptions,
   agyThreadStats,
   insertByTime,
+  listIsolatedAgyThreads,
   parseAgyHistory,
   parseAgyThreads,
   parseAgyUserShellCommands,
   readAgyHistory,
-  readAgyTitle,
+  agyTitle,
 } from '../../../src/server/providers/agy'
+
+function agyHomeAt(root: string) {
+  return { root, rootSeenByCli: root, imageSource: 'agy' }
+}
 
 function parseAgyMessages(content: string, id = '') {
   return parseAgyHistory(content, id).messages
@@ -304,6 +310,7 @@ test('Antigravity thread stats count explicit user inputs and the latest input t
     { type: 'PLANNER_RESPONSE', source: 'MODEL', input_tokens: 20, cache_read_tokens: 180 },
   ]
   expect(agyThreadStats(rows.map((row) => JSON.stringify(row)).join('\n'))).toEqual({
+    firstPrompt: expect.any(String),
     turns: 1,
     contextTokens: 200,
     lastReply: 'done',
@@ -349,11 +356,18 @@ test('Antigravity keeps fixed-effort models and ignores incomplete titles', () =
   }
 })
 
+test('The conversation of an isolated Antigravity comes from its title', () => {
+  const id = crypto.randomUUID()
+  expect(agySessionFromTitle(`agy ${id} 0 1048576 0 ["Gemini 4 Neon",null]`)).toBe(id)
+  for (const title of ['', 'agy  0 0 0 [null,null]', 'agy ../../x 0 0 0', id])
+    expect(agySessionFromTitle(title)).toBeUndefined()
+})
+
 test('Antigravity history prefers transcript_full.jsonl over truncated transcript.jsonl', async () => {
   const dir = await mkdtemp(tmpdir() + '/hwcx-agy-')
   try {
     const id = crypto.randomUUID()
-    const logsDir = dir + '/brain/' + id + '/.system_generated/logs'
+    const logsDir = dir + '/.gemini/antigravity-cli/brain/' + id + '/.system_generated/logs'
     await mkdir(logsDir, { recursive: true })
     const format = (prompt: string, reply: string) =>
       [
@@ -366,17 +380,16 @@ test('Antigravity history prefers transcript_full.jsonl over truncated transcrip
       ]
         .map((row) => JSON.stringify(row))
         .join('\n')
+    const readTexts = async () =>
+      (await readAgyHistory(id, null, agyHomeAt(dir))).messages.map((message) => message.text)
     await Bun.write(
       logsDir + '/transcript.jsonl',
       format('質問\n<truncated 10 bytes>\n末尾', '回答\n<truncated 20 bytes>\n末尾'),
     )
     await Bun.write(logsDir + '/transcript_full.jsonl', format('質問の全文', '回答の全文'))
-    expect((await readAgyHistory(id, null, dir)).messages.map((message) => message.text)).toEqual([
-      '質問の全文',
-      '回答の全文',
-    ])
+    expect(await readTexts()).toEqual(['質問の全文', '回答の全文'])
     await rm(logsDir + '/transcript_full.jsonl')
-    expect((await readAgyHistory(id, null, dir)).messages.map((message) => message.text)).toEqual([
+    expect(await readTexts()).toEqual([
       '質問\n<truncated 10 bytes>\n末尾',
       '回答\n<truncated 20 bytes>\n末尾',
     ])
@@ -385,29 +398,72 @@ test('Antigravity history prefers transcript_full.jsonl over truncated transcrip
   }
 })
 
+test('Isolated Antigravity lists conversations started from a task, without subagents', async () => {
+  const dir = await mkdtemp(tmpdir() + '/hwcx-agy-threads-')
+  const agyDir = dir + '/.gemini/antigravity-cli'
+  const [older, newer, subagent, unused] = Array.from({ length: 4 }, () => crypto.randomUUID())
+  try {
+    await mkdir(agyDir, { recursive: true })
+    const db = new Database(agyDir + '/conversation_summaries.db')
+    db.run(
+      'create table conversation_summaries (conversation_id text, parent_conversation_id text, step_count integer, last_modified_time datetime)',
+    )
+    for (const [id, parent, steps, day] of [
+      [older, '', 3, '01'],
+      [newer, '', 3, '02'],
+      [subagent, newer, 3, '03'],
+      [unused, '', 0, '04'],
+    ])
+      db.run('insert into conversation_summaries values (?, ?, ?, ?)', [
+        id!,
+        parent!,
+        steps!,
+        `2026-01-${day} 00:00:00.123456789+00:00`,
+      ])
+    db.close()
+    for (const id of [older, newer, subagent])
+      await Bun.write(
+        `${agyDir}/brain/${id}/.system_generated/logs/transcript.jsonl`,
+        JSON.stringify({
+          type: 'USER_INPUT',
+          source: 'USER_EXPLICIT',
+          content: `<USER_REQUEST>\nBuild ${id}\n</USER_REQUEST>`,
+        }),
+      )
+    expect(await listIsolatedAgyThreads(agyHomeAt(dir))).toMatchObject([
+      { id: newer, title: 'Build ' + newer, updatedAt: Date.UTC(2026, 0, 2) / 1000 + 0.123 },
+      { id: older, title: 'Build ' + older, turns: 1 },
+    ])
+  } finally {
+    await rm(dir, { recursive: true, force: true })
+  }
+})
+
 test('Antigravity reads the conversation title from conversation_summaries.db', async () => {
   const dir = await mkdtemp(tmpdir() + '/hwcx-agy-title-')
+  const home = agyHomeAt(dir)
   const id = crypto.randomUUID()
   const untitled = crypto.randomUUID()
   let db: Database | undefined
   try {
-    expect(await readAgyTitle(id, dir)).toBeNull()
-    expect(await readAgyTitle('not-a-uuid', dir)).toBeNull()
-    db = new Database(dir + '/conversation_summaries.db')
+    expect(await agyTitle(id, home)).toBeNull()
+    expect(await agyTitle('not-a-uuid', home)).toBeNull()
+    await mkdir(dir + '/.gemini/antigravity-cli', { recursive: true })
+    db = new Database(dir + '/.gemini/antigravity-cli/conversation_summaries.db')
     db.run(
       'create table conversation_summaries (conversation_id text primary key, title text not null default "", preview text not null default "")',
     )
     db.run('insert into conversation_summaries values (?, ?, ?)', [untitled, '  ', '最初の質問'])
-    expect(await readAgyTitle(id, dir)).toBeNull()
-    expect(await readAgyTitle(untitled, dir)).toBeNull()
+    expect(await agyTitle(id, home)).toBeNull()
+    expect(await agyTitle(untitled, home)).toBeNull()
     db.run('insert into conversation_summaries values (?, ?, ?)', [
       id,
       ' 要約タイトル ',
       '最初の質問',
     ])
-    expect(await readAgyTitle(id, dir)).toBe('要約タイトル')
+    expect(await agyTitle(id, home)).toBe('要約タイトル')
     db.run('update conversation_summaries set title = ? where conversation_id = ?', ['更新後', id])
-    expect(await readAgyTitle(id, dir)).toBe('更新後')
+    expect(await agyTitle(id, home)).toBe('更新後')
   } finally {
     db?.close()
     await rm(dir, { recursive: true, force: true })

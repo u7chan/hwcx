@@ -1,4 +1,4 @@
-import type { Provider } from './project'
+import { providerLabels, type Provider } from './project'
 
 export type ShownFolder = { path: string; directOnly: boolean }
 
@@ -21,8 +21,26 @@ export type NewIsolatedAgent = {
 
 export type Folder = { name: string; path: string; files: number; folders: Folder[] }
 
+export const isolatedProviders = ['claude', 'agy'] as const satisfies readonly Provider[]
+export type IsolatedProvider = (typeof isolatedProviders)[number]
+
+type Mode = { enabled: boolean; agreed: boolean }
+
 export type IsolationSettings = {
-  claude: { enabled: boolean; agreed: boolean; tokenRegisteredAt?: number }
+  claude: Mode & { tokenRegisteredAt?: number }
+  agy: Mode & { loggedIn: boolean }
+}
+
+export function isIsolatedProvider(value: unknown): value is IsolatedProvider {
+  return isolatedProviders.some((provider) => provider === value)
+}
+
+export function isolationUnavailableReason(settings: IsolationSettings, provider: Provider) {
+  const label = providerLabels[provider]
+  if (!isIsolatedProvider(provider)) return `${label} の隔離モードはまだ使えません`
+  if (!settings[provider].enabled) return `${label} の隔離モードがオフです`
+  if (provider === 'claude' && !settings.claude.tokenRegisteredAt) return '長期トークンが未登録です'
+  if (provider === 'agy' && !settings.agy.loggedIn) return `${label} にログインしていません`
 }
 
 export const maxTaskLength = 10_000

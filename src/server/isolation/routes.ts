@@ -1,6 +1,10 @@
 import { Hono } from 'hono'
 import { validator } from 'hono/validator'
-import type { NewIsolatedAgent } from '../../shared/isolation'
+import {
+  isIsolatedProvider,
+  type IsolatedProvider,
+  type NewIsolatedAgent,
+} from '../../shared/isolation'
 import type { AuthBindings } from '../auth/auth'
 import { runInBackground } from '../background'
 import type { HistoryEvents } from '../conversation/events'
@@ -46,14 +50,14 @@ export function isolationRoutes(
     .get('/isolation', (c) => c.json(readIsolationSettings(dir), 200))
     .put(
       '/isolation',
-      validator('json', (body: { enabled: boolean }, c) =>
-        typeof body?.enabled === 'boolean'
-          ? { enabled: body.enabled }
+      validator('json', (body: { provider: IsolatedProvider; enabled: boolean }, c) =>
+        isIsolatedProvider(body?.provider) && typeof body.enabled === 'boolean'
+          ? { provider: body.provider, enabled: body.enabled }
           : c.json({ error: '設定を確認してください' }, 400),
       ),
       (c) => {
-        const { enabled } = c.req.valid('json')
-        setIsolationEnabled(dir, enabled)
+        const { provider, enabled } = c.req.valid('json')
+        setIsolationEnabled(dir, provider, enabled)
         if (enabled) runInBackground('isolation image', buildImage())
         return c.json(readIsolationSettings(dir), 200)
       },
@@ -110,13 +114,9 @@ export function isolationRoutes(
         const source = findSource(c.req.param('id'))
         if (!source) return c.json({ error: missingAgentError }, 404)
         try {
-          requireIsolation(dir)
-          const { agent, started } = await createIsolatedAgent(
-            dir,
-            source,
-            c.req.valid('json'),
-            launch,
-          )
+          const request = c.req.valid('json')
+          requireIsolation(dir, request.provider)
+          const { agent, started } = await createIsolatedAgent(dir, source, request, launch)
           events.changed()
           runInBackground(
             'isolated agent ' + agent.id,

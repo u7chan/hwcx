@@ -4,7 +4,7 @@ import { readdir, stat } from 'node:fs/promises'
 import { basename } from 'node:path'
 import { existsSync } from 'node:fs'
 import type { Capabilities } from '../../shared/capabilities'
-import { isolatedClaudeHome } from '../isolation/paths'
+import { isolatedHome } from '../isolation/paths'
 import type { Message } from '../conversation/history'
 import { unwrapPastedContent } from '../conversation/pasted-content'
 import {
@@ -29,7 +29,9 @@ export type ClaudeHome = { dir: string; contextDir: string }
 export const userClaudeHome: ClaudeHome = { dir: claudeHome, contextDir }
 
 export function claudeHomeOf({ isolation }: { isolation?: { dir: string } }): ClaudeHome {
-  return isolation ? isolatedClaudeHome(isolation.dir) : userClaudeHome
+  if (!isolation) return userClaudeHome
+  const dir = isolatedHome(isolation.dir) + '/.claude'
+  return { dir, contextDir: dir + '/hwcx-context' }
 }
 
 const projectDir = (cwd: string, { dir }: ClaudeHome) => dir + '/projects/' + logFolderName(cwd)

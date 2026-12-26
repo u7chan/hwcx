@@ -1,7 +1,13 @@
 import { computed, signal } from 'hono/jsx/signal'
-import type { Folder, NewIsolatedAgent } from '../../shared/isolation'
-import { agentHash } from '../../shared/project'
+import {
+  isolatedProviders,
+  isolationUnavailableReason,
+  type Folder,
+  type NewIsolatedAgent,
+} from '../../shared/isolation'
+import { agentHash, type Provider } from '../../shared/project'
 import { api } from '../api'
+import { isolationSettings } from '../settings/isolation-store'
 import { foldersWithFiles, type RootChoice } from './folder-selection'
 import { navigate } from './navigation-store'
 import { updateProjects } from './projects-store'
@@ -17,6 +23,18 @@ export const requestTask = signal('')
 export const editedFolder = signal(newFolder)
 export const shownFolders = signal<ReadonlySet<string>>(new Set())
 
+const chosenProvider = signal<Provider | null>(null)
+
+export const unavailableReason = (provider: Provider) =>
+  isolationSettings.value ? isolationUnavailableReason(isolationSettings.value, provider) : ''
+
+export const requestProvider = computed<Provider>(
+  () =>
+    chosenProvider.value ??
+    isolatedProviders.find((provider) => unavailableReason(provider) === undefined) ??
+    'claude',
+)
+
 let workspace = ''
 
 export const editedPath = computed(() => {
@@ -24,6 +42,10 @@ export const editedPath = computed(() => {
   if (!creating) return existing
   return name.trim() && [parent, name.trim()].filter(Boolean).join('/')
 })
+
+export function chooseProvider(provider: Provider) {
+  chosenProvider.value = provider
+}
 
 export function changeTask(task: string) {
   requestTask.value = task

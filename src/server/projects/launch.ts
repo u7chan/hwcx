@@ -24,7 +24,8 @@ export function startFirstAgyConversation(
   address: string,
   start = startAgyConversation,
 ) {
-  if (agent.cli !== 'agy' || readAgentSession(dir, agent.id)) return
+  const startsItself = !!agent.isolation?.unsentTask || !!readAgentSession(dir, agent.id)
+  if (agent.cli !== 'agy' || startsItself) return
   runInBackground(
     'startAgyConversation ' + agent.id,
     start(agent, address, events).finally(() => events.changed()),

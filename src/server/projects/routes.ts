@@ -148,7 +148,7 @@ export function projectRoutes(
   async function restartAgent(agent: Target, updateSettings?: () => Target) {
     if (closing.has(agent.id)) return { error: '処理中です', status: 409 } as const
     try {
-      if (agent.isolation) requireIsolation(dir)
+      if (agent.isolation) requireIsolation(dir, agent.cli)
       const result = restart(agent, undefined, dir, updateSettings)
       events.changed()
       if ((await result) === 'busy')
