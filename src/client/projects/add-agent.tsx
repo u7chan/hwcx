@@ -29,6 +29,7 @@ import { delegationPrompts, delegationPromptsError } from '../settings/delegatio
 import { currentBranch } from './branch'
 import { ProviderIcon } from './provider-icons'
 import { closeNextAgentDialog, createAgent, nextAgentDialog } from './projects-store'
+import { EffortSlider } from './effort-slider'
 import { ModelSelect, useModelChoice } from './model-select'
 import { catalog } from './models-store'
 import { ModeSwitch } from '../mode-switch'
@@ -184,8 +185,7 @@ function AddAgentForm({
   const [skillsOn, setSkillsOn] = useState(initial.skillsOn)
   const [compactionPostponed, setCompactionPostponed] = useState(false)
   const choice = useModelChoice(project.id, provider)
-  const { model, effort, efforts, selectEffort } = choice
-  const index = effort ? efforts.indexOf(effort) : 0
+  const { model, effort } = choice
   function selectProvider(id: Provider) {
     const choices = savedChoices(id)
     setProvider(id)
@@ -406,43 +406,7 @@ function AddAgentForm({
             </div>
           )}
           <ModelSelect choice={choice} saving={saving} />
-          {effort && (
-            <div class="effort-control">
-              <div>
-                エフォート <strong key={effort}>{effort}</strong>
-              </div>
-              {efforts.length > 1 && (
-                <div class="effort-slider">
-                  <div class="effort-track" aria-hidden="true">
-                    <div
-                      data-max={index === efforts.length - 1 ? 'true' : 'false'}
-                      style={{ width: (index * 100) / (efforts.length - 1) + '%' }}
-                    >
-                      {effort !== 'none' && effort !== 'minimal' && effort !== 'low' && (
-                        <span class="effort-stars" data-effort={effort} />
-                      )}
-                    </div>
-                    {efforts.map((e, i) => (
-                      <i key={e} style={{ left: (i * 100) / (efforts.length - 1) + '%' }} />
-                    ))}
-                  </div>
-                  <input
-                    type="range"
-                    aria-valuetext={effort}
-                    min={0}
-                    max={efforts.length - 1}
-                    step={1}
-                    value={index}
-                    disabled={saving}
-                    onInput={(e) => {
-                      const value = efforts[(e.target as HTMLInputElement).valueAsNumber]!
-                      selectEffort(value)
-                    }}
-                  />
-                </div>
-              )}
-            </div>
-          )}
+          <EffortSlider choice={choice} saving={saving} />
           <label>
             権限モード
             <SelectBox>
