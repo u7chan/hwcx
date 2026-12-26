@@ -1,60 +1,26 @@
-# 隔離エージェント
+# 隔離エージェント（コンテナとファイル）
 
-- 作業先は、コンテナの中でも外側と同じパスにマウントする。パスが違うと、会話の記録の照合、ファイルの表示、差分がすべてずれる（`src/server/isolation/container.ts`、#102）。
-- 見せるフォルダーは、直接マウントせずに複製を渡す。直接マウントすると、後から増えたコンテンツが見え、`.env` や `node_modules` も名前を隠せない（`src/server/isolation/folders.ts`、#102）。
+設計・実測の記録は #87・#102 を参照。
+
+## コンテナとマウント
+
+- 作業先は、コンテナの中でも外側と同じパスにマウントする。パスが違うと、会話の記録の照合、ファイルの表示、差分がすべてずれる（`src/server/isolation/container.ts`）。
 - エージェントが名前を決める場合もルートは読み取り専用に保つ。書き込み用のバインドマウントは元のディレクトリを指し続けるので、実体と表示側のマウント先の両方を移動しないと、実際の成果物とコンテナ内のパスが一致しなくなる（`src/server/isolation/output-folder.ts`）。
-- `node_modules` を見せると、モノレポではワークスペースへのリンク名から、ほかのコンテンツの名前が分かる（`src/server/isolation/folders.ts`、#102）。
-- 認証は `docker run -e` で渡さない。`docker inspect` と端末の起動引数に残るため、コンテナの中の起動処理が中継のソケットから受け取る（`isolation/launch.ts`、#102）。
-- 中継が認証を渡すのは、起動ごとに1回だけにする。何度も渡すと、登録し直した新しい認証を、動作中のコンテナが受け取れる（`src/server/isolation/relays.ts`、#102）。
-- `docker rm -f` の成否だけでは、前のコンテナが消えたか分からない。残っていると、同じ中継から新しい認証を受け取れるため、一覧から消えたことを確かめてから渡す（`src/server/isolation/container.ts`、#102）。
-- コンテナに書き込ませる HOME は、hwcx から変更しない。中でリンクに差し替えられると、外側の別の場所を書き換えたり消したりする。設定は読み取り専用の別フォルダーで渡し、コンテナの中で配置する（`isolation/launch.ts`、#102）。
-- コンテナの中で設定や認証を配置するときも、親フォルダーがリンクなら作り直す。前回の実行中に編集先へのリンクに変わっていると、たどった先のコンテンツの中に認証を書き込む（`isolation/home-folder.ts`、#102）。
-- 隔離エージェントの HOME は、開いたファイルが HOME の中にあると確かめてから読む。リンクに差し替えられると、普段の会話やほかのファイルを、隔離エージェントのものとして表示する（`src/server/isolation/home-files.ts`、#102）。
-- 隔離用の HOME かどうかは、パスの最も外側にある hwcx が作った部分だけで決める。中のファイル名で判定が変わると、確かめない読み方に切り替わる（`src/server/isolation/home-files.ts`、#102）。
-- SQLite は、開いたファイルを渡せず、WAL もパスから探す。隔離エージェントの DB は、確かめながら複製したものを開く。本体より先に WAL を複製しないと、その間に本体へ移った内容が抜ける（`src/server/providers/agy.ts`、#102）。
-- `git ls-files` は、フォルダーがリンクに置き換わった後も、記録済みのファイルを中にあるものとして返す。そのまま複製するとリンク先の外側のファイルを読むため、親フォルダーの実体を確かめる（`src/server/isolation/folders.ts`、#102）。
-- 見せるフォルダーは、別のエージェントが編集中のこともある。確認の後で差し替えられても外側を読まないよう、開いたファイルの場所を `/proc/self/fd` で確かめ、開いたまま複製する（`src/server/isolation/real-file.ts`、#102）。
-- リンクは、最終的なリンク先も見せるファイルのときだけ、そのファイルを直接指すように作り直す。元のリンクの文字列には、隠したコンテンツの名前が残ることがある（`src/server/isolation/folders.ts`、#102）。
-- コンテナの中の PID は、hc が返す PID と一致しない。Claude Code の会話は、エージェント専用の `sessions/` にあるファイルを作業先だけで照合する。古いファイルが残ると前の会話と取り違えるため、起動のたびに消す（`src/server/providers/claude.ts`、`isolation/launch.ts`、#102）。
-- agy の会話は、PID で調べるロックの代わりに、端末タイトルの ID で見分ける。ロックのファイルは会話を切り替えても残り、更新時刻も変わらないため、今の会話を見分けられない（`src/server/providers/agy.ts`、#102）。
-- `claude auth status` は、無効なトークンでもログイン済みと返す。登録時は、短いリクエストを実際に送って確かめる（`src/server/isolation/token-check.ts`、#87）。
-- 新しい HOME で起動すると、初回設定が `platform.claude.com` に接続しようとして止まる。`.claude.json` に初回設定の完了を書いておく（`src/server/isolation/claude-cli.ts`、#87）。
-- 中継のソケットは hwcx のプロセスが持つ。hwcx を再起動してもコンテナは動き続けるため、起動時に開き直さないと、動作中の隔離エージェントが通信できなくなる（`src/server/isolation/relays.ts`、#102）。
-- ソケットはファイルではなくフォルダーごとマウントする。開き直すとファイルが別物になり、ファイルのマウントでは古いほうを指したままになる（`src/server/isolation/container.ts`、#102）。
-- 外側の `~/.claude` は、書き込み可で共有しない。中から設定やフックを書き換えると、隔離されていない Claude Code がそれを実行する。`~/.gemini` も同じ（`src/server/isolation/claude-cli.ts`、`src/server/isolation/agy-cli.ts`、#87）。
-- 隔離されていないエージェントに `request` で作業を頼めてしまうため、HWCX の MCP は渡さない。別の名前で登録されていることもあるため、名前ではなく、接続したときに相手が名乗る名前で見分ける（`src/server/isolation/tool-relay.ts`、#103）。
-- agy の認証は、空の `antigravity-oauth-token-unified-session` もそろっていないと未ログインとして扱われる（`src/server/isolation/agy-login.ts`、#87）。
-- agy は、最初の発言を送る前に `www.googleapis.com` で利用資格を確かめる。つながらないと、発言を送らないまま待機中になる（`src/server/isolation/agy-cli.ts`、#102）。
-- Google のサーバーは、許可した接続先につないだまま、`Host` を変えるだけでほかのサービスの応答も返す。中継は TLS の中身を見られず防げないため、承諾の画面で伝える（`src/server/isolation/relay.ts`、`src/client/settings/isolation.tsx`、#102）。
-- `agy` コマンドは、環境変数を設定して本体を呼び出すシェルスクリプトの場合がある。スクリプトだけをマウントしても本体が見つからないため、`exec` の行から本体を探す（`src/server/isolation/container.ts`、#102）。
-- agy は、`~/.gemini/config/rules/` のファイルを、`trigger: always_on` がないと読み込まない（`src/server/isolation/agy-cli.ts`、#102）。
-- agy の `--prompt-interactive` で送った発言は `history.jsonl` に残らない。作成時の指示だけで始めた会話も一覧に出すため、隔離エージェントでは `conversation_summaries.db` から読む（`src/server/providers/agy.ts`、#102）。
-- 作成時の指示をまだ送っていないときは、起動後に `/new` を送らない。その指示で始まる会話と入れ替わるおそれがある（`src/server/projects/launch.ts`、#102）。
-- 接続先の記録は、`isolated/<ID>/` の外に置く。中に置くと、エージェントを終了したときに一緒に消え、後から確かめられない（`src/server/isolation/access-log.ts`、#103）。
-- 接続先の名前はコンテナが自由に決められる。件数を絞らずに残したり、接続のたびに書き込んだりすると、中から記録を際限なく増やせる（`src/server/isolation/access-log.ts`、#103）。
-- 接続先の記録係は、中継が動いている間と、未保存の増分がある間だけメモリに残す。早く手放すと、記録を読めない間に既知の接続先を見分けられず、残し続けると、期限を過ぎた接続先がメモリに残る（`src/server/isolation/access-log.ts`、#103）。
-- 接続先の記録は、未保存の増分だけを、エージェントごとに保存できるまでメモリに残し、今のファイルに足して保存する。合計で上書きしたり、中継と一緒に捨てたりすると、読み取りに失敗したときや、停止後に接続が遅れて届いたときに、記録が消える（`src/server/isolation/access-log.ts`、#103）。
-- 記録の期限は、ファイルの更新時刻ではなく、中に書いた最後の接続の時刻で決める。更新時刻は、接続がなくても名前の保存などで新しくなる（`src/server/isolation/access-log.ts`、#103）。
-- 記録を開けない、書けないときも、CLI の通信は止めない。止めると、容量不足などで動作中のエージェントがすべて応答しなくなる（`src/server/isolation/access-log.ts`、#103）。
-- MCP のツールは、CLI の要求をそのまま転送せず、hwcx が MCP サーバーとして答える。転送すると、選んでいないツールや、記録に残らないリソースの読み取りも通る（`src/server/isolation/tool-relay.ts`、#103）。
-- ツールは、入力を記録できてから実行する。先に実行すると、記録に失敗したときに、課金や外部への送信を後から確かめられない（`src/server/isolation/tool-relay.ts`、#103）。
-- ツールの記録は追記だけにし、改行は行の前に付ける。後ろに付けると、書き込みが途中で切れたときに、次の記録もつながって読めなくなる（`src/server/isolation/tool-log.ts`、#103）。
-- ツールの返事は、すぐに SSE で始めて、待つ間もコメントを送り続ける。黙って待つと、時間のかかる画像の生成などで、結果が届く前に接続が切れる（`src/server/isolation/tool-relay.ts`、#103）。
-- 生成物を、hwcx からコンテンツのフォルダーに書かない。コンテナの中でリンクに差し替えられると、外側の別の場所を書き換える（`src/server/isolation/generated-files.ts`、#103）。
-- 生成物を保存するときに、置き場のフォルダーを作り直さない。隔離エージェントの終了後に結果が届くと、消したフォルダーが復活して残り続ける（`src/server/isolation/generated-files.ts`、#103）。
-- コンテナの中では `NO_PROXY` に `127.0.0.1` を入れる。ないと、Claude Code は `HTTPS_PROXY` を `http://127.0.0.1` への接続にも使い、MCP の要求が別の形で中継に届いて拒否される（`isolation/launch.ts`、#103）。
-- 選んだ MCP は、名前と URL の両方が今の登録と一致するときだけ使う。名前だけで照合すると、同じ名前で登録し直した別の MCP に入力が送られる（`src/shared/isolation.ts`、#103）。
-- Codex には認証を渡さず、hwcx が要求にトークンを付けて送る。更新用のトークンは使うたびに入れ替わるため、コンテナに渡すと、中で更新されたときに hwcx と、ほかの隔離エージェントのログインが切れる（`src/server/isolation/chatgpt-relay.ts`、#110）。
-- ChatGPT のトークンの更新は、同時に1つだけにする。同じ更新用のトークンを2回使うと、ログインごと無効になる（`src/server/isolation/chatgpt-login.ts`、#110）。
-- ログインを期限切れにするのは、更新用のトークンが使えないと OpenAI が答えたときだけにする。通信の失敗や一時的な障害でも消すと、利用者が何度もログインし直すことになる（`src/server/isolation/chatgpt-login.ts`、#110）。
-- ログインの URL は、終わるまで同じものを返す。開くたびに作り直すと、別のタブに戻って画面を読み直しただけで、許可した結果を受け取れなくなる（`src/server/isolation/chatgpt-login.ts`、#110）。
-- ログアウトしたら、発行されたクライアント ID も忘れる。ID は許可したアカウントに結び付いているため、残すと別のアカウントでログインできない（`src/server/isolation/chatgpt-login.ts`、#110）。
-- Codex の本体は、入っているフォルダーごとマウントする。隣にある `codex-code-mode-host` や `rg` を相対パスで探すため、本体だけではコマンドを実行できない（`src/server/isolation/codex-program.ts`、#110）。
-- 隔離した Codex の会話の一覧と履歴は、使い捨てのコンテナで動かした `codex app-server` から読む。外側で動かすと、隔離エージェントが書き換えた設定のフックや MCP が、隔離の外で実行される（`src/server/isolation/codex-program.ts`、#110）。
-- `codex app-server` が返す記録のパスは、隔離エージェントが書き換えられる。専用の HOME の中を指すものだけを読まないと、普段の会話を表示する（`src/server/providers/codex.ts`、#110）。
-- 指示を送り終えたかは、コンテナを使わず、記録のファイルから調べる。状態を確かめるたびに呼ばれるため、毎回コンテナを起動すると表示が遅れる（`src/server/providers/codex.ts`、#110）。
-- Codex の `plugins` と `apps`、利用状況の送信は、設定で切る。残すと、起動のたびに拒否した接続先が増え、エージェントが自分で開こうとした先と見分けにくい（`src/server/isolation/codex-cli.ts`、#110）。
-- 履歴を読むコンテナは、読み終えるたびに名前を指定して強制的に消す。`docker run` を止めても、中の処理が固まっていると、専用の HOME に書き込める状態で残る（`src/server/isolation/codex-program.ts`、#110）。
-- ログインの処理中にログアウトされたら、結果を保存せずに失効させる。保存すると、ログアウトした後に中継がまた使えるようになる（`src/server/isolation/chatgpt-login.ts`、#110）。
-- 401 の後に送り直すのは、最初と同じログインのときだけにする。待つ間に別のアカウントに切り替わっていると、前のアカウントの会話を送ってしまう（`src/server/isolation/chatgpt-login.ts`、#110）。
-- ログインの保存や削除は、更新が動いていないと確かめた直後に、`await` を挟まずに行う。間が空くと、そこで始まった更新が、古いログインを保存し直す（`src/server/isolation/chatgpt-login.ts`、#110）。
+- `docker rm -f` の成否だけでは、前のコンテナが消えたか分からない。残っていると、同じ中継から新しい認証を受け取れるため、一覧から消えたことを確かめてから渡す（`src/server/isolation/container.ts`）。
+- ソケットはファイルではなくフォルダーごとマウントする。開き直すとファイルが別物になり、ファイルのマウントでは古いほうを指したままになる（`src/server/isolation/container.ts`）。
+
+## 見せるフォルダーの複製
+
+- 見せるフォルダーは、直接マウントせずに複製を渡す。直接マウントすると、後から増えたコンテンツが見え、`.env` や `node_modules` も名前を隠せない（`src/server/isolation/folders.ts`）。
+- `node_modules` を見せると、モノレポではワークスペースへのリンク名から、ほかのコンテンツの名前が分かる（`src/server/isolation/folders.ts`）。
+- `git ls-files` は、フォルダーがリンクに置き換わった後も、記録済みのファイルを中にあるものとして返す。そのまま複製するとリンク先の外側のファイルを読むため、親フォルダーの実体を確かめる（`src/server/isolation/folders.ts`）。
+- 見せるフォルダーは、別のエージェントが編集中のこともある。確認の後で差し替えられても外側を読まないよう、開いたファイルの場所を `/proc/self/fd` で確かめ、開いたまま複製する（`src/server/isolation/real-file.ts`）。
+- リンクは、最終的なリンク先も見せるファイルのときだけ、そのファイルを直接指すように作り直す。元のリンクの文字列には、隠したコンテンツの名前が残ることがある（`src/server/isolation/folders.ts`）。
+
+## 隔離用の HOME
+
+- コンテナに書き込ませる HOME は、hwcx から変更しない。中でリンクに差し替えられると、外側の別の場所を書き換えたり消したりする。設定は読み取り専用の別フォルダーで渡し、コンテナの中で配置する（`isolation/launch.ts`）。
+- コンテナの中で設定や認証を配置するときも、親フォルダーがリンクなら作り直す。前回の実行中に編集先へのリンクに変わっていると、たどった先のコンテンツの中に認証を書き込む（`isolation/home-folder.ts`）。
+- 隔離エージェントの HOME は、開いたファイルが HOME の中にあると確かめてから読む。リンクに差し替えられると、普段の会話やほかのファイルを、隔離エージェントのものとして表示する（`src/server/isolation/home-files.ts`）。
+- 隔離用の HOME かどうかは、パスの最も外側にある hwcx が作った部分だけで決める。中のファイル名で判定が変わると、確かめない読み方に切り替わる（`src/server/isolation/home-files.ts`）。
+- 外側の `~/.claude` は、書き込み可で共有しない。中から設定やフックを書き換えると、隔離されていない Claude Code がそれを実行する。`~/.gemini` も同じ（`src/server/isolation/claude-cli.ts`、`src/server/isolation/agy-cli.ts`）。
