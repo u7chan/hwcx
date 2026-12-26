@@ -566,3 +566,35 @@
     text-decoration: underline;
   }
 }
+
+.user-text {
+  display: block;
+  overflow: clip;
+}
+
+.user-text-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  width: 100%;
+  min-height: 44px;
+  margin-bottom: calc(-1 * var(--space-md));
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+
+  @media (hover: hover) and (pointer: fine) {
+    &:hover {
+      text-decoration: underline;
+    }
+  }
+
+  &:active {
+    opacity: 0.65;
+  }
+}

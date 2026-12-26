@@ -2,6 +2,7 @@ import { toggleDetails } from './toggle-details'
 import { shortAgentId, type Exchange } from '../../shared/messaging'
 import { agentHash } from '../../shared/project'
 import { getSelectedAgent, projectsState, worktreePath } from './projects-store'
+import { useEffect, useRef, useState } from 'hono/jsx'
 import { memo } from 'hono/jsx/dom'
 import { formatClock } from './clock'
 import { splitCommandNames } from './command-names'
@@ -18,6 +19,42 @@ import { agentPage, linkAgentIds } from './agent-id-link'
 import { Spinner } from './status-icon'
 import { StrokeIcon, fileIconPath, folderIconPath } from './stroke-icon'
 import './message-item.css'
+
+function UserText({ text }: { text: string }) {
+  const body = useRef<HTMLSpanElement>(null)
+  const [long, setLong] = useState(false)
+  const [expanded, setExpanded] = useState(false)
+  const lines = 6
+  useEffect(() => {
+    const element = body.current
+    if (!element) return
+    const observer = new ResizeObserver(() => {
+      const lineHeight = parseFloat(getComputedStyle(element).lineHeight)
+      setLong(element.scrollHeight > Math.ceil(lines * lineHeight))
+    })
+    observer.observe(element)
+    return () => observer.disconnect()
+  }, [text])
+
+  return (
+    <p>
+      <span class="user-text" ref={body} style={{ maxHeight: expanded ? 'none' : `${lines}lh` }}>
+        {linkAgentIds(text)}
+      </span>
+      {long && (
+        <button
+          type="button"
+          class="user-text-toggle"
+          aria-expanded={expanded}
+          onClick={() => setExpanded(!expanded)}
+        >
+          {expanded ? '折りたたむ' : '全文を表示'}
+          <StrokeIcon path={expanded ? 'm6 15 6-6 6 6' : 'm6 9 6 6 6-6'} size={16} />
+        </button>
+      )}
+    </p>
+  )
+}
 
 function AssistantBody({ message }: { message: HistoryMessage }) {
   return (
@@ -250,7 +287,7 @@ export const MessageItem = memo(({ message, inProgress }: MessageProps) => {
               ))}
             </ul>
           )}
-          {text.trim() && <p>{linkAgentIds(text)}</p>}
+          {text.trim() && <UserText text={text} />}
         </>
       ) : (
         <AssistantBody message={message} />
