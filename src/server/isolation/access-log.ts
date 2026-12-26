@@ -1,5 +1,5 @@
 import { existsSync, mkdirSync, readdirSync, rmSync, statSync } from 'node:fs'
-import { dirname } from 'node:path'
+import { basename, dirname } from 'node:path'
 import {
   accessLogDays,
   otherHosts,
@@ -14,7 +14,7 @@ import { readSettings, writeSettings } from '../settings'
 type StoredLog = Omit<AccessLog, 'agentId' | 'ended' | 'hostCount'>
 type LoggedAgent = Pick<Agent, 'id' | 'name' | 'provider' | 'model' | 'isolation'>
 
-const maxHosts = 200
+const maxRefusedHosts = 200
 const maxHostLength = 260
 const saveIntervalMs = 1000
 const sweepIntervalMs = 3_600_000
@@ -66,14 +66,17 @@ function keptPart(log: StoredLog, now?: number): StoredLog | undefined {
 
 const keyOf = ({ host, allowed }: Pick<HostAccess, 'host' | 'allowed'>) => allowed + ' ' + host
 
-const listedKeys = (hosts: Iterable<HostAccess>) =>
-  new Set([...hosts].filter(({ host }) => host !== otherHosts).map(keyOf))
+const refusedNames = (hosts: HostAccess[]) =>
+  new Set(hosts.flatMap(({ host, allowed }) => (allowed || host === otherHosts ? [] : host)))
 
-function addAccess(hosts: Map<string, HostAccess>, added: HostAccess, listed: Set<string>) {
-  const fits = listed.has(keyOf(added)) || listed.size < maxHosts
-  const named = added.host !== otherHosts && added.host.length <= maxHostLength && fits
-  const access = named ? added : { ...added, host: otherHosts }
-  if (named) listed.add(keyOf(access))
+function isNamed({ host, allowed }: HostAccess, refused: Set<string>) {
+  if (allowed || refused.has(host)) return true
+  return host.length <= maxHostLength && refused.size < maxRefusedHosts
+}
+
+function addAccess(hosts: Map<string, HostAccess>, added: HostAccess, refused: Set<string>) {
+  const access = isNamed(added, refused) ? added : { ...added, host: otherHosts }
+  if (!access.allowed && access.host !== otherHosts) refused.add(access.host)
   const known = hosts.get(keyOf(access))
   hosts.set(keyOf(access), {
     ...access,
@@ -84,7 +87,8 @@ function addAccess(hosts: Map<string, HostAccess>, added: HostAccess, listed: Se
 
 class AccessRecorder {
   private readonly unsaved = new Map<string, HostAccess>()
-  private listed = new Set<string>()
+  private refused = new Set<string>()
+  private inUse = false
   private pendingSave?: Timer
   private failed = false
 
@@ -93,10 +97,19 @@ class AccessRecorder {
     private readonly agent: Omit<StoredLog, 'startedAt' | 'hosts'>,
   ) {}
 
-  private refreshListed() {
+  setInUse(inUse: boolean) {
+    this.inUse = inUse
+    this.release()
+  }
+
+  private release() {
+    if (!this.inUse && !this.unsaved.size) recorders.delete(this.path)
+  }
+
+  private readRefusedNames() {
     try {
       const saved = readStoredLog(this.path)
-      this.listed = listedKeys((saved && keptPart(saved)?.hosts) ?? [])
+      this.refused = refusedNames((saved && keptPart(saved)?.hosts) ?? [])
     } catch (error) {
       this.reportFailure(error)
     }
@@ -112,8 +125,8 @@ class AccessRecorder {
   }
 
   record(host: string, allowed: boolean) {
-    if (!this.unsaved.size) this.refreshListed()
-    addAccess(this.unsaved, { host, allowed, count: 1, lastAt: Date.now() }, this.listed)
+    if (!this.unsaved.size) this.readRefusedNames()
+    addAccess(this.unsaved, { host, allowed, count: 1, lastAt: Date.now() }, this.refused)
     this.saveAfter(saveIntervalMs)
   }
 
@@ -128,8 +141,8 @@ class AccessRecorder {
       hosts: [],
     }
     const hosts = new Map(log.hosts.map((access) => [keyOf(access), access]))
-    const listed = listedKeys(log.hosts)
-    for (const access of added) addAccess(hosts, access, listed)
+    const refused = refusedNames(log.hosts)
+    for (const access of added) addAccess(hosts, access, refused)
     return { ...log, hosts: [...hosts.values()] }
   }
 
@@ -142,10 +155,17 @@ class AccessRecorder {
       if (log) writeLog(this.path, log)
       this.unsaved.clear()
       this.failed = false
+      this.release()
     } catch (error) {
       this.reportFailure(error)
       this.saveAfter(retryIntervalMs)
     }
+  }
+
+  forgetExpired() {
+    for (const [key, { lastAt }] of this.unsaved) if (!isKept(lastAt)) this.unsaved.delete(key)
+    if (!this.unsaved.size) this.readRefusedNames()
+    this.release()
   }
 }
 
@@ -161,15 +181,29 @@ function agentInfo({ name, provider, model, isolation }: LoggedAgent) {
   return { name, provider, model, folder: isolation!.folder }
 }
 
-export function recordAccess(dir: string, agent: LoggedAgent, host: string, allowed: boolean) {
+function recorderOf(dir: string, agent: LoggedAgent) {
   const path = logPath(dir, agent.id)
   const recorder = recorders.get(path) ?? new AccessRecorder(path, agentInfo(agent))
   recorders.set(path, recorder)
-  recorder.record(host, allowed)
+  return recorder
+}
+
+export function openAccessLog(dir: string, agent: LoggedAgent) {
+  recorderOf(dir, agent).setInUse(true)
+}
+
+export function recordAccess(dir: string, agent: LoggedAgent, host: string, allowed: boolean) {
+  recorderOf(dir, agent).record(host, allowed)
+}
+
+export function closeAccessLog(dir: string, id: string) {
+  const recorder = recorders.get(logPath(dir, id))
+  recorder?.save()
+  recorder?.setInUse(false)
 }
 
 export function saveAccessLogs() {
-  for (const recorder of recorders.values()) recorder.save()
+  for (const recorder of [...recorders.values()]) recorder.save()
 }
 
 export function keepNameInLog(dir: string, id: string, name: string) {
@@ -196,6 +230,7 @@ function sweepLog(path: string, now: number) {
 
 export function removeExpiredLogs(dir: string, now = Date.now()) {
   logFailure(() => {
+    for (const recorder of [...recorders.values()]) recorder.forgetExpired()
     if (!existsSync(logsDir(dir))) return
     for (const file of readdirSync(logsDir(dir)))
       logFailure(() => sweepLog(logsDir(dir) + '/' + file, now))
@@ -232,8 +267,11 @@ export function listAccessLogs(
   dir: string,
   currentNames: ReadonlyMap<string, string>,
 ): AccessLogSummary[] {
-  if (!existsSync(logsDir(dir))) return []
-  return readdirSync(logsDir(dir))
+  const files = existsSync(logsDir(dir)) ? readdirSync(logsDir(dir)) : []
+  const unsavedFiles = [...recorders.keys()].flatMap((path) =>
+    dirname(path) === logsDir(dir) ? basename(path) : [],
+  )
+  return [...new Set([...files, ...unsavedFiles])]
     .flatMap((file) => {
       try {
         const log = readAccessLog(dir, file.replace(/\.json$/, ''), currentNames)

@@ -8,17 +8,12 @@ import { openSettingsPage } from './settings-page-store'
 export const accessLogs = signal<AccessLogSummary[] | null>(null)
 export const accessLogError = signal('')
 export const openedLogId = signal<string | null>(null)
-const openedLogDetail = signal<AccessLog | null>(null)
-const conversationLog = signal<Pick<AccessLog, 'agentId' | 'hostCount'> | null>(null)
+const fetchedLogs = signal<Record<string, AccessLog | null>>({})
 
-export const openedLog = computed(() =>
-  openedLogDetail.value?.agentId === openedLogId.value ? openedLogDetail.value : null,
-)
+export const openedLog = computed(() => fetchedLogs.value[openedLogId.value ?? ''])
 
-export const conversationHostCount = computed(() =>
-  conversationLog.value?.agentId === getSelectedAgent()?.id
-    ? conversationLog.value!.hostCount
-    : null,
+export const conversationHostCount = computed(
+  () => fetchedLogs.value[getSelectedAgent()?.id ?? '']?.hostCount ?? null,
 )
 
 export async function loadAccessLogs() {
@@ -32,36 +27,34 @@ export async function loadAccessLogs() {
   }
 }
 
-function forgetLog(id: string) {
-  if (openedLogDetail.value?.agentId === id) openedLogDetail.value = null
-  if (conversationLog.value?.agentId === id) conversationLog.value = null
-}
+let latestRequest = 0
+const answeredRequests = new Map<string, number>()
 
 async function fetchLog(id: string) {
-  try {
-    const response = await api.isolation.logs[':id'].$get({ param: { id } })
-    if (response.status === 404) forgetLog(id)
-    return await response.json()
-  } catch {
-    return { error: '記録を取得できませんでした' }
-  }
+  const request = ++latestRequest
+  const response = await api.isolation.logs[':id'].$get({ param: { id } })
+  const data = await response.json()
+  const missing = response.status === 404
+  if ('error' in data && !missing) throw new Error(data.error)
+  if (request < (answeredRequests.get(id) ?? 0)) return
+  answeredRequests.set(id, request)
+  fetchedLogs.value = { ...fetchedLogs.value, [id]: 'error' in data ? null : data }
 }
 
 export async function loadOpenedLog() {
   const id = openedLogId.value!
   accessLogError.value = ''
-  const log = await fetchLog(id)
-  if (openedLogId.value !== id) return
-  if ('error' in log) accessLogError.value = log.error
-  else openedLogDetail.value = log
+  try {
+    await fetchLog(id)
+  } catch {
+    if (openedLogId.value === id) accessLogError.value = '記録を取得できませんでした'
+  }
 }
 
 export function openAccessLog(id: string) {
   openedLogId.value = id
   openSettingsPage('isolation/log/detail')
 }
-
-let latestConversationRequest = 0
 
 const isolatedAgentTurn = computed(() => {
   const agent = getSelectedAgent()
@@ -71,8 +64,5 @@ const isolatedAgentTurn = computed(() => {
 export function refreshConversationLog() {
   const [agentId] = isolatedAgentTurn.value.split(' ')
   if (!agentId) return
-  const request = ++latestConversationRequest
-  void fetchLog(agentId).then((log) => {
-    if (request === latestConversationRequest && !('error' in log)) conversationLog.value = log
-  })
+  void fetchLog(agentId).catch(() => {})
 }

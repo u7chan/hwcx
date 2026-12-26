@@ -141,19 +141,22 @@ test('Files with an unexpected shape neither stop the relay nor get replaced', a
   rmSync(path)
 })
 
-test('Known hosts keep counting past the limit, and only new ones are gathered', () => {
+test('Known hosts keep counting past the limit, and only new refused ones are gathered', () => {
   allow('known.example')
+  refuse('refused.example')
   saveAccessLogs()
   for (let index = 0; index < 250; index++) refuse(`host-${index}.example`)
   allow('known.example')
   allow('new.example')
+  refuse('refused.example')
   const expected = () => {
     expect(countOf('known.example', true)).toBe(2)
+    expect(countOf('new.example', true)).toBe(1)
+    expect(countOf('refused.example', false)).toBe(2)
     expect(countOf('host-0.example', false)).toBe(1)
     expect(countOf('host-198.example', false)).toBe(1)
     expect(countOf('*', false)).toBe(51)
-    expect(countOf('*', true)).toBe(1)
-    expect(readAccessLog(dir, id, current)?.hosts).toHaveLength(202)
+    expect(readAccessLog(dir, id, current)?.hosts).toHaveLength(203)
   }
   expected()
   saveAccessLogs()
@@ -166,23 +169,49 @@ test('Known hosts keep counting past the limit, and only new ones are gathered',
   expect(statSync(path).size).toBeLessThan(30_000)
 })
 
-test('Known hosts are remembered while the saved log cannot be read', () => {
-  allow('known.example')
-  saveAccessLogs()
+async function countAfterOutage(host: string, allowed: boolean) {
   chmodSync(path, 0)
   for (let index = 0; index < 200; index++) refuse(`host-${index}.example`)
   saveAccessLogs()
   chmodSync(path, 0o600)
-  setSystemTime(new Date(Date.now() + 5000))
-  allow('known.example')
+  recordAccess(dir, agent, host, allowed)
   saveAccessLogs()
-  expect(countOf('known.example', true)).toBe(2)
-  expect(countOf('*', true)).toBeUndefined()
-  expect(countOf('*', false)).toBe(1)
-  expect(readAccessLog(dir, id, current)?.hosts[0]).toMatchObject({
-    host: 'known.example',
-    lastAt: Date.now(),
-  })
+  const { hosts } = readAccessLog(dir, id, current)!
+  expect(hosts.reduce((sum, { count }) => sum + count, 0)).toBe(203)
+  return countOf(host, allowed)
+}
+
+test('Known hosts are remembered while the saved log cannot be read', async () => {
+  await startRelay(dir, { id, cli: 'claude' })
+  allow('allowed.example')
+  refuse('refused.example')
+  saveAccessLogs()
+  expect(await countAfterOutage('refused.example', false)).toBe(2)
+  expect(countOf('allowed.example', true)).toBe(1)
+})
+
+test('Allowed hosts stay named even when nothing else is remembered', async () => {
+  allow('allowed.example')
+  refuse('refused.example')
+  saveAccessLogs()
+  expect(await countAfterOutage('allowed.example', true)).toBe(2)
+})
+
+test('Names are let go once the relay stops and everything is saved', async () => {
+  await startRelay(dir, { id, cli: 'claude' })
+  refuse('refused.example')
+  allow('allowed.example')
+  await stopRelay(id)
+  expect(await countAfterOutage('refused.example', false)).toBe(1)
+})
+
+test('A log is listed from its first connection, before it is saved', () => {
+  expect(listAccessLogs(dir, current)).toEqual([])
+  allow('api.example')
+  expect(existsSync(path)).toBe(false)
+  expect(listAccessLogs(dir, current)).toMatchObject([{ agentId: id, hostCount: 1 }])
+  saveAccessLogs()
+  expect(listAccessLogs(dir, current)).toHaveLength(1)
 })
 
 test('Logs outlive the agent under its last name, even when a connection is recorded late', () => {

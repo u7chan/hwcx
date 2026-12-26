@@ -35,6 +35,14 @@ function MessageRow({ children }: { children: Child }) {
   return <div class="settings-row access-log-message">{children}</div>
 }
 
+function NoLogs() {
+  return (
+    <SettingsGroup>
+      <MessageRow>まだ記録がありません</MessageRow>
+    </SettingsGroup>
+  )
+}
+
 function LogRow({ log }: { log: AccessLogSummary }) {
   return (
     <button
@@ -72,11 +80,7 @@ export function AccessLogsPage() {
             ))}
         </SettingsGroup>
       ))}
-      {logs?.length === 0 && (
-        <SettingsGroup>
-          <MessageRow>まだ記録がありません</MessageRow>
-        </SettingsGroup>
-      )}
+      {logs?.length === 0 && <NoLogs />}
       <p class="settings-note">{retentionNote}</p>
     </SettingsLayout>
   )
@@ -104,7 +108,8 @@ export function AccessLogPage() {
   return (
     <SettingsLayout page="isolation/log/detail" title="利用の記録">
       {accessLogError.value && <span role="alert">{accessLogError.value}</span>}
-      {!log && !accessLogError.value && <Spinner />}
+      {log === undefined && !accessLogError.value && <Spinner />}
+      {log === null && <NoLogs />}
       {log && (
         <>
           <div class="access-log-agent">
