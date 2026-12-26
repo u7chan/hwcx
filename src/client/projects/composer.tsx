@@ -1,4 +1,11 @@
-import { draftRestorations, restoredFiles } from './drafts-store'
+import {
+  draftRestorations,
+  finishSubmittingDraft,
+  isSubmittingDraft,
+  reloadDraft,
+  restoredFiles,
+  startSubmittingDraft,
+} from './drafts-store'
 import { readDraft, writeDraft } from './drafts'
 import { openAgentFiles } from './file-preview-store'
 import { AttachmentList, useAttachments } from './composer-attachments'
@@ -160,8 +167,8 @@ export function Composer(props: Props) {
 function MessageForm({
   agent,
   hidden,
-  busy,
-  disabled,
+  busy: conversationBusy,
+  disabled: sendDisabled,
   stop,
   stopping,
   submit,
@@ -182,7 +189,18 @@ function MessageForm({
   const attachMenu = useRef<HTMLDivElement>(null)
   const attachMenuId = useId()
   const [expanded, setExpanded] = useState(false)
-  const [initialDraft] = useState(() => readDraft(agent.projectId, agent.id))
+  const [submittedElsewhere] = useState(() => isSubmittingDraft(hash))
+  const busy = conversationBusy || submittedElsewhere
+  const mounted = useRef(true)
+  useEffect(
+    () => () => {
+      mounted.current = false
+    },
+    [],
+  )
+  const [initialDraft] = useState(() =>
+    submittedElsewhere ? '' : readDraft(agent.projectId, agent.id),
+  )
   const [initialShellMode] = useState(() => isShellCommand(agent.provider, initialDraft))
   const initialText = initialShellMode ? initialDraft.slice(1) : initialDraft
   const [shellMode, setShellMode] = useState(initialShellMode)
@@ -197,7 +215,9 @@ function MessageForm({
   const canSchedule = !shellMode && !hasFiles && !scheduledMessage.value && !!currentThread.value
   const scheduling = schedulingOn.value && canSchedule
   const [draggingFiles, setDraggingFiles] = useState(false)
-  const [submitting, setSubmitting] = useState(false)
+  const [submitting, setSubmitting] = useState(submittedElsewhere)
+  const [attachmentsHidden, setAttachmentsHidden] = useState(submittedElsewhere)
+  const disabled = sendDisabled || submitting
   function applyInput(field: HTMLTextAreaElement, composing: boolean) {
     const entersShellMode = !shellMode && !composing && isShellCommand(agent.provider, field.value)
     if (entersShellMode) {
@@ -273,7 +293,9 @@ function MessageForm({
         const text = (shellMode ? '!' : '') + typed
         field.value = ''
         setShellMode(false)
-        setSubmitting(hasFiles)
+        setSubmitting(true)
+        setAttachmentsHidden(hasFiles)
+        startSubmittingDraft(hash)
         const sent = scheduling
           ? await scheduleMessage(text)
           : await submit(
@@ -282,19 +304,25 @@ function MessageForm({
               references,
             )
         setSubmitting(false)
+        setAttachmentsHidden(false)
         if (!sent) {
           field.value = typed
           setShellMode(shellMode)
+          const storedDraft = readDraft(agent.projectId, agent.id)
+          if (!mounted.current && storedDraft !== text)
+            writeDraft(agent.projectId, agent.id, [text, storedDraft].filter(Boolean).join('\n'))
         } else {
-          draft.clear()
+          if (!scheduling) draft.clear()
           if (readDraft(agent.projectId, agent.id) === text)
             writeDraft(agent.projectId, agent.id, '')
           setEmpty(true)
           if (expanded && field.form) bounceHeight(field.form, () => setExpanded(false))
         }
+        finishSubmittingDraft(hash)
+        if (!mounted.current) reloadDraft(hash)
       }}
     >
-      <AttachmentList draft={draft} busy={busy} hidden={submitting} />
+      <AttachmentList draft={draft} busy={busy} hidden={attachmentsHidden} />
       <textarea
         ref={input}
         name="text"

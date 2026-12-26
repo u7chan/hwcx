@@ -208,8 +208,6 @@ export function watchHistory() {
   connect()
   return () => {
     refreshHistory = undefined
-    sending.value = null
-    sendingMessage.value = null
     waitingForTuiDraft.value = false
     sendingNow.value = false
     stopping.value = false
@@ -222,19 +220,33 @@ function toMessage({ text, ...message }: Message, reveal = false, queued = false
   return { ...message, content: signal(text), reveal, queued }
 }
 export type HistoryMessage = ReturnType<typeof toMessage> & { pending?: boolean; sending?: boolean }
-export const sendingMessage = signal<HistoryMessage | null>(null)
+type Send = {
+  kind: 'message' | 'compact' | 'new' | 'resume'
+  message?: HistoryMessage
+}
+const sendsByAgent = signal<Record<string, Send | undefined>>({})
+export const sending = computed(() => sendsByAgent.value[selectedAgentId.value ?? '']?.kind ?? null)
+export const sendingMessage = computed(
+  () => sendsByAgent.value[selectedAgentId.value ?? '']?.message ?? null,
+)
+
+function setSend(agentId: string, send?: Send) {
+  sendsByAgent.value = { ...sendsByAgent.value, [agentId]: send }
+}
+
 export const waitingForTuiDraft = signal(false)
 const tuiDraftSuspectedMs = 3000
 
 function hideArrivedSendingMessage(messages: Message[]) {
   const text = sendingMessage.value?.content.value.trim()
   if (
+    sending.value &&
     messages.some(
       (message) =>
         (message.role === 'user' || message.ranBy === 'user') && message.text.trim() === text,
     )
   )
-    sendingMessage.value = null
+    setSend(selectedAgentId.peek()!, { kind: sending.value })
 }
 
 function updateIfChanged<T>(state: { value: T }, next: T) {
@@ -302,7 +314,6 @@ function applyHistory(data: HistoryUpdate) {
   }
 }
 
-export const sending = signal<'message' | 'compact' | 'new' | 'resume' | null>(null)
 export const sendError = signal('')
 
 export const stopping = signal(false)
@@ -457,8 +468,9 @@ function readImage(file: File) {
 
 export async function takeOverThread(threadId: string) {
   const view = refreshHistory
-  if (!view || sending.value) return
-  sending.value = 'resume'
+  const agentId = selectedAgentId.peek()
+  if (!view || !agentId || sending.value) return
+  setSend(agentId, { kind: 'resume' })
   sendError.value = ''
   let copiedId: string | undefined
   try {
@@ -474,17 +486,19 @@ export async function takeOverThread(threadId: string) {
     if (view === refreshHistory)
       sendError.value = '会話を引き継げたか確認できません。会話履歴を確認してください'
   } finally {
-    if (view === refreshHistory) sending.value = null
+    setSend(agentId)
   }
   if (copiedId) await sendMessage('/resume ' + copiedId)
 }
 
 export async function sendMessage(text: string, files: File[] = [], references: string[] = []) {
   const view = refreshHistory
+  const agentId = selectedAgentId.peek()
   const history = historyState.value
   const previous = currentThread.value
   const command = text.trim() === '/new' ? 'new' : /^\/resume\s/.test(text.trim()) ? 'resume' : null
   if (
+    !agentId ||
     sending.value ||
     (compacting.value && !working.value) ||
     (!text.trim() && !files.length && !references.length) ||
@@ -498,7 +512,8 @@ export async function sendMessage(text: string, files: File[] = [], references: 
   const compact = text.trim() === '/compact'
   if (compact && !conversationIdle.value) return false
   const queued = working.value
-  sending.value = compact ? 'compact' : (command ?? 'message')
+  const kind = compact ? 'compact' : (command ?? 'message')
+  setSend(agentId, { kind })
   sendError.value = ''
   let draftTimer: number | undefined
   try {
@@ -522,7 +537,7 @@ export async function sendMessage(text: string, files: File[] = [], references: 
         false,
         !!queuedAtMs,
       )
-    if (!command && !compact) sendingMessage.value = { ...outgoing(), sending: true }
+    if (!command && !compact) setSend(agentId, { kind, message: { ...outgoing(), sending: true } })
     if (!files.length && !isSlashCommand(text))
       draftTimer = window.setTimeout(() => {
         if (view === refreshHistory) waitingForTuiDraft.value = true
@@ -538,7 +553,10 @@ export async function sendMessage(text: string, files: File[] = [], references: 
       },
     })
     const data = await response.json()
-    if (view !== refreshHistory) return response.ok
+    if (view !== refreshHistory) {
+      if ('error' in data && selectedAgentId.peek() === agentId) sendError.value = data.error
+      return response.ok
+    }
     if ('error' in data) {
       sendError.value = data.error
       return false
@@ -578,14 +596,12 @@ export async function sendMessage(text: string, files: File[] = [], references: 
     }
     return true
   } catch {
-    if (view === refreshHistory) sendError.value = '送信結果を確認できません。TUIを確認してください'
+    if (selectedAgentId.peek() === agentId)
+      sendError.value = '送信結果を確認できません。TUIを確認してください'
     return false
   } finally {
     window.clearTimeout(draftTimer)
-    if (view === refreshHistory) {
-      sending.value = null
-      sendingMessage.value = null
-      waitingForTuiDraft.value = false
-    }
+    setSend(agentId)
+    if (view === refreshHistory) waitingForTuiDraft.value = false
   }
 }
