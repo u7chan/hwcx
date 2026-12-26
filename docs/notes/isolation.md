@@ -29,3 +29,6 @@
 - agy は、`~/.gemini/config/rules/` のファイルを、`trigger: always_on` がないと読み込まない（`src/server/isolation/agy-cli.ts`、#102）。
 - agy の `--prompt-interactive` で送った発言は `history.jsonl` に残らない。お題だけで始めた会話も一覧に出すため、隔離エージェントでは `conversation_summaries.db` から読む（`src/server/providers/agy.ts`、#102）。
 - 送っていないお題があるときは、起動後に `/new` を送らない。お題で始まる会話と入れ替わるおそれがある（`src/server/projects/launch.ts`、#102）。
+- 接続先の記録は、`isolated/<ID>/` の外に置く。中に置くと、エージェントを終了したときに一緒に消え、後から確かめられない（`src/server/isolation/access-log.ts`、#103）。
+- 接続先の名前はコンテナが自由に決められる。件数を絞らずに残したり、接続のたびに書き込んだりすると、中から記録を際限なく増やせる（`src/server/isolation/access-log.ts`、#103）。
+- 記録を開けない、書けないときも、CLI の通信は止めない。止めると、容量不足などで動作中のエージェントがすべて応答しなくなる（`src/server/isolation/access-log.ts`、#103）。

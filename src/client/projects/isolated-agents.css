@@ -1,4 +1,4 @@
-.messages:has(> .empty-history):has(> :is(.isolated-agent, .visible-scope)) {
+.messages:has(> .empty-history):has(> :is(.isolated-agent, .isolated-scope)) {
   align-content: safe center;
   gap: 16px;
   padding-block: 16px;
@@ -9,7 +9,7 @@
   }
 }
 
-.messages > :is(.isolated-agent, .visible-scope) {
+.messages > :is(.isolated-agent, .isolated-scope) {
   box-sizing: border-box;
   width: 100%;
   margin-block: 12px;
@@ -120,20 +120,87 @@
 
 .isolated-badge {
   flex: none;
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  padding: 4px 8px;
+  display: grid;
+  place-items: center;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
   border-radius: 999px;
-  background: var(--color-active);
-  color: var(--color-link);
-  font-size: 12px;
-  font-weight: 600;
-  white-space: nowrap;
+  background: transparent;
+  cursor: pointer;
+
+  & > span {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    padding: 4px 8px;
+    border-radius: 999px;
+    background: var(--color-active);
+    color: var(--color-link);
+    font-size: 12px;
+    font-weight: 600;
+    white-space: nowrap;
+  }
+
+  &:active > span {
+    background: var(--color-hover);
+  }
 
   @media (max-width: 480px) {
-    & > span {
+    & > span > span {
       display: none;
+    }
+  }
+}
+
+.isolated-scope {
+  overflow: hidden;
+  border: 1px solid var(--color-divider);
+  border-radius: 12px;
+
+  & > .visible-scope {
+    border-radius: 0;
+  }
+
+  & > button {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+    min-height: 48px;
+    padding: 6px 12px;
+    border: 0;
+    border-top: 1px solid var(--color-divider);
+    background: var(--color-surface);
+    color: var(--color-text);
+    font-size: 15px;
+    text-align: left;
+    cursor: pointer;
+    outline-offset: -2px;
+
+    & > span {
+      flex: 1;
+    }
+
+    & > small {
+      color: var(--color-text-muted);
+      font-size: 13px;
+    }
+
+    & > svg {
+      flex: none;
+      color: var(--color-text-subtle);
+    }
+
+    &:active {
+      background: var(--color-active);
+    }
+
+    @media (hover: hover) and (pointer: fine) {
+      &:hover {
+        background: var(--color-hover);
+      }
     }
   }
 }

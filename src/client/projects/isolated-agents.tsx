@@ -1,4 +1,5 @@
 import { agentHash, type Agent } from '../../shared/project'
+import { conversationHostCount, openAccessLog } from '../settings/access-log-store'
 import { agentStatuses } from './agent-status-store'
 import { canRequestPreview, previewRequestedIds, requestPreview } from './isolated-agents-store'
 import { reservedModelName } from './models-store'
@@ -6,7 +7,7 @@ import { navigate } from './navigation-store'
 import { getSelectedAgent, isolatedAgentsOf } from './projects-store'
 import { ProviderIcon } from './provider-icons'
 import { AttentionIcon, Spinner } from './status-icon'
-import { StrokeIcon, boxIconPath, checkIconPath } from './stroke-icon'
+import { StrokeIcon, boxIconPath, checkIconPath, listIconPath } from './stroke-icon'
 import { VisibleScope } from './visible-scope'
 import './isolated-agents.css'
 
@@ -87,15 +88,30 @@ export function IsolatedAgents() {
 }
 
 export function IsolatedScope() {
-  const isolation = getSelectedAgent()?.isolation
-  return isolation ? <VisibleScope folder={isolation.folder} shown={isolation.shown} /> : null
+  const agent = getSelectedAgent()
+  if (!agent?.isolation) return null
+  const { folder, shown } = agent.isolation
+  const hosts = conversationHostCount.value
+  return (
+    <div class="isolated-scope">
+      <VisibleScope folder={folder} shown={shown} />
+      <button type="button" onClick={() => openAccessLog(agent.id)}>
+        <StrokeIcon path={listIconPath} size={18} />
+        <span>利用の記録</span>
+        {hosts !== null && <small>接続先 {hosts} 件</small>}
+        <StrokeIcon path="m9 18 6-6-6-6" size={16} />
+      </button>
+    </div>
+  )
 }
 
-export function IsolatedBadge() {
+export function IsolatedBadge({ agentId }: { agentId: string }) {
   return (
-    <span class="isolated-badge">
-      <StrokeIcon path={boxIconPath} size={16} />
-      <span>隔離中</span>
-    </span>
+    <button type="button" class="isolated-badge" onClick={() => openAccessLog(agentId)}>
+      <span>
+        <StrokeIcon path={boxIconPath} size={16} />
+        <span>隔離中</span>
+      </span>
+    </button>
   )
 }

@@ -6,7 +6,13 @@ import { Dialog, showDialog } from '../dialog'
 import { CopyButton } from '../projects/copy-button'
 import { ProviderIcon } from '../projects/provider-icons'
 import { projectsState } from '../projects/projects-store'
-import { StrokeIcon, infoIconPath, keyIconPath, trashIconPath } from '../projects/stroke-icon'
+import {
+  StrokeIcon,
+  infoIconPath,
+  keyIconPath,
+  listIconPath,
+  trashIconPath,
+} from '../projects/stroke-icon'
 import { ToggleSwitch } from '../toggle-switch'
 import {
   askConsent,
@@ -23,7 +29,13 @@ import {
   tokenDraft,
   tokenNotice,
 } from './isolation-store'
-import { SaveButton, SettingsGroup, SettingsLabel, SettingsLayout } from './settings-layout'
+import {
+  SaveButton,
+  SettingsGroup,
+  SettingsLabel,
+  SettingsLayout,
+  SettingsLink,
+} from './settings-layout'
 import { openSettingsPage } from './settings-page-store'
 import './isolation.css'
 
@@ -157,6 +169,13 @@ export function IsolationPage() {
           <StrokeIcon path={infoIconPath} size={18} />
           <span>まだ使えません</span>
         </div>
+      </SettingsGroup>
+      <SettingsGroup note="隔離エージェントが、どこに接続しようとしたかを確かめられます">
+        <SettingsLink
+          icon={listIconPath}
+          label="利用の記録"
+          onOpen={() => openSettingsPage('isolation/log')}
+        />
       </SettingsGroup>
       <p class="settings-note">
         オフにすると、その CLI

@@ -8,9 +8,10 @@ import {
 import type { AuthBindings } from '../auth/auth'
 import { runInBackground } from '../background'
 import type { HistoryEvents } from '../conversation/events'
-import { findTarget, savedAgents } from '../projects/agents'
+import { findTarget, readNames, savedAgents } from '../projects/agents'
 import type { Launch } from '../projects/launch'
 import { getCatalog, offersModel } from '../providers/models'
+import { listAccessLogs, readAccessLog } from './access-log'
 import { requireIsolation } from './container'
 import { createIsolatedAgent, parseNewIsolatedAgent } from './create-agent'
 import { readFolders } from './folders'
@@ -28,6 +29,13 @@ const missingAgentError = '依頼元のエージェントが見つかりませ�
 const tokenErrors = {
   invalid: 'このトークンは使えません。発行し直してください',
   unconfirmed: 'トークンを確認できませんでした。もう一度お試しください',
+}
+
+function currentNames(dir: string) {
+  const names = readNames(dir)
+  return new Map(
+    savedAgents(dir).map(({ id, projectId, name }) => [id, names[projectId + '/' + id] ?? name]),
+  )
 }
 
 type Dependencies = {
@@ -82,6 +90,11 @@ export function isolationRoutes(
     .delete('/isolation/token', (c) => {
       removeClaudeToken(dir)
       return c.json(readIsolationSettings(dir), 200)
+    })
+    .get('/isolation/logs', (c) => c.json(listAccessLogs(dir, currentNames(dir)), 200))
+    .get('/isolation/logs/:id', (c) => {
+      const log = readAccessLog(dir, c.req.param('id'), currentNames(dir))
+      return log ? c.json(log, 200) : c.json({ error: '記録が見つかりません' }, 404)
     })
     .get('/agents/:id/folders', async (c) => {
       const source = findSource(c.req.param('id'))

@@ -35,6 +35,7 @@ import { loadLastChoices, watchLastChoices } from './settings/last-choices-store
 import { loadDelegationPrompts } from './settings/delegation-prompts-store'
 import { loadSystemPrompt } from './settings/system-prompt-store'
 import { SettingsButton, SettingsScreen } from './settings/settings'
+import { refreshConversationLog } from './settings/access-log-store'
 import { prepareSettingsPage } from './settings/settings-page-loader'
 import { settingsPage } from './settings/settings-page-store'
 import { Ports } from './ports/ports'
@@ -148,6 +149,7 @@ void checkSession(() => Promise.all([loadAppSettings(), loadLastChoices()])).the
   watchUsage()
   effect(watchHostLoad)
   effect(prepareSettingsPage)
+  effect(refreshConversationLog)
   effect(watchDraftFiles)
   effect(watchHistory)
   effect(loadListedThreads)

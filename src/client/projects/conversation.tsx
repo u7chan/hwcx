@@ -401,7 +401,7 @@ export function Conversation({ agent }: { agent: Agent & { projectId: string } }
             {name}
           </button>
         </h2>
-        {agent.isolation && <IsolatedBadge />}
+        {agent.isolation && <IsolatedBadge agentId={agent.id} />}
         {mode === 'GUI' && (
           <button
             type="button"

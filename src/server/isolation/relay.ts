@@ -8,6 +8,12 @@ const endOfHead = '\r\n\r\n'
 export type RelayPolicy = {
   hosts: readonly string[]
   credentials: () => Credentials | undefined
+  record: (host: string, allowed: boolean) => void
+}
+
+function requestedHost(method: string | undefined, target: string) {
+  const url = method === 'CONNECT' ? 'https://' + target : target
+  return URL.parse(url)?.host
 }
 
 function respond(client: Socket, status: string, body = '') {
@@ -44,8 +50,10 @@ function serve(client: Socket, head: string, rest: Buffer, policy: RelayPolicy) 
       ? respond(client, '200 OK', JSON.stringify(credentials))
       : respond(client, '404 Not Found')
   }
-  const allowed = policy.hosts.find((host) => target === host + ':443')
-  if (method !== 'CONNECT' || !allowed) return respond(client, '403 Forbidden')
+  const allowed = policy.hosts.find((host) => method === 'CONNECT' && target === host + ':443')
+  const requested = allowed ?? requestedHost(method, target)
+  if (requested) policy.record(requested, !!allowed)
+  if (!allowed) return respond(client, '403 Forbidden')
   tunnel(client, allowed, rest)
 }
 

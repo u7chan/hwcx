@@ -1,0 +1,73 @@
+.access-log-agent {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding-inline: 4px;
+
+  & > svg,
+  & > small {
+    flex: none;
+  }
+
+  & > div {
+    display: grid;
+    flex: 1;
+    gap: 2px;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  & strong {
+    font-size: 17px;
+  }
+
+  & div > span {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 2px 12px;
+    color: var(--color-text-muted);
+    font-size: 14px;
+  }
+
+  & > small {
+    color: var(--color-text-muted);
+    font-size: 13px;
+  }
+}
+
+.settings-card > .access-log-row {
+  gap: 12px;
+  padding-block: 9px;
+}
+
+.settings-card > .access-log-message {
+  color: var(--color-text-muted);
+  font-size: 15px;
+}
+
+.access-log-main,
+.access-log-side {
+  display: grid;
+  gap: 2px;
+
+  & small {
+    color: var(--color-text-muted);
+    font-size: 13px;
+  }
+}
+
+.access-log-main {
+  flex: 1;
+  min-width: 0;
+  color: var(--color-text);
+  font-size: 15px;
+  overflow-wrap: anywhere;
+}
+
+.access-log-side {
+  flex: none;
+  justify-items: end;
+  color: var(--color-text-soft);
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
