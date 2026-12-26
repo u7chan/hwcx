@@ -68,7 +68,7 @@ function MessageRow({ children }: { children: Child }) {
 
 export function UsageSummary({ log: { callCount, hostCount } }: { log: AccessLogSummary }) {
   return (
-    <small class="usage-summary">
+    <small class="access-log-summary">
       {callCount !== undefined && <span>ツール {callCount} 回</span>}
       <span>接続先 {hostCount} 件</span>
     </small>
@@ -228,7 +228,7 @@ function formatSize(bytes: number) {
 
 function OutputDetail({ output: { kind, mimeType, size } }: { output: ToolOutput }) {
   return (
-    <span class="usage-summary">
+    <span class="access-log-summary">
       {mimeType && <span>{mimeType}</span>}
       <span>{kind === 'text' ? `${size.toLocaleString()} 文字` : formatSize(size)}</span>
     </span>
