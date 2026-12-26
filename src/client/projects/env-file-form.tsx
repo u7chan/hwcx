@@ -18,12 +18,16 @@ import {
 import { filePreview } from './file-preview-store'
 import { Notice } from './notice'
 import { Spinner } from './status-icon'
-import { StrokeIcon, lockIconPath, plusIconPath, warningIconPath } from './stroke-icon'
+import {
+  StrokeIcon,
+  eyeIconPath,
+  eyeOffIconPath,
+  lockIconPath,
+  plusIconPath,
+  warningIconPath,
+} from './stroke-icon'
 import './env-file-form.css'
 
-const eyeIconPath =
-  'M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6Z'
-const eyeOffIconPath = `${eyeIconPath} M4 3l16 18`
 const undoIconPath = 'M9 14 4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3'
 const removeIconPath = 'M6 6l12 12M18 6 6 18'
 

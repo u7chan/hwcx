@@ -3,6 +3,7 @@ import { defaultBranchName } from '../../shared/project'
 import type { Project } from '../../shared/project'
 import { githubRepositoryUrl } from '../../shared/remote'
 import { showMessage } from '../dialog-store'
+import { openProjectEnvironment } from '../environment/environment-store'
 import { BranchIcon, BranchName, currentBranch } from './branch'
 import { CopyIcon, copyText } from './copy-button'
 import { openFavoritePaths } from './favorite-paths-store'
@@ -22,6 +23,7 @@ import {
   favoriteIconPath,
   fetchIconPath,
   fileIconPath,
+  keyIconPath,
   promptIconPath,
   pullIconPath,
   switchIconPath,
@@ -176,7 +178,7 @@ export function ProjectMenu({ project }: { project: Project }) {
     ),
   ]
   const rows = Math.max(
-    6 + (github ? 1 : 0),
+    7 + (github ? 1 : 0),
     3 + (hasRemote ? 2 : 0),
     viewableTrees.length + 1,
     github ? githubPages.length + 2 : 0,
@@ -344,6 +346,16 @@ export function ProjectMenu({ project }: { project: Project }) {
           </button>
           <button
             type="button"
+            onClick={() => {
+              menu.current?.hidePopover()
+              openProjectEnvironment(project)
+            }}
+          >
+            <StrokeIcon path={keyIconPath} />
+            環境変数
+          </button>
+          <button
+            type="button"
             disabled={!projectPath}
             onClick={(event) => projectPath && void copyAndClose(projectPath, event)}
           >
@@ -357,7 +369,8 @@ export function ProjectMenu({ project }: { project: Project }) {
             onClick={() => {
               menu.current?.hidePopover()
               showMessage(`「${project.name}」の登録を解除しますか？`, {
-                description: 'リポジトリと作業ファイルは残ります',
+                description:
+                  'リポジトリと作業ファイルは残ります。このプロジェクトの環境変数は削除されます',
                 label: '解除する',
                 onConfirm: async () => {
                   setRemoving(true)

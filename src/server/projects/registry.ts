@@ -82,6 +82,10 @@ export function isRegisteredProject(dir: string, id: string) {
   return registrations(dir).some((item) => item.id === id)
 }
 
+export function registeredProjectId(dir: string, path: string) {
+  return registrations(dir).find((item) => item.path === path)?.id
+}
+
 export function registeredPaths(dir: string) {
   return registrations(dir).map((item) => item.path)
 }

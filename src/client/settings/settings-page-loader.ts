@@ -1,4 +1,5 @@
 import { untracked } from 'hono/jsx/signal'
+import { loadEnvironment } from '../environment/environment-store'
 import { confirmLeaveWhen, finishLeaving } from '../projects/navigation-store'
 import {
   discardDelegationPromptChanges,
@@ -40,6 +41,7 @@ function leaveUnavailablePage() {
 const prepare: Partial<Record<SettingsPage, () => void>> = {
   top: () => void loadDockerCache(),
   'system-prompt': () => void loadSystemPrompt(),
+  environment: () => void loadEnvironment(),
   'delegation-prompts': () => void loadDelegationPrompts(),
   'delegation-prompts/edit': () => {
     if (!openedDelegationPrompt.value) leaveUnavailablePage()

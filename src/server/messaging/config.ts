@@ -1,5 +1,6 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { isIP } from 'node:net'
+import { resolve } from 'node:path'
 import { authDir } from '../auth/credentials'
 import { localAddress } from '../local-address'
 import { isGeneratedAgentId } from '../projects/agent-id'
@@ -45,8 +46,14 @@ function devServerPreviewInstructions(env: Record<string, string | undefined>) {
 const respondInstructions =
   'When you receive a message headed [hwcx agent SENDER request REQUEST_ID], finish the task, then send the result with the hwcx respond tool using that REQUEST_ID. A normal chat reply does not reach the sender.'
 
+const environmentCommand = resolve(import.meta.dir, '../../../bin/hwcx-env')
+
+const environmentInstructions = `The user registers environment variables and secrets in hwcx. They reach only commands prefixed with ${environmentCommand} --, for example: ${environmentCommand} -- bun run dev. Run it in the app's own folder, because values depend on the current folder. Values already set in the shell win, for example: PORT=3101 ${environmentCommand} -- bun run dev. To see the available names, run ${environmentCommand} list. If a name is missing, ask the user to add it from 環境変数 in the project menu or settings of hwcx, never in the chat. Create a .env file only when a tool requires the file. Never print secrets, encode them, or save them to files; check only whether they are set.`
+
 export function agentInstructions(env: Record<string, string | undefined> = process.env) {
-  return [respondInstructions, devServerPreviewInstructions(env)].filter(Boolean).join('\n\n')
+  return [respondInstructions, environmentInstructions, devServerPreviewInstructions(env)]
+    .filter(Boolean)
+    .join('\n\n')
 }
 
 const agyLazyToolInstructions =

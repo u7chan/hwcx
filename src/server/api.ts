@@ -32,6 +32,7 @@ import { createDockerCache } from './docker-cache/docker-cache'
 import { dockerCacheRoutes } from './docker-cache/routes'
 import { portRoutes } from './ports/routes'
 import { usageRoutes } from './usage/routes'
+import { environmentRoutes } from './environment/routes'
 import { createUsage } from './usage/usage'
 import { systemPromptRoutes } from './system-prompt/routes'
 import { selfRestartRoutes } from './self-restart/routes'
@@ -178,6 +179,7 @@ export function createApi(dir: string, overrides: Partial<Dependencies> = {}) {
     .route('/', remoteMcpRoutes(dir))
     .route('/', delegationPromptRoutes(dir))
     .route('/', favoritePromptRoutes(dir))
+    .route('/', environmentRoutes(dir))
     .route(
       '/',
       conversationRoutes(dir, selectAgent, {

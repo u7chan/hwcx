@@ -155,6 +155,11 @@ async function exampleText(folder: string) {
   return ''
 }
 
+export async function exampleKeys(folder: string) {
+  const text = await exampleText(folder).catch(() => '')
+  return [...parseAssignments(text.split('\n')).keys()].filter((key) => envKeyPattern.test(key))
+}
+
 function isIgnored(folder: string, file: string) {
   return Bun.spawnSync(['git', 'check-ignore', '-q', '--', file], {
     cwd: folder,
