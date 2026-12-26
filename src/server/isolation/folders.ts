@@ -55,7 +55,12 @@ export async function readFolders(root: string): Promise<Folder> {
     find(folderOf(path)).folders.push(folder)
     return folder
   }
-  for (const path of await listFiles(root)) find(folderOf(path)).files++
+  const fileNames: string[] = []
+  for (const path of await listFiles(root)) {
+    find(folderOf(path)).files++
+    if (!path.includes('/')) fileNames.push(path)
+  }
+  top.fileNames = fileNames.sort()
   for (const { folders } of known.values())
     folders.sort((a, b) => a.name.localeCompare(b.name, 'en', { numeric: true }))
   return top
@@ -64,7 +69,11 @@ export async function readFolders(root: string): Promise<Folder> {
 function isShown(path: string, shown: ShownFolder[]) {
   const folder = folderOf(path)
   return shown.some((item) =>
-    item.directOnly ? folder === item.path : isInsideFolder(folder, item.path),
+    item.file
+      ? path === item.path
+      : item.directOnly
+        ? folder === item.path
+        : isInsideFolder(folder, item.path),
   )
 }
 

@@ -36,7 +36,18 @@ function isFolderPath(value: unknown): value is string {
 }
 
 function isShownFolder(value: unknown): value is ShownFolder {
-  const { path, directOnly } = (value ?? {}) as Partial<ShownFolder>
+  const { path, directOnly, file } = (value ?? {}) as Partial<ShownFolder>
+  if (file !== undefined)
+    return (
+      file === true &&
+      directOnly === true &&
+      typeof path === 'string' &&
+      !!path &&
+      !path.includes('/') &&
+      path !== '.' &&
+      path !== '..' &&
+      !isWithheld(path)
+    )
   return typeof directOnly === 'boolean' && (path === '' || isFolderPath(path))
 }
 
@@ -53,10 +64,23 @@ function isGivenTools(value: unknown): value is GivenTools {
 }
 
 export function parseNewIsolatedAgent(body: NewIsolatedAgent): NewIsolatedAgent | undefined {
-  const { provider, model, effort, folder, createsFolder, shown, tools = [], task } = body ?? {}
+  const {
+    provider,
+    model,
+    effort,
+    folder,
+    createsFolder,
+    agentCreatesFolder,
+    shown,
+    tools = [],
+    task,
+  } = body ?? {}
   const valid =
     isIsolatedProvider(provider) &&
-    isFolderPath(folder) &&
+    (agentCreatesFolder === true
+      ? folder === '' && !createsFolder
+      : (agentCreatesFolder === undefined || agentCreatesFolder === false) &&
+        isFolderPath(folder)) &&
     typeof createsFolder === 'boolean' &&
     Array.isArray(shown) &&
     shown.length <= maxShownFolders &&
@@ -74,7 +98,12 @@ export function parseNewIsolatedAgent(body: NewIsolatedAgent): NewIsolatedAgent 
     effort,
     folder,
     createsFolder,
-    shown: shown.map(({ path, directOnly }) => ({ path, directOnly })),
+    ...(agentCreatesFolder ? { agentCreatesFolder } : {}),
+    shown: shown.map(({ path, directOnly, file }) => ({
+      path,
+      directOnly,
+      ...(file ? { file } : {}),
+    })),
     tools: tools.map(({ server, url, tools: names }) => ({ server, url, tools: names })),
     task: task.trim(),
   }
@@ -137,7 +166,7 @@ async function prepareAgent(
   return {
     id,
     settings: {
-      name: basename(folder).slice(0, maxNameLength),
+      name: request.agentCreatesFolder ? '新規作品' : basename(folder).slice(0, maxNameLength),
       provider,
       model,
       effort,
@@ -145,6 +174,7 @@ async function prepareAgent(
       worktreeId: agent.worktreeId,
       isolation: {
         sourceAgentId: agent.id,
+        ...(request.agentCreatesFolder ? { agentCreatesFolder: true } : {}),
         folder,
         shown,
         ...(tools.length ? { tools } : {}),
@@ -161,6 +191,8 @@ export async function createIsolatedAgent(
   launch: Launch,
 ) {
   const { agent, root } = source
+  if (request.agentCreatesFolder)
+    request = { ...request, createsFolder: true, folder: '.hwcx-' + crypto.randomUUID() }
   requireUnusedFolder(dir, source, request.folder)
   const preparing = { root, folder: request.folder }
   preparingFolders.add(preparing)

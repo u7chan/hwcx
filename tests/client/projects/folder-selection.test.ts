@@ -19,10 +19,24 @@ const root = folder('', 2, [
   folder('assets', 1, [folder('assets/icons', 4)]),
 ])
 
+root.fileNames = ['AGENTS.md', 'README.md']
+
+test('Individual root file permission cannot include another file or a folder of the same name', () => {
+  const shown = new Set(['/AGENTS.md'])
+  expect(rootChoice(root, shown, '')).toBe('custom')
+  expect(toShownFolders(root, shown, '')).toEqual([
+    { path: 'AGENTS.md', directOnly: true, file: true },
+  ])
+  expect(toShownFolders(folder('AGENTS.md', 1), shown, '')).toEqual([])
+})
+
 test('Choosing only the root files keeps every subfolder hidden', () => {
-  const shown = new Set([''])
+  const shown = new Set(['/AGENTS.md', '/README.md'])
   expect(rootChoice(root, shown, 'apps/new')).toBe('direct')
-  expect(toShownFolders(root, shown, 'apps/new')).toEqual([{ path: '', directOnly: true }])
+  expect(toShownFolders(root, shown, 'apps/new')).toEqual([
+    { path: 'AGENTS.md', directOnly: true, file: true },
+    { path: 'README.md', directOnly: true, file: true },
+  ])
 })
 
 test('A fully selected folder is sent as one entry and a partial one by its parts', () => {
@@ -41,7 +55,8 @@ test('A folder that contains the edited one is never sent as a whole', () => {
   expect(all.has('apps/mine')).toBe(false)
   expect(rootChoice(root, all, 'apps/mine')).toBe('all')
   expect(toShownFolders(root, all, 'apps/mine')).toEqual([
-    { path: '', directOnly: true },
+    { path: 'AGENTS.md', directOnly: true, file: true },
+    { path: 'README.md', directOnly: true, file: true },
     { path: 'apps/old', directOnly: false },
     { path: 'assets', directOnly: false },
   ])

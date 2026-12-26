@@ -56,10 +56,12 @@ function IsolatedAgentCard({ agent, projectId }: { agent: Agent; projectId: stri
       </header>
       <p>
         <StrokeIcon path={boxIconPath} size={16} />
-        <span>{agent.isolation!.folder}/</span>
+        <span>
+          {agent.isolation!.agentCreatesFolder ? '新規フォルダー' : agent.isolation!.folder + '/'}
+        </span>
       </p>
       <footer>
-        {progress === 'done' && (
+        {progress === 'done' && !agent.isolation?.agentCreatesFolder && (
           <button
             type="button"
             disabled={!canRequestPreview.value || previewRequestedIds.value.has(agent.id)}
@@ -95,7 +97,11 @@ export function IsolatedScope() {
   const log = conversationLog.value
   return (
     <div class="isolated-scope">
-      <VisibleScope folder={folder} shown={shown} tools={tools} />
+      <VisibleScope
+        folder={agent.isolation.agentCreatesFolder ? '' : folder}
+        shown={shown}
+        tools={tools}
+      />
       <button type="button" onClick={() => openAccessLog(agent.id)}>
         <StrokeIcon path={listIconPath} size={18} />
         <span>実行履歴</span>

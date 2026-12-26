@@ -9,6 +9,7 @@ import { recordAccess, saveAccessLogs } from '../../../src/server/isolation/acce
 import { claudeCli } from '../../../src/server/isolation/claude-cli'
 import { matchesIsolatedCommand } from '../../../src/server/isolation/container'
 import { createIsolatedAgent } from '../../../src/server/isolation/create-agent'
+import { startRelay, stopRelay, relayDir } from '../../../src/server/isolation/relays'
 import { isolationRoutes } from '../../../src/server/isolation/routes'
 import {
   readClaudeToken,
@@ -330,4 +331,50 @@ test('Tool calls appear in the log without their input, which is opened one at a
   const [ended] = (await send('GET', '/isolation/logs')).body
   expect(ended).toMatchObject({ name: 'drum-pad', ended: true, callCount: 1, hostCount: 0 })
   expect(ended.calls).toBeUndefined()
+})
+
+test('An agent can name one new root folder without seeing sibling projects or files', async () => {
+  enable()
+  await Bun.write(root + '/AGENTS.md', 'rules')
+  await Bun.write(root + '/other.txt', 'private')
+  const listed = await send('GET', '/agents/claude/folders')
+  expect(listed.body.fileNames).toContain('AGENTS.md')
+  const input = {
+    ...request,
+    folder: '',
+    createsFolder: false,
+    agentCreatesFolder: true,
+    shown: [{ path: 'AGENTS.md', directOnly: true, file: true }],
+  }
+  const path = '/agents/claude/isolated-agents'
+  expect((await send('POST', path, { ...input, agentCreatesFolder: false })).status).toBe(400)
+  expect((await send('POST', path, { ...input, folder: 'apps' })).status).toBe(400)
+  const { status, body } = await send('POST', path, input)
+  expect(status).toBe(201)
+  const id = body.id
+  const view = dir + '/isolated/' + id + '/view'
+  expect(readFileSync(view + '/AGENTS.md', 'utf8')).toBe('rules')
+  expect(existsSync(view + '/other.txt')).toBe(false)
+  expect(existsSync(view + '/apps')).toBe(false)
+  await startRelay(dir, { id, cli: 'claude' })
+  async function create(name: string) {
+    const response = await fetch('http://localhost/folder', {
+      unix: relayDir(dir, id) + '/relay.sock',
+      method: 'POST',
+      headers: { 'X-Folder': name },
+    })
+    return response.status
+  }
+  try {
+    for (const name of ['../escape', 'apps', 'AGENTS.md', 'node_modules', 'apps/child', '.git'])
+      expect(await create(name)).toBe(409)
+    expect(await create('new-game')).toBe(201)
+    expect(await create('second')).toBe(409)
+    expect(existsSync(view + '/new-game')).toBe(true)
+    expect(existsSync(root + '/new-game')).toBe(true)
+    expect(readFileSync(root + '/apps/old/index.html', 'utf8')).toBe('old')
+    expect(savedAgents(dir).find((agent) => agent.id === id)?.isolation?.folder).toBe('new-game')
+  } finally {
+    await stopRelay(id)
+  }
 })

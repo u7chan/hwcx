@@ -3,10 +3,14 @@ import { isInsideFolder, type Folder, type ShownFolder } from '../../shared/isol
 export type Selection = 'none' | 'some' | 'all'
 export type RootChoice = 'none' | 'direct' | 'all' | 'custom'
 
+export function rootFileKey(name: string) {
+  return '/' + name
+}
+
 export function foldersWithFiles(folder: Folder, edited: string): string[] {
   if (edited && isInsideFolder(folder.path, edited)) return []
   return [
-    ...(folder.files ? [folder.path] : []),
+    ...(folder.fileNames?.map(rootFileKey) ?? (folder.files ? [folder.path] : [])),
     ...folder.folders.flatMap((child) => foldersWithFiles(child, edited)),
   ]
 }
@@ -25,7 +29,9 @@ export function selectionOf(folder: Folder, shown: ReadonlySet<string>, edited: 
 export function rootChoice(root: Folder, shown: ReadonlySet<string>, edited: string): RootChoice {
   const selection = selectionOf(root, shown, edited)
   if (selection !== 'some') return selection
-  return shown.size === 1 && shown.has('') ? 'direct' : 'custom'
+  return shown.size === root.files && root.fileNames?.every((name) => shown.has(rootFileKey(name)))
+    ? 'direct'
+    : 'custom'
 }
 
 export function toShownFolders(
@@ -38,6 +44,9 @@ export function toShownFolders(
   const wholeFolder = folder.path && selection === 'all' && !isInsideFolder(edited, folder.path)
   if (wholeFolder) return [{ path: folder.path, directOnly: false }]
   return [
+    ...(folder.fileNames ?? [])
+      .filter((name) => shown.has(rootFileKey(name)))
+      .map((path) => ({ path, directOnly: true, file: true })),
     ...(shown.has(folder.path) ? [{ path: folder.path, directOnly: true }] : []),
     ...folder.folders.flatMap((child) => toShownFolders(child, shown, edited)),
   ]

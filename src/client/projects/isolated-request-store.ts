@@ -12,11 +12,17 @@ import { agentHash, type Provider } from '../../shared/project'
 import { api } from '../api'
 import { isolationSettings } from '../settings/isolation-store'
 import { loadRemoteMcp, remoteMcpServers } from '../settings/remote-mcp-store'
-import { foldersWithFiles, type RootChoice } from './folder-selection'
+import { foldersWithFiles, rootFileKey, type RootChoice } from './folder-selection'
 import { navigate } from './navigation-store'
 import { updateProjects } from './projects-store'
 
-export type EditedFolder = { creating: boolean; parent: string; name: string; existing: string }
+export type EditedFolder = {
+  agentCreatesFolder?: boolean
+  creating: boolean
+  parent: string
+  name: string
+  existing: string
+}
 
 const newFolder: EditedFolder = { creating: true, parent: '', name: '', existing: '' }
 
@@ -49,6 +55,7 @@ let workspace = ''
 
 export const editedPath = computed(() => {
   const { creating, parent, name, existing } = editedFolder.value
+  if (editedFolder.value.agentCreatesFolder) return ''
   if (!creating) return existing
   return name.trim() && [parent, name.trim()].filter(Boolean).join('/')
 })
@@ -91,7 +98,7 @@ export function chooseShownFolders(root: Folder, choice: RootChoice) {
     choice === 'all'
       ? foldersWithFiles(root, editedPath.value)
       : choice === 'direct' && root.files
-        ? ['']
+        ? (root.fileNames?.map(rootFileKey) ?? [])
         : []
   shownFolders.value = new Set(paths)
 }
@@ -147,7 +154,12 @@ export async function createIsolatedAgent(
           : project,
       ),
     )
-    editedFolder.value = { ...editedFolder.value, name: '', existing: '' }
+    editedFolder.value = {
+      ...editedFolder.value,
+      agentCreatesFolder: false,
+      name: '',
+      existing: '',
+    }
     chosenTools.value = []
     if (!input.task) navigate(agentHash(source.projectId, agent.id), 'GUI')
     return true
