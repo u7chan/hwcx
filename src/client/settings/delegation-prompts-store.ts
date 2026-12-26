@@ -1,6 +1,6 @@
 import { computed, signal } from 'hono/jsx/signal'
 import {
-  reviewPrompt,
+  builtInPrompts,
   type DelegationPrompt,
   type DelegationPromptInput,
 } from '../../shared/delegation'
@@ -25,11 +25,11 @@ export const hasUnsavedDelegationPrompt = computed(() => {
   const opened = openedDelegationPrompt.value
   return !!opened && !hasSameContent(opened, delegationPromptDraft.value)
 })
-export const isReviewPromptOpened = computed(
-  () => openedDelegationPrompt.value?.id === reviewPrompt.id,
+export const initialPrompt = computed(() =>
+  builtInPrompts.find(({ id }) => id === openedDelegationPrompt.value?.id),
 )
-export const isInitialReviewPrompt = computed(() =>
-  hasSameContent(reviewPrompt, delegationPromptDraft.value),
+export const isInitialPrompt = computed(
+  () => !!initialPrompt.value && hasSameContent(initialPrompt.value, delegationPromptDraft.value),
 )
 
 function hasSameContent(left: DelegationPromptInput, right: DelegationPromptInput) {
@@ -77,8 +77,9 @@ export function editDelegationPrompt(changes: Partial<DelegationPromptInput>) {
   delegationPromptsError.value = ''
 }
 
-export function restoreInitialReviewPrompt() {
-  const { name, text, sourceInstruction, icon, acceptsMessage } = reviewPrompt
+export function restoreInitialPrompt() {
+  if (!initialPrompt.value) return
+  const { name, text, sourceInstruction, icon, acceptsMessage } = initialPrompt.value
   editDelegationPrompt({ name, text, sourceInstruction, icon, acceptsMessage })
 }
 

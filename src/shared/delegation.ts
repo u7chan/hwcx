@@ -89,6 +89,23 @@ export const reviewPrompt: DelegationPrompt = {
 繰り返しは最大3往復です。3往復しても LGTM が出ないとき、意見が割れたとき、仕様変更や課金が必要なときは、止めて相談してください。LGTM が出たら、結果を報告してください。`,
 }
 
+export const implementationPrompt: DelegationPrompt = {
+  id: 'implementation',
+  name: '実装委譲',
+  icon: 'pencil',
+  acceptsMessage: true,
+  text: `依頼元から届く引き継ぎに沿って、この作業先で実装と検証をしてください。
+
+- 引き継ぎが届くまで編集を始めず、要件が不明なときは hwcx の request ツールで依頼元に確認してください。
+- リポジトリの決まりと既存の差分を確認し、作業中の変更を残して、依頼に必要な範囲だけを変更してください。
+- 完了条件を満たすか検証し、変更内容、確認結果、残っている課題を報告してください。`,
+  sourceInstruction: `まず hwcx の notify ツールで、上記の依頼先に、これまでの会話で決まった実装内容、完了条件、制約、作業の進み具合を伝えてください。実装内容が決まっていなければ、ユーザーに確認してください。
+
+引き継ぎ後は同じ作業先を編集せず、依頼先からの質問に答えながら結果を待ってください。回答が届いたら、差分と検証結果を確認し、ユーザーに報告してください。`,
+}
+
+export const builtInPrompts = [reviewPrompt, implementationPrompt]
+
 export const connectionCheckPrompt: DelegationPrompt = {
   id: 'connection-check',
   name: '疎通確認',

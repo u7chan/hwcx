@@ -7,6 +7,7 @@ import {
   maxDelegationNameLength,
   maxDelegationTextLength,
   maxSourceInstructionLength,
+  implementationPrompt,
   reviewPrompt,
 } from '../../../src/shared/delegation'
 import { createSandbox, submit } from '../../helpers'
@@ -30,7 +31,7 @@ test('delegation prompts start with a review and keep additions, edits and remov
   headers.cookie = (await submit(app, 'register')).headers.get('set-cookie')!.split(';')[0]!
   const names = async (response: Response) =>
     (await response.json()).prompts.map(({ name }: { name: string }) => name)
-  expect(await names(await call('GET'))).toEqual(['レビュー依頼'])
+  expect(await names(await call('GET'))).toEqual(['レビュー依頼', '実装委譲'])
   const text = '一行目\r\n二行目'
   const options = { icon: 'bug', acceptsMessage: false, sourceInstruction: '' }
   for (const invalid of [
@@ -47,26 +48,29 @@ test('delegation prompts start with a review and keep additions, edits and remov
     { name: 'テスト', text, sourceInstruction: 'a'.repeat(maxSourceInstructionLength + 1) },
   ])
     expect((await call('POST', '', { ...options, ...invalid })).status).toBe(400)
-  for (const name of ['レビュー依頼', connectionCheckPrompt.name])
+  for (const name of ['レビュー依頼', '実装委譲', connectionCheckPrompt.name])
     expect((await call('POST', '', { name, text, ...options })).status).toBe(409)
-  const added = (await (await call('POST', '', { name: ' テスト ', text, ...options })).json())
-    .prompts[1]
+  const added = (
+    await (await call('POST', '', { name: ' テスト ', text, ...options })).json()
+  ).prompts.at(-1)
   expect(added).toMatchObject({ name: 'テスト', text: '一行目\n二行目', ...options })
   expect(findDelegationPrompt(dir, added.id)).toEqual(added)
   const path = '/' + added.id
   expect((await call('PUT', path, { name: 'レビュー依頼', text, ...options })).status).toBe(409)
   expect((await call('PUT', path, { name: 'テスト', text: '更新', ...options })).status).toBe(200)
   expect(findDelegationPrompt(dir, added.id)?.text).toBe('更新')
+  expect((await call('DELETE', '/implementation')).status).toBe(400)
   expect((await call('DELETE', '/review')).status).toBe(400)
-  expect(await names(await call('DELETE', path))).toEqual(['レビュー依頼'])
+  expect(await names(await call('DELETE', path))).toEqual(['レビュー依頼', '実装委譲'])
   expect((await call('PUT', path, { name: 'テスト', text, ...options })).status).toBe(404)
   await call('DELETE', '/' + connectionCheckPrompt.id)
   expect(findDelegationPrompt(dir, connectionCheckPrompt.id)).toEqual(connectionCheckPrompt)
 })
 
-test('the review prompt comes back when saved settings do not contain it', () => {
+test('missing built-in prompts are restored alongside saved prompts', () => {
   const custom = { ...reviewPrompt, id: 'custom', name: 'テスト' }
   writeFileSync(dir + '/delegation-prompts.json', JSON.stringify([custom]))
+  expect(findDelegationPrompt(dir, implementationPrompt.id)).toEqual(implementationPrompt)
   expect(findDelegationPrompt(dir, reviewPrompt.id)).toEqual(reviewPrompt)
   expect(findDelegationPrompt(dir, custom.id)).toEqual(custom)
 })

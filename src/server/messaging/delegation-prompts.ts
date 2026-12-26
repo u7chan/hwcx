@@ -7,7 +7,7 @@ import {
   maxDelegationNameLength,
   maxDelegationTextLength,
   maxSourceInstructionLength,
-  reviewPrompt,
+  builtInPrompts,
   type DelegationPrompt,
   type DelegationPromptInput,
 } from '../../shared/delegation'
@@ -19,9 +19,12 @@ const unsetOptions = { icon: 'message', acceptsMessage: true, sourceInstruction:
 const settingsFile = (dir: string) => dir + '/delegation-prompts.json'
 
 function readPrompts(dir: string) {
-  const prompts = readSettings<DelegationPrompt[]>(settingsFile(dir), [reviewPrompt])
-  const hasReview = prompts.some(({ id }) => id === reviewPrompt.id)
-  return (hasReview ? prompts : [reviewPrompt, ...prompts]).map((prompt) => ({
+  const saved = readSettings<DelegationPrompt[]>(settingsFile(dir), [])
+  const defaults = builtInPrompts.map(
+    (initial) => saved.find(({ id }) => id === initial.id) ?? initial,
+  )
+  const custom = saved.filter(({ id }) => !builtInPrompts.some((prompt) => prompt.id === id))
+  return [...defaults, ...custom].map((prompt) => ({
     ...unsetOptions,
     ...prompt,
   }))
@@ -100,7 +103,8 @@ export function delegationPromptRoutes(dir: string) {
     })
     .delete('/delegation-prompts/:id', (c) => {
       const id = c.req.param('id')
-      if (id === reviewPrompt.id) return c.json({ error: 'この依頼は削除できません' }, 400)
+      if (builtInPrompts.some((prompt) => prompt.id === id))
+        return c.json({ error: 'この依頼は削除できません' }, 400)
       return c.json(save(readPrompts(dir).filter((prompt) => prompt.id !== id)), 200)
     })
 }
