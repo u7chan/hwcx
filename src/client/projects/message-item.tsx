@@ -2,7 +2,8 @@ import { toggleDetails } from './toggle-details'
 import { shortAgentId, type Exchange } from '../../shared/messaging'
 import { agentHash } from '../../shared/project'
 import { getSelectedAgent, projectsState, worktreePath } from './projects-store'
-import { memo } from 'hono/jsx/dom'
+import { useLayoutEffect, useRef, useState } from 'hono/jsx'
+import { flushSync, memo } from 'hono/jsx/dom'
 import { formatClock } from './clock'
 import { splitCommandNames } from './command-names'
 import { CopyButton } from './copy-button'
@@ -18,6 +19,47 @@ import { agentPage, linkAgentIds } from './agent-id-link'
 import { Spinner } from './status-icon'
 import { StrokeIcon, fileIconPath, folderIconPath } from './stroke-icon'
 import './message-item.css'
+
+function UserText({ text }: { text: string }) {
+  const body = useRef<HTMLSpanElement>(null)
+  const [long, setLong] = useState(false)
+  const [expanded, setExpanded] = useState(false)
+  const lines = 6
+  useLayoutEffect(() => {
+    const element = body.current
+    if (!element) return
+    const measure = () => {
+      const lineHeight = parseFloat(getComputedStyle(element).lineHeight)
+      setLong(element.scrollHeight > Math.ceil(lines * lineHeight))
+    }
+    queueMicrotask(measure)
+    const observer = new ResizeObserver(measure)
+    observer.observe(element)
+    return () => observer.disconnect()
+  }, [text])
+
+  return (
+    <p>
+      <span class="user-text" ref={body} style={{ maxHeight: expanded ? 'none' : `${lines}lh` }}>
+        {linkAgentIds(text)}
+      </span>
+      {long && (
+        <button
+          type="button"
+          class="user-text-toggle"
+          aria-expanded={String(expanded)}
+          onClick={() => {
+            flushSync(() => setExpanded(!expanded))
+            if (expanded) body.current?.parentElement?.scrollIntoView({ block: 'nearest' })
+          }}
+        >
+          {expanded ? '折りたたむ' : '全文を表示'}
+          <StrokeIcon path={expanded ? 'm6 15 6-6 6 6' : 'm6 9 6 6 6-6'} size={16} />
+        </button>
+      )}
+    </p>
+  )
+}
 
 function AssistantBody({ message }: { message: HistoryMessage }) {
   return (
@@ -250,7 +292,7 @@ export const MessageItem = memo(({ message, inProgress }: MessageProps) => {
               ))}
             </ul>
           )}
-          {text.trim() && <p>{linkAgentIds(text)}</p>}
+          {text.trim() && <UserText text={text} />}
         </>
       ) : (
         <AssistantBody message={message} />
