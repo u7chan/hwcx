@@ -3,7 +3,8 @@ import './visible-scope.css'
 
 const maxListed = 6
 
-function shownLabel({ path, directOnly }: ShownFolder) {
+function shownLabel({ path, directOnly, file }: ShownFolder) {
+  if (file) return path
   if (!directOnly) return path + '/'
   return path ? `${path}/ 直下のファイル` : 'ルート直下のファイル'
 }
@@ -22,7 +23,7 @@ export function VisibleScope({
       <span>アクセス可能なパス</span>
       <ul>
         <li data-editable="true">
-          <span>{folder}/</span>
+          <span>{folder ? folder + '/' : 'ルート直下に1つ（自動命名）'}</span>
           <small>読み書き可</small>
         </li>
         {shown.slice(0, maxListed).map((item) => (

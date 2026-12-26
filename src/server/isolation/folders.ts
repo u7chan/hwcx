@@ -55,7 +55,22 @@ export async function readFolders(root: string): Promise<Folder> {
     find(folderOf(path)).folders.push(folder)
     return folder
   }
-  for (const path of await listFiles(root)) find(folderOf(path)).files++
+  const fileNames: string[] = []
+  const realRoot = await realpath(root)
+  const paths = new Set(await listFiles(root))
+  for (const path of paths) {
+    if (!path.includes('/')) {
+      const entry = await lstat(root + '/' + path).catch(() => undefined)
+      if (entry?.isSymbolicLink()) {
+        const target = await selectedTarget(realRoot + '/', path, paths)
+        if (target) (top.links ??= []).push({ name: path, target })
+      }
+      if (!entry?.isFile()) continue
+      fileNames.push(path)
+    }
+    find(folderOf(path)).files++
+  }
+  top.fileNames = fileNames.sort()
   for (const { folders } of known.values())
     folders.sort((a, b) => a.name.localeCompare(b.name, 'en', { numeric: true }))
   return top
@@ -64,7 +79,11 @@ export async function readFolders(root: string): Promise<Folder> {
 function isShown(path: string, shown: ShownFolder[]) {
   const folder = folderOf(path)
   return shown.some((item) =>
-    item.directOnly ? folder === item.path : isInsideFolder(folder, item.path),
+    item.file
+      ? path === item.path
+      : item.directOnly
+        ? folder === item.path
+        : isInsideFolder(folder, item.path),
   )
 }
 
@@ -79,11 +98,15 @@ export async function copyRegularFile(from: string, to: string) {
   }
 }
 
+async function selectedTarget(root: string, path: string, paths: ReadonlySet<string>) {
+  const target = await realpath(root + path).catch(() => '')
+  const relativePath = target.startsWith(root) && target.slice(root.length)
+  if (relativePath && paths.has(relativePath)) return relativePath
+}
+
 async function copyLink(path: string, from: string, to: string, copied: ReadonlySet<string>) {
-  const root = from.slice(0, -path.length)
-  const target = await realpath(from).catch(() => '')
-  const targetPath = target.startsWith(root) && target.slice(root.length)
-  if (!targetPath || !copied.has(targetPath)) return
+  const targetPath = await selectedTarget(from.slice(0, -path.length), path, copied)
+  if (!targetPath) return
   await mkdir(dirname(to), { recursive: true })
   await symlink(relative(dirname(path), targetPath), to)
 }

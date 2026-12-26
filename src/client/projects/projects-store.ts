@@ -53,14 +53,19 @@ export function syncCompactionPostponed(statuses: AgentStatuses) {
 
 let agentSyncVersion = 0
 
-export async function syncProjectAgents(agentIds: string[]) {
+export async function syncProjectAgents(statuses: AgentStatuses) {
+  const agentIds = Object.keys(statuses)
   const version = ++agentSyncVersion
   const state = projectsState.peek()
   if (state.status !== 'ready') return
-  const listedIds = state.projects.flatMap(({ agents }) => agents.map(({ id }) => id))
+  const listed = state.projects.flatMap(({ agents }) => agents)
+  const listedIds = new Set(listed.map(({ id }) => id))
+  const named = listed.some(
+    ({ id, isolation }) => isolation?.agentCreatesFolder && statuses[id]?.isolationFolder,
+  )
   if (
     !agentIds.length ||
-    (listedIds.length === agentIds.length && agentIds.every((id) => listedIds.includes(id)))
+    (!named && listedIds.size === agentIds.length && agentIds.every((id) => listedIds.has(id)))
   )
     return
   try {
@@ -68,7 +73,7 @@ export async function syncProjectAgents(agentIds: string[]) {
     if (!response.ok) return
     const projects = await response.json()
     if (version !== agentSyncVersion) return
-    if (projectsState.peek() !== state) return await syncProjectAgents(agentIds)
+    if (projectsState.peek() !== state) return await syncProjectAgents(statuses)
     projectsState.value = { status: 'ready', projects }
   } catch {
     return
