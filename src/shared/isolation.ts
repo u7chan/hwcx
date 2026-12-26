@@ -2,10 +2,14 @@ import { providerLabels, type Provider } from './project'
 
 export type ShownFolder = { path: string; directOnly: boolean }
 
+export type UsableTools = { server: string; tools: string[] }
+export type GivenTools = UsableTools & { url: string }
+
 export type Isolation = {
   sourceAgentId: string
   folder: string
   shown: ShownFolder[]
+  tools?: GivenTools[]
   unsentTask?: string
 }
 
@@ -16,6 +20,7 @@ export type NewIsolatedAgent = {
   folder: string
   createsFolder: boolean
   shown: ShownFolder[]
+  tools: UsableTools[]
   task: string
 }
 

@@ -411,7 +411,7 @@ function MessageForm({
               }}
             >
               <StrokeIcon path={boxIconPath} size={20} />
-              隔離エージェントに依頼
+              隔離エージェントを作成
             </button>
           </>
         )}

@@ -8,6 +8,7 @@ import {
 import { agentHash, type Provider } from '../../shared/project'
 import { api } from '../api'
 import { isolationSettings } from '../settings/isolation-store'
+import { loadRemoteMcp } from '../settings/remote-mcp-store'
 import { foldersWithFiles, type RootChoice } from './folder-selection'
 import { navigate } from './navigation-store'
 import { updateProjects } from './projects-store'
@@ -22,6 +23,7 @@ export const creatingIsolatedAgent = signal(false)
 export const requestTask = signal('')
 export const editedFolder = signal(newFolder)
 export const shownFolders = signal<ReadonlySet<string>>(new Set())
+export const requestTools = signal<ReadonlyMap<string, ReadonlySet<string>>>(new Map())
 
 const chosenProvider = signal<Provider | null>(null)
 
@@ -64,6 +66,18 @@ export function setFoldersShown(paths: string[], shown: boolean) {
   shownFolders.value = next
 }
 
+export function setToolsUsable(server: string, tools: string[], usable: boolean) {
+  const names = new Set(requestTools.value.get(server))
+  for (const name of tools) {
+    if (usable) names.add(name)
+    else names.delete(name)
+  }
+  const next = new Map(requestTools.value)
+  if (names.size) next.set(server, names)
+  else next.delete(server)
+  requestTools.value = next
+}
+
 export function chooseShownFolders(root: Folder, choice: RootChoice) {
   const paths =
     choice === 'all'
@@ -82,7 +96,9 @@ export async function openIsolatedRequest(agentId: string, workspaceKey: string)
     requestTask.value = ''
     editedFolder.value = newFolder
     shownFolders.value = new Set()
+    requestTools.value = new Map()
   }
+  void loadRemoteMcp()
   try {
     const response = await api.agents[':id'].folders.$get({ param: { id: agentId } })
     const data = await response.json()
@@ -123,6 +139,7 @@ export async function createIsolatedAgent(
       ),
     )
     editedFolder.value = { ...editedFolder.value, name: '', existing: '' }
+    requestTools.value = new Map()
     if (!input.task) navigate(agentHash(source.projectId, agent.id), 'GUI')
     return true
   } catch {

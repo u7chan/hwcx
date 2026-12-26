@@ -60,6 +60,7 @@ const cli = Bun.spawn([command!, ...args], {
     ...process.env,
     ...credentials.env,
     HTTPS_PROXY: `http://127.0.0.1:${proxyPort}`,
+    NO_PROXY: '127.0.0.1',
   },
 })
 for (const signal of ['SIGTERM', 'SIGHUP', 'SIGINT'] as const)

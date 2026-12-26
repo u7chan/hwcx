@@ -25,7 +25,7 @@ import {
 import { RefreshButton, SettingsGroup, SettingsLayout } from './settings-layout'
 import { leaveSettingsPage, openSettingsPage } from './settings-page-store'
 
-const failures: Record<RemoteMcpFailure, { label: string; hint: string }> = {
+export const failures: Record<RemoteMcpFailure, { label: string; hint: string }> = {
   unreachable: {
     label: '接続できません',
     hint: 'サーバーが動いているか、URL のホストとポートが正しいか確認してください',
@@ -237,7 +237,7 @@ export function RegisteredMcpDetailPage() {
               </span>
             </div>
           </SettingsGroup>
-          <SettingsGroup note="無効にすると、エージェントを追加するときの候補に出なくなります">
+          <SettingsGroup note="無効にすると、エージェントを追加するときの候補に出なくなります。隔離エージェントでは、すぐに使えなくなります">
             <ToggleSwitch
               label="有効"
               on={server.enabled}
@@ -247,7 +247,7 @@ export function RegisteredMcpDetailPage() {
           </SettingsGroup>
           {server.enabled && result?.ok && <ToolList tools={result.tools} />}
           {remoteMcpError.value && <McpError>{remoteMcpError.value}</McpError>}
-          <SettingsGroup note="登録を削除しても、この MCP を選んで追加したエージェントでは引き続き使えます">
+          <SettingsGroup note="登録を削除しても、この MCP を選んで追加したエージェントでは引き続き使えます。隔離エージェントでは、すぐに使えなくなります">
             <button
               type="button"
               class="settings-row settings-command danger"

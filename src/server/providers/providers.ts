@@ -56,7 +56,7 @@ type History = {
   selection?: { model?: string; effort?: string }
 }
 
-type HistoryOwner = Pick<Target, 'cwd' | 'remoteMcpServers'>
+type HistoryOwner = Pick<Target, 'cwd' | 'remoteMcpServers' | 'isolation'>
 
 type Definition = {
   statusApp: string
@@ -100,8 +100,11 @@ type Definition = {
   prompted?(threadPrefix: string, cwd: string): Promise<boolean>
 }
 
-function givenMcpServers({ remoteMcpServers = [] }: HistoryOwner) {
-  return remoteMcpServers.map(({ name }) => name)
+function givenMcpServers({ remoteMcpServers = [], isolation }: HistoryOwner) {
+  return [
+    ...remoteMcpServers.map(({ name }) => name),
+    ...(isolation?.tools ?? []).map(({ server }) => server),
+  ]
 }
 
 function claudeDefinition(

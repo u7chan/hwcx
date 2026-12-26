@@ -16,6 +16,7 @@ const subpages = [
   'isolation/token',
   'isolation/log',
   'isolation/log/detail',
+  'isolation/log/detail/call',
   'delegation-prompts',
   'delegation-prompts/edit',
   'cli-mcp',

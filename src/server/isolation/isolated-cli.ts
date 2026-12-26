@@ -11,6 +11,7 @@ export type IsolatedCli = {
   hosts: readonly string[]
   env: Record<string, string>
   credentials(dir: string): Credentials
+  secretPattern: RegExp
   homeFiles(agent: IsolatedTarget, guide: string, dir: string): HomeFiles
   sharedFolders: { source: string; path: string }[]
   toolFolders?: { source: string; target: string }[]
@@ -21,3 +22,14 @@ export type IsolatedCli = {
 }
 
 export const optInside = '/opt/hwcx'
+export const toolPath = '/mcp/'
+const proxyInside = '127.0.0.1:3128'
+
+export function givenMcpUrls({ isolation }: IsolatedTarget) {
+  return Object.fromEntries(
+    (isolation.tools ?? []).map(({ server }) => [
+      server,
+      `http://${proxyInside}${toolPath}${server}`,
+    ]),
+  )
+}

@@ -4,8 +4,8 @@ import { shortAgentId } from '../../shared/messaging'
 import { isGeneratedAgentId, terminalName } from './agent-id'
 import type { Isolation } from '../../shared/isolation'
 import type { Agent, Provider } from '../../shared/project'
-import { keepNameInLog } from '../isolation/access-log'
 import { isolatedDir } from '../isolation/paths'
+import { keepNameInUsageLog } from '../isolation/usage-log'
 import { registeredProject, registeredProjects } from './registry'
 import { removeAgentSession } from './sessions'
 import { readSettings, writeSettings } from '../settings'
@@ -61,7 +61,7 @@ export function removeAgent(dir: string, id: string) {
   const key = agent.projectId + '/' + id
   if (agent.isolation) {
     rmSync(isolatedDir(dir, id), { recursive: true, force: true })
-    keepNameInLog(dir, id, names[key] ?? agent.name)
+    keepNameInUsageLog(dir, id, names[key] ?? agent.name)
   }
   if (key in names) {
     delete names[key]

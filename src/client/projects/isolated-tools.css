@@ -1,0 +1,53 @@
+.tool-server + .tool-server {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--color-divider);
+}
+
+.agent-dialog .tool-server > .scope-row .file-name {
+  font-weight: 600;
+}
+
+.tool-server-failure {
+  flex: none;
+  color: var(--color-danger);
+  font-size: 13px;
+}
+
+.agent-dialog .usable-tool {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  padding: 8px 0 8px 34px;
+  background: transparent;
+  text-align: left;
+  text-wrap: auto;
+
+  & > span:first-child {
+    display: grid;
+    flex: 1;
+    gap: 2px;
+    min-width: 0;
+    font-size: 15px;
+  }
+
+  & small {
+    color: var(--color-text-muted);
+    font-size: 13px;
+    line-height: 1.5;
+    text-wrap: pretty;
+  }
+
+  & > .scope-check {
+    flex: none;
+    margin-inline: 12px;
+  }
+
+  &:active {
+    background: var(--color-active);
+  }
+}
+
+.agent-dialog .tool-server .tree-row:disabled {
+  opacity: 1;
+}

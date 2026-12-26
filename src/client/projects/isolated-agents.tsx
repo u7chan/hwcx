@@ -1,5 +1,6 @@
 import { agentHash, type Agent } from '../../shared/project'
-import { conversationHostCount, openAccessLog } from '../settings/access-log-store'
+import { UsageSummary } from '../settings/access-log'
+import { conversationLog, openAccessLog } from '../settings/access-log-store'
 import { agentStatuses } from './agent-status-store'
 import { canRequestPreview, previewRequestedIds, requestPreview } from './isolated-agents-store'
 import { reservedModelName } from './models-store'
@@ -90,15 +91,15 @@ export function IsolatedAgents() {
 export function IsolatedScope() {
   const agent = getSelectedAgent()
   if (!agent?.isolation) return null
-  const { folder, shown } = agent.isolation
-  const hosts = conversationHostCount.value
+  const { folder, shown, tools } = agent.isolation
+  const log = conversationLog.value
   return (
     <div class="isolated-scope">
-      <VisibleScope folder={folder} shown={shown} />
+      <VisibleScope folder={folder} shown={shown} tools={tools} />
       <button type="button" onClick={() => openAccessLog(agent.id)}>
         <StrokeIcon path={listIconPath} size={18} />
-        <span>利用の記録</span>
-        {hosts !== null && <small>接続先 {hosts} 件</small>}
+        <span>実行履歴</span>
+        {log && <UsageSummary log={log} />}
         <StrokeIcon path="m9 18 6-6-6-6" size={16} />
       </button>
     </div>

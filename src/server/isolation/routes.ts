@@ -11,7 +11,6 @@ import type { HistoryEvents } from '../conversation/events'
 import { findTarget, readNames, savedAgents } from '../projects/agents'
 import type { Launch } from '../projects/launch'
 import { getCatalog, offersModel } from '../providers/models'
-import { listAccessLogs, readAccessLog } from './access-log'
 import { requireIsolation } from './container'
 import { createIsolatedAgent, parseNewIsolatedAgent } from './create-agent'
 import { readFolders } from './folders'
@@ -24,18 +23,21 @@ import {
   setIsolationEnabled,
 } from './settings'
 import { checkClaudeToken, isClaudeToken } from './token-check'
+import { listUsageLogs, readToolCall, readUsageLog } from './usage-log'
 
+const unreadableLogError = '記録を読み取れませんでした'
 const missingAgentError = '依頼元のエージェントが見つかりません'
 const tokenErrors = {
   invalid: 'このトークンは使えません。発行し直してください',
   unconfirmed: 'トークンを確認できませんでした。もう一度お試しください',
 }
 
-function currentNames(dir: string) {
+function currentAgents(dir: string) {
   const names = readNames(dir)
-  return new Map(
-    savedAgents(dir).map(({ id, projectId, name }) => [id, names[projectId + '/' + id] ?? name]),
-  )
+  return savedAgents(dir).map((agent) => ({
+    ...agent,
+    name: names[agent.projectId + '/' + agent.id] ?? agent.name,
+  }))
 }
 
 type Dependencies = {
@@ -91,14 +93,24 @@ export function isolationRoutes(
       removeClaudeToken(dir)
       return c.json(readIsolationSettings(dir), 200)
     })
-    .get('/isolation/logs', (c) => c.json(listAccessLogs(dir, currentNames(dir)), 200))
+    .get('/isolation/logs', (c) => c.json(listUsageLogs(dir, currentAgents(dir)), 200))
     .get('/isolation/logs/:id', (c) => {
       try {
-        const log = readAccessLog(dir, c.req.param('id'), currentNames(dir))
+        const log = readUsageLog(dir, currentAgents(dir), c.req.param('id'))
         return log ? c.json(log, 200) : c.json({ error: 'まだ記録がありません' }, 404)
       } catch (error) {
         console.error(c.req.path, error)
-        return c.json({ error: '記録を読み取れませんでした' }, 503)
+        return c.json({ error: unreadableLogError }, 503)
+      }
+    })
+    .get('/isolation/logs/:id/calls/:callId', (c) => {
+      const { id, callId } = c.req.param()
+      try {
+        const call = readToolCall(dir, id, callId)
+        return call ? c.json(call, 200) : c.json({ error: 'この記録は残っていません' }, 404)
+      } catch (error) {
+        console.error(c.req.path, error)
+        return c.json({ error: unreadableLogError }, 503)
       }
     })
     .get('/agents/:id/folders', async (c) => {

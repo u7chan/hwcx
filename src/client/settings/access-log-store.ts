@@ -1,5 +1,5 @@
 import { computed, signal } from 'hono/jsx/signal'
-import type { AccessLog, AccessLogSummary } from '../../shared/access-log'
+import type { AccessLog, AccessLogSummary, ToolCall } from '../../shared/access-log'
 import { api } from '../api'
 import { agentStatuses } from '../projects/agent-status-store'
 import { getSelectedAgent } from '../projects/projects-store'
@@ -12,8 +12,12 @@ const fetchedLogs = signal<Record<string, AccessLog | null>>({})
 
 export const openedLog = computed(() => fetchedLogs.value[openedLogId.value ?? ''])
 
-export const conversationHostCount = computed(
-  () => fetchedLogs.value[getSelectedAgent()?.id ?? '']?.hostCount ?? null,
+export const conversationLog = computed(() => fetchedLogs.value[getSelectedAgent()?.id ?? ''])
+
+export const openedCallId = signal<string | null>(null)
+const fetchedCall = signal<ToolCall | null>(null)
+export const openedCall = computed(() =>
+  fetchedCall.value?.id === openedCallId.value ? fetchedCall.value : null,
 )
 
 export async function loadAccessLogs() {
@@ -54,6 +58,27 @@ export async function loadOpenedLog() {
 export function openAccessLog(id: string) {
   openedLogId.value = id
   openSettingsPage('isolation/log/detail')
+}
+
+export function openToolCall(id: string) {
+  openedCallId.value = id
+  openSettingsPage('isolation/log/detail/call')
+}
+
+export async function loadOpenedCall() {
+  const id = openedLogId.value!
+  const callId = openedCallId.value!
+  accessLogError.value = ''
+  try {
+    const response = await api.isolation.logs[':id'].calls[':callId'].$get({
+      param: { id, callId },
+    })
+    const data = await response.json()
+    if ('error' in data) throw new Error(data.error)
+    if (openedCallId.value === callId) fetchedCall.value = data
+  } catch {
+    if (openedCallId.value === callId) accessLogError.value = '記録を取得できませんでした'
+  }
 }
 
 const isolatedAgentTurn = computed(() => {

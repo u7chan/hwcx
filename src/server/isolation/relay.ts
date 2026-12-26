@@ -1,6 +1,6 @@
 import { chmodSync, rmSync } from 'node:fs'
 import { connect, createServer, type Server, type Socket } from 'node:net'
-import type { Credentials } from './isolated-cli'
+import { toolPath, type Credentials } from './isolated-cli'
 
 const maxHeadBytes = 16 * 1024
 const endOfHead = '\r\n\r\n'
@@ -9,6 +9,7 @@ export type RelayPolicy = {
   hosts: readonly string[]
   credentials: () => Credentials | undefined
   record: (host: string, allowed: boolean) => void
+  toolSocket?: string
 }
 
 function requestedHost(method: string | undefined, target: string) {
@@ -29,9 +30,9 @@ function respond(client: Socket, status: string, body = '') {
   )
 }
 
-function tunnel(client: Socket, host: string, sentAlready: Buffer) {
-  const upstream = connect(443, host, () => {
-    client.write('HTTP/1.1 200 Connection Established' + endOfHead)
+function join(client: Socket, upstream: Socket, sentAlready: Buffer, onConnected?: () => void) {
+  upstream.on('connect', () => {
+    onConnected?.()
     if (sentAlready.length) upstream.write(sentAlready)
     client.pipe(upstream)
     upstream.pipe(client)
@@ -42,7 +43,8 @@ function tunnel(client: Socket, host: string, sentAlready: Buffer) {
   client.on('close', () => upstream.destroy())
 }
 
-function serve(client: Socket, head: string, rest: Buffer, policy: RelayPolicy) {
+function serve(client: Socket, received: Buffer, headEnd: number, policy: RelayPolicy) {
+  const head = received.subarray(0, headEnd).toString('latin1')
   const [method, target = ''] = head.split('\r\n', 1)[0]!.split(' ')
   if (method === 'GET' && target === '/credentials') {
     const credentials = policy.credentials()
@@ -50,11 +52,15 @@ function serve(client: Socket, head: string, rest: Buffer, policy: RelayPolicy) 
       ? respond(client, '200 OK', JSON.stringify(credentials))
       : respond(client, '404 Not Found')
   }
+  if (policy.toolSocket && target.startsWith(toolPath))
+    return join(client, connect(policy.toolSocket), received)
   const allowed = policy.hosts.find((host) => method === 'CONNECT' && target === host + ':443')
   const requested = allowed ?? requestedHost(method, target)
   if (requested) policy.record(requested, !!allowed)
   if (!allowed) return respond(client, '403 Forbidden')
-  tunnel(client, allowed, rest)
+  join(client, connect(443, allowed), received.subarray(headEnd + endOfHead.length), () =>
+    client.write('HTTP/1.1 200 Connection Established' + endOfHead),
+  )
 }
 
 export function openRelay(path: string, policy: RelayPolicy) {
@@ -68,12 +74,7 @@ export function openRelay(path: string, policy: RelayPolicy) {
       if (end < 0 || client.destroyed) return
       client.off('data', readHead)
       client.pause()
-      serve(
-        client,
-        received.subarray(0, end).toString('latin1'),
-        received.subarray(end + endOfHead.length),
-        policy,
-      )
+      serve(client, received, end, policy)
     })
   })
   rmSync(path, { force: true })

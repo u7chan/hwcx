@@ -1,5 +1,11 @@
 import { untracked } from 'hono/jsx/signal'
-import { loadAccessLogs, loadOpenedLog, openedLogId } from './access-log-store'
+import {
+  loadAccessLogs,
+  loadOpenedCall,
+  loadOpenedLog,
+  openedCallId,
+  openedLogId,
+} from './access-log-store'
 import { loadEnvironment } from '../environment/environment-store'
 import { confirmLeaveWhen, finishLeaving } from '../projects/navigation-store'
 import {
@@ -55,6 +61,10 @@ const prepare: Partial<Record<SettingsPage, () => void>> = {
   'isolation/log': () => void loadAccessLogs(),
   'isolation/log/detail': () => {
     if (openedLogId.value) void loadOpenedLog()
+    else leaveUnavailablePage()
+  },
+  'isolation/log/detail/call': () => {
+    if (openedCallId.value) void loadOpenedCall()
     else leaveUnavailablePage()
   },
   'delegation-prompts': () => void loadDelegationPrompts(),

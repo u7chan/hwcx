@@ -13,6 +13,7 @@ import { ModeSwitch } from '../mode-switch'
 import { SelectBox } from '../select-box'
 import { isolationSettings } from '../settings/isolation-store'
 import { readLastChoice, saveLastChoice } from '../settings/last-choices-store'
+import { remoteMcpServers } from '../settings/remote-mcp-store'
 import { openSettingsPage } from '../settings/settings-page-store'
 import { ThreeChoices } from '../settings/three-choices'
 import { FileIcon, FolderIcon } from './file-icon'
@@ -38,12 +39,15 @@ import {
   requestFolders,
   requestProvider,
   requestTask,
+  requestTools,
   setFoldersShown,
   shownFolders,
   unavailableReason,
 } from './isolated-request-store'
 import { catalog } from './models-store'
+import { IsolatedToolsPage } from './isolated-tools'
 import { ProviderIcon } from './provider-icons'
+import { CheckMark, SubpageTitle } from './scope-parts'
 import { slideMenu } from './slide-menu'
 import { Spinner } from './status-icon'
 import { StrokeIcon, checkIconPath } from './stroke-icon'
@@ -53,9 +57,9 @@ import './file-tree.css'
 import './isolated-request.css'
 
 const rootChoices = [
-  ['none', 'すべて外す'],
-  ['direct', '直下だけ'],
-  ['all', 'すべて選ぶ'],
+  ['none', 'すべて解除'],
+  ['direct', '直下のみ'],
+  ['all', 'すべて選択'],
 ] as const satisfies readonly (readonly [RootChoice, string])[]
 
 function PickerRow({
@@ -82,31 +86,6 @@ function PickerRow({
       </span>
       <StrokeIcon path="m9 18 6-6-6-6" size={16} />
     </button>
-  )
-}
-
-function SubpageTitle({ title, onBack }: { title: string; onBack: () => void }) {
-  return (
-    <strong>
-      <button type="button" class="dialog-back" onClick={onBack}>
-        <StrokeIcon path="m15 18-6-6 6-6" />
-        {title}
-      </button>
-    </strong>
-  )
-}
-
-function CheckMark({ selection }: { selection: Selection }) {
-  return (
-    <span class="scope-check" data-selection={selection}>
-      {selection !== 'none' && (
-        <StrokeIcon
-          path={selection === 'all' ? checkIconPath : 'M5 12h14'}
-          size={16}
-          strokeWidth={3}
-        />
-      )}
-    </span>
   )
 }
 
@@ -210,7 +189,7 @@ function ShownFoldersPage({ root, onBack }: { root: Folder; onBack: () => void }
   const edited = editedPath.value
   return (
     <form class="dialog-subpage scope-page">
-      <SubpageTitle title="見せるフォルダー" onBack={onBack} />
+      <SubpageTitle title="読み取り専用フォルダー" onBack={onBack} />
       <div class="dialog-body">
         <div class="scope-root">
           <span>
@@ -229,8 +208,8 @@ function ShownFoldersPage({ root, onBack }: { root: Folder; onBack: () => void }
           ))}
         </div>
         <small>
-          今の内容を読み取り専用で見せます。後から増えたファイル、.env、node_modules、Git
-          の履歴、Git で無視しているファイルは見えません
+          作成時点の内容を読み取り専用で共有します。後から追加されたファイル、.env、node_modules、Git
+          履歴、.gitignore の対象は含まれません
         </small>
       </div>
       <footer>
@@ -255,13 +234,13 @@ function EditedFolderPage({ root, onBack }: { root: Folder; onBack: () => void }
         onBack()
       }}
     >
-      <SubpageTitle title="編集するフォルダー" onBack={onBack} />
+      <SubpageTitle title="読み書きフォルダー" onBack={onBack} />
       <div class="dialog-body">
         <ModeSwitch
           value={edit.creating}
           options={[
-            [true, '新しく作る'],
-            [false, '既存を使う'],
+            [true, '新規作成'],
+            [false, '既存から選択'],
           ]}
           onChange={(creating) => changeEditedFolder({ creating })}
         />
@@ -297,7 +276,7 @@ function EditedFolderPage({ root, onBack }: { root: Folder; onBack: () => void }
                   changeEditedFolder({ name: (event.target as HTMLInputElement).value })
                 }
               />
-              {editedPath.value && <small>{editedPath.value} を空のフォルダーとして作ります</small>}
+              {editedPath.value && <small>{editedPath.value} を新規作成します</small>}
             </label>
           </>
         ) : (
@@ -326,6 +305,8 @@ function EditedFolderPage({ root, onBack }: { root: Folder; onBack: () => void }
     </form>
   )
 }
+
+type Subpage = 'edited' | 'shown' | 'tools'
 
 function preferredEffort({ efforts, defaultEffort }: Model, saved: string) {
   return efforts.includes(saved) ? saved : (defaultEffort ?? efforts[0])
@@ -356,19 +337,21 @@ function RequestForm({
   const modelKey = source.projectId + ':model:' + provider
   const [chosenModels, setChosenModels] = useState<Partial<Record<Provider, string>>>({})
   const modelId = chosenModels[provider] ?? readLastChoice(modelKey)
-  const [subpage, setSubpage] = useState<'edited' | 'shown' | null>(null)
+  const [subpage, setSubpage] = useState<Subpage | null>(null)
   const root = requestFolders.value
   const edited = editedPath.value
   const task = requestTask.value
   const saving = creatingIsolatedAgent.value
   const shown = root ? toShownFolders(root, shownFolders.value, edited) : []
+  const tools = [...requestTools.value].map(([server, names]) => ({ server, tools: [...names] }))
+  const toolNames = tools.flatMap((item) => item.tools)
   const models = catalog.value?.[provider] ?? []
   const model = models.find(({ id }) => id === modelId)
   const savedEffort = readLastChoice(`${source.projectId}:effort:${provider}:${modelId}`)
   const reason = unavailableReason(provider)
   const submitDisabled =
     saving || !!reason || !isolationSettings.value || !root || !edited || !catalog.value
-  const openSubpage = (page: 'edited' | 'shown') =>
+  const openSubpage = (page: Subpage) =>
     slideMenu(dialogRef.current!, 'submenu', () => setSubpage(page))
   const closeSubpage = () => slideMenu(dialogRef.current!, 'parent', () => setSubpage(null))
   return (
@@ -385,12 +368,13 @@ function RequestForm({
             folder: edited,
             createsFolder: editedFolder.value.creating,
             shown,
+            tools,
             task: task.trim(),
           })
           if (created) dialogRef.current?.close()
         }}
       >
-        <strong>隔離エージェントに依頼</strong>
+        <strong>隔離エージェントを作成</strong>
         <div class="dialog-body">
           <div class="provider-options" role="group">
             {(Object.keys(providerLabels) as Provider[]).map((id) => (
@@ -424,7 +408,7 @@ function RequestForm({
           )}
           {!reason && provider === 'claude' && <ExpiryNotice />}
           <label>
-            お題（任意）
+            指示（任意）
             <textarea
               class="task-field"
               rows={1}
@@ -436,23 +420,32 @@ function RequestForm({
             />
             <small>
               {task.trim()
-                ? '渡すのはこの内容だけです。今の会話は渡しません'
-                : '空のまま作成すると、新しい会話を開いて頼めます'}
+                ? 'この内容のみを渡します。会話は共有されません'
+                : '未入力で作成すると、新しい会話が開きます'}
             </small>
           </label>
           <div class="isolation-picker">
             <PickerRow
-              label="編集するフォルダー"
-              value={edited || '選んでください'}
+              label="読み書きフォルダー"
+              value={edited || '未選択'}
               empty={!edited}
               onOpen={() => openSubpage('edited')}
             />
             <PickerRow
-              label="見せるフォルダー"
+              label="読み取り専用フォルダー"
               value={shown.length ? `${shown.length} か所` : 'なし'}
               onOpen={() => openSubpage('shown')}
             />
-            {edited && <VisibleScope folder={edited} shown={shown} />}
+            {remoteMcpServers.value?.some(({ enabled }) => enabled) && (
+              <PickerRow
+                label="利用可能なツール"
+                value={
+                  toolNames.length > 1 ? `${toolNames.length}件選択` : (toolNames[0] ?? 'なし')
+                }
+                onOpen={() => openSubpage('tools')}
+              />
+            )}
+            {edited && <VisibleScope folder={edited} shown={shown} tools={tools} />}
           </div>
           <label>
             モデル
@@ -466,7 +459,7 @@ function RequestForm({
                   setChosenModels({ ...chosenModels, [provider]: value })
                 }}
               >
-                <option value="">CLI の設定を使う</option>
+                <option value="">CLI 設定に従う</option>
                 {models.map(({ id, name }) => (
                   <option key={id} value={id}>
                     {name}
@@ -476,7 +469,7 @@ function RequestForm({
             </SelectBox>
           </label>
           <small class="isolation-return">
-            作業先は今の会話と同じです。できあがったら、今の会話に知らせます
+            作業先は現在の会話と同じです。完了すると、現在の会話に通知されます
           </small>
         </div>
         {requestError.value && <small role="alert">{requestError.value}</small>}
@@ -492,6 +485,7 @@ function RequestForm({
       </form>
       {root && subpage === 'edited' && <EditedFolderPage root={root} onBack={closeSubpage} />}
       {root && subpage === 'shown' && <ShownFoldersPage root={root} onBack={closeSubpage} />}
+      {subpage === 'tools' && <IsolatedToolsPage onBack={closeSubpage} />}
     </>
   )
 }

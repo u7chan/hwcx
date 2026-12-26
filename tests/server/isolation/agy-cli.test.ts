@@ -26,11 +26,15 @@ test('The login counts only when both files exist, even if one is empty', () => 
 
 test('Antigravity starts in a trusted folder with the guide and the system prompt', () => {
   writeSystemPromptSettings(dir, { text: 'Be brief.', includeEnvironment: true })
-  const isolation = { sourceAgentId: 'x', folder: 'app', shown: [], dir }
+  const tools = [{ server: 'media', url: 'http://192.0.2.10/mcp', tools: ['draw'] }]
+  const isolation = { sourceAgentId: 'x', folder: 'app', shown: [], tools, dir }
   const agent = { id: 'a', cli: 'agy' as const, cwd: '/work', name: 'a', isolation }
   const { replaced } = agyCli.homeFiles(agent, 'GUIDE', dir)
   const settings = JSON.parse(replaced['.gemini/antigravity-cli/settings.json']!)
   expect(settings.trustedWorkspaces).toEqual(['/work'])
+  expect(JSON.parse(replaced['.gemini/config/mcp_config.json']!)).toEqual({
+    mcpServers: { media: { serverUrl: 'http://127.0.0.1:3128/mcp/media' } },
+  })
   const rules = replaced['.gemini/config/rules/hwcx.md']!
   expect(rules).toStartWith('---\ntrigger: always_on\n---\nGUIDE')
   expect(rules).toContain('Be brief.')

@@ -4,7 +4,7 @@ import { resolve } from 'node:path'
 import { claudeHome } from '../providers/cli-homes'
 import { readSettings } from '../settings'
 import { readSystemPromptSettings, systemPromptArgs } from '../system-prompt/system-prompt'
-import { optInside, type IsolatedCli } from './isolated-cli'
+import { givenMcpUrls, optInside, type IsolatedCli } from './isolated-cli'
 import { IsolationError } from './isolation-error'
 import { homeInside } from './paths'
 import { readClaudeToken } from './settings'
@@ -22,6 +22,7 @@ export const claudeCli: IsolatedCli = {
     if (!token) throw new IsolationError('長期トークンを読み出せません。登録し直してください')
     return { env: { CLAUDE_CODE_OAUTH_TOKEN: token } }
   },
+  secretPattern: /sk-ant-oat\d+-[\w-]{20,}/,
   homeFiles({ cwd }, guide) {
     const settings = readSettings<Record<string, unknown>>(claudeHome + '/settings.json', {})
     const userGuide = claudeHome + '/CLAUDE.md'
@@ -47,8 +48,12 @@ export const claudeCli: IsolatedCli = {
     { source: homedir() + '/.agents', path: '.agents' },
   ],
   toolFolders: [{ source: plugin, target: pluginInside }],
-  options(_agent, { dir, resumedThread, task }) {
+  options(agent, { dir, resumedThread, task }) {
+    const mcpServers = Object.fromEntries(
+      Object.entries(givenMcpUrls(agent)).map(([name, url]) => [name, { type: 'http', url }]),
+    )
     return [
+      ...(agent.isolation.tools ? ['--mcp-config', JSON.stringify({ mcpServers })] : []),
       '--settings',
       JSON.stringify({ env: { HWCX_CONTEXT_DIR: claudeHomeInside + '/hwcx-context' } }),
       ...['--plugin-dir', pluginInside],

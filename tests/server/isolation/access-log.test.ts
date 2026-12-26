@@ -10,6 +10,7 @@ import {
   writeFileSync,
 } from 'node:fs'
 import { connect } from 'node:net'
+import { dirname } from 'node:path'
 import type { HostAccess } from '../../../src/shared/access-log'
 import {
   listAccessLogs,
@@ -263,6 +264,22 @@ test('Each host expires 90 days after its last connection, and then the log itse
     startedAt: Date.now(),
     hosts: [{ host: 'new.example', count: 1 }],
   })
+})
+
+test('Expired names make room for new ones even while the log cannot be saved', () => {
+  const start = Date.now()
+  for (let index = 0; index < 200; index++) refuse(`host-${index}.example`)
+  saveAccessLogs()
+  setSystemTime(new Date(start + 50 * dayMs))
+  chmodSync(dirname(path), 0o500)
+  allow('allowed.example')
+  saveAccessLogs()
+  setSystemTime(new Date(start + 91 * dayMs))
+  removeExpiredLogs(dir)
+  refuse('new.example')
+  chmodSync(dirname(path), 0o700)
+  expect(countOf('new.example', false)).toBe(1)
+  expect(countOf('*', false)).toBeUndefined()
 })
 
 test('A log that cannot be written never stops the connection', async () => {

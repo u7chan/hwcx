@@ -1,4 +1,5 @@
 import { publicAgentId } from '../../shared/messaging'
+import { negotiatedVersion } from '../mcp/remote-client'
 import { agentInstructions, validCaller } from './config'
 import { type AgentMessages, destinations } from './messages'
 
@@ -51,9 +52,7 @@ export async function handleMcp(
     Response.json({ jsonrpc: '2.0', id, error: { code, message } })
   if (method === 'initialize') {
     return reply({
-      protocolVersion: ['2025-11-25', '2025-06-18', '2025-03-26'].includes(params?.protocolVersion)
-        ? params.protocolVersion
-        : '2025-06-18',
+      protocolVersion: negotiatedVersion(params?.protocolVersion),
       capabilities: { tools: {} },
       serverInfo: { name: 'hwcx', version: '1.0.0' },
       instructions: agentInstructions(env),
