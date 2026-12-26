@@ -4,7 +4,7 @@ import { ModeSwitch } from '../mode-switch'
 import { Resizer } from '../resizer'
 import { appSettings, changeAppSettings } from '../settings/app-settings-store'
 import { ToggleSwitch } from '../toggle-switch'
-import { AgentPlace, WorktreePlace } from './agent-place'
+import { WorktreePlace } from './agent-place'
 import { CommitBody, CommitTitle } from './commit-preview'
 import { CopyButton, copyText, useCopied } from './copy-button'
 import { DiffPreview } from './diff-preview'
@@ -51,7 +51,7 @@ import {
   type Panes,
 } from './preview-panes'
 import { ChangedLineCounts, PreviewLoading, SplitToggle } from './preview-parts'
-import { browsedWorktree } from './projects-store'
+import { browsedWorktree, getSelectedAgent } from './projects-store'
 import { addDraftReference } from './references-store'
 import { StrokeIcon, checkIconPath, downloadIconPath, trashIconPath } from './stroke-icon'
 import { TextPreview, indentedExtensions, textLines } from './text-preview'
@@ -322,6 +322,7 @@ export function FilePreview() {
     void openFilePreview(file, showsDiff)
   }
   const worktree = browsedWorktree.value
+  const place = worktree ?? getSelectedAgent()
   function addDraftAndClose(path: string) {
     addDraftReference(path)
     if (dialog.current?.matches(':modal')) close()
@@ -384,7 +385,9 @@ export function FilePreview() {
       )}
       <div class="tree-pane" hidden={!showsTree}>
         <header>
-          {worktree ? <WorktreePlace {...worktree} /> : <AgentPlace />}
+          {place && (
+            <WorktreePlace projectId={place.projectId} worktreeId={place.worktreeId} copyPath />
+          )}
           <button type="button" class="preview-close" onClick={close}>
             <StrokeIcon path="M6 6l12 12M18 6 6 18" />
           </button>

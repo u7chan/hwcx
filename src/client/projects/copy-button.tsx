@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'hono/jsx'
+import { type Child, useEffect, useLayoutEffect, useRef, useState } from 'hono/jsx'
 import './copy-button.css'
 
 function copyWithoutClipboardApi(text: string, button: HTMLButtonElement) {
@@ -90,7 +90,7 @@ export function CopyButton({
   tabIndex,
 }: {
   text: string
-  label?: string
+  label?: Child
   tabIndex?: number
 }) {
   const [copied, setCopied] = useCopied()
