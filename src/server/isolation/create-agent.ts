@@ -1,5 +1,5 @@
 import { mkdirSync, rmSync } from 'node:fs'
-import { mkdir } from 'node:fs/promises'
+import { mkdir, rmdir } from 'node:fs/promises'
 import { basename, dirname } from 'node:path'
 import {
   isInsideFolder,
@@ -160,6 +160,7 @@ async function prepareAgent(
     mkdirSync(agentDir, { recursive: true, mode: 0o700 })
     await copyShownFolders(root, agentDir + '/view', { folder, shown })
   } catch (error) {
+    if (request.agentCreatesFolder) await rmdir(root + '/' + folder).catch(() => undefined)
     rmSync(agentDir, { recursive: true, force: true })
     throw error
   }

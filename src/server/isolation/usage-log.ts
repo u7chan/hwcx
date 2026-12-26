@@ -72,9 +72,9 @@ export function listUsageLogs(dir: string, agents: Agent[]): AccessLogSummary[] 
     .sort((a, b) => b.startedAt - a.startedAt)
 }
 
-export function keepNameInUsageLog(dir: string, id: string, name: string) {
-  keepNameInLog(dir, id, name)
-  keepNameInToolLog(dir, id, name)
+export function keepNameInUsageLog(dir: string, id: string, name: string, folder?: string) {
+  keepNameInLog(dir, id, name, folder)
+  keepNameInToolLog(dir, id, name, folder)
 }
 
 function removeExpiredUsage(dir: string) {

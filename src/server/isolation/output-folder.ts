@@ -9,7 +9,7 @@ function moveFolder(from: string, to: string) {
 }
 
 export function nameOutputFolder(dir: string, id: string, name: string) {
-  if (!/^[a-zA-Z0-9_-][a-zA-Z0-9_.-]{0,63}$/.test(name) || isWithheld(name)) return false
+  if (!/^[a-zA-Z0-9_][a-zA-Z0-9_.-]{0,63}$/.test(name) || isWithheld(name)) return false
   try {
     const target = findTarget(dir, id)
     const agent = savedAgents(dir).find((item) => item.id === id)

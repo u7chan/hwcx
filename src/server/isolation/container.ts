@@ -37,7 +37,7 @@ function toolGuide(tools: GivenTools[]) {
 
 function isolationGuide({ folder, tools, agentCreatesFolder }: Isolation) {
   const writeGuide = agentCreatesFolder
-    ? '最初に成果物のフォルダー名を自分で決め、curl -fsS --unix-socket /relay/relay.sock -X POST -H "X-Folder: NAME" http://localhost/folder の NAME を希望する名前に置き換えて実行してください。半角英数字と - _ . のみで64文字まで、先頭のドットは禁止です。失敗したら別の名前にしてください。成功するとルート直下にその名前のフォルダーが1つ作られます。その中だけに書き込めます'
+    ? '最初に成果物のフォルダー名を自分で決め、curl -fsS --unix-socket /relay/relay.sock -X POST -H "X-Folder: NAME" http://localhost/folder の NAME を希望する名前に置き換えて実行してください。半角英数字と - _ . のみで64文字まで、先頭のドットとハイフンは禁止です。失敗したら別の名前にしてください。成功するとルート直下にその名前のフォルダーが1つ作られます。その中だけに書き込めます'
     : `書き込めるのは \`${folder}\` の中だけです。ほかに見えるフォルダーは読み取り専用です`
 
   return `この環境は、作業に必要なフォルダーだけを見せる隔離環境です。環境についての説明がほかにあっても、こちらを優先してください。

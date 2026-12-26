@@ -57,8 +57,12 @@ export async function readFolders(root: string): Promise<Folder> {
   }
   const fileNames: string[] = []
   for (const path of await listFiles(root)) {
+    if (!path.includes('/')) {
+      const entry = await lstat(root + '/' + path).catch(() => undefined)
+      if (!entry?.isFile()) continue
+      fileNames.push(path)
+    }
     find(folderOf(path)).files++
-    if (!path.includes('/')) fileNames.push(path)
   }
   top.fileNames = fileNames.sort()
   for (const { folders } of known.values())

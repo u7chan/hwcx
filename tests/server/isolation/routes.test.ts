@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, test } from 'bun:test'
-import { existsSync, mkdirSync, readFileSync, rmSync, symlinkSync } from 'node:fs'
+import { existsSync, readdirSync, mkdirSync, readFileSync, rmSync, symlinkSync } from 'node:fs'
 import { HistoryEvents } from '../../../src/server/conversation/events'
 import {
   generatedImageAt,
@@ -18,7 +18,7 @@ import {
   setIsolationEnabled,
 } from '../../../src/server/isolation/settings'
 import type { TokenCheck } from '../../../src/server/isolation/token-check'
-import { recordCall } from '../../../src/server/isolation/tool-log'
+import { recordCall, readToolLog } from '../../../src/server/isolation/tool-log'
 import { writeRemoteMcp } from '../../../src/server/mcp/remote-registry'
 import { destinations } from '../../../src/server/messaging/messages'
 import { findTarget, removeAgent, savedAgents } from '../../../src/server/projects/agents'
@@ -337,7 +337,9 @@ test('An agent can name one new root folder without seeing sibling projects or f
   enable()
   await Bun.write(root + '/AGENTS.md', 'rules')
   await Bun.write(root + '/other.txt', 'private')
+  symlinkSync('AGENTS.md', root + '/CLAUDE.md')
   const listed = await send('GET', '/agents/claude/folders')
+  expect(listed.body.fileNames).not.toContain('CLAUDE.md')
   expect(listed.body.fileNames).toContain('AGENTS.md')
   const input = {
     ...request,
@@ -366,10 +368,24 @@ test('An agent can name one new root folder without seeing sibling projects or f
     return response.status
   }
   try {
-    for (const name of ['../escape', 'apps', 'AGENTS.md', 'node_modules', 'apps/child', '.git'])
+    const agent = savedAgents(dir).find((a) => a.id === id)!
+    recordAccess(dir, agent, 'example.com', true)
+    saveAccessLogs()
+    recordCall(dir, agent, { server: 'media', tool: 'draw', input: {} })
+    for (const name of [
+      '-rf',
+      '../escape',
+      'apps',
+      'AGENTS.md',
+      'node_modules',
+      'apps/child',
+      '.git',
+    ])
       expect(await create(name)).toBe(409)
     expect(await create('new-game')).toBe(201)
     expect(await create('second')).toBe(409)
+    expect(readToolLog(dir, id)?.folder).toBe('new-game')
+    expect((await send('GET', '/isolation/logs/' + id)).body.folder).toBe('new-game')
     expect(existsSync(view + '/new-game')).toBe(true)
     expect(existsSync(root + '/new-game')).toBe(true)
     expect(readFileSync(root + '/apps/old/index.html', 'utf8')).toBe('old')
@@ -377,4 +393,27 @@ test('An agent can name one new root folder without seeing sibling projects or f
   } finally {
     await stopRelay(id)
   }
+})
+
+test('Failed preparation removes the empty temporary output directory', async () => {
+  const source = { agent: savedAgents(dir)[0]!, root }
+  const launch = createLauncher(dir, async () => 't1', new HistoryEvents())
+  await Bun.write(dir + '/isolated', 'blocked')
+  const before = readdirSync(root)
+  await expect(
+    createIsolatedAgent(
+      dir,
+      source,
+      {
+        ...request,
+        provider: 'claude',
+        agentCreatesFolder: true,
+        folder: '',
+        createsFolder: false,
+        tools: [],
+      },
+      launch,
+    ),
+  ).rejects.toThrow()
+  expect(readdirSync(root)).toEqual(before)
 })

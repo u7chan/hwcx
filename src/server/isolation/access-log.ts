@@ -102,6 +102,10 @@ class AccessRecorder {
     private readonly agent: Omit<StoredLog, 'startedAt' | 'hosts'>,
   ) {}
 
+  setFolder(folder: string) {
+    this.agent.folder = folder
+  }
+
   setInUse(inUse: boolean) {
     this.inUse = inUse
     this.release()
@@ -212,12 +216,13 @@ export function saveAccessLogs() {
   for (const recorder of [...recorders.values()]) recorder.save()
 }
 
-export function keepNameInLog(dir: string, id: string, name: string) {
+export function keepNameInLog(dir: string, id: string, name: string, folder?: string) {
   const path = logPath(dir, id)
+  if (folder) recorders.get(path)?.setFolder(folder)
   recorders.get(path)?.save()
   logFailure(() => {
     const stored = readStoredLog(path)
-    if (stored) writeLog(path, { ...stored, name })
+    if (stored) writeLog(path, { ...stored, name, folder: folder ?? stored.folder })
   })
 }
 

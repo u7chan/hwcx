@@ -9,6 +9,7 @@ import { isolatedDir } from './paths'
 import { nameOutputFolder } from './output-folder'
 import { openRelay } from './relay'
 import { forgetRecordedCount } from './tool-log'
+import { keepNameInUsageLog } from './usage-log'
 import { openToolRelay } from './tool-relay'
 
 type Relay = {
@@ -17,6 +18,7 @@ type Relay = {
   dir: string
 }
 
+export const folderEvents = new EventTarget()
 const relays = new Map<string, Relay>()
 const unclaimed = new Map<string, Credentials>()
 
@@ -57,7 +59,14 @@ export function startRelay(dir: string, { id, cli }: { id: string; cli: Provider
   const server = openRelay(relayDir(dir, id) + '/relay.sock', {
     hosts,
     createFolder: agent?.isolation?.agentCreatesFolder
-      ? (name) => nameOutputFolder(dir, id, name)
+      ? (name) => {
+          if (!nameOutputFolder(dir, id, name)) return false
+          agent.name = name
+          agent.isolation!.folder = name
+          keepNameInUsageLog(dir, id, name, name)
+          folderEvents.dispatchEvent(new Event('named'))
+          return true
+        }
       : undefined,
     credentials: () => claimCredentials(id),
     record,
