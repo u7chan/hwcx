@@ -1,0 +1,52 @@
+.visible-scope {
+  display: grid;
+  gap: 8px;
+  padding: 12px;
+  border-radius: 10px;
+  background: var(--color-fill-soft);
+  font-size: 13px;
+
+  & > span {
+    font-weight: 600;
+    color: var(--color-text-muted);
+  }
+
+  & ul {
+    display: grid;
+    gap: 6px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  & li {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 12px;
+    font-size: 14px;
+
+    & > span {
+      min-width: 0;
+      overflow-wrap: anywhere;
+    }
+
+    & small {
+      flex: none;
+      color: var(--color-text-muted);
+    }
+  }
+
+  & li[data-editable='true'] {
+    font-weight: 600;
+
+    & small {
+      color: var(--color-link);
+    }
+  }
+
+  & > small {
+    color: var(--color-text-muted);
+    text-wrap: pretty;
+  }
+}

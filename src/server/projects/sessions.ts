@@ -1,5 +1,4 @@
-import type { Provider } from '../../shared/project'
-import { providers } from '../providers/providers'
+import { providerOf } from '../providers/providers'
 import { readSettings, writeSettings } from '../settings'
 import { uuidPattern } from '../uuid'
 import type { Target } from './agents'
@@ -35,10 +34,9 @@ export function removeAgentSession(dir: string, id: string) {
 export async function syncAgentSession(
   dir: string,
   id: string,
-  provider: Provider,
   cwd: string,
   threadPrefix: string,
-  resolve = providers[provider].resumableThread,
+  resolve: (threadPrefix: string, cwd: string) => Promise<string | undefined>,
 ) {
   const saved = readAgentSession(dir, id)
   if (saved?.startsWith(threadPrefix)) return
@@ -50,7 +48,7 @@ export async function syncAgentSession(
 export async function resumableSavedSession(
   dir: string,
   agent: Target,
-  resolve = providers[agent.cli].resumableThread,
+  resolve = providerOf(agent).resumableThread,
 ) {
   const saved = readAgentSession(dir, agent.id)
   if (!saved) return

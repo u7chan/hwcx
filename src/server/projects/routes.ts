@@ -20,7 +20,7 @@ import type { AuthBindings } from '../auth/auth'
 import { forgetProjectChoices } from '../app-settings/last-choices'
 import { forgetProjectVariables } from '../environment/variables'
 import { validator } from 'hono/validator'
-import { getCatalog } from '../providers/models'
+import { getCatalog, offersModel } from '../providers/models'
 import { providers } from '../providers/providers'
 import {
   agentStatuses,
@@ -30,6 +30,8 @@ import {
   restartTerminal,
 } from '../terminal/terminal'
 import { NotInstalledError } from '../terminal/installation'
+import { requireIsolation } from '../isolation/container'
+import { IsolationError } from '../isolation/isolation-error'
 import type { HistoryEvents } from '../conversation/events'
 import type { SelfRestart } from '../self-restart/self-restart'
 import {
@@ -37,9 +39,7 @@ import {
   canPostponeCompaction,
   isPermissionMode,
   type AgentStatuses,
-  type Catalog,
   type NewAgent,
-  type Provider,
 } from '../../shared/project'
 import {
   reorderAgents,
@@ -65,10 +65,8 @@ const reservationErrors = {
   notGitHub: 'GitHub のリポジトリではないため、PR を待つ予約はできません',
 }
 
-function offersModel(catalog: Catalog, provider: Provider, id?: string, effort?: string) {
-  const model = catalog[provider].find((item) => item.id === id)
-  if (!model) return false
-  return model.efforts.length ? !!effort && model.efforts.includes(effort) : effort === undefined
+function startFailureReason(error: unknown) {
+  if (error instanceof NotInstalledError || error instanceof IsolationError) return error.message
 }
 
 const nameError = '名前は1〜64文字で入力してください'
@@ -150,6 +148,7 @@ export function projectRoutes(
   async function restartAgent(agent: Target, updateSettings?: () => Target) {
     if (closing.has(agent.id)) return { error: '処理中です', status: 409 } as const
     try {
+      if (agent.isolation) requireIsolation(dir)
       const result = restart(agent, undefined, dir, updateSettings)
       events.changed()
       if ((await result) === 'busy')
@@ -159,8 +158,7 @@ export function projectRoutes(
         } as const
     } catch (error) {
       console.error('restart', agent.id, error)
-      const reason =
-        error instanceof NotInstalledError ? error.message : 'エージェントを再起動できませんでした'
+      const reason = startFailureReason(error) ?? 'エージェントを再起動できませんでした'
       return { error: reason, status: 503 } as const
     } finally {
       events.changed()
@@ -414,7 +412,7 @@ export function projectRoutes(
               { error: '選んだ依頼が見つかりません。開き直してからお試しください' },
               400,
             )
-          if (!project.agents.some(({ id }) => id === sourceAgentId))
+          if (!project.agents.some(({ id, isolation }) => id === sourceAgentId && !isolation))
             return c.json({ error: '依頼元のエージェントが見つかりません' }, 400)
           if (message && !prompt.acceptsMessage)
             return c.json(
@@ -596,8 +594,7 @@ export function projectRoutes(
         return c.json({ ok: true }, 200)
       } catch (error) {
         console.error(c.req.path, error)
-        const reason =
-          error instanceof NotInstalledError ? error.message : 'エージェントを起動できませんでした'
+        const reason = startFailureReason(error) ?? 'エージェントを起動できませんでした'
         return c.json({ error: reason }, 503)
       } finally {
         events.changed()
@@ -622,8 +619,8 @@ export function projectRoutes(
         const { postponed } = c.req.valid('json')
         const agent = findTarget(dir, id)
         if (!agent) return c.json({ error: 'エージェントが見つかりません' }, 404)
-        if (!canPostponeCompaction(agent.cli))
-          return c.json({ error: 'このCLIでは自動圧縮を切り替えられません' }, 400)
+        if (!canPostponeCompaction(agent.cli) || agent.isolation)
+          return c.json({ error: 'このエージェントでは自動圧縮を切り替えられません' }, 400)
         if (!!agent.compactionPostponed === postponed) return c.json({ ok: true }, 200)
         let saved = false
         const failure = await restartAgent(agent, () => {

@@ -33,7 +33,7 @@ import type { sendQueuedNow, sendMessage, stopMessage, trustFolder } from '../te
 import { NotInstalledError } from '../terminal/installation'
 import { repositoryRoot } from '../projects/repositories'
 import { uuidPattern } from '../uuid'
-import { providers } from '../providers/providers'
+import { providerOf, providers } from '../providers/providers'
 import { providerLabels } from '../../shared/project'
 
 const projectThreadsUnsupported = 'このCLIでは別の作業先の会話を選べません'
@@ -191,7 +191,7 @@ export function conversationRoutes(
       validator('query', (query: { scope?: 'project' }) => query),
       async (c) => {
         const agent = c.env.target!
-        const { projectThreads } = providers[agent.cli]
+        const { projectThreads } = providerOf(agent)
         try {
           if (c.req.valid('query').scope !== 'project')
             return c.json({ threads: await getThreads(agent) }, 200)
@@ -205,7 +205,7 @@ export function conversationRoutes(
     )
     .post('/conversation/threads/:threadId/copy', selectAgent, async (c) => {
       const agent = c.env.target!
-      const { projectThreads } = providers[agent.cli]
+      const { projectThreads } = providerOf(agent)
       if (!projectThreads) return c.json({ error: projectThreadsUnsupported }, 400)
       try {
         const threadId = await projectThreads.copy(c.req.param('threadId'), agent.cwd)
@@ -221,7 +221,7 @@ export function conversationRoutes(
       try {
         const session = await messages.recordedSession(agent)
         const capabilities =
-          session && (await providers[agent.cli].recordedCapabilities(session, agent))
+          session && (await providerOf(agent).recordedCapabilities(session, agent))
         return c.json({ capabilities: capabilities || null }, 200)
       } catch (error) {
         console.error(c.req.path, error)
@@ -519,6 +519,7 @@ export function conversationRoutes(
               if (result === 'queued') queues.add(agent.id, message, sentAtMs)
               return result
             },
+            agent.isolation?.dir,
           )
           const interrupts = input.autoInterrupt && !!providers[cli].sendQueuedNowKey
           if (result === 'queued' && interrupts && input.threadPrefix) {

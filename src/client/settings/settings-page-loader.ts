@@ -11,6 +11,7 @@ import {
 import { loadDockerCache } from './docker-cache-store'
 import { openMcp, selectedMcpServer } from './mcp-store'
 import { dismissRemoteMcpError, loadRemoteMcp, selectedRemoteMcp } from './remote-mcp-store'
+import { isolationSettings, loadIsolation, openTokenForm } from './isolation-store'
 import { loadRuntime } from './runtime-store'
 import {
   discardSelfRestartChanges,
@@ -39,9 +40,17 @@ function leaveUnavailablePage() {
 }
 
 const prepare: Partial<Record<SettingsPage, () => void>> = {
-  top: () => void loadDockerCache(),
+  top: () => {
+    void loadDockerCache()
+    void loadIsolation()
+  },
   'system-prompt': () => void loadSystemPrompt(),
   environment: () => void loadEnvironment(),
+  isolation: () => void loadIsolation(),
+  'isolation/token': () => {
+    if (isolationSettings.value) openTokenForm()
+    else leaveUnavailablePage()
+  },
   'delegation-prompts': () => void loadDelegationPrompts(),
   'delegation-prompts/edit': () => {
     if (!openedDelegationPrompt.value) leaveUnavailablePage()

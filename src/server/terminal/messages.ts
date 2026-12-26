@@ -1,12 +1,12 @@
 import type { Target } from '../projects/agents'
 import type { HistoryEvents } from '../conversation/events'
-import { claudeRejectedCommand, claudeReturnedCompact } from '../providers/claude'
+import { claudeHomeOf, claudeRejectedCommand, claudeReturnedCompact } from '../providers/claude'
 import {
   codexConversationLocked,
   codexRejectedCommand,
   threadPrefixFromTitle,
 } from '../providers/codex'
-import { providers } from '../providers/providers'
+import { providerOf, providers } from '../providers/providers'
 import { isSlashCommand } from '../../shared/slash-command'
 import {
   connect,
@@ -42,7 +42,7 @@ async function interrupt(address: string) {
 }
 
 async function readMessages(agent: Target, threadPrefix: string) {
-  const history = await providers[agent.cli].readHistory(threadPrefix, agent, false)
+  const history = await providerOf(agent).readHistory(threadPrefix, agent, false)
   return history?.messages ?? []
 }
 
@@ -250,7 +250,13 @@ async function rejectedCommand({ text, agent, target, terminal }: Delivery, sent
   const command = text.trim().split(/\s/)[0]!
   if (agent.cli === 'claude' && target.threadPrefix) {
     await terminal.sleep(claudeRejectionRecordedMs)
-    return claudeRejectedCommand(target.threadPrefix, agent.cwd, command, sentAtMs)
+    return claudeRejectedCommand(
+      target.threadPrefix,
+      agent.cwd,
+      command,
+      sentAtMs,
+      claudeHomeOf(agent),
+    )
   }
   if (agent.cli !== 'codex') return false
   const screen = await terminal.readScreen(target.address)

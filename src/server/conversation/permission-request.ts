@@ -1,5 +1,4 @@
 import type { PermissionRequest } from '../../shared/permission-request'
-import { contextDir } from '../providers/claude'
 
 const statusDelayToleranceMs = 3_000
 const deletionCommand = /(^|[\s;&|({`'"/\\])rm(dir)?($|[\s;&|)}`'"])/
@@ -24,7 +23,11 @@ export function parsePermissionRequest(
   }
 }
 
-export async function readPermissionRequest(sessionId: string, blockedSinceMs: number) {
+export async function readPermissionRequest(
+  contextDir: string,
+  sessionId: string,
+  blockedSinceMs: number,
+) {
   const record = await Bun.file(`${contextDir}/${sessionId}.permission.json`)
     .json()
     .catch(() => null)

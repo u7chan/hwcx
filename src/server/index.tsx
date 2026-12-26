@@ -3,6 +3,7 @@ import { readAppSettings } from './app-settings/app-settings'
 import { authDir } from './auth/credentials'
 import { runInBackground } from './background'
 import { HistoryEvents } from './conversation/events'
+import { restoreRelays } from './isolation/relays'
 import { restoreAgentsOnStartup } from './projects/startup'
 import { saveClaudeCompactionWindow } from './providers/claude-settings'
 import { startedRevision } from './self-restart/revision'
@@ -22,5 +23,7 @@ async function applyStandardCompaction() {
 
 runInBackground(
   'startup',
-  applyStandardCompaction().then(() => restoreAgentsOnStartup(authDir, events)),
+  restoreRelays(authDir)
+    .then(applyStandardCompaction)
+    .then(() => restoreAgentsOnStartup(authDir, events)),
 )

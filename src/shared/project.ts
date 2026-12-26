@@ -2,6 +2,7 @@ import type { Delegation, DelegationTrigger } from './delegation'
 import type { FavoritePrompt } from './favorite-prompt'
 import type { SystemPromptOutdated } from './system-prompt'
 import type { RemoteMcpServer } from './mcp'
+import type { Isolation } from './isolation'
 
 export type GitRepository =
   { kind: 'remote'; url: string } | { kind: 'local'; path: string; displayPath: string }
@@ -64,6 +65,7 @@ export type Agent = {
   remoteMcpServers?: RemoteMcpServer[]
   notificationsDisabled?: boolean
   delegatedFrom?: { agentId: string; promptName: string }
+  isolation?: Isolation
   provider: Provider
   model?: string
   effort?: string
@@ -72,7 +74,7 @@ export type Agent = {
   worktreeId: Worktree['id']
 }
 
-export type NewAgent = Omit<Agent, 'id' | 'remoteMcpServers' | 'delegatedFrom'> & {
+export type NewAgent = Omit<Agent, 'id' | 'remoteMcpServers' | 'delegatedFrom' | 'isolation'> & {
   remoteMcpNames?: string[]
   delegation?: Delegation
 }
@@ -89,6 +91,7 @@ export type AgentStatus = {
   title?: string
   systemPromptOutdated?: SystemPromptOutdated
   compactionPostponed?: true
+  prompted?: true
 }
 export type AgentStatuses = Record<string, AgentStatus>
 

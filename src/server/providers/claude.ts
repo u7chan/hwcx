@@ -4,6 +4,7 @@ import { readdir, stat } from 'node:fs/promises'
 import { basename } from 'node:path'
 import { existsSync } from 'node:fs'
 import type { Capabilities } from '../../shared/capabilities'
+import { isolatedClaudeHome } from '../isolation/paths'
 import type { Message } from '../conversation/history'
 import { unwrapPastedContent } from '../conversation/pasted-content'
 import {
@@ -23,8 +24,17 @@ import { mcpCallMessage } from './mcp-call'
 export const contextDir = homedir() + '/.local/share/hwcx/claude-context'
 export const claudeLogsDir = claudeHome + '/projects'
 export const logFolderName = (cwd: string) => cwd.replace(/[^a-zA-Z0-9]/g, '-')
-const projectDir = (cwd: string) => claudeLogsDir + '/' + logFolderName(cwd)
-const transcriptPath = (id: string, cwd: string) => projectDir(cwd) + '/' + id + '.jsonl'
+
+export type ClaudeHome = { dir: string; contextDir: string }
+export const userClaudeHome: ClaudeHome = { dir: claudeHome, contextDir }
+
+export function claudeHomeOf({ isolation }: { isolation?: { dir: string } }): ClaudeHome {
+  return isolation ? isolatedClaudeHome(isolation.dir) : userClaudeHome
+}
+
+const projectDir = (cwd: string, { dir }: ClaudeHome) => dir + '/projects/' + logFolderName(cwd)
+const transcriptPath = (id: string, cwd: string, home: ClaudeHome) =>
+  projectDir(cwd, home) + '/' + id + '.jsonl'
 
 export async function claudeSession(pid: number, cwd: string) {
   const file = Bun.file(claudeHome + '/sessions/' + pid + '.json')
@@ -32,6 +42,16 @@ export async function claudeSession(pid: number, cwd: string) {
   const data = await file.json()
   if (data.pid === pid && data.cwd === cwd && uuid.test(data.sessionId))
     return String(data.sessionId)
+}
+
+export async function onlyClaudeSession({ dir }: ClaudeHome, cwd: string) {
+  for (const name of await namesIn(dir + '/sessions')) {
+    if (!name.endsWith('.json')) continue
+    const data = await Bun.file(dir + '/sessions/' + name)
+      .json()
+      .catch(() => null)
+    if (data?.cwd === cwd && uuid.test(data.sessionId)) return String(data.sessionId)
+  }
 }
 
 function isClearCommandOpeningSession(body: string) {
@@ -339,8 +359,9 @@ export async function claudeRejectedCommand(
   cwd: string,
   command: string,
   sinceMs: number,
+  home = userClaudeHome,
 ) {
-  const file = Bun.file(transcriptPath(id, cwd))
+  const file = Bun.file(transcriptPath(id, cwd, home))
   return (await file.exists()) && hasUnknownClaudeCommand(await file.text(), command, sinceMs)
 }
 
@@ -374,12 +395,17 @@ export function claudeContext(
   return contextUsage(contextTokens, saved.window, turnCompleted ? saved.compactAt : undefined)
 }
 
-export async function readClaudeHistory(id: string, cwd: string, givenMcpServers?: string[]) {
+export async function readClaudeHistory(
+  id: string,
+  cwd: string,
+  givenMcpServers?: string[],
+  home = userClaudeHome,
+) {
   if (!uuid.test(id)) throw new Error('Invalid session')
-  const file = Bun.file(transcriptPath(id, cwd))
+  const file = Bun.file(transcriptPath(id, cwd, home))
   const content = (await file.exists()) ? await file.text() : ''
   const history = parseClaudeHistory(content, id, cwd, givenMcpServers)
-  const saved = await Bun.file(contextDir + '/' + id + '.json')
+  const saved = await Bun.file(home.contextDir + '/' + id + '.json')
     .json()
     .catch(() => null)
   return { ...history, context: claudeContext(history.contextTokens, saved) }
@@ -450,8 +476,8 @@ const readCacheExpiry = fileReaderCachedByMtime((content, path) => {
   return promptCache.expiresAt
 })
 
-export async function claudeCacheExpiry(id: string, cwd: string) {
-  return (await readCacheExpiry(transcriptPath(id, cwd))) ?? null
+export async function claudeCacheExpiry(id: string, cwd: string, home = userClaudeHome) {
+  return (await readCacheExpiry(transcriptPath(id, cwd, home))) ?? null
 }
 
 export function claudeRunsOnlyBackgroundTasks(statusMessage: string) {
@@ -472,8 +498,8 @@ export function parseClaudeTurnTimes(content: string) {
 
 const readClaudeTurnTimes = fileReaderCachedByMtime(parseClaudeTurnTimes)
 
-export function claudeTurnTimes(id: string, cwd: string) {
-  return readClaudeTurnTimes(transcriptPath(id, cwd))
+export function claudeTurnTimes(id: string, cwd: string, home = userClaudeHome) {
+  return readClaudeTurnTimes(transcriptPath(id, cwd, home))
 }
 
 export function parseClaudeSystemPrompt(content: string) {
@@ -492,8 +518,8 @@ export function parseClaudeSystemPrompt(content: string) {
 
 const readClaudeSystemPrompt = fileReaderCachedByMtime(parseClaudeSystemPrompt)
 
-export function claudeSystemPrompt(id: string, cwd: string) {
-  return readClaudeSystemPrompt(transcriptPath(id, cwd))
+export function claudeSystemPrompt(id: string, cwd: string, home = userClaudeHome) {
+  return readClaudeSystemPrompt(transcriptPath(id, cwd, home))
 }
 
 const capabilityRecord = /"(?:skill_listing|deferred_tools_delta|prompt_snapshot)"/
@@ -591,8 +617,9 @@ export async function claudeCapabilities(
   id: string,
   cwd: string,
   givenServers: string[],
+  home = userClaudeHome,
 ): Promise<Capabilities | undefined> {
-  const recorded = await readClaudeCapabilities(transcriptPath(id, cwd))
+  const recorded = await readClaudeCapabilities(transcriptPath(id, cwd, home))
   if (!recorded) return
   const mcpOriginOf = await claudeMcpOrigins(cwd, givenServers)
   return {
@@ -630,10 +657,10 @@ export async function readClaudeTitle(path: string) {
   return title
 }
 
-export function claudeTitle(id: string, cwd: string) {
-  return readClaudeTitle(transcriptPath(id, cwd))
+export function claudeTitle(id: string, cwd: string, home = userClaudeHome) {
+  return readClaudeTitle(transcriptPath(id, cwd, home))
 }
 
-export function listClaudeThreads(cwd: string) {
-  return listThreadsIn(projectDir(cwd), cwd)
+export function listClaudeThreads(cwd: string, home = userClaudeHome) {
+  return listThreadsIn(projectDir(cwd, home), cwd)
 }

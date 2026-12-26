@@ -10,6 +10,7 @@ import { agentIconPath } from '../projects/projects-store'
 import {
   StrokeIcon,
   bellIconPath,
+  boxIconPath,
   infoIconPath,
   keyIconPath,
   refreshIconPath,
@@ -24,6 +25,8 @@ import { CompactionPage, CompactionRow } from './compaction'
 import { DelegationPromptPage, DelegationPromptsPage } from './delegation-prompts'
 import { DockerCacheRow } from './docker-cache'
 import { EnvironmentPage } from './environment'
+import { IsolationPage, IsolationTokenPage } from './isolation'
+import { isolationSettings } from './isolation-store'
 import { CliMcpPage, McpToolsPage } from './mcp'
 import { NotificationKindsPage, NotificationKindsRow } from './notifications'
 import {
@@ -246,6 +249,18 @@ function TopPage() {
           onOpen={() => openSettingsPage('environment')}
         />
         <SettingsLink
+          icon={boxIconPath}
+          label="隔離モード"
+          note={
+            isolationSettings.value
+              ? isolationSettings.value.claude.enabled
+                ? 'オン'
+                : 'オフ'
+              : undefined
+          }
+          onOpen={() => openSettingsPage('isolation')}
+        />
+        <SettingsLink
           icon={delegationIconPath}
           label="エージェントへの依頼"
           onOpen={() => openSettingsPage('delegation-prompts')}
@@ -351,6 +366,8 @@ const pages: Record<SettingsPage, () => Child> = {
   compaction: CompactionPage,
   'system-prompt': SystemPromptPage,
   environment: EnvironmentPage,
+  isolation: IsolationPage,
+  'isolation/token': IsolationTokenPage,
   'delegation-prompts': DelegationPromptsPage,
   'delegation-prompts/edit': DelegationPromptPage,
   'cli-mcp': CliMcpPage,

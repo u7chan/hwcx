@@ -1,5 +1,5 @@
 import type { Message } from './history'
-import { mkdir, rm, writeFile } from 'node:fs/promises'
+import { cp, mkdir, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { maxAttachmentBytes, maxAttachments, maxReferences } from '../../shared/attachments'
 import { uuidPattern } from '../uuid'
@@ -49,6 +49,7 @@ export async function withAttachments<T extends string>(
   files: File[],
   references: string[],
   send: (message: string) => Promise<T>,
+  isolatedAgentDir?: string,
 ) {
   const message = (attached: string[]) =>
     [
@@ -59,7 +60,8 @@ export async function withAttachments<T extends string>(
       .filter(Boolean)
       .join('\n\n')
   if (!files.length) return send(references.length ? message([]) : text)
-  const folder = join(dir, 'attachments', crypto.randomUUID())
+  const batch = crypto.randomUUID()
+  const folder = join(dir, 'attachments', batch)
   await mkdir(folder, { recursive: true, mode: 0o700 })
   let sent = false
   try {
@@ -69,6 +71,8 @@ export async function withAttachments<T extends string>(
       await writeFile(path, await file.bytes(), { mode: 0o600 })
       paths.push(path)
     }
+    if (isolatedAgentDir)
+      await cp(folder, join(isolatedAgentDir, 'attachments', batch), { recursive: true })
     const result = await send(message(paths))
     sent = result === 'sent' || result === 'queued'
     return result

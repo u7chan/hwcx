@@ -36,21 +36,21 @@ test('syncAgentSession resolves changed prefixes, skips unchanged ones, and pres
   const first = crypto.randomUUID()
   const second = crypto.randomUUID()
   const calls: string[] = []
-  await syncAgentSession(dir, 'codex', 'codex', '/repo', first.slice(0, 18), async (prefix) => {
+  await syncAgentSession(dir, 'codex', '/repo', first.slice(0, 18), async (prefix) => {
     calls.push(prefix)
     return first
   })
   expect(readAgentSession(dir, 'codex')).toBe(first)
-  await syncAgentSession(dir, 'codex', 'codex', '/repo', first.slice(0, 18), async (prefix) => {
+  await syncAgentSession(dir, 'codex', '/repo', first.slice(0, 18), async (prefix) => {
     calls.push(prefix)
     return second
   })
   expect(calls).toEqual([first.slice(0, 18)])
-  await syncAgentSession(dir, 'codex', 'codex', '/repo', second.slice(0, 18), async () => {
+  await syncAgentSession(dir, 'codex', '/repo', second.slice(0, 18), async () => {
     throw new Error('temporary')
   })
   expect(readAgentSession(dir, 'codex')).toBe(first)
-  await syncAgentSession(dir, 'codex', 'codex', '/repo', second.slice(0, 18), async () => undefined)
+  await syncAgentSession(dir, 'codex', '/repo', second.slice(0, 18), async () => undefined)
   expect(readAgentSession(dir, 'codex')).toBeUndefined()
 })
 

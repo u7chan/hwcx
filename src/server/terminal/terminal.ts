@@ -1,9 +1,16 @@
 import { launchedAgySystemPrompt, messagingOptions } from '../messaging/config'
-import type { Agent, AgentStatus, AgentStatuses, Provider } from '../../shared/project'
+import type { Agent, AgentStatus, AgentStatuses } from '../../shared/project'
+import { authDir } from '../auth/credentials'
+import {
+  matchesIsolatedCommand,
+  prepareIsolatedCommand,
+  removeContainer,
+} from '../isolation/container'
+import { isolatedDir } from '../isolation/paths'
 import { agentIdOfTerminal, terminalName } from '../projects/agent-id'
-import type { Target } from '../projects/agents'
+import { forgetUnsentTask, type Target } from '../projects/agents'
 import { resumableSavedSession, syncAgentSession } from '../projects/sessions'
-import { providers } from '../providers/providers'
+import { providerOf } from '../providers/providers'
 import { readAppSettings } from '../app-settings/app-settings'
 import { matchesCommand, prepareCommand } from '../providers/commands'
 import {
@@ -61,20 +68,23 @@ type ReportedStatus = {
   status_ms?: number | null
 }
 
-export async function currentTurn(provider: Provider, info: ReportedStatus, session?: string) {
+type Runner = Pick<Target, 'cli' | 'isolation'>
+
+export async function currentTurn(agent: Runner, info: ReportedStatus, session?: string) {
   const { state = null, msg = '' } = info.status ?? {}
-  const { runsOnlyBackgroundTasks, turnTimes } = providers[provider]
+  const { runsOnlyBackgroundTasks, turnTimes } = providerOf(agent)
   const times = session ? await turnTimes?.(session, info.cwd) : undefined
   const repliedAtMs = times?.repliedAtMs
   const reported = {
     state,
     sinceMs: info.status_ms ?? undefined,
     repliedAtMs,
+    prompted: !!times?.promptedAtMs,
     onlyBackgroundTasks: false,
   }
   if (state !== 'working') return reported
   if (runsOnlyBackgroundTasks?.(msg))
-    return { state: 'done', sinceMs: repliedAtMs, repliedAtMs, onlyBackgroundTasks: true }
+    return { ...reported, state: 'done', sinceMs: repliedAtMs, onlyBackgroundTasks: true }
   const sinceMs =
     reported.sinceMs && Math.max(reported.sinceMs, times?.promptedAtMs ?? reported.sinceMs)
   return { ...reported, sinceMs }
@@ -82,8 +92,7 @@ export async function currentTurn(provider: Provider, info: ReportedStatus, sess
 
 async function terminalStatus(
   terminal: Awaited<ReturnType<typeof listTerminals>>[number] | undefined,
-  id: string,
-  provider: Provider,
+  { id, provider, isolation }: Agent,
   dir?: string,
 ): Promise<AgentStatus> {
   if (!terminal) return { state: 'stopped' }
@@ -91,32 +100,41 @@ async function terminalStatus(
   if (reported && !['idle', 'working', 'done'].includes(reported)) return { state: reported }
   try {
     const info = await Bun.$`hc get --json ${terminal.address}`.quiet().json()
-    const session = await providers[provider].session(info, info.cwd)
-    const { state, sinceMs } =
+    const runner = {
+      cli: provider,
+      ...(isolation ? { isolation: { ...isolation, dir: isolatedDir(dir ?? authDir, id) } } : {}),
+    }
+    const definition = providerOf(runner)
+    const session = await definition.session(info, info.cwd)
+    const { state, sinceMs, prompted } =
       info.status?.state === reported
-        ? await currentTurn(provider, info, session)
+        ? await currentTurn(runner, info, session)
         : { state: reported }
+    if (dir && prompted && isolation?.unsentTask) forgetUnsentTask(dir, id)
     const since = (state === 'working' || state === 'done') && sinceMs ? { sinceMs } : {}
-    if (dir && session) await syncAgentSession(dir, id, provider, info.cwd, session)
-    const title = session ? await providers[provider].title?.(session, info.cwd) : null
+    if (dir && session)
+      await syncAgentSession(dir, id, info.cwd, session, definition.resumableThread)
+    const title = session ? await definition.title?.(session, info.cwd) : null
     const titled = title ? { title } : {}
     const launchedPrompt =
       provider === 'agy'
         ? launchedAgySystemPrompt(id, dir)
         : splitSystemPromptArgs(info.argv).launchedPrompt
-    const outdated = session
-      ? systemPromptOutdated(
-          readSystemPrompt(dir),
-          launchedPrompt,
-          await providers[provider].recordedSystemPrompt?.(session, info.cwd),
-        )
-      : undefined
-    const prompt = outdated ? { systemPromptOutdated: outdated } : {}
+    const outdated =
+      session && !isolation
+        ? systemPromptOutdated(
+            readSystemPrompt(dir),
+            launchedPrompt,
+            await definition.recordedSystemPrompt?.(session, info.cwd),
+          )
+        : undefined
+    const prompt = {
+      ...(outdated ? { systemPromptOutdated: outdated } : {}),
+      ...(isolation && prompted ? { prompted } : {}),
+    }
     if (state === 'working') return { state, ...since, ...titled, ...prompt }
     if (!session && state !== 'done') return { state: isStarting(info) ? 'starting' : 'confirm' }
-    const cacheExpiresAt = session
-      ? await providers[provider].cacheExpiry?.(session, info.cwd)
-      : null
+    const cacheExpiresAt = session ? await definition.cacheExpiry?.(session, info.cwd) : null
     return { state, ...since, ...titled, ...prompt, ...(cacheExpiresAt ? { cacheExpiresAt } : {}) }
   } catch {}
   return { state: reported }
@@ -126,14 +144,13 @@ export async function agentStatuses(agents: Agent[], dir?: string): Promise<Agen
   const terminals = await listTerminals()
   return Object.fromEntries(
     await Promise.all(
-      agents.map(async ({ id, provider }) => [
-        id,
-        isStartingTerminal(id)
+      agents.map(async (agent) => [
+        agent.id,
+        isStartingTerminal(agent.id)
           ? { state: 'starting' }
           : await terminalStatus(
-              terminals.find((t) => t.name === terminalName(id)),
-              id,
-              provider,
+              terminals.find((t) => t.name === terminalName(agent.id)),
+              agent,
               dir,
             ),
       ]),
@@ -153,18 +170,18 @@ async function providerTurn(
   info: ReportedStatus & { status?: { app?: string } | null },
   session?: string,
 ) {
-  const turn = await currentTurn(agent.cli, info, session)
-  return info.status?.app === providers[agent.cli].statusApp ? turn : { ...turn, state: null }
+  const turn = await currentTurn(agent, info, session)
+  return info.status?.app === providerOf(agent).statusApp ? turn : { ...turn, state: null }
 }
 
 export async function findTerminal(agent: Target) {
-  const { cli, cwd } = agent
+  const { cwd } = agent
   const current = await namedTerminal(agent)
   if (current) {
     const { info } = current
-    if (info.cwd !== cwd || !matchesCommand(agent, info.argv))
-      throw new Error('Unexpected terminal')
-    const provider = providers[cli]
+    const matches = agent.isolation ? matchesIsolatedCommand : matchesCommand
+    if (info.cwd !== cwd || !matches(agent, info.argv)) throw new Error('Unexpected terminal')
+    const provider = providerOf(agent)
     const threadPrefix = await provider.session(info, cwd)
     const { state, sinceMs, repliedAtMs, onlyBackgroundTasks } = await providerTurn(
       agent,
@@ -197,13 +214,15 @@ async function findOrStart(agent: Target, resumedThread?: string | null, dir?: s
         ? await resumableSavedSession(dir, agent)
         : undefined
       : (resumedThread ?? undefined)
-  const command = await prepareCommand(
-    agent,
-    thread,
-    messagingOptions(agent, true),
-    readSystemPrompt(dir),
-    String(readAppSettings(dir).postponedCompactionWindow),
-  )
+  const command = agent.isolation
+    ? await prepareIsolatedCommand(agent, thread, dir)
+    : await prepareCommand(
+        agent,
+        thread,
+        messagingOptions(agent, true),
+        readSystemPrompt(dir),
+        String(readAppSettings(dir).postponedCompactionWindow),
+      )
   const result =
     await Bun.$`hc run --json --bg --no-parent --name ${name} --label app=hwcx --cwd ${cwd} -- ${command}`
       .quiet()
@@ -217,7 +236,10 @@ export async function closeTerminal(agent: Target, confirmed: string, expectedAd
   const terminal = await namedTerminal(agent)
   if (expectedAddress && (terminal?.address !== expectedAddress || terminal.info.turn))
     return { warning: 'changed' }
-  if (!terminal) return {}
+  if (!terminal) {
+    if (agent.isolation) await removeContainer(agent)
+    return {}
+  }
   const { info, address } = terminal
   const { state: status } = await providerTurn(agent, info)
   if (expectedAddress && status === 'done') return { warning: 'changed' }
@@ -225,6 +247,7 @@ export async function closeTerminal(agent: Target, confirmed: string, expectedAd
     return { warning: status }
   const result = await Bun.$`hc kill --json ${address}`.quiet().json()
   if (result.state !== 'finished') throw new Error('Terminal still running')
+  if (agent.isolation) await removeContainer(agent)
   return {}
 }
 
@@ -251,7 +274,7 @@ export async function restartTerminal(
       ? resume.thread
       : terminal
         ? ((terminal.threadPrefix &&
-            (await providers[agent.cli].resumableThread(terminal.threadPrefix, agent.cwd))) ??
+            (await providerOf(agent).resumableThread(terminal.threadPrefix, agent.cwd))) ??
           null)
         : undefined
     const { warning } = await closeTerminal(agent, '')

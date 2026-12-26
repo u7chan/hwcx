@@ -1,0 +1,95 @@
+.isolation-provider {
+  font-weight: 600;
+
+  & > svg {
+    width: 20px;
+    height: 20px;
+  }
+}
+
+.settings-row-note {
+  &[data-tone='ok'] {
+    color: var(--color-success);
+  }
+
+  &[data-tone='warning'] {
+    color: var(--color-warning);
+  }
+
+  &[data-tone='danger'] {
+    color: var(--color-danger);
+  }
+}
+
+.settings-card > .isolation-pending {
+  color: var(--color-text-muted);
+  font-size: 14px;
+}
+
+.isolation-consent {
+  display: grid;
+  gap: 12px;
+  padding: 14px;
+  background: var(--color-info-fill-soft);
+  font-size: 14px;
+  line-height: 1.6;
+
+  & strong {
+    font-size: 15px;
+    text-wrap: pretty;
+  }
+
+  & ul {
+    display: grid;
+    gap: 4px;
+    margin: 0;
+    padding-left: 1.3em;
+    color: var(--color-text-soft);
+  }
+
+  & > div {
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+  }
+
+  & button {
+    padding-inline: 14px;
+    border-radius: var(--radius-md);
+    background: transparent;
+    font-size: 15px;
+
+    &:enabled:active {
+      background: var(--color-active);
+    }
+
+    &.primary {
+      background: var(--color-primary);
+      color: var(--color-on-primary);
+      font-weight: 600;
+
+      &:enabled:active {
+        background: var(--color-primary-pressed);
+      }
+    }
+  }
+}
+
+.settings-card > .isolation-command {
+  justify-content: space-between;
+  padding-right: 6px;
+
+  & code {
+    font-size: 15px;
+  }
+
+  & .copy-button {
+    display: grid;
+    place-items: center;
+    width: 44px;
+    padding: 0;
+    border-radius: var(--radius-md);
+    background: transparent;
+    color: var(--color-text-muted);
+  }
+}

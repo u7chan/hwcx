@@ -65,7 +65,10 @@ export const delegationReservations = signal<DelegationReservation[]>([])
 export const currentThread = signal<string | undefined>(undefined)
 export const threads = signal<Awaited<ReturnType<typeof listThreads>> | string | null>(null)
 const chosenThreadScope = signal<'worktree' | 'project'>('worktree')
-export const canListProjectThreads = computed(() => getSelectedAgent()?.provider === 'claude')
+export const canListProjectThreads = computed(() => {
+  const agent = getSelectedAgent()
+  return agent?.provider === 'claude' && !agent.isolation
+})
 export const threadScope = computed(() =>
   canListProjectThreads.value ? chosenThreadScope.value : 'worktree',
 )

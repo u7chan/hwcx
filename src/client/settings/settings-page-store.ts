@@ -12,6 +12,8 @@ const subpages = [
   'compaction',
   'system-prompt',
   'environment',
+  'isolation',
+  'isolation/token',
   'delegation-prompts',
   'delegation-prompts/edit',
   'cli-mcp',

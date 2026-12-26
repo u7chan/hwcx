@@ -12,7 +12,7 @@ import { ModelInfo } from './model-info'
 import { now } from '../now-store'
 import { appendPrompt, requestPrompt, requestedPrompt } from './favorite-prompts-store'
 import { appendQuote, requestQuote, requestedQuote } from './quote-store'
-import { StrokeIcon, clockIconPath } from './stroke-icon'
+import { StrokeIcon, boxIconPath, clockIconPath } from './stroke-icon'
 import { ComposerUsage } from '../usage/usage'
 import { ToggleSwitch } from '../toggle-switch'
 import { formatClock, formatScheduledDay } from './clock'
@@ -26,9 +26,12 @@ import {
   setSchedulingOn,
 } from './scheduled-store'
 import { AddAgentDialog } from './add-agent'
+import { IsolatedRequestDialog } from './isolated-request'
+import { openIsolatedRequest as prepareIsolatedRequest } from './isolated-request-store'
 import { agentIconPath, projectsState } from './projects-store'
 import { showDialog } from '../dialog'
 import { loadDelegationPrompts } from '../settings/delegation-prompts-store'
+import { loadIsolation } from '../settings/isolation-store'
 import { loadRemoteMcpServers } from '../settings/remote-mcp-store'
 import './composer.css'
 
@@ -104,6 +107,8 @@ type Props = {
 export function Composer(props: Props) {
   const delegationDialog = useRef<HTMLDialogElement>(null)
   const [delegating, setDelegating] = useState(false)
+  const isolatedRequestDialog = useRef<HTMLDialogElement>(null)
+  const [requestingIsolated, setRequestingIsolated] = useState(false)
   const projects = projectsState.value
   const project =
     projects.status === 'ready' && projects.projects.find(({ id }) => id === props.agent.projectId)
@@ -124,6 +129,19 @@ export function Composer(props: Props) {
           void loadDelegationPrompts()
           showDialog(delegationDialog.current)
         }}
+        openIsolatedRequest={() => {
+          const { id, projectId, worktreeId } = props.agent
+          setRequestingIsolated(true)
+          void loadIsolation()
+          void prepareIsolatedRequest(id, projectId + '/' + worktreeId)
+          showDialog(isolatedRequestDialog.current)
+        }}
+      />
+      <IsolatedRequestDialog
+        dialogRef={isolatedRequestDialog}
+        source={props.agent}
+        open={requestingIsolated}
+        onClose={() => setRequestingIsolated(false)}
       />
       {project && (
         <AddAgentDialog
@@ -151,7 +169,14 @@ function MessageForm({
   files,
   error,
   openDelegation,
-}: Props & { hash: string; files: File[]; error?: string; openDelegation: () => void }) {
+  openIsolatedRequest,
+}: Props & {
+  hash: string
+  files: File[]
+  error?: string
+  openDelegation: () => void
+  openIsolatedRequest: () => void
+}) {
   const input = useRef<HTMLTextAreaElement>(null)
   const fileInput = useRef<HTMLInputElement>(null)
   const attachMenu = useRef<HTMLDivElement>(null)
@@ -366,16 +391,30 @@ function MessageForm({
           <StrokeIcon path={paperclipPath} size={20} />
           ファイルをアップロード
         </button>
-        <button
-          type="button"
-          onClick={() => {
-            attachMenu.current?.hidePopover()
-            openDelegation()
-          }}
-        >
-          <StrokeIcon path={agentIconPath} size={20} />
-          エージェントに依頼
-        </button>
+        {!agent.isolation && (
+          <>
+            <button
+              type="button"
+              onClick={() => {
+                attachMenu.current?.hidePopover()
+                openDelegation()
+              }}
+            >
+              <StrokeIcon path={agentIconPath} size={20} />
+              エージェントに依頼
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                attachMenu.current?.hidePopover()
+                openIsolatedRequest()
+              }}
+            >
+              <StrokeIcon path={boxIconPath} size={20} />
+              隔離エージェントに依頼
+            </button>
+          </>
+        )}
         <ToggleSwitch
           label={
             <span class="schedule-label">

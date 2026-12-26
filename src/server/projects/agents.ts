@@ -2,7 +2,9 @@ import { randomBytes } from 'node:crypto'
 import { rmSync } from 'node:fs'
 import { shortAgentId } from '../../shared/messaging'
 import { isGeneratedAgentId, terminalName } from './agent-id'
+import type { Isolation } from '../../shared/isolation'
 import type { Agent, Provider } from '../../shared/project'
+import { isolatedDir } from '../isolation/paths'
 import { registeredProject, registeredProjects } from './registry'
 import { removeAgentSession } from './sessions'
 import { readSettings, writeSettings } from '../settings'
@@ -16,6 +18,7 @@ export type Target = Pick<
   | 'compactionPostponed'
   | 'remoteMcpServers'
 > & {
+  isolation?: Isolation & { dir: string }
   id: string
   cli: Provider
   cwd: string
@@ -53,6 +56,7 @@ export function removeAgent(dir: string, id: string) {
     if (agent.provider === 'agy')
       rmSync(dir + '/messaging/agy-' + id, { recursive: true, force: true })
   }
+  if (agent.isolation) rmSync(isolatedDir(dir, id), { recursive: true, force: true })
   const names = readNames(dir)
   const key = agent.projectId + '/' + id
   if (key in names) {
@@ -78,6 +82,12 @@ export function setAgentNotifications(dir: string, id: string, enabled: boolean)
 
 export function setCompactionPostponed(dir: string, id: string, postponed: boolean) {
   return updateAgent(dir, id, { compactionPostponed: postponed })
+}
+
+export function forgetUnsentTask(dir: string, id: string) {
+  const isolation = savedAgents(dir).find((agent) => agent.id === id)?.isolation
+  if (isolation?.unsentTask)
+    updateAgent(dir, id, { isolation: { ...isolation, unsentTask: undefined } })
 }
 
 export function reorderAgents(dir: string, projectId: string, ids: string[]) {
@@ -153,6 +163,7 @@ export function findTarget(dir: string, id: string): Target | undefined {
     skillsDisabled: agent.skillsDisabled,
     compactionPostponed: agent.compactionPostponed,
     remoteMcpServers: agent.remoteMcpServers,
+    ...(agent.isolation ? { isolation: { ...agent.isolation, dir: isolatedDir(dir, id) } } : {}),
     cwd: tree.path,
     name: terminalName(id),
   }
