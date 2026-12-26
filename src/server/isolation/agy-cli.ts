@@ -5,7 +5,7 @@ import { agyConfigFolder, agyFolder, agyHome } from '../providers/cli-homes'
 import { readSettings } from '../settings'
 import { readSystemPromptSettings, taggedSystemPrompt } from '../system-prompt/system-prompt'
 import { readAgyLogin } from './agy-login'
-import type { IsolatedCli } from './isolated-cli'
+import { givenMcpUrls, type IsolatedCli } from './isolated-cli'
 import { IsolationError } from './isolation-error'
 
 const userRules = ['GEMINI.md', 'AGENTS.md', 'config/GEMINI.md', 'config/AGENTS.md']
@@ -32,7 +32,9 @@ export const agyCli: IsolatedCli = {
       throw new IsolationError('Antigravity のログインを読み出せません。ログインし直してください')
     }
   },
-  homeFiles({ cwd }, guide, dir) {
+  secretPattern: /ya29\.[\w.-]{20,}|1\/\/[\w-]{20,}/,
+  homeFiles(agent, guide, dir) {
+    const { cwd } = agent
     const { model } = readSettings<{ model?: string }>(agyHome + '/settings.json', {})
     const systemPrompt = taggedSystemPrompt(readSystemPromptSettings(dir).text)
     const inheritedRules = userRules.filter((name) => existsSync(geminiHome + '/' + name))
@@ -46,6 +48,11 @@ export const agyCli: IsolatedCli = {
         [agyFolder + '/cache/onboarding.json']: JSON.stringify({
           consumerOnboardingComplete: true,
           onboardingComplete: true,
+        }),
+        [agyConfigFolder + '/mcp_config.json']: JSON.stringify({
+          mcpServers: Object.fromEntries(
+            Object.entries(givenMcpUrls(agent)).map(([name, serverUrl]) => [name, { serverUrl }]),
+          ),
         }),
         [agyConfigFolder + '/rules/hwcx.md']: [alwaysOn, guide, systemPrompt].join('\n'),
         ...Object.fromEntries(

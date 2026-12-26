@@ -11,6 +11,10 @@
     color: var(--color-text-muted);
   }
 
+  & > small + span {
+    margin-top: 6px;
+  }
+
   & ul {
     display: grid;
     gap: 6px;

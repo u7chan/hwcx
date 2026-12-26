@@ -1,5 +1,5 @@
 import { computed, signal } from 'hono/jsx/signal'
-import type { AccessLog, AccessLogSummary } from '../../shared/access-log'
+import type { AccessLog, AccessLogSummary, ToolCall } from '../../shared/access-log'
 import { api } from '../api'
 import { agentStatuses } from '../projects/agent-status-store'
 import { getSelectedAgent } from '../projects/projects-store'
@@ -12,8 +12,12 @@ const fetchedLogs = signal<Record<string, AccessLog | null>>({})
 
 export const openedLog = computed(() => fetchedLogs.value[openedLogId.value ?? ''])
 
-export const conversationHostCount = computed(
-  () => fetchedLogs.value[getSelectedAgent()?.id ?? '']?.hostCount ?? null,
+export const conversationLog = computed(() => fetchedLogs.value[getSelectedAgent()?.id ?? ''])
+
+export const openedCallId = signal<string | null>(null)
+const fetchedCall = signal<ToolCall | null>(null)
+export const openedCall = computed(() =>
+  fetchedCall.value?.id === openedCallId.value ? fetchedCall.value : null,
 )
 
 export async function loadAccessLogs() {
@@ -54,6 +58,32 @@ export async function loadOpenedLog() {
 export function openAccessLog(id: string) {
   openedLogId.value = id
   openSettingsPage('isolation/log/detail')
+}
+
+export function openToolCall(id: string) {
+  openedCallId.value = id
+  openSettingsPage('isolation/log/detail/call')
+}
+
+let latestCallRequest = 0
+
+export async function loadOpenedCall() {
+  const request = ++latestCallRequest
+  const id = openedLogId.value!
+  const callId = openedCallId.value!
+  accessLogError.value = ''
+  try {
+    const response = await api.isolation.logs[':id'].calls[':callId'].$get({
+      param: { id, callId },
+    })
+    const data = await response.json()
+    if (request !== latestCallRequest) return
+    if (response.status === 404) fetchedCall.value = null
+    if ('error' in data) accessLogError.value = data.error
+    else fetchedCall.value = data
+  } catch {
+    if (request === latestCallRequest) accessLogError.value = '記録を取得できませんでした'
+  }
 }
 
 const isolatedAgentTurn = computed(() => {

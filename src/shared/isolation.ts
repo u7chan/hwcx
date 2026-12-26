@@ -1,11 +1,15 @@
+import type { RegisteredRemoteMcpServer } from './mcp'
 import { providerLabels, type Provider } from './project'
 
 export type ShownFolder = { path: string; directOnly: boolean }
+
+export type GivenTools = { server: string; url: string; tools: string[] }
 
 export type Isolation = {
   sourceAgentId: string
   folder: string
   shown: ShownFolder[]
+  tools?: GivenTools[]
   unsentTask?: string
 }
 
@@ -16,6 +20,7 @@ export type NewIsolatedAgent = {
   folder: string
   createsFolder: boolean
   shown: ShownFolder[]
+  tools: GivenTools[]
   task: string
 }
 
@@ -54,6 +59,13 @@ export function tokenExpiresAt(registeredAt: number) {
 
 export function daysUntilTokenExpiry(registeredAt: number, now = Date.now()) {
   return Math.ceil((tokenExpiresAt(registeredAt) - now) / dayMs)
+}
+
+export function isRegisteredAs(
+  { name, url, enabled }: RegisteredRemoteMcpServer,
+  tools: Pick<GivenTools, 'server' | 'url'>,
+) {
+  return enabled && name === tools.server && url === tools.url
 }
 
 export function isInsideFolder(path: string, folder: string) {

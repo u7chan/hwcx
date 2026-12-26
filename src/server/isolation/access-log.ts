@@ -17,7 +17,6 @@ type LoggedAgent = Pick<Agent, 'id' | 'name' | 'provider' | 'model' | 'isolation
 const maxRefusedHosts = 200
 const maxHostLength = 260
 const saveIntervalMs = 1000
-const sweepIntervalMs = 3_600_000
 const keptMs = accessLogDays * 86_400_000
 const retryIntervalMs = 30_000
 const recorders = new Map<string, AccessRecorder>()
@@ -66,17 +65,23 @@ function keptPart(log: StoredLog, now?: number): StoredLog | undefined {
 
 const keyOf = ({ host, allowed }: Pick<HostAccess, 'host' | 'allowed'>) => allowed + ' ' + host
 
-const refusedNames = (hosts: HostAccess[]) =>
-  new Set(hosts.flatMap(({ host, allowed }) => (allowed || host === otherHosts ? [] : host)))
+type RefusedTimes = Map<string, number>
 
-function isNamed({ host, allowed }: HostAccess, refused: Set<string>) {
+const refusedTimes = (hosts: HostAccess[]): RefusedTimes =>
+  new Map(
+    hosts.flatMap(({ host, allowed, lastAt }) =>
+      allowed || host === otherHosts ? [] : [[host, lastAt]],
+    ),
+  )
+
+function isNamed({ host, allowed }: HostAccess, refused: RefusedTimes) {
   if (allowed || refused.has(host)) return true
   return host.length <= maxHostLength && refused.size < maxRefusedHosts
 }
 
-function addAccess(hosts: Map<string, HostAccess>, added: HostAccess, refused: Set<string>) {
+function addAccess(hosts: Map<string, HostAccess>, added: HostAccess, refused: RefusedTimes) {
   const access = isNamed(added, refused) ? added : { ...added, host: otherHosts }
-  if (!access.allowed && access.host !== otherHosts) refused.add(access.host)
+  if (!access.allowed && access.host !== otherHosts) refused.set(access.host, access.lastAt)
   const known = hosts.get(keyOf(access))
   hosts.set(keyOf(access), {
     ...access,
@@ -87,7 +92,7 @@ function addAccess(hosts: Map<string, HostAccess>, added: HostAccess, refused: S
 
 class AccessRecorder {
   private readonly unsaved = new Map<string, HostAccess>()
-  private refused = new Set<string>()
+  private refused: RefusedTimes = new Map()
   private inUse = false
   private pendingSave?: Timer
   private failed = false
@@ -106,10 +111,10 @@ class AccessRecorder {
     if (!this.inUse && !this.unsaved.size) recorders.delete(this.path)
   }
 
-  private readRefusedNames() {
+  private readRefusedTimes() {
     try {
       const saved = readStoredLog(this.path)
-      this.refused = refusedNames((saved && keptPart(saved)?.hosts) ?? [])
+      this.refused = refusedTimes((saved && keptPart(saved)?.hosts) ?? [])
     } catch (error) {
       this.reportFailure(error)
     }
@@ -125,7 +130,7 @@ class AccessRecorder {
   }
 
   record(host: string, allowed: boolean) {
-    if (!this.unsaved.size) this.readRefusedNames()
+    if (!this.unsaved.size) this.readRefusedTimes()
     addAccess(this.unsaved, { host, allowed, count: 1, lastAt: Date.now() }, this.refused)
     this.saveAfter(saveIntervalMs)
   }
@@ -141,7 +146,7 @@ class AccessRecorder {
       hosts: [],
     }
     const hosts = new Map(log.hosts.map((access) => [keyOf(access), access]))
-    const refused = refusedNames(log.hosts)
+    const refused = refusedTimes(log.hosts)
     for (const access of added) addAccess(hosts, access, refused)
     return { ...log, hosts: [...hosts.values()] }
   }
@@ -164,7 +169,8 @@ class AccessRecorder {
 
   forgetExpired() {
     for (const [key, { lastAt }] of this.unsaved) if (!isKept(lastAt)) this.unsaved.delete(key)
-    if (!this.unsaved.size) this.readRefusedNames()
+    for (const [host, lastAt] of this.refused) if (!isKept(lastAt)) this.refused.delete(host)
+    if (!this.unsaved.size) this.readRefusedTimes()
     this.release()
   }
 }
@@ -235,11 +241,6 @@ export function removeExpiredLogs(dir: string, now = Date.now()) {
     for (const file of readdirSync(logsDir(dir)))
       logFailure(() => sweepLog(logsDir(dir) + '/' + file, now))
   })
-}
-
-export function expireAccessLogs(dir: string) {
-  removeExpiredLogs(dir)
-  setInterval(() => removeExpiredLogs(dir), sweepIntervalMs).unref()
 }
 
 export function readAccessLog(

@@ -21,7 +21,7 @@ import {
 import { pageRevision } from '../core/revision-store'
 import { maxTitleLength, type UsageDisplay } from '../../shared/app-settings'
 import { isolatedProviders } from '../../shared/isolation'
-import { AccessLogPage, AccessLogsPage } from './access-log'
+import { AccessLogPage, AccessLogsPage, ToolCallPage } from './access-log'
 import { appSettings, changeAppSettings, defaultTitle } from './app-settings-store'
 import { CompactionPage, CompactionRow } from './compaction'
 import { DelegationPromptPage, DelegationPromptsPage } from './delegation-prompts'
@@ -372,6 +372,7 @@ const pages: Record<SettingsPage, () => Child> = {
   'isolation/token': IsolationTokenPage,
   'isolation/log': AccessLogsPage,
   'isolation/log/detail': AccessLogPage,
+  'isolation/log/detail/call': ToolCallPage,
   'delegation-prompts': DelegationPromptsPage,
   'delegation-prompts/edit': DelegationPromptPage,
   'cli-mcp': CliMcpPage,

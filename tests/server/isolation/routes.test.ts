@@ -6,6 +6,7 @@ import {
   generatedImageFile,
 } from '../../../src/server/conversation/generated-images'
 import { recordAccess, saveAccessLogs } from '../../../src/server/isolation/access-log'
+import { claudeCli } from '../../../src/server/isolation/claude-cli'
 import { matchesIsolatedCommand } from '../../../src/server/isolation/container'
 import { createIsolatedAgent } from '../../../src/server/isolation/create-agent'
 import { isolationRoutes } from '../../../src/server/isolation/routes'
@@ -16,6 +17,8 @@ import {
   setIsolationEnabled,
 } from '../../../src/server/isolation/settings'
 import type { TokenCheck } from '../../../src/server/isolation/token-check'
+import { recordCall } from '../../../src/server/isolation/tool-log'
+import { writeRemoteMcp } from '../../../src/server/mcp/remote-registry'
 import { destinations } from '../../../src/server/messaging/messages'
 import { findTarget, removeAgent, savedAgents } from '../../../src/server/projects/agents'
 import { createLauncher } from '../../../src/server/projects/launch'
@@ -224,7 +227,7 @@ test('An isolated Antigravity reads the conversation and images from its own hom
   const { agent } = await createIsolatedAgent(
     dir,
     source,
-    { ...request, provider: 'agy' as const },
+    { ...request, tools: [], provider: 'agy' as const },
     launch,
   )
   const target = findTarget(dir, agent.id)!
@@ -266,4 +269,64 @@ test('Access logs are listed without their hosts and opened one at a time', asyn
   const detail = await send('GET', '/isolation/logs/' + agent.id)
   expect(detail.body.hosts).toMatchObject([{ host: 'other.example', allowed: false }])
   expect((await send('GET', '/isolation/logs/' + 'b'.repeat(24))).status).toBe(404)
+})
+
+test('Only tools of registered and enabled servers can be given to an isolated agent', async () => {
+  enable()
+  const url = 'http://192.0.2.10:8000/mcp'
+  writeRemoteMcp(dir, [
+    { name: 'media', url },
+    { name: 'off', url, enabled: false },
+  ])
+  const create = (tools: unknown, folder: string) =>
+    send('POST', '/agents/claude/isolated-agents', { ...request, folder, tools })
+  const media = { server: 'media', url, tools: ['draw'] }
+  for (const tools of [
+    'media',
+    [{ ...media, tools: [] }],
+    [{ ...media, tools: [1] }],
+    [{ ...media, url: undefined }],
+    [media, media],
+  ])
+    expect((await create(tools, 'apps/refused')).status).toBe(400)
+  const changed = { url: 'http://192.0.2.99/mcp' }
+  for (const difference of [{ server: 'off' }, { server: 'other' }, changed])
+    expect((await create([{ ...media, ...difference }], 'apps/refused')).status).toBe(409)
+  expect(existsSync(root + '/apps/refused')).toBe(false)
+  const { body } = await create([media], 'apps/with-tools')
+  expect(body.isolation.tools).toEqual([media])
+  const target = findTarget(dir, body.id)!
+  const isolated = { ...target, isolation: target.isolation! }
+  const options = claudeCli.options(isolated, { dir })
+  expect(JSON.parse(options[options.indexOf('--mcp-config') + 1]!)).toEqual({
+    mcpServers: { media: { type: 'http', url: 'http://127.0.0.1:3128/mcp/media' } },
+  })
+  const plain = (await create([], 'apps/plain')).body
+  expect(plain.isolation.tools).toBeUndefined()
+})
+
+test('Tool calls appear in the log without their input, which is opened one at a time', async () => {
+  enable()
+  const url = 'http://192.0.2.10:8000/mcp'
+  writeRemoteMcp(dir, [{ name: 'media', url }])
+  const tools = [{ server: 'media', url, tools: ['draw'] }]
+  const { body } = await send('POST', '/agents/claude/isolated-agents', { ...request, tools })
+  const agent = savedAgents(dir).find(({ id }) => id === body.id)!
+  recordAccess(dir, agent, 'allowed.example', true)
+  const path = '/isolation/logs/' + agent.id
+  expect((await send('GET', path)).body).toMatchObject({ callCount: 0, calls: [] })
+  const callId = recordCall(dir, agent, { server: 'media', tool: 'draw', input: { prompt: 'cat' } })
+  const { body: log } = await send('GET', path)
+  expect(log).toMatchObject({ callCount: 1, calls: [{ id: callId, tool: 'draw' }] })
+  expect(JSON.stringify(log)).not.toContain('cat')
+  expect((await send('GET', `${path}/calls/${callId}`)).body).toMatchObject({
+    input: [{ name: 'prompt', value: 'cat' }],
+  })
+  expect((await send('GET', path + '/calls/x')).status).toBe(404)
+  removeAgent(dir, agent.id)
+  saveAccessLogs()
+  rmSync(`${dir}/isolation-log/${agent.id}.json`)
+  const [ended] = (await send('GET', '/isolation/logs')).body
+  expect(ended).toMatchObject({ name: 'drum-pad', ended: true, callCount: 1, hostCount: 0 })
+  expect(ended.calls).toBeUndefined()
 })

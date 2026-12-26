@@ -128,7 +128,7 @@ export function IsolationPage() {
     <SettingsLayout page="isolation" title="隔離モード">
       <p class="settings-note">
         選んだフォルダーだけを見せて、別のエージェントに作らせます。ここでオンにした CLI
-        は、会話の「＋」から「隔離エージェントに依頼」で使えます。普段のエージェントには影響しません
+        は、会話の「＋」から「隔離エージェントを作成」で使えます。普段のエージェントには影響しません
       </p>
       {isolationError.value && <span role="alert">{isolationError.value}</span>}
       <SettingsGroup>
@@ -173,7 +173,7 @@ export function IsolationPage() {
       <SettingsGroup note="隔離エージェントが、どこに接続しようとしたかを確かめられます">
         <SettingsLink
           icon={listIconPath}
-          label="利用の記録"
+          label="実行履歴"
           onOpen={() => openSettingsPage('isolation/log')}
         />
       </SettingsGroup>

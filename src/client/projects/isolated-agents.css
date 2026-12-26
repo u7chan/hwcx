@@ -180,10 +180,11 @@
     outline-offset: -2px;
 
     & > span {
-      flex: 1;
+      flex: 1 0 auto;
     }
 
     & > small {
+      justify-content: flex-end;
       color: var(--color-text-muted);
       font-size: 13px;
     }

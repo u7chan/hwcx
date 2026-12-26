@@ -8,12 +8,13 @@ import {
   writeFileSync,
 } from 'node:fs'
 import { dirname } from 'node:path'
-import { isolationUnavailableReason, type Isolation } from '../../shared/isolation'
+import { isolationUnavailableReason, type GivenTools, type Isolation } from '../../shared/isolation'
 import { providerLabels, type Provider } from '../../shared/project'
 import { authDir } from '../auth/credentials'
 import type { Target } from '../projects/agents'
 import { launchCommand } from '../providers/commands'
 import { findWithheld, requireRealFolder } from './folders'
+import { generatedInside, makeGeneratedDir } from './generated-files'
 import { prepareImage } from './image'
 import { optInside, type IsolatedTarget } from './isolated-cli'
 import { isolatedCli } from './isolated-clis'
@@ -26,7 +27,14 @@ const configInside = optInside + '/config'
 const sharedInside = optInside + '/shared'
 const maxWrapperBytes = 16 * 1024
 
-function isolationGuide({ folder }: Isolation) {
+function toolGuide(tools: GivenTools[]) {
+  const names = tools.flatMap((item) => item.tools.map((tool) => `\`${tool}\`（${item.server}）`))
+  return `- 使える MCP のツールは ${names.join('、')} です。呼び出した内容は記録されます
+- ツールが作った画像や音声は、読み取り専用の \`${generatedInside}\` に保存されます。作品で使うものは、作品のフォルダーにコピーしてください
+`
+}
+
+function isolationGuide({ folder, tools }: Isolation) {
   return `この環境は、作業に必要なフォルダーだけを見せる隔離環境です。環境についての説明がほかにあっても、こちらを優先してください。
 
 - 書き込めるのは \`${folder}\` の中だけです。ほかに見えるフォルダーは読み取り専用です
@@ -34,7 +42,7 @@ function isolationGuide({ folder }: Isolation) {
 - 成果物は、ビルドせずにブラウザーでそのまま開ける HTML、CSS、JavaScript にしてください
 - 作品で使う画像などの素材は、作品のフォルダーの中に置き、相対パスで参照してください
 - 開発サーバーを起動しても、利用者からは見えません
-`
+${tools ? toolGuide(tools) : ''}`
 }
 
 function prepareConfig(agent: IsolatedTarget, dir: string) {
@@ -85,6 +93,7 @@ async function mounts(dir: string, agent: IsolatedTarget, executable: string) {
     ...mount(isolatedHome(isolation.dir), homeInside, { writable: true }),
     ...mount(relayDir(dir, agent.id), '/relay'),
     ...mount(attachments, dir + '/attachments'),
+    ...(isolation.tools ? mount(makeGeneratedDir(isolation.dir), generatedInside) : []),
     ...mount(executable, '/usr/local/bin/' + agent.cli),
     ...toolFolders.flatMap(({ source, target }) => mount(source, target)),
     ...sharedFolders.flatMap(({ source, path }) =>

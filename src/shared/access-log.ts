@@ -11,9 +11,37 @@ export type AccessLogSummary = {
   startedAt: number
   ended: boolean
   hostCount: number
+  callCount?: number
 }
 
-export type AccessLog = AccessLogSummary & { hosts: HostAccess[] }
+export type ToolCallState = 'running' | 'done' | 'failed' | 'refused' | 'unknown'
+
+export type ToolCallSummary = {
+  id: string
+  server: string
+  tool: string
+  state: ToolCallState
+  startedAt: number
+}
+
+export type ToolInput = { name: string; value: string }
+
+export type ToolOutput = {
+  kind: 'text' | 'image' | 'audio' | 'file'
+  mimeType?: string
+  size: number
+}
+
+export type ToolCall = ToolCallSummary & {
+  endedAt?: number
+  input: ToolInput[]
+  omittedInput?: number
+  output: ToolOutput[]
+  reason?: string
+}
+
+export type AccessLog = AccessLogSummary & { hosts: HostAccess[]; calls?: ToolCallSummary[] }
 
 export const otherHosts = '*'
 export const accessLogDays = 90
+export const maxToolCalls = 1000
