@@ -27,7 +27,7 @@ export function portRoutes(
         return c.json({ ...empty, ports }, 200)
       } catch (error) {
         console.error(c.req.path, error)
-        return c.json({ error: 'ポートの一覧を取得できません' }, 503)
+        return c.json({ ...empty, error: 'ポートの一覧を取得できません' }, 503)
       }
     })
     .post(

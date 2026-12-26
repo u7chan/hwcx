@@ -11,10 +11,12 @@ export async function loadPorts() {
   loadingPorts.value = true
   try {
     const response = await api.ports.$get()
-    const data = await response.json()
-    if ('error' in data) portsError.value = data.error
-    else {
+    if (response.status === 503) {
+      const data = await response.json()
       previewPorts.value = data
+      portsError.value = data.error
+    } else {
+      previewPorts.value = await response.json()
       portsError.value = ''
     }
   } catch {
@@ -43,10 +45,16 @@ export async function stopPorts(ports: PreviewPort[]) {
   }
 }
 
+export function previewUrlTemplate(port: number, templates: string[]) {
+  const sameHost = templates.find(
+    (template) =>
+      URL.parse(template.replaceAll('{port}', String(port)))?.hostname === location.hostname,
+  )
+  return sameHost ?? templates[0] ?? `http://${location.hostname}:{port}`
+}
+
 export function previewUrl(port: number, templates: string[]) {
-  const urls = templates.map((template) => template.replaceAll('{port}', String(port)))
-  const sameHost = urls.find((url) => URL.parse(url)?.hostname === location.hostname)
-  return sameHost ?? urls[0] ?? `http://${location.hostname}:${port}`
+  return previewUrlTemplate(port, templates).replaceAll('{port}', String(port))
 }
 
 export function watchPorts() {

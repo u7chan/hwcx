@@ -167,7 +167,9 @@ async function prepareAgent(
   return {
     id,
     settings: {
-      name: request.agentCreatesFolder ? '新規作品' : basename(folder).slice(0, maxNameLength),
+      name: request.agentCreatesFolder
+        ? '新規コンテンツ'
+        : basename(folder).slice(0, maxNameLength),
       provider,
       model,
       effort,

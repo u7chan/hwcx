@@ -36,7 +36,12 @@ async function signedIn(port: number, terminals: AgentTerminal[] = []) {
   return {
     list: async () => {
       const response = await app.request('/ports', { headers: { cookie } })
-      return (await response.json()) as { range: unknown; urls: string[]; ports: PreviewPort[] }
+      return (await response.json()) as {
+        range: unknown
+        urls: string[]
+        ports: PreviewPort[]
+        error?: string
+      }
     },
     stop: (body: unknown) =>
       app.request('/ports/stop', {
@@ -61,6 +66,22 @@ test('the preview range reads a single port or a span and rejects anything else'
   expect(parsePortRange(' 3100 ')).toEqual({ first: 3100, last: 3100 })
   for (const value of [undefined, '', '3109-3100', 'all', '3100,3101', '70000'])
     expect(parsePortRange(value)).toBeUndefined()
+})
+
+test('preview settings remain available when listener discovery fails', async () => {
+  const { list } = await signedIn(3100)
+  const originalPath = process.env.PATH
+  try {
+    process.env.PATH = dir
+    expect(await list()).toEqual({
+      range: { first: 3100, last: 3100 },
+      urls: ['http://192.0.2.10:{port}'],
+      ports: [],
+      error: expect.any(String),
+    })
+  } finally {
+    process.env.PATH = originalPath
+  }
 })
 
 test('listeners in the range are read once per process across address families', () => {

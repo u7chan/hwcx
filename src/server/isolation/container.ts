@@ -31,7 +31,7 @@ const maxWrapperBytes = 16 * 1024
 function toolGuide(tools: GivenTools[]) {
   const names = tools.flatMap((item) => item.tools.map((tool) => `\`${tool}\`（${item.server}）`))
   return `- 使える MCP のツールは ${names.join('、')} です。呼び出した内容は記録されます
-- ツールが作った画像や音声は、読み取り専用の \`${generatedInside}\` に保存されます。作品で使うものは、作品のフォルダーにコピーしてください
+- ツールが作った画像や音声は、読み取り専用の \`${generatedInside}\` に保存されます。コンテンツで使うものは、コンテンツのフォルダーにコピーしてください
 `
 }
 
@@ -46,7 +46,7 @@ function isolationGuide({ folder, tools, agentCreatesFolder }: Isolation) {
 - ${writeGuide}
 - 接続できるのは CLI の提供元だけです。Web 検索が使えても、ページを開くことやパッケージの追加はできません
 - 成果物は、ビルドせずにブラウザーでそのまま開ける HTML、CSS、JavaScript にしてください
-- 作品で使う画像などの素材は、作品のフォルダーの中に置き、相対パスで参照してください
+- コンテンツで使う画像などの素材は、コンテンツのフォルダーの中に置き、相対パスで参照してください
 - 開発サーバーを起動しても、利用者からは見えません
 ${tools ? toolGuide(tools) : ''}`
 }
