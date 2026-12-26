@@ -15,12 +15,12 @@ import {
   delegationPromptsError,
   editDelegationPrompt,
   hasUnsavedDelegationPrompt,
-  isInitialReviewPrompt,
-  isReviewPromptOpened,
+  isInitialPrompt,
+  initialPrompt,
   openDelegationPrompt,
   openedDelegationPrompt,
   removeDelegationPrompt,
-  restoreInitialReviewPrompt,
+  restoreInitialPrompt,
   saveDelegationPrompt,
   savingDelegationPrompt,
 } from './delegation-prompts-store'
@@ -165,18 +165,18 @@ export function DelegationPromptPage() {
             onChange={(on) => editDelegationPrompt({ acceptsMessage: on })}
           />
         </SettingsGroup>
-        {isReviewPromptOpened.value && (
+        {initialPrompt.value && (
           <button
             type="button"
             class="prompt-restore"
-            disabled={saving || isInitialReviewPrompt.value}
-            onClick={restoreInitialReviewPrompt}
+            disabled={saving || isInitialPrompt.value}
+            onClick={restoreInitialPrompt}
           >
             <StrokeIcon path={refreshIconPath} size={18} />
             初期の内容に戻す
           </button>
         )}
-        {id && !isReviewPromptOpened.value && (
+        {id && !initialPrompt.value && (
           <button
             type="button"
             class="prompt-remove"
