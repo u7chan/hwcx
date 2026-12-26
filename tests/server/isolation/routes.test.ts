@@ -141,15 +141,7 @@ test('Folders outside the project, links, and folders in use are refused', async
   symlinkSync(dir + '/outside', root + '/apps/link')
   const post = async (changes: object) =>
     (await send('POST', '/agents/claude/isolated-agents', { ...request, ...changes })).status
-  for (const folder of [
-    '',
-    '../outside',
-    '/etc',
-    'apps/../x',
-    'apps/node_modules',
-    '.git/x',
-    'a:b',
-  ])
+  for (const folder of ['', '../outside', '/etc', 'apps/../x', 'apps/node_modules', '.git/x'])
     expect(await post({ folder })).toBe(400)
   expect(await post({ shown: [{ path: '../outside', directOnly: false }] })).toBe(400)
   expect(await post({ provider: 'codex' })).toBe(400)
@@ -160,6 +152,15 @@ test('Folders outside the project, links, and folders in use are refused', async
   expect(await post({ createsFolder: false })).toBe(409)
   expect(await post({ folder: 'apps', createsFolder: false })).toBe(409)
   expect(await post({ folder: 'apps/another' })).toBe(201)
+})
+
+test('Requests for overlapping folders at the same time leave only one', async () => {
+  enable()
+  const post = (folder: string) =>
+    send('POST', '/agents/claude/isolated-agents', { ...request, folder, createsFolder: false })
+  const results = await Promise.all([post('apps/old'), post('apps/old'), post('apps')])
+  expect(results.map(({ status }) => status).sort()).toEqual([201, 409, 409])
+  expect(savedAgents(dir).filter(({ isolation }) => isolation)).toHaveLength(1)
 })
 
 test('An isolated agent cannot delegate, be messaged, or read the usual history', async () => {

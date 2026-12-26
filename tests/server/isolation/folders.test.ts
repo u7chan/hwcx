@@ -1,11 +1,21 @@
 import { afterEach, beforeEach, expect, test } from 'bun:test'
-import { existsSync, mkdtempSync, rmSync, symlinkSync } from 'node:fs'
+import {
+  existsSync,
+  lstatSync,
+  mkdtempSync,
+  readFileSync,
+  readdirSync,
+  renameSync,
+  rmSync,
+  symlinkSync,
+} from 'node:fs'
 import { tmpdir } from 'node:os'
 import {
   copyShownFolders,
   findWithheld,
   isWithheld,
   readFolders,
+  requireRealFolder,
 } from '../../../src/server/isolation/folders'
 
 let root: string
@@ -78,20 +88,50 @@ test('Showing everything still leaves out the edited folder and Git history', as
   )
 })
 
-test('Links are copied as links so their targets stay hidden', async () => {
-  symlinkSync('../apps/old/index.html', root + '/assets/link.html')
+test('Links are copied only when they point to a file that is also shown', async () => {
+  symlinkSync('../apps/old/index.html', root + '/assets/hidden.html')
+  symlinkSync('/etc/hostname', root + '/assets/outside')
+  symlinkSync('logo.svg', root + '/assets/shown.svg')
   await copyShownFolders(root, view, {
     folder: 'apps/mine',
     shown: [{ path: 'assets', directOnly: true }],
   })
-  expect(existsSync(view + '/assets/link.html')).toBe(false)
+  expect(readdirSync(view + '/assets').sort()).toEqual(['.env.example', 'logo.svg', 'shown.svg'])
+  expect(lstatSync(view + '/assets/shown.svg').isSymbolicLink()).toBe(true)
+})
+
+test('A folder replaced by a link is never followed, even while Git still lists its files', async () => {
+  const outside = view + '-outside'
+  await Bun.write(outside + '/logo.svg', 'secret')
+  await Bun.write(outside + '/icons/a.svg', 'secret')
+  await Bun.$`git -C ${root} add assets`.quiet()
+  renameSync(root + '/assets', root + '/moved')
+  symlinkSync(outside, root + '/assets')
+  await copyShownFolders(root, view, {
+    folder: 'apps/mine',
+    shown: [{ path: '', directOnly: false }],
+  })
+  expect((await filesIn(view)).filter((path) => path.startsWith('assets'))).toEqual([])
+  expect(readFileSync(outside + '/logo.svg', 'utf8')).toBe('secret')
+  expect((await readFolders(root)).folders.map(({ path }) => path)).toEqual(['apps', 'moved'])
+  rmSync(outside, { recursive: true })
+})
+
+test('An edited folder reached through a link is refused', async () => {
+  symlinkSync('old', root + '/apps/link')
+  symlinkSync('apps', root + '/works')
+  for (const folder of ['apps/link', 'works/old', 'apps/missing', 'README.md'])
+    await expect(requireRealFolder(root, folder)).rejects.toThrow('フォルダーとして開けません')
+  expect(await requireRealFolder(root, 'apps/old')).toEndWith('/apps/old')
 })
 
 test('Secrets and packages inside the edited folder are found', async () => {
-  expect((await findWithheld(root, 'assets')).sort()).toEqual([
-    'assets/.env',
-    'assets/node_modules',
-  ])
+  expect(await findWithheld(root, 'assets')).toEqual(
+    expect.arrayContaining([
+      { path: 'assets/.env', isFolder: false },
+      { path: 'assets/node_modules', isFolder: true },
+    ]),
+  )
   expect(['.env', 'a/.env.local', '.git/HEAD', 'node_modules/a'].every(isWithheld)).toBe(true)
   expect(['.env.example', 'design-tokens.css', '.github/a.yml'].some(isWithheld)).toBe(false)
 })

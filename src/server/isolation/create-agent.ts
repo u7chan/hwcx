@@ -1,5 +1,5 @@
-import { mkdirSync, realpathSync, rmSync } from 'node:fs'
-import { lstat, mkdir } from 'node:fs/promises'
+import { mkdirSync, rmSync } from 'node:fs'
+import { mkdir } from 'node:fs/promises'
 import { basename, dirname } from 'node:path'
 import {
   isInsideFolder,
@@ -9,18 +9,21 @@ import {
 } from '../../shared/isolation'
 import type { Agent } from '../../shared/project'
 import { newAgentId, savedAgents } from '../projects/agents'
-import type { NewAgentSettings } from '../projects/launch'
-import { copyShownFolders, findWithheld, isWithheld } from './folders'
+import type { Launch, NewAgentSettings } from '../projects/launch'
+import { copyShownFolders, isWithheld, requireRealFolder } from './folders'
 import { IsolationError } from './isolation-error'
 import { isolatedDir } from './paths'
 
 const maxShownFolders = 1000
 const maxNameLength = 64
+const preparingFolders = new Set<{ root: string; folder: string }>()
+
+type Source = { agent: Agent & { projectId: string }; root: string }
 
 function isFolderPath(value: unknown): value is string {
   return (
     typeof value === 'string' &&
-    !/[\p{Cc}:\\]/u.test(value) &&
+    !/[\p{Cc}\\]/u.test(value) &&
     value.split('/').every((name) => name && name !== '.' && name !== '..') &&
     !isWithheld(value)
   )
@@ -54,15 +57,11 @@ export function parseNewIsolatedAgent(body: NewIsolatedAgent): NewIsolatedAgent 
   }
 }
 
-async function requireRealFolder(root: string, folder: string) {
-  const path = folder ? root + '/' + folder : root
-  const entry = await lstat(path).catch(() => null)
-  if (!entry?.isDirectory() || realpathSync(path) !== path)
-    throw new IsolationError(`${folder || basename(root)} をフォルダーとして開けません`)
-}
-
 async function prepareFolder(root: string, { folder, createsFolder }: NewIsolatedAgent) {
-  if (!createsFolder) return requireRealFolder(root, folder)
+  if (!createsFolder) {
+    await requireRealFolder(root, folder)
+    return
+  }
   const parent = dirname(folder)
   await requireRealFolder(root, parent === '.' ? '' : parent)
   try {
@@ -73,52 +72,68 @@ async function prepareFolder(root: string, { folder, createsFolder }: NewIsolate
   }
 }
 
-function requireUnusedFolder(dir: string, source: Agent & { projectId: string }, folder: string) {
-  const used = savedAgents(dir).some(
-    ({ projectId, worktreeId, isolation }) =>
-      projectId === source.projectId &&
-      worktreeId === source.worktreeId &&
-      isolation &&
-      (isInsideFolder(isolation.folder, folder) || isInsideFolder(folder, isolation.folder)),
+function requireUnusedFolder(dir: string, { agent, root }: Source, folder: string) {
+  const edited = savedAgents(dir).flatMap(({ projectId, worktreeId, isolation }) =>
+    isolation && projectId === agent.projectId && worktreeId === agent.worktreeId
+      ? isolation.folder
+      : [],
+  )
+  const preparing = [...preparingFolders].flatMap((item) => (item.root === root ? item.folder : []))
+  const used = [...edited, ...preparing].some(
+    (other) => isInsideFolder(other, folder) || isInsideFolder(folder, other),
   )
   if (used) throw new IsolationError(`${folder} は、ほかの隔離エージェントが編集しています`)
 }
 
-export async function prepareIsolatedAgent(
+async function prepareAgent(
   dir: string,
-  source: Agent & { projectId: string },
-  root: string,
+  { agent, root }: Source,
   request: NewIsolatedAgent,
 ): Promise<{ id: string; settings: NewAgentSettings }> {
   const { provider, model, effort, folder, shown, task } = request
-  requireUnusedFolder(dir, source, folder)
   await prepareFolder(root, request)
   const id = newAgentId(dir)
   const agentDir = isolatedDir(dir, id)
   try {
     mkdirSync(agentDir, { recursive: true, mode: 0o700 })
     await copyShownFolders(root, agentDir + '/view', { folder, shown })
-    const masked = await findWithheld(root, folder)
-    return {
-      id,
-      settings: {
-        name: basename(folder).slice(0, maxNameLength),
-        provider,
-        model,
-        effort,
-        permissionMode: 'bypass',
-        worktreeId: source.worktreeId,
-        isolation: {
-          sourceAgentId: source.id,
-          folder,
-          shown,
-          ...(masked.length ? { masked } : {}),
-          ...(task ? { unsentTask: task } : {}),
-        },
-      },
-    }
   } catch (error) {
     rmSync(agentDir, { recursive: true, force: true })
     throw error
+  }
+  return {
+    id,
+    settings: {
+      name: basename(folder).slice(0, maxNameLength),
+      provider,
+      model,
+      effort,
+      permissionMode: 'bypass',
+      worktreeId: agent.worktreeId,
+      isolation: {
+        sourceAgentId: agent.id,
+        folder,
+        shown,
+        ...(task ? { unsentTask: task } : {}),
+      },
+    },
+  }
+}
+
+export async function createIsolatedAgent(
+  dir: string,
+  source: Source,
+  request: NewIsolatedAgent,
+  launch: Launch,
+) {
+  const { agent, root } = source
+  requireUnusedFolder(dir, source, request.folder)
+  const preparing = { root, folder: request.folder }
+  preparingFolders.add(preparing)
+  try {
+    const { id, settings } = await prepareAgent(dir, source, request)
+    return { agent: { ...settings, id }, started: launch(agent.projectId, settings, id) }
+  } finally {
+    preparingFolders.delete(preparing)
   }
 }

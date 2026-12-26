@@ -62,6 +62,7 @@ export async function withAttachments<T extends string>(
   if (!files.length) return send(references.length ? message([]) : text)
   const batch = crypto.randomUUID()
   const folder = join(dir, 'attachments', batch)
+  const isolatedFolder = isolatedAgentDir && join(isolatedAgentDir, 'attachments', batch)
   await mkdir(folder, { recursive: true, mode: 0o700 })
   let sent = false
   try {
@@ -71,13 +72,14 @@ export async function withAttachments<T extends string>(
       await writeFile(path, await file.bytes(), { mode: 0o600 })
       paths.push(path)
     }
-    if (isolatedAgentDir)
-      await cp(folder, join(isolatedAgentDir, 'attachments', batch), { recursive: true })
+    if (isolatedFolder) await cp(folder, isolatedFolder, { recursive: true })
     const result = await send(message(paths))
     sent = result === 'sent' || result === 'queued'
     return result
   } finally {
-    if (!sent) await rm(folder, { recursive: true, force: true })
+    if (!sent)
+      for (const unsent of [folder, isolatedFolder])
+        if (unsent) await rm(unsent, { recursive: true, force: true })
   }
 }
 

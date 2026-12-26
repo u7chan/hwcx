@@ -55,6 +55,19 @@ export async function setIsolationEnabled(enabled: boolean) {
   askingConsent.value = false
 }
 
+export function askConsent(asking: boolean) {
+  askingConsent.value = asking
+}
+
+export function changeTokenDraft(token: string) {
+  tokenDraft.value = token
+  isolationError.value = ''
+}
+
+export function replaceToken() {
+  replacingToken.value = true
+}
+
 export function openTokenForm() {
   tokenDraft.value = ''
   isolationError.value = ''

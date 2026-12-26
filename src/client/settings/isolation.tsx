@@ -9,10 +9,13 @@ import { projectsState } from '../projects/projects-store'
 import { StrokeIcon, infoIconPath, keyIconPath, trashIconPath } from '../projects/stroke-icon'
 import { ToggleSwitch } from '../toggle-switch'
 import {
+  askConsent,
   askingConsent,
+  changeTokenDraft,
   isolationError,
   isolationSettings,
   removeToken,
+  replaceToken,
   replacingToken,
   saveToken,
   savingIsolation,
@@ -50,13 +53,7 @@ function Consent() {
         <li>普段のログインは渡しません</li>
       </ul>
       <div>
-        <button
-          type="button"
-          disabled={savingIsolation.value}
-          onClick={() => {
-            askingConsent.value = false
-          }}
-        >
+        <button type="button" disabled={savingIsolation.value} onClick={() => askConsent(false)}>
           キャンセル
         </button>
         <button
@@ -92,7 +89,7 @@ export function IsolationPage() {
           on={!!claude?.enabled}
           disabled={!claude || savingIsolation.value}
           onChange={(on) => {
-            if (on && !claude?.agreed) askingConsent.value = true
+            if (on && !claude?.agreed) askConsent(true)
             else void setIsolationEnabled(on)
           }}
         />
@@ -153,10 +150,7 @@ function TokenForm() {
           autocomplete="off"
           autocapitalize="none"
           spellcheck={false}
-          onInput={(event) => {
-            tokenDraft.value = (event.target as HTMLInputElement).value
-            isolationError.value = ''
-          }}
+          onInput={(event) => changeTokenDraft((event.target as HTMLInputElement).value)}
         />
         {isolationError.value && <span role="alert">{isolationError.value}</span>}
         <p class="settings-note">
@@ -194,12 +188,7 @@ function TokenDetails({ registeredAt }: { registeredAt: number }) {
         </Fact>
       </SettingsGroup>
       <div class="settings-commands">
-        <button
-          type="button"
-          onClick={() => {
-            replacingToken.value = true
-          }}
-        >
+        <button type="button" onClick={replaceToken}>
           新しく登録し直す
         </button>
         <button

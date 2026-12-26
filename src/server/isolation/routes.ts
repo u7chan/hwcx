@@ -8,7 +8,7 @@ import { findTarget, savedAgents } from '../projects/agents'
 import type { Launch } from '../projects/launch'
 import { getCatalog, offersModel } from '../providers/models'
 import { requireIsolation } from './container'
-import { parseNewIsolatedAgent, prepareIsolatedAgent } from './create-agent'
+import { createIsolatedAgent, parseNewIsolatedAgent } from './create-agent'
 import { readFolders } from './folders'
 import { prepareImage } from './image'
 import { IsolationError } from './isolation-error'
@@ -111,15 +111,18 @@ export function isolationRoutes(
         if (!source) return c.json({ error: missingAgentError }, 404)
         try {
           requireIsolation(dir)
-          const { agent, root } = source
-          const { id, settings } = await prepareIsolatedAgent(dir, agent, root, c.req.valid('json'))
-          const started = launch(agent.projectId, settings, id)
+          const { agent, started } = await createIsolatedAgent(
+            dir,
+            source,
+            c.req.valid('json'),
+            launch,
+          )
           events.changed()
           runInBackground(
-            'isolated agent ' + id,
+            'isolated agent ' + agent.id,
             started.finally(() => events.changed()),
           )
-          return c.json({ ...settings, id }, 201)
+          return c.json(agent, 201)
         } catch (error) {
           if (error instanceof IsolationError) return c.json({ error: error.message }, 409)
           console.error(c.req.path, error)

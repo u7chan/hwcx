@@ -6,7 +6,6 @@ export type Isolation = {
   sourceAgentId: string
   folder: string
   shown: ShownFolder[]
-  masked?: string[]
   unsentTask?: string
 }
 

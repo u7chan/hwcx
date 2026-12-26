@@ -2,7 +2,7 @@ import { computed, signal } from 'hono/jsx/signal'
 import type { Folder, NewIsolatedAgent } from '../../shared/isolation'
 import { agentHash } from '../../shared/project'
 import { api } from '../api'
-import { foldersWithFiles } from './folder-selection'
+import { foldersWithFiles, type RootChoice } from './folder-selection'
 import { navigate } from './navigation-store'
 import { updateProjects } from './projects-store'
 
@@ -24,6 +24,33 @@ export const editedPath = computed(() => {
   if (!creating) return existing
   return name.trim() && [parent, name.trim()].filter(Boolean).join('/')
 })
+
+export function changeTask(task: string) {
+  requestTask.value = task
+}
+
+export function changeEditedFolder(changes: Partial<EditedFolder>) {
+  editedFolder.value = { ...editedFolder.value, ...changes }
+}
+
+export function setFoldersShown(paths: string[], shown: boolean) {
+  const next = new Set(shownFolders.value)
+  for (const path of paths) {
+    if (shown) next.add(path)
+    else next.delete(path)
+  }
+  shownFolders.value = next
+}
+
+export function chooseShownFolders(root: Folder, choice: RootChoice) {
+  const paths =
+    choice === 'all'
+      ? foldersWithFiles(root, editedPath.value)
+      : choice === 'direct' && root.files
+        ? ['']
+        : []
+  shownFolders.value = new Set(paths)
+}
 
 export async function openIsolatedRequest(agentId: string, workspaceKey: string) {
   requestError.value = ''

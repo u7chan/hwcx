@@ -25,6 +25,9 @@ import {
   type Selection,
 } from './folder-selection'
 import {
+  changeEditedFolder,
+  changeTask,
+  chooseShownFolders,
   createIsolatedAgent,
   creatingIsolatedAgent,
   editedFolder,
@@ -32,6 +35,7 @@ import {
   requestError,
   requestFolders,
   requestTask,
+  setFoldersShown,
   shownFolders,
 } from './isolated-request-store'
 import { catalog } from './models-store'
@@ -153,15 +157,6 @@ function ScopeRow({
   )
 }
 
-function toggle(paths: string[], on: boolean) {
-  const next = new Set(shownFolders.value)
-  for (const path of paths) {
-    if (on) next.add(path)
-    else next.delete(path)
-  }
-  shownFolders.value = next
-}
-
 function DirectFilesRow({ folder, depth }: { folder: Folder; depth: number }) {
   if (!folder.files) return null
   const on = shownFolders.value.has(folder.path)
@@ -172,7 +167,7 @@ function DirectFilesRow({ folder, depth }: { folder: Folder; depth: number }) {
       depth={depth}
       selection={on ? 'all' : 'none'}
       isFiles
-      onToggle={() => toggle([folder.path], !on)}
+      onToggle={() => setFoldersShown([folder.path], !on)}
     />
   )
 }
@@ -193,7 +188,7 @@ function FolderBranch({ folder, depth }: { folder: Folder; depth: number }) {
         expanded={open}
         edited={isEdited}
         onExpand={folder.folders.length && !isEdited ? () => setOpen(!open) : undefined}
-        onToggle={() => toggle(foldersWithFiles(folder, edited), selection !== 'all')}
+        onToggle={() => setFoldersShown(foldersWithFiles(folder, edited), selection !== 'all')}
       />
       {open && !isEdited && (
         <>
@@ -220,15 +215,7 @@ function ShownFoldersPage({ root, onBack }: { root: Folder; onBack: () => void }
           <ThreeChoices<RootChoice>
             value={rootChoice(root, shownFolders.value, edited)}
             options={rootChoices}
-            onChange={(choice) => {
-              shownFolders.value = new Set(
-                choice === 'all'
-                  ? foldersWithFiles(root, edited)
-                  : choice === 'direct' && root.files
-                    ? ['']
-                    : [],
-              )
-            }}
+            onChange={(choice) => chooseShownFolders(root, choice)}
           />
         </div>
         <div class="scope-tree">
@@ -253,9 +240,6 @@ function ShownFoldersPage({ root, onBack }: { root: Folder; onBack: () => void }
 
 function EditedFolderPage({ root, onBack }: { root: Folder; onBack: () => void }) {
   const edit = editedFolder.value
-  const change = (changes: Partial<typeof edit>) => {
-    editedFolder.value = { ...edit, ...changes }
-  }
   const existing = root.folders.flatMap((folder) =>
     folder.folders.length ? folder.folders : [folder],
   )
@@ -275,7 +259,7 @@ function EditedFolderPage({ root, onBack }: { root: Folder; onBack: () => void }
             [true, '新しく作る'],
             [false, '既存を使う'],
           ]}
-          onChange={(creating) => change({ creating })}
+          onChange={(creating) => changeEditedFolder({ creating })}
         />
         {edit.creating ? (
           <>
@@ -285,7 +269,7 @@ function EditedFolderPage({ root, onBack }: { root: Folder; onBack: () => void }
                 <select
                   value={edit.parent}
                   onChange={(event) =>
-                    change({ parent: (event.target as HTMLSelectElement).value })
+                    changeEditedFolder({ parent: (event.target as HTMLSelectElement).value })
                   }
                 >
                   <option value="">{root.name}（ルート）</option>
@@ -305,7 +289,9 @@ function EditedFolderPage({ root, onBack }: { root: Folder; onBack: () => void }
                 placeholder="例: drum-pad"
                 autocomplete="off"
                 autocapitalize="none"
-                onInput={(event) => change({ name: (event.target as HTMLInputElement).value })}
+                onInput={(event) =>
+                  changeEditedFolder({ name: (event.target as HTMLInputElement).value })
+                }
               />
               {editedPath.value && <small>{editedPath.value} を空のフォルダーとして作ります</small>}
             </label>
@@ -317,7 +303,7 @@ function EditedFolderPage({ root, onBack }: { root: Folder; onBack: () => void }
                 key={path}
                 type="button"
                 aria-pressed={edit.existing === path ? 'true' : 'false'}
-                onClick={() => change({ existing: path })}
+                onClick={() => changeEditedFolder({ existing: path })}
               >
                 <FolderIcon open={false} />
                 <span>
@@ -449,9 +435,7 @@ function RequestForm({
               maxLength={maxTaskLength}
               disabled={saving}
               placeholder="例: ドラムパッドを作って"
-              onInput={(event) => {
-                requestTask.value = (event.target as HTMLTextAreaElement).value
-              }}
+              onInput={(event) => changeTask((event.target as HTMLTextAreaElement).value)}
             />
             <small>
               {task.trim()
