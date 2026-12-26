@@ -145,13 +145,15 @@ export function useAttachments(
 export function AttachmentList({
   draft,
   busy,
+  hidden,
 }: {
   draft: ReturnType<typeof useAttachments>
   busy: boolean
+  hidden: boolean
 }) {
   const { attachments, references, hasFiles, limitWarning, notice, remove, removeReference } = draft
   return (
-    <div class="attachments" hidden={!hasFiles && !notice}>
+    <div class="attachments" hidden={hidden || (!hasFiles && !notice)}>
       {references.map((path) => (
         <div class="attachment file" key={path}>
           <ReferenceChip path={path} among={references} />
