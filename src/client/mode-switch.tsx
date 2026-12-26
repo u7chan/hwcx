@@ -3,7 +3,7 @@ import './mode-switch.css'
 
 type ModeOption<T> = [value: T, label: Child, disabled?: boolean]
 
-export function ModeSwitch<T extends string | boolean>({
+export function ModeSwitch<T extends string | number | boolean>({
   look = 'project-modes',
   value,
   options,

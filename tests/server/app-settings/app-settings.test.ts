@@ -8,11 +8,20 @@ import { defaultAppSettings } from '../../../src/shared/app-settings'
 import { createSandbox, submit } from '../../helpers'
 
 let dir: string
+let savedCompactions: number[]
+let failsToSaveCompaction: boolean
 let request: (method: string, path: string, body?: unknown) => Promise<Response>
 
 beforeEach(async () => {
   dir = await createSandbox()
-  const app = createApi(dir)
+  savedCompactions = []
+  failsToSaveCompaction = false
+  const app = createApi(dir, {
+    saveStandardCompaction: async (window) => {
+      if (failsToSaveCompaction) throw new Error('broken settings')
+      savedCompactions.push(window)
+    },
+  })
   expect((await app.request('/settings')).status).toBe(401)
   expect((await app.request('/last-choices')).status).toBe(401)
   const cookie = (await submit(app, 'register')).headers.get('set-cookie')!.split(';')[0]!
@@ -51,11 +60,30 @@ test('invalid settings are rejected without saving anything', async () => {
     { autoStartAgents: 'yes' },
     { title: 'a'.repeat(31) },
     { usageDisplay: 'other' },
+    { standardCompactionWindow: 1_000_000 },
+    { postponedCompactionWindow: 400_000 },
     { unknown: true },
     { splitDiff: true, title: 1 },
   ])
     expect((await request('PATCH', '/settings', invalid)).status).toBe(400)
   expect(await settings()).toEqual(defaultAppSettings)
+})
+
+test('only the standard compaction length is written to Claude Code', async () => {
+  await request('PATCH', '/settings', { postponedCompactionWindow: 1_000_000 })
+  expect(savedCompactions).toEqual([])
+  await request('PATCH', '/settings', { standardCompactionWindow: 700_000 })
+  expect(savedCompactions).toEqual([700_000])
+  const expected = {
+    ...defaultAppSettings,
+    standardCompactionWindow: 700_000,
+    postponedCompactionWindow: 1_000_000,
+  }
+  expect(await settings()).toEqual(expected)
+  failsToSaveCompaction = true
+  const failed = await request('PATCH', '/settings', { standardCompactionWindow: 400_000 })
+  expect(failed.status).toBe(500)
+  expect(await settings()).toEqual(expected)
 })
 
 test('last choices are saved one by one and an empty value removes one', async () => {

@@ -41,7 +41,7 @@ export function createLauncher(dir: string, open: typeof openTerminal, events: H
     writeSettings(dir + '/agents.json', [...savedAgents(dir), { ...agent, projectId }])
     try {
       const target = findTarget(dir, id)!
-      const address = await open(target)
+      const address = await open(target, null, dir)
       startFirstAgyConversation(dir, events, target, address)
       return { agent, started: true }
     } catch (error) {

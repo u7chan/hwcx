@@ -1,5 +1,10 @@
 import { computed, signal } from 'hono/jsx/signal'
-import { defaultAppSettings, type AppSettings } from '../../shared/app-settings'
+import {
+  defaultAppSettings,
+  type AppSettings,
+  type PostponedCompactionWindow,
+  type StandardCompactionWindow,
+} from '../../shared/app-settings'
 import { api } from '../api'
 import { showMessage } from '../dialog-store'
 
@@ -8,6 +13,20 @@ export const defaultTitle = 'HWCX'
 export const appSettings = signal<AppSettings>(defaultAppSettings)
 export const showUsage = computed(() => appSettings.value.usageDisplay !== 'hidden')
 export const appTitle = computed(() => appSettings.value.title.trim() || defaultTitle)
+
+export const compactionLengths: Record<
+  StandardCompactionWindow | PostponedCompactionWindow,
+  string
+> = {
+  400_000: '37万',
+  700_000: '67万',
+  1_000_000: '97万',
+}
+
+export const compactionLengthsHint = computed(() => {
+  const { standardCompactionWindow, postponedCompactionWindow } = appSettings.value
+  return `標準は約${compactionLengths[standardCompactionWindow]}、長めは約${compactionLengths[postponedCompactionWindow]}トークンで圧縮`
+})
 
 let savedSettings = defaultAppSettings
 let unsavedChanges: Partial<AppSettings> = {}

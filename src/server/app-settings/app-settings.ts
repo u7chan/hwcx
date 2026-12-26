@@ -1,14 +1,17 @@
 import {
   defaultAppSettings,
   maxTitleLength,
+  postponedCompactionWindows,
+  standardCompactionWindows,
   usageDisplays,
   type AppSettings,
 } from '../../shared/app-settings'
+import { authDir } from '../auth/credentials'
 import { readSettings, writeSettings } from '../settings'
 
 const settingsFile = (dir: string) => dir + '/settings.json'
 
-export function readAppSettings(dir: string): AppSettings {
+export function readAppSettings(dir = authDir): AppSettings {
   return { ...defaultAppSettings, ...readSettings<Partial<AppSettings>>(settingsFile(dir), {}) }
 }
 
@@ -21,6 +24,10 @@ export function changeAppSettings(dir: string, changes: Partial<AppSettings>) {
 function isValidSetting(key: string, value: unknown) {
   if (!Object.hasOwn(defaultAppSettings, key)) return false
   if (key === 'usageDisplay') return usageDisplays.some((display) => display === value)
+  if (key === 'standardCompactionWindow')
+    return standardCompactionWindows.some((window) => window === value)
+  if (key === 'postponedCompactionWindow')
+    return postponedCompactionWindows.some((window) => window === value)
   if (key === 'title') return typeof value === 'string' && value.length <= maxTitleLength
   return typeof value === 'boolean'
 }

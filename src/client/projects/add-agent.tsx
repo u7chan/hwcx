@@ -24,6 +24,7 @@ import {
   type DelegationTrigger,
 } from '../../shared/delegation'
 import { githubRepositoryUrl } from '../../shared/remote'
+import { compactionLengthsHint } from '../settings/app-settings-store'
 import { delegationPrompts, delegationPromptsError } from '../settings/delegation-prompts-store'
 import { currentBranch } from './branch'
 import { ProviderIcon } from './provider-icons'
@@ -591,7 +592,11 @@ function AddAgentForm({
                   disabled={saving || !canPostponeCompaction(provider)}
                   onChange={setCompactionPostponed}
                 />
-                <small>長めは約67万トークンで圧縮（Claude Code のみ）</small>
+                <small>
+                  {canPostponeCompaction(provider)
+                    ? compactionLengthsHint.value
+                    : 'Claude Code だけで選べます'}
+                </small>
               </div>
             </div>
           </details>

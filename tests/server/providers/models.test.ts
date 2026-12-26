@@ -271,14 +271,18 @@ test('disabled skills add a fixed flag that is retained when resuming', async ()
   }
 })
 
-test('postponed compaction adds a fixed flag that is retained when resuming', async () => {
+test('postponed compaction adds the chosen length and still matches terminals launched with another one', async () => {
   const thread = '00000000-0000-4000-8000-000000000002'
   const standard = { ...target, cli: 'claude' as const }
   const postponed = { ...standard, compactionPostponed: true }
   const command = await prepareCommand(postponed, thread)
   const start = command.indexOf('--autocompact')
-  expect(command.slice(start, start + 2)).toEqual(['--autocompact', '700k'])
-  expect(matchesCommand(postponed, command)).toBe(true)
+  expect(command.slice(start, start + 2)).toEqual(['--autocompact', '700000'])
+  const longer = await prepareCommand(postponed, thread, [], '', '1000000')
+  expect(longer.slice(start, start + 2)).toEqual(['--autocompact', '1000000'])
+  const launchedBefore = command.with(start + 1, '700k')
+  for (const launched of [command, longer, launchedBefore])
+    expect(matchesCommand(postponed, launched)).toBe(true)
   expect(matchesCommand(standard, command)).toBe(false)
   expect(matchesCommand(postponed, await prepareCommand(standard, thread))).toBe(false)
 })

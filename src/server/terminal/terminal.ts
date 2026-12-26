@@ -4,6 +4,7 @@ import { agentIdOfTerminal, terminalName } from '../projects/agent-id'
 import type { Target } from '../projects/agents'
 import { resumableSavedSession, syncAgentSession } from '../projects/sessions'
 import { providers } from '../providers/providers'
+import { readAppSettings } from '../app-settings/app-settings'
 import { matchesCommand, prepareCommand } from '../providers/commands'
 import {
   readSystemPrompt,
@@ -201,6 +202,7 @@ async function findOrStart(agent: Target, resumedThread?: string | null, dir?: s
     thread,
     messagingOptions(agent, true),
     readSystemPrompt(dir),
+    String(readAppSettings(dir).postponedCompactionWindow),
   )
   const result =
     await Bun.$`hc run --json --bg --no-parent --name ${name} --label app=hwcx --cwd ${cwd} -- ${command}`

@@ -81,6 +81,28 @@ export function SettingsLabel({ icon, children }: { icon?: string; children: Chi
   )
 }
 
+export function ChoiceRow({
+  icon,
+  label,
+  hint,
+  children,
+}: {
+  icon?: string
+  label: string
+  hint?: Child
+  children: Child
+}) {
+  return (
+    <div class="settings-row settings-choice">
+      <span class="settings-choice-label">
+        <SettingsLabel icon={icon}>{label}</SettingsLabel>
+        {hint}
+      </span>
+      {children}
+    </div>
+  )
+}
+
 export function SettingsLink({
   icon,
   label,

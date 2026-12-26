@@ -1,5 +1,6 @@
 import { legacyPluginDir, messagingOptions } from '../messaging/config'
 import type { permissionModes, Provider, PermissionMode } from '../../shared/project'
+import { defaultAppSettings } from '../../shared/app-settings'
 import type { Target } from '../projects/agents'
 import { dirname } from 'node:path'
 import { mkdir } from 'node:fs/promises'
@@ -48,9 +49,10 @@ const skillsOffArgs = {
   codex: ['-c', 'skills.include_instructions=false'],
 }
 
-const postponedCompactionArgs = ['--autocompact', '700k']
+const compactionFlag = '--autocompact'
+const defaultPostponedCompaction = String(defaultAppSettings.postponedCompactionWindow)
 
-export function launchCommand(agent: Target) {
+export function launchCommand(agent: Target, postponedCompaction = defaultPostponedCompaction) {
   const { cli, model, effort, skillsDisabled, compactionPostponed } = agent
   const modes: Partial<Record<PermissionMode, string[]>> = permissionArgs[cli]
   const permissions = agent.permissionMode ? modes[agent.permissionMode] : []
@@ -68,7 +70,7 @@ export function launchCommand(agent: Target) {
       ...(model ? ['--model', model] : []),
       ...(effort ? ['--effort', effort] : []),
       ...(skillsDisabled ? skillsOffArgs.claude : []),
-      ...(compactionPostponed ? postponedCompactionArgs : []),
+      ...(compactionPostponed ? [compactionFlag, postponedCompaction] : []),
     ]
   return [
     'codex',
@@ -91,10 +93,11 @@ export async function prepareCommand(
   resumedThread?: string,
   messaging: string[] = [],
   systemPrompt = '',
+  postponedCompaction = defaultPostponedCompaction,
 ) {
   if (agent.cli === 'claude') await mkdir(contextDir, { recursive: true, mode: 0o700 })
   return [
-    ...launchCommand(agent),
+    ...launchCommand(agent, postponedCompaction),
     ...options(agent),
     ...messaging,
     ...systemPromptArgs(agent.cli, systemPrompt),
@@ -105,7 +108,10 @@ export async function prepareCommand(
 
 export function matchesCommand(agent: Target, launchedArgs: string[]) {
   const args = splitSystemPromptArgs(launchedArgs).otherArgs
-  const expected = launchCommand(agent)
+  const launchedCompaction = args.includes(compactionFlag)
+    ? args[args.indexOf(compactionFlag) + 1]
+    : undefined
+  const expected = launchCommand(agent, launchedCompaction)
   if (agent.cli === 'agy' && args[expected.length + 1] === legacyAgyTitleOptions[1])
     expected.push(...legacyAgyTitleOptions)
   else if (agent.cli === 'agy' && args[expected.length + 1] === agyTitleOptions()[1])
