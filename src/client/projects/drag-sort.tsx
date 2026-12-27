@@ -26,6 +26,7 @@ export function pressHeading(event: PointerEvent, reorder: Reorder) {
   let pointerY = event.clientY
   const longPress = setTimeout(() => {
     navigator.vibrate?.(10)
+    if (handle instanceof HTMLButtonElement) swallowClickAfterDrag(handle)
     dragItem(handle, event.pointerId, pointerY, reorder)
   }, 300)
   handle.onpointermove = (move) => {
@@ -37,7 +38,7 @@ export function pressHeading(event: PointerEvent, reorder: Reorder) {
 const rowDragThreshold = 4
 
 export function pressRow(event: PointerEvent, reorder: Reorder) {
-  if (event.pointerType !== 'mouse' || event.button !== 0) return
+  if ((event.pointerType !== 'mouse' && event.pointerType !== 'pen') || event.button !== 0) return
   const handle = event.currentTarget as HTMLElement
   if (isOnInnerControl(event, handle)) return
   event.preventDefault()
