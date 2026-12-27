@@ -7,7 +7,7 @@ import type { Agent, Project, Provider } from '../../shared/project'
 import { isolatedDir } from '../isolation/paths'
 import { isOutOfReach } from '../isolation/reach'
 import { keepNameInUsageLog } from '../isolation/usage-log'
-import { registeredProjects, registeredWorktrees } from './registry'
+import { projectNames, registeredProjects, registeredWorktrees } from './registry'
 import { removeAgentSession } from './sessions'
 import { reorder } from '../order'
 import { readSettings, writeSettings } from '../settings'
@@ -49,6 +49,25 @@ export function newAgentId(dir: string) {
 
 export function readNames(dir: string): Record<string, string> {
   return readSettings(dir + '/agent-names.json', {})
+}
+
+export function namedAgents(dir: string) {
+  const names = readNames(dir)
+  return savedAgents(dir).map((agent) => ({
+    ...agent,
+    name: names[agent.projectId + '/' + agent.id] ?? agent.name,
+  }))
+}
+
+function agentsByProject(dir: string) {
+  return Map.groupBy(namedAgents(dir), (agent) => agent.projectId)
+}
+
+export function agentDirectory(dir: string) {
+  const groups = agentsByProject(dir)
+  return projectNames(dir).flatMap(({ id, name }) =>
+    (groups.get(id) ?? []).map((agent) => ({ ...agent, project: name })),
+  )
 }
 
 export function removeAgent(dir: string, id: string) {
@@ -141,20 +160,13 @@ function favoritePathsOutOfReach(
 }
 
 export function projectList(dir: string) {
-  const saved = savedAgents(dir)
-  const names = readNames(dir)
+  const groups = agentsByProject(dir)
   return registeredProjects(dir).map((project) => ({
     ...project,
-    agents: saved
-      .filter((a) => a.projectId === project.id)
-      .map((saved) => {
-        const { projectId, ...agent } = saved
-        return {
-          ...agent,
-          ...favoritePathsOutOfReach(dir, saved, project),
-          name: names[projectId + '/' + agent.id] ?? agent.name,
-        }
-      }),
+    agents: (groups.get(project.id) ?? []).map((saved) => {
+      const { projectId: _projectId, ...agent } = saved
+      return { ...agent, ...favoritePathsOutOfReach(dir, saved, project) }
+    }),
   }))
 }
 

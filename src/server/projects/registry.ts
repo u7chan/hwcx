@@ -87,6 +87,10 @@ export function registeredProjects(dir: string) {
   return registrations(dir).map(toProject)
 }
 
+export function projectNames(dir: string) {
+  return registrations(dir).map(({ id, path }) => ({ id, name: basename(path) }))
+}
+
 export function registeredProject(dir: string, id: string) {
   const project = registration(dir, id)
   return project && toProject(project)
