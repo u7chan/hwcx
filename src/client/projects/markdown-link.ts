@@ -1,9 +1,18 @@
-export function markdownTarget(source: string, href: string) {
-  if (/^(?:[a-z][\w+.-]*:|\/)/i.test(href)) return
-  const [location, ...fragments] = href.split('#')
+export function markdownTarget(source: string, href: string, root = '') {
+  const url = root ? href.replace(/^file:\/\/(?=\/)/i, '') : href
+  if (/^[a-z][\w+.-]*:/i.test(url)) return
+  const [location, ...fragments] = url.split('#')
   try {
-    const anchor = decodeURIComponent(fragments.join('#'))
-    const path = decodeURIComponent(location.split('?')[0])
+    let anchor = decodeURIComponent(fragments.join('#'))
+    let path = decodeURIComponent(location.split('?')[0])
+    if (path.startsWith('/')) {
+      const base = root.startsWith('/') ? root.replace(/\/+$/, '') + '/' : '/'
+      if (base === '/' || !path.startsWith(base)) return
+      const [, file, line] = /^(.*?)(?::([1-9]\d*)(?::\d+)?)?$/.exec(path.slice(base.length)) ?? []
+      if (!file) return
+      path = file
+      if (line) anchor ||= `L${line}`
+    }
     if (!source && /(?:\/(?:\.{1,2})?|:\d+(?::\d+)?)$/.test(path)) return
     if (!path) return { path: source, anchor }
     if (source.startsWith('/') || path.startsWith('/') || /[\\\p{Cc}]/u.test(path)) return
