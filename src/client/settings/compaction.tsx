@@ -1,4 +1,8 @@
-import { postponedCompactionWindows, standardCompactionWindows } from '../../shared/app-settings'
+import {
+  agyStandardCompactionWindows,
+  postponedCompactionWindows,
+  standardCompactionWindows,
+} from '../../shared/app-settings'
 import { providerLabels } from '../../shared/project'
 import { ModeSwitch } from '../mode-switch'
 import { ProviderIcon } from '../projects/provider-icons'
@@ -8,19 +12,22 @@ import { ChoiceRow, SettingsGroup, SettingsLayout, SettingsLink } from './settin
 import { openSettingsPage } from './settings-page-store'
 
 export function CompactionRow() {
-  const { standardCompactionWindow, postponedCompactionWindow } = appSettings.value
   return (
     <SettingsLink
       icon={compactionIconPath}
       label="自動圧縮"
-      note={`${compactionLengths[standardCompactionWindow]} / ${compactionLengths[postponedCompactionWindow]}`}
       onOpen={() => openSettingsPage('compaction')}
     />
   )
 }
 
 export function CompactionPage() {
-  const { standardCompactionWindow, postponedCompactionWindow } = appSettings.value
+  const {
+    standardCompactionWindow,
+    postponedCompactionWindow,
+    agyStandardCompactionWindow,
+    agyPostponedCompactionWindow,
+  } = appSettings.value
   return (
     <SettingsLayout page="compaction" title="自動圧縮">
       <SettingsGroup
@@ -50,6 +57,36 @@ export function CompactionPage() {
               `${compactionLengths[window]}トークン`,
             ])}
             onChange={(window) => changeAppSettings({ postponedCompactionWindow: window })}
+          />
+        </ChoiceRow>
+      </SettingsGroup>
+      <SettingsGroup
+        title={
+          <>
+            <ProviderIcon id="agy" />
+            {providerLabels.agy}
+          </>
+        }
+        note="起動中のエージェントには再起動すると反映されます。モデルが指定した長さに対応していない場合は、モデルの既定値が使われます"
+      >
+        <ChoiceRow label="標準">
+          <ModeSwitch
+            value={agyStandardCompactionWindow}
+            options={agyStandardCompactionWindows.map((window) => [
+              window,
+              `${window / 10_000}万トークン`,
+            ])}
+            onChange={(window) => changeAppSettings({ agyStandardCompactionWindow: window })}
+          />
+        </ChoiceRow>
+        <ChoiceRow label="長め">
+          <ModeSwitch
+            value={agyPostponedCompactionWindow}
+            options={postponedCompactionWindows.map((window) => [
+              window,
+              `${window / 10_000}万トークン`,
+            ])}
+            onChange={(window) => changeAppSettings({ agyPostponedCompactionWindow: window })}
           />
         </ChoiceRow>
       </SettingsGroup>

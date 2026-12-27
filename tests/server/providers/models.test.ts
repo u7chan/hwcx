@@ -1,6 +1,7 @@
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { resolve } from 'node:path'
+import { defaultAppSettings } from '../../../src/shared/app-settings'
 import type { Provider } from '../../../src/shared/project'
 import { messagingOptions } from '../../../src/server/messaging/config'
 import { agyTitleOptions } from '../../../src/server/providers/agy'
@@ -276,7 +277,19 @@ test('Antigravity applies both compaction thresholds on launch and resume', asyn
   const postponed = { ...standard, compactionPostponed: true }
   for (const thread of [undefined, '00000000-0000-4000-8000-000000000002']) {
     const normal = await prepareCommand(standard, thread)
-    const longer = await prepareCommand(postponed, thread, [], '', '1000000')
+    const longer = await prepareCommand(postponed, thread)
+    const settings = {
+      ...defaultAppSettings,
+      agyStandardCompactionWindow: 400_000,
+      agyPostponedCompactionWindow: 1_000_000,
+    } as const
+    const shorter = await prepareCommand(standard, thread, [], '', settings)
+    const longest = await prepareCommand(postponed, thread, [], '', settings)
+    expect(shorter).toEqual(normal.with(1, 'AGY_CLI_AUTO_COMPACT_OVERRIDE=400000'))
+    expect(longest).toEqual(normal.with(1, 'AGY_CLI_AUTO_COMPACT_OVERRIDE=1000000'))
+    expect(matchesCommand(standard, shorter)).toBe(true)
+    expect(matchesCommand(postponed, longest)).toBe(true)
+    expect(matchesCommand(standard, normal.with(1, 'OTHER=512000'))).toBe(false)
     expect(normal.slice(0, 3)).toEqual(['env', 'AGY_CLI_AUTO_COMPACT_OVERRIDE=512000', 'agy'])
     expect(longer).toEqual(normal.with(1, 'AGY_CLI_AUTO_COMPACT_OVERRIDE=700000'))
     expect(matchesCommand(standard, normal)).toBe(true)
@@ -295,7 +308,10 @@ test('postponed compaction adds the chosen length and still matches terminals la
   const command = await prepareCommand(postponed, thread)
   const start = command.indexOf('--autocompact')
   expect(command.slice(start, start + 2)).toEqual(['--autocompact', '700000'])
-  const longer = await prepareCommand(postponed, thread, [], '', '1000000')
+  const longer = await prepareCommand(postponed, thread, [], '', {
+    ...defaultAppSettings,
+    postponedCompactionWindow: 1_000_000,
+  })
   expect(longer.slice(start, start + 2)).toEqual(['--autocompact', '1000000'])
   const launchedBefore = command.with(start + 1, '700k')
   for (const launched of [command, longer, launchedBefore])

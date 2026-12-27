@@ -5,7 +5,7 @@ import {
   type PostponedCompactionWindow,
   type StandardCompactionWindow,
 } from '../../shared/app-settings'
-import { agyCompactionWindows, type Provider } from '../../shared/project'
+import type { Provider } from '../../shared/project'
 import { api } from '../api'
 import { showMessage } from '../dialog-store'
 
@@ -26,7 +26,8 @@ export const compactionLengths: Record<
 
 export function compactionLengthsText(provider: Provider) {
   if (provider === 'agy') {
-    const { standard, postponed } = agyCompactionWindows
+    const { agyStandardCompactionWindow: standard, agyPostponedCompactionWindow: postponed } =
+      appSettings.value
     return `標準は${standard / 10_000}万、長めは${postponed / 10_000}万`
   }
   const { standardCompactionWindow, postponedCompactionWindow } = appSettings.value

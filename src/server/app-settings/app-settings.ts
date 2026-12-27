@@ -1,4 +1,5 @@
 import {
+  agyStandardCompactionWindows,
   defaultAppSettings,
   maxTitleLength,
   postponedCompactionWindows,
@@ -26,7 +27,9 @@ function isValidSetting(key: string, value: unknown) {
   if (key === 'usageDisplay') return usageDisplays.some((display) => display === value)
   if (key === 'standardCompactionWindow')
     return standardCompactionWindows.some((window) => window === value)
-  if (key === 'postponedCompactionWindow')
+  if (key === 'agyStandardCompactionWindow')
+    return agyStandardCompactionWindows.some((window) => window === value)
+  if (key === 'postponedCompactionWindow' || key === 'agyPostponedCompactionWindow')
     return postponedCompactionWindows.some((window) => window === value)
   if (key === 'title') return typeof value === 'string' && value.length <= maxTitleLength
   return typeof value === 'boolean'
