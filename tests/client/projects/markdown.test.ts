@@ -33,6 +33,16 @@ test('file links show only their label', () => {
   expect(html).toContain('<li>index.tsx, <code>a.css</code>: 変更</li>')
 })
 
+test('file links pass through localLink before falling back to their label', () => {
+  const html = String(
+    Markdown({
+      text: '[内](file:///repo/a.ts) [外](file:///other/b.ts)',
+      localLink: (href, label) => (href.startsWith('file:///repo/') ? ['LINK:', label] : undefined),
+    }),
+  )
+  expect(html).toContain('LINK:内 外')
+})
+
 test('single asterisks emphasize words and phrases in Japanese prose and lists', () => {
   const html = String(
     Markdown({ text: 'ラテン語の*luna*は *lux*（光）と同系です。\n* *lunar module*（月着陸船）' }),

@@ -90,9 +90,12 @@ function inline(text: string, links: InlineLinks): Child[] {
     const [url, label] = part.startsWith('[')
       ? [part.slice(end + 2, -1), part.slice(1, end)]
       : [part, part]
-    if (!/^https?:\/\//i.test(url) && !/^file:/i.test(url))
-      return links.localLink?.(url, inline(label, { commits: [] })) ?? part
-    if (/^file:/i.test(url)) return <>{inline(label, links)}</>
+    if (!/^https?:\/\//i.test(url)) {
+      const local = links.localLink?.(url, inline(label, { commits: [] }))
+      if (local !== undefined) return local
+      if (/^file:/i.test(url)) return <>{inline(label, links)}</>
+      return part
+    }
     return (
       <a href={url} target="_blank" rel="noreferrer">
         {label}

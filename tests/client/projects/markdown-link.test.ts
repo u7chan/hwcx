@@ -28,12 +28,76 @@ test('message links resolve from the workspace root', () => {
     '../lanes.py',
     '/src/a.ts#L42',
     'src/a.ts:42',
+    'src/a.ts:12-20',
+    'src/a.ts:12:3-14:2',
     'src/',
     'src%2F',
     'src/.',
     'src/sub/..',
   ])
     expect(markdownTarget('', href)).toBeUndefined()
+})
+
+test('message links resolve absolute and file:// paths inside the workspace root', () => {
+  const root = '/home/me/workspace/repo'
+  expect(markdownTarget('', `${root}/lab/dist/melody.json`, root)).toEqual({
+    path: 'lab/dist/melody.json',
+    anchor: '',
+  })
+  expect(markdownTarget('', `${root}/src/app.ts:12`, root)).toEqual({
+    path: 'src/app.ts',
+    anchor: 'L12',
+  })
+  expect(markdownTarget('', `${root}/src/app.ts:12:3`, root)).toEqual({
+    path: 'src/app.ts',
+    anchor: 'L12',
+  })
+  expect(markdownTarget('', `${root}/src/app.ts:12-20`, root)).toEqual({
+    path: 'src/app.ts',
+    anchor: 'L12-L20',
+  })
+  expect(markdownTarget('', `${root}/src/app.ts:12:3-14:2`, root)).toEqual({
+    path: 'src/app.ts',
+    anchor: 'L12-L14',
+  })
+  expect(markdownTarget('', `${root}/src/app.ts:12#L4-L6`, root)).toEqual({
+    path: 'src/app.ts',
+    anchor: 'L4-L6',
+  })
+  expect(markdownTarget('', `file://${root}/docs/a%20b.md#L2`, root)).toEqual({
+    path: 'docs/a b.md',
+    anchor: 'L2',
+  })
+  expect(markdownTarget('', `FILE://${root}/src/a.ts:5`, `${root}/`)).toEqual({
+    path: 'src/a.ts',
+    anchor: 'L5',
+  })
+  expect(markdownTarget('', `${root}/src/a.ts?v=1#L9`, root)).toEqual({
+    path: 'src/a.ts',
+    anchor: 'L9',
+  })
+  for (const href of [
+    `${root}-other/a.ts`,
+    `${root}/../secret.txt`,
+    `${root}/%2e%2e/secret.txt`,
+    `${root}/a/../../secret.txt`,
+    `${root}//etc/passwd`,
+    root,
+    `${root}/`,
+    `${root}/sub/:12`,
+    `${root}/sub/:12-20`,
+    `${root}/src/a.ts:0`,
+    `${root}/src/a.ts:0-5`,
+    `${root}/src/a.ts:12-0`,
+    '//example.com/a.ts',
+    'file://example.com/home/me/workspace/repo/a.ts',
+    '/tmp/output.json',
+    `file://${root}/../secret.txt`,
+  ])
+    expect(markdownTarget('', href, root)).toBeUndefined()
+  expect(markdownTarget('', `${root}/src/app.ts`)).toBeUndefined()
+  expect(markdownTarget('', `file://${root}/src/app.ts`)).toBeUndefined()
+  expect(markdownTarget('', `${root}/src/app.ts`, 'relative/root')).toBeUndefined()
 })
 
 test('line anchors use positive, ordered line numbers', () => {

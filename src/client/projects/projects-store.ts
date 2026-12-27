@@ -122,6 +122,11 @@ export function isolatedAgentsOf({ id, projectId }: { id: string; projectId: str
 
 export const selectedAgentId = computed(() => getSelectedAgent()?.id)
 
+export const selectedWorktreePath = computed(() => {
+  const agent = getSelectedAgent()
+  return agent ? worktreePath(agent) : ''
+})
+
 export const viewedWorkspaceKey = computed(() => {
   const tree = browsedWorktree.value
   return tree ? `${tree.projectId}/${tree.worktreeId}` : selectedAgentId.value
