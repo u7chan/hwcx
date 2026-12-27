@@ -317,3 +317,21 @@ test('The relay records what a container tried to reach, also after a server res
     { host: 'other.example', allowed: false, count: 2 },
   ])
 })
+
+test('agy の自動送信先への再試行はまとめて保存し、別の接続は遅らせない', async () => {
+  const agy = { ...agent, provider: 'agy' as const }
+  const host = 'play.googleapis.com'
+  recordAccess(dir, agy, host, false)
+  saveAccessLogs()
+  recordAccess(dir, agy, host, false)
+  recordAccess(dir, agy, host, false)
+  await Bun.sleep(1200)
+  expect(JSON.parse(readFileSync(path, 'utf8')).hosts[0].count).toBe(1)
+  expect(readAccessLog(dir, id, current)?.hosts[0].count).toBe(3)
+  recordAccess(dir, agy, 'example.org', false)
+  await Bun.sleep(1200)
+  expect(JSON.parse(readFileSync(path, 'utf8')).hosts).toMatchObject([
+    { host, count: 3 },
+    { host: 'example.org', count: 1 },
+  ])
+})
