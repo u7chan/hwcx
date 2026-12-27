@@ -28,6 +28,8 @@ test('message links resolve from the workspace root', () => {
     '../lanes.py',
     '/src/a.ts#L42',
     'src/a.ts:42',
+    'src/a.ts:12-20',
+    'src/a.ts:12:3-14:2',
     'src/',
     'src%2F',
     'src/.',
@@ -49,6 +51,14 @@ test('message links resolve absolute and file:// paths inside the workspace root
   expect(markdownTarget('', `${root}/src/app.ts:12:3`, root)).toEqual({
     path: 'src/app.ts',
     anchor: 'L12',
+  })
+  expect(markdownTarget('', `${root}/src/app.ts:12-20`, root)).toEqual({
+    path: 'src/app.ts',
+    anchor: 'L12-L20',
+  })
+  expect(markdownTarget('', `${root}/src/app.ts:12:3-14:2`, root)).toEqual({
+    path: 'src/app.ts',
+    anchor: 'L12-L14',
   })
   expect(markdownTarget('', `${root}/src/app.ts:12#L4-L6`, root)).toEqual({
     path: 'src/app.ts',
@@ -75,7 +85,10 @@ test('message links resolve absolute and file:// paths inside the workspace root
     root,
     `${root}/`,
     `${root}/sub/:12`,
+    `${root}/sub/:12-20`,
     `${root}/src/a.ts:0`,
+    `${root}/src/a.ts:0-5`,
+    `${root}/src/a.ts:12-0`,
     '//example.com/a.ts',
     'file://example.com/home/me/workspace/repo/a.ts',
     '/tmp/output.json',
@@ -84,6 +97,7 @@ test('message links resolve absolute and file:// paths inside the workspace root
     expect(markdownTarget('', href, root)).toBeUndefined()
   expect(markdownTarget('', `${root}/src/app.ts`)).toBeUndefined()
   expect(markdownTarget('', `file://${root}/src/app.ts`)).toBeUndefined()
+  expect(markdownTarget('', `${root}/src/app.ts`, 'relative/root')).toBeUndefined()
 })
 
 test('line anchors use positive, ordered line numbers', () => {
