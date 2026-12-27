@@ -96,7 +96,10 @@ export function agentSelector(dir: string, closing: Set<string>) {
     const id = query.agentId ?? ''
     const agent = findTarget(dir, id)
     if (!agent || closing.has(id)) return c.json({ error: '不明なエージェントです' }, 400)
-    if (agent.paused && (c.req.method !== 'GET' || c.req.path.endsWith('/terminal')))
+    if (
+      agent.paused &&
+      ((c.req.method !== 'GET' && c.req.method !== 'DELETE') || c.req.path.endsWith('/terminal'))
+    )
       return c.json({ error: 'エージェントは停止中です' }, 409)
     c.env.target = agent
     return { agentId: id }
@@ -698,7 +701,12 @@ export function projectRoutes(
             if (next[id]) next[id] = { ...next[id], waitingTrigger }
           }
           for (const { id, compactionPostponed, isolation, paused } of savedAgents(dir)) {
-            if (paused) next[id] = { state: 'stopped', paused }
+            if (paused)
+              next[id] = {
+                ...next[id],
+                state: next[id]?.state === 'starting' ? 'starting' : 'stopped',
+                paused,
+              }
             if (next[id] && isolation && !isolation.agentCreatesFolder)
               next[id] = { ...next[id], isolationFolder: isolation.folder }
             if (next[id] && compactionPostponed) next[id] = { ...next[id], compactionPostponed }

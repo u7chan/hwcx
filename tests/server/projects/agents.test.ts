@@ -576,3 +576,23 @@ test('pausing keeps files and history and blocks terminal access and sends until
   expect(findTarget(dir, 'codex')?.paused).toBeUndefined()
   expect(readAgentSession(dir, 'codex')).toBe(session)
 })
+
+test('paused agents keep their startup state and pending delegation trigger', async () => {
+  const app = createApi(dir, {
+    close: async () => ({}),
+    getAgentStatuses: async () => ({ codex: { state: 'starting', waitingTrigger: 'pullRequest' } }),
+  })
+  const cookie = (await submit(app, 'register')).headers.get('set-cookie')!.split(';')[0]!
+  const headers = { cookie }
+  expect((await app.request('/agents/codex/pause', { method: 'POST', headers })).status).toBe(200)
+  const response = await app.request('/agents/statuses', { headers })
+  const reader = response.body!.pipeThrough(new TextDecoderStream()).getReader()
+  await reader.read()
+  const data = (await reader.read()).value!
+  await reader.cancel()
+  expect(JSON.parse(data.slice(6)).codex).toEqual({
+    state: 'starting',
+    waitingTrigger: 'pullRequest',
+    paused: true,
+  })
+})

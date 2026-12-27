@@ -473,7 +473,6 @@ export function Conversation({ agent }: { agent: Agent & { projectId: string } }
       >
         <div class="messages">
           <div class="working history-notice" role="status" hidden={!loading}>
-            {startingAgent && <Spinner size={16} />}
             <span class="live-label">{loading ?? lastLoading.current}</span>
           </div>
           {!loading && (

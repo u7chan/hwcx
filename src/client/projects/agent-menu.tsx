@@ -219,7 +219,7 @@ export function AgentMenu({
     slideMenu(menu.current!, 'submenu', () => setSubmenu(name))
   const rows = Math.max(
     1 + [primaryAction, movable, linked, notificationsOn.value].filter(Boolean).length,
-    1 + (movable ? moves.length : 2),
+    1 + (movable ? moves.length : paused ? 2 : 3),
   )
 
   return (
