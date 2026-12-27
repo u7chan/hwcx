@@ -30,6 +30,7 @@ type LocalLink = (href: string, label: Child) => Child
 type InlineLinks = {
   image?: (path: string, alt: string) => Child
   localLink?: LocalLink
+  webLink?: (url: string) => string | undefined
   commits: readonly string[]
   openCommit?: (hash: string) => void
   agentPage?: (id: string) => string | undefined
@@ -103,9 +104,10 @@ function inline(text: string, links: InlineLinks): Child[] {
       if (/^file:/i.test(url)) return <>{inline(label, links)}</>
       return part
     }
+    const href = links.webLink?.(url) ?? url
     return (
-      <a href={url} target="_blank" rel="noreferrer">
-        {label}
+      <a href={href} target="_blank" rel="noreferrer">
+        {label === url ? href : label}
       </a>
     )
   })
@@ -159,12 +161,14 @@ export function Markdown({
   images,
   inlineImages,
   localLink,
+  webLink,
   openCommit,
   agentPage,
 }: {
   text: string
   reveal?: boolean
   localLink?: LocalLink
+  webLink?: (url: string) => string | undefined
   images?: string[]
   inlineImages?: Record<string, string>
   commits?: readonly string[]
@@ -182,7 +186,7 @@ export function Markdown({
       </span>
     )
   }
-  const links = { commits, openCommit, localLink, agentPage, image }
+  const links = { commits, openCommit, localLink, webLink, agentPage, image }
   const lines = text.split(/\r?\n/)
   const lineStarts = [0]
   for (const line of lines) lineStarts.push(lineStarts.at(-1)! + line.length + 1)

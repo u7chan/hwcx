@@ -45,15 +45,6 @@ export async function stopPorts(ports: PreviewPort[]) {
   }
 }
 
-export function previewUrl(port: number, templates: string[]) {
-  const sameHost = templates.find(
-    (template) =>
-      URL.parse(template.replaceAll('{port}', String(port)))?.hostname === location.hostname,
-  )
-  const template = sameHost ?? templates[0] ?? `http://${location.hostname}:{port}`
-  return template.replaceAll('{port}', String(port))
-}
-
 export function watchPorts() {
   effect(() => {
     void agentStatuses.value

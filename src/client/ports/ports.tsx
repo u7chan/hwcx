@@ -15,14 +15,8 @@ import {
   infoIconPath,
   refreshIconPath,
 } from '../projects/stroke-icon'
-import {
-  loadPorts,
-  loadingPorts,
-  portsError,
-  previewPorts,
-  previewUrl,
-  stopPorts,
-} from './ports-store'
+import { loadPorts, loadingPorts, portsError, previewPorts, stopPorts } from './ports-store'
+import { previewUrl } from './preview-url'
 import './ports.css'
 
 export const portsIconPath =
