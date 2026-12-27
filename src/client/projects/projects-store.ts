@@ -1,3 +1,4 @@
+import { readStorage, writeStorage } from '../storage'
 import { setConversationMode, chatHash, currentHash, navigate } from './navigation-store'
 import { draftFiles, writeDraft, writeDraftReferences } from './drafts'
 import { showMessage } from '../dialog-store'
@@ -19,6 +20,22 @@ type ProjectsState =
   { status: 'loading' } | { status: 'ready'; projects: Project[] } | { status: 'error' }
 
 export const projectsState = signal<ProjectsState>({ status: 'loading' })
+
+const collapsedGroups = signal(new Set(readStorage('collapsedGroups').split(' ').filter(Boolean)))
+
+export function groupDisclosure(key: string) {
+  const expanded = !collapsedGroups.value.has(key)
+  return {
+    expanded,
+    toggle() {
+      const next = new Set(collapsedGroups.peek())
+      if (expanded) next.add(key)
+      else next.delete(key)
+      collapsedGroups.value = next
+      writeStorage('collapsedGroups', [...next].join(' '))
+    },
+  }
+}
 
 export const agentIconPath =
   'M12 8V4H8M6 8h12a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2ZM2 14h2M20 14h2M15 13v2M9 13v2'

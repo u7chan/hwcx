@@ -26,6 +26,7 @@ export function pressHeading(event: PointerEvent, reorder: Reorder) {
   let pointerY = event.clientY
   const longPress = setTimeout(() => {
     navigator.vibrate?.(10)
+    if (handle instanceof HTMLButtonElement) swallowClickAfterDrag(handle)
     dragItem(handle, event.pointerId, pointerY, reorder)
   }, 300)
   handle.onpointermove = (move) => {
