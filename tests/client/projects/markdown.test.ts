@@ -148,3 +148,16 @@ test('relative links are parsed only in previews and outside code', () => {
   expect(targets).toEqual(['./setup.md#起動'])
   expect(String(Markdown({ text }))).toContain('[手順](./setup.md#起動)')
 })
+
+test('bare and named IPv6 loopback links reach the URL resolver', () => {
+  const url = 'http://[::1]:3100/path?q=1#top'
+  const links: string[] = []
+  Markdown({
+    text: `${url}。**[起動中](${url})**`,
+    webLink: (href) => {
+      links.push(href)
+      return undefined
+    },
+  })
+  expect(links).toEqual([url, url])
+})

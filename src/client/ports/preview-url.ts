@@ -15,7 +15,13 @@ export function messagePreviewUrl(url: URL, config: PreviewPorts | null, hostnam
   const preview = URL.parse(previewUrl(port, config.urls, hostname))
   if (!preview || !['http:', 'https:'].includes(preview.protocol)) return
   preview.pathname = preview.pathname.replace(/\/$/, '') + url.pathname
-  preview.search = url.search
-  preview.hash = url.hash
+  if (!preview.search) preview.search = url.search
+  else {
+    const templateKeys = new Set(preview.searchParams.keys())
+    for (const [key, value] of url.searchParams) {
+      if (!templateKeys.has(key)) preview.searchParams.append(key, value)
+    }
+  }
+  if (url.hash) preview.hash = url.hash
   return preview.href
 }

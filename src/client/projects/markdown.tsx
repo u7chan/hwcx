@@ -13,7 +13,7 @@ const bold = /\*\*[^*\n]+\*\*/
 const emphasis = /(?<![\w*\\])\*(?!\s)[^*\n]+(?<!\s)\*(?![\w*])/
 const sub = /<sub>(?:(?!<\/sub>)[^\n])+<\/sub>/
 const lineBreak = /<br\s*\/?>/
-const bareUrl = /https?:\/\/[\w.~:/?#@!$&'()+,;=%-]*[\w~/#@$&+=%-]/
+const bareUrl = /https?:\/\/(?:\[::1\])?[\w.~:/?#@!$&'()+,;=%-]*[\w~/#@$&+=%-]/
 
 function syntax(...patterns: RegExp[]) {
   return new RegExp(`(${patterns.map((pattern) => pattern.source).join('|')})`, 'gi')

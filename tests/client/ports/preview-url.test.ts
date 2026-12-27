@@ -27,3 +27,15 @@ test('only configured preview ports are mapped', () => {
     expect(messagePreviewUrl(url, config, 'hwcx.test')).toBeUndefined()
   }
 })
+
+test('template parameters take priority while repeated link parameters and fragments survive', () => {
+  const urls = ['https://preview.example/?port={port}#home']
+  const url = new URL('http://localhost:3100/app?port=1&q=a&q=b')
+  expect(messagePreviewUrl(url, { ...config, urls }, 'hwcx.test')).toBe(
+    'https://preview.example/app?port=3100&q=a&q=b#home',
+  )
+  url.hash = 'top'
+  expect(messagePreviewUrl(url, { ...config, urls }, 'hwcx.test')).toBe(
+    'https://preview.example/app?port=3100&q=a&q=b#top',
+  )
+})
