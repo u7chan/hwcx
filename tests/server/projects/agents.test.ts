@@ -12,6 +12,7 @@ import {
 import { readAgentSession, saveAgentSession } from '../../../src/server/projects/sessions'
 import { AgentMessages } from '../../../src/server/messaging/messages'
 import { HistoryEvents } from '../../../src/server/conversation/events'
+import { writeSettings } from '../../../src/server/settings'
 import { authorized, createSandbox, messageForm, submit } from '../../helpers'
 
 let dir: string
@@ -33,8 +34,10 @@ test('GET /projects returns Git projects with agents and worktrees', async () =>
       agents: expect.arrayContaining([
         expect.objectContaining({ id: 'codex', worktreeId: 'main' }),
       ]),
-      worktrees: [{ id: 'main', path: dir + '/sandbox', branch: 'main', available: true }],
     },
+  ])
+  expect(projects[0].worktrees).toEqual([
+    { id: 'main', path: dir + '/sandbox', branch: 'main', available: true },
   ])
 })
 
@@ -293,6 +296,12 @@ test('a request from an active conversation is accepted before the new agent rec
 })
 
 test('an agent added from a conversation without a request remembers its source', async () => {
+  writeSettings(
+    dir + '/agents.json',
+    savedAgents(dir).map((agent) =>
+      agent.id === 'agy' ? { ...agent, projectId: 'other' } : agent,
+    ),
+  )
   const app = createApi(dir, { open: async () => 't1' })
   const cookie = (await submit(app, 'register')).headers.get('set-cookie')!.split(';')[0]!
   const post = (sourceAgentId: unknown, worktreeId = 'main') =>
@@ -301,7 +310,8 @@ test('an agent added from a conversation without a request remembers its source'
       headers: { 'Content-Type': 'application/json', cookie },
       body: JSON.stringify({ provider: 'codex', name: '開発', worktreeId, sourceAgentId }),
     })
-  for (const sourceAgentId of [1, 'unknown']) expect((await post(sourceAgentId)).status).toBe(400)
+  for (const sourceAgentId of [1, 'unknown', 'agy'])
+    expect((await post(sourceAgentId)).status).toBe(400)
   expect((await post('claude', 'new')).status).toBe(400)
   const added = await post('claude')
   expect(added.status).toBe(201)

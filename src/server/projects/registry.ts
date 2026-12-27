@@ -3,7 +3,13 @@ import { homedir } from 'node:os'
 import { basename, dirname, join, sep } from 'node:path'
 import type { FavoritePrompt } from '../../shared/favorite-prompt'
 import type { FavoritePath, Project, Worktree } from '../../shared/project'
-import { originUrl, repositoryRoot, worktreeBase, worktrees } from './repositories'
+import {
+  detailedWorktrees,
+  originUrl,
+  repositoryRoot,
+  worktreeBase,
+  worktreeSummary,
+} from './repositories'
 import { reorder } from '../order'
 import { readSettings, writeSettings } from '../settings'
 
@@ -57,7 +63,7 @@ function locateFavoritePaths(paths: string[], trees: Worktree[]): FavoritePath[]
 }
 
 function ownWorktrees(path: string) {
-  const trees = worktrees(path)
+  const trees = detailedWorktrees(path)
   return trees[0]?.path === path ? trees : []
 }
 
@@ -66,18 +72,31 @@ export function registeredWorktrees(dir: string, id: string) {
   return project && ownWorktrees(project.path)
 }
 
-function toProject({ id, path, favoritePaths = [], favoritePrompts = [] }: Registration): Project {
+function checkout({ id, path }: Registration) {
   const trees = ownWorktrees(path)
-  const url = trees.length ? originUrl(path) : undefined
+  return { id, worktrees: trees, worktreeBase: trees.length ? worktreeBase(path) : undefined }
+}
+
+export type ProjectCheckout = ReturnType<typeof checkout>
+
+export function projectCheckout(dir: string, id: string) {
+  const project = registration(dir, id)
+  return project && checkout(project)
+}
+
+function toProject(project: Registration): Project {
+  const { path, favoritePaths = [], favoritePrompts = [] } = project
+  const { id, worktrees, worktreeBase } = checkout(project)
+  const url = worktrees.length ? originUrl(path) : undefined
   return {
     id,
     name: basename(path),
     repository: url
       ? { kind: 'remote', url }
       : { kind: 'local', path, displayPath: displayPath(path) },
-    worktreeBase: trees.length ? worktreeBase(path) : undefined,
-    worktrees: trees,
-    favoritePaths: locateFavoritePaths(favoritePaths, trees),
+    worktreeBase,
+    worktrees: worktrees.map(worktreeSummary),
+    favoritePaths: locateFavoritePaths(favoritePaths, worktrees),
     favoritePrompts,
     agents: [],
   }
@@ -89,11 +108,6 @@ export function registeredProjects(dir: string) {
 
 export function projectNames(dir: string) {
   return registrations(dir).map(({ id, path }) => ({ id, name: basename(path) }))
-}
-
-export function registeredProject(dir: string, id: string) {
-  const project = registration(dir, id)
-  return project && toProject(project)
 }
 
 export function isRegisteredProject(dir: string, id: string) {
@@ -108,16 +122,18 @@ export function registeredPaths(dir: string) {
   return registrations(dir).map((item) => item.path)
 }
 
+export function readFavoritePaths(dir: string, id: string) {
+  const project = registration(dir, id)
+  return project && locateFavoritePaths(project.favoritePaths ?? [], ownWorktrees(project.path))
+}
+
 function updateFavoritePaths(dir: string, id: string, update: (paths: string[]) => string[]) {
   const entries = registrations(dir)
-  if (!entries.some((item) => item.id === id)) return
-  writeSettings(
-    dir + '/projects.json',
-    entries.map((item) =>
-      item.id === id ? { ...item, favoritePaths: update(item.favoritePaths ?? []) } : item,
-    ),
-  )
-  return registeredProject(dir, id)?.favoritePaths
+  const project = entries.find((item) => item.id === id)
+  if (!project) return
+  project.favoritePaths = update(project.favoritePaths ?? [])
+  writeSettings(dir + '/projects.json', entries)
+  return locateFavoritePaths(project.favoritePaths, ownWorktrees(project.path))
 }
 
 export function addFavoritePath(dir: string, id: string, path: string) {
