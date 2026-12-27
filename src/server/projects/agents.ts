@@ -7,7 +7,7 @@ import type { Agent, Project, Provider } from '../../shared/project'
 import { isolatedDir } from '../isolation/paths'
 import { isOutOfReach } from '../isolation/reach'
 import { keepNameInUsageLog } from '../isolation/usage-log'
-import { projectNames, registeredProjects, registeredWorktrees } from './registry'
+import { projectCheckout, projectNames, registeredProjects, registeredWorktrees } from './registry'
 import { removeAgentSession } from './sessions'
 import { reorder } from '../order'
 import { readSettings, writeSettings } from '../settings'
@@ -170,15 +170,20 @@ export function projectList(dir: string) {
   }))
 }
 
-export function removableWorktreeRoot(dir: string, agentId: string, path: string) {
-  const project = projectList(dir).find((item) =>
-    item.agents.some((agent) => agent.id === agentId && agent.worktreeId === path),
-  )
+export function agentCheckout(dir: string, agentId: string) {
+  const agent = savedAgents(dir).find((item) => item.id === agentId)
+  if (!agent) return
+  const project = projectCheckout(dir, agent.projectId)
   if (!project) return
-  const linked = project.worktrees.some(
-    (tree) => tree.id !== 'main' && tree.path === path && tree.available,
+  const linked = project.worktrees.find(
+    (tree) => tree.id !== 'main' && tree.path === agent.worktreeId && tree.available,
   )
-  if (linked) return project.worktrees[0]?.path
+  return { project, linked }
+}
+
+export function removableWorktreeRoot(dir: string, agentId: string, path: string) {
+  const checkout = agentCheckout(dir, agentId)
+  if (checkout?.linked?.path === path) return checkout.project.worktrees[0].path
 }
 
 export function agentsSharingWorktree(dir: string, agentId: string) {
