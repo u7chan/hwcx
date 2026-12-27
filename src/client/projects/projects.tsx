@@ -123,7 +123,7 @@ function AgentRow({
 }) {
   const href = agentHash(projectId, agent.id)
   const name = agentDisplayName(agent)
-  const pr = computed(() => agentPullRequest(agent.id)).value
+  const pr = computed(() => (delegated ? null : agentPullRequest(agent.id))).value
   const infoDialog = useRef<HTMLDialogElement>(null)
   const {
     state: status,
