@@ -7,6 +7,17 @@ test('bold text renders inline code while code keeps literal Markdown', () => {
   expect(html).toContain('<code>**8px**</code>')
 })
 
+test('inline code closes with the same number of backticks it opened with', () => {
+  const cases = [
+    ['```foo``` は区切り', '<code>foo</code> は区切り'],
+    ['```` ``` ```` は区切り', '<code>```</code> は区切り'],
+    ['**``a`b``** と `c`', '<strong><code>a`b</code></strong> と <code>c</code>'],
+    ['``閉じない` と [例](https://example.com)', '``閉じない` と <a href="https://example.com"'],
+  ]
+  for (const [text, expected] of cases)
+    expect(String(Markdown({ text }))).toContain(`<p>${expected}`)
+})
+
 test('bare URLs become links without the surrounding punctuation', () => {
   const links = (text: string) =>
     [...String(Markdown({ text })).matchAll(/<a href="([^"]*)"[^>]*>([^<]*)<\/a>/g)].map(

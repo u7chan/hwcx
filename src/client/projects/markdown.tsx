@@ -8,7 +8,7 @@ import { highlighted } from './highlighted'
 import { highlightLines, languageNamed } from './syntax'
 import './markdown.css'
 
-const code = /`[^`\n]+`/
+const code = /(?<!`)(?<backticks>`+)(?!`)[^\n]+?(?<!`)\k<backticks>(?!`)/
 const bold = /\*\*[^*\n]+\*\*/
 const emphasis = /(?<![\w*\\])\*(?!\s)[^*\n]+(?<!\s)\*(?![\w*])/
 const sub = /<sub>(?:(?!<\/sub>)[^\n])+<\/sub>/
@@ -65,6 +65,11 @@ function CodeOrCommit({ text, commits, openCommit, agentPage }: InlineLinks & { 
   )
 }
 
+function codeText(source: string, backtickCount: number) {
+  const content = source.slice(backtickCount, -backtickCount)
+  return /^ .*[^ ].* $/.test(content) ? content.slice(1, -1) : content
+}
+
 function inline(text: string, links: InlineLinks): Child[] {
   const pattern =
     links.localLink && !links.agentPage
@@ -74,9 +79,11 @@ function inline(text: string, links: InlineLinks): Child[] {
       : links.lineBreaks
         ? tableInlineSyntax
         : inlineSyntax
-  return text.split(pattern).map((part, i) => {
-    if (i % 2 === 0) return part
-    if (part.startsWith('`')) return <CodeOrCommit text={part.slice(1, -1)} {...links} />
+  return text.split(pattern).map((part, i, parts) => {
+    if (i % 3 === 0) return part
+    if (i % 3 === 2) return null
+    const backticks = parts[i + 1]
+    if (backticks) return <CodeOrCommit text={codeText(part, backticks.length)} {...links} />
     if (part.startsWith('**')) return <strong>{inline(part.slice(2, -2), links)}</strong>
     if (part.startsWith('*')) return <strong>{inline(part.slice(1, -1), links)}</strong>
     if (/^<sub>/i.test(part)) return <sub>{inline(part.slice(5, -6), links)}</sub>
