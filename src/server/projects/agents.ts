@@ -14,6 +14,7 @@ import { readSettings, writeSettings } from '../settings'
 
 export type Target = Pick<
   Agent,
+  | 'paused'
   | 'model'
   | 'effort'
   | 'permissionMode'
@@ -209,6 +210,7 @@ export function findTarget(dir: string, id: string): Target | undefined {
   return {
     id,
     cli: agent.provider,
+    ...(agent.paused ? { paused: agent.paused } : {}),
     model: agent.model,
     effort: agent.effort,
     permissionMode: agent.permissionMode,

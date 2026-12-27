@@ -57,6 +57,7 @@ export function canDisableSkills(provider: Provider) {
 export const codexPostponedCompaction = { contextWindow: 872_000, threshold: 700_000 }
 
 export type Agent = {
+  paused?: true
   permissionMode?: PermissionMode
   skillsDisabled?: boolean
   compactionPostponed?: boolean
@@ -73,7 +74,10 @@ export type Agent = {
   worktreeId: Worktree['id']
 }
 
-export type NewAgent = Omit<Agent, 'id' | 'remoteMcpServers' | 'delegatedFrom' | 'isolation'> & {
+export type NewAgent = Omit<
+  Agent,
+  'paused' | 'id' | 'remoteMcpServers' | 'delegatedFrom' | 'isolation'
+> & {
   remoteMcpNames?: string[]
   delegation?: Delegation
   sourceAgentId?: string
@@ -84,6 +88,7 @@ export function agentHash(projectId: string, agentId: string) {
 }
 
 export type AgentStatus = {
+  paused?: true
   waitingTrigger?: DelegationTrigger
   state: string | null
   sinceMs?: number

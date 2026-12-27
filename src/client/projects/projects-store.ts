@@ -1,4 +1,4 @@
-import { chatHash, currentHash, navigate } from './navigation-store'
+import { setConversationMode, chatHash, currentHash, navigate } from './navigation-store'
 import { draftFiles, writeDraft, writeDraftReferences } from './drafts'
 import { showMessage } from '../dialog-store'
 import { computed, signal } from 'hono/jsx/signal'
@@ -34,26 +34,35 @@ export async function loadProjects() {
   }
 }
 
-export function syncCompactionPostponed(statuses: AgentStatuses) {
+function syncAgentSettings(statuses: AgentStatuses) {
   const state = projectsState.peek()
   if (state.status !== 'ready') return
   const outdated = (agent: Agent) =>
     !!statuses[agent.id] &&
-    !!agent.compactionPostponed !== !!statuses[agent.id]!.compactionPostponed
+    (agent.paused !== statuses[agent.id]?.paused ||
+      !!agent.compactionPostponed !== !!statuses[agent.id]?.compactionPostponed)
   if (!state.projects.some(({ agents }) => agents.some(outdated))) return
   updateProjects((projects) =>
     projects.map((project) => ({
       ...project,
       agents: project.agents.map((agent) =>
-        outdated(agent) ? { ...agent, compactionPostponed: !agent.compactionPostponed } : agent,
+        outdated(agent)
+          ? {
+              ...agent,
+              paused: statuses[agent.id]?.paused,
+              compactionPostponed: statuses[agent.id]?.compactionPostponed,
+            }
+          : agent,
       ),
     })),
   )
+  if (getSelectedAgent()?.paused) setConversationMode('GUI')
 }
 
 let agentSyncVersion = 0
 
 export async function syncProjectAgents(statuses: AgentStatuses) {
+  syncAgentSettings(statuses)
   const agentIds = Object.keys(statuses)
   const version = ++agentSyncVersion
   const state = projectsState.peek()
@@ -278,6 +287,15 @@ export async function closeAgent(
 
 export const restartingAgentIds = signal<ReadonlySet<string>>(new Set())
 export const startingAgentIds = signal<ReadonlySet<string>>(new Set())
+
+export async function pauseAgent(id: string) {
+  try {
+    const response = await api.agents[':id'].pause.$post({ param: { id } })
+    if (!response.ok) showMessage((await response.json()).error)
+  } catch {
+    showMessage('停止の結果を確認できません')
+  }
+}
 
 export async function startAgent(id: string) {
   if (startingAgentIds.value.has(id)) return

@@ -1,5 +1,6 @@
 import { rmSync } from 'node:fs'
 import { afterEach, beforeEach, expect, test } from 'bun:test'
+import { updateAgent } from '../../../src/server/projects/agents'
 import { createApi } from '../../../src/server/api'
 import { HistoryEvents } from '../../../src/server/conversation/events'
 import { MessageQueues } from '../../../src/server/conversation/queue'
@@ -144,6 +145,7 @@ test('the scheduling API accepts plain text within a day and shows it in the his
   expect((await schedule('claude', { text: 'a\r\nb', dueAtMs })).status).toBe(200)
   expect((await schedule('claude', {})).status).toBe(409)
   expect(await history('claude')).toEqual({ text: 'a\nb', dueAtMs })
+  updateAgent(dir, 'claude', { paused: true })
   const cancel = () =>
     app.request('/conversation/scheduled?agentId=claude', { method: 'DELETE', headers })
   expect(await (await cancel()).json()).toEqual({ text: 'a\nb' })

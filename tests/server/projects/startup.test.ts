@@ -2,7 +2,7 @@ import { rmSync } from 'node:fs'
 import { afterEach, beforeEach, expect, test } from 'bun:test'
 import { changeAppSettings } from '../../../src/server/app-settings/app-settings'
 import { saveAgentSession } from '../../../src/server/projects/sessions'
-import type { Target } from '../../../src/server/projects/agents'
+import { updateAgent, type Target } from '../../../src/server/projects/agents'
 import { startFirstAgyConversation } from '../../../src/server/projects/launch'
 import { restoreAgentsOnStartup } from '../../../src/server/projects/startup'
 import { HistoryEvents } from '../../../src/server/conversation/events'
@@ -137,4 +137,20 @@ test('restoreAgentsOnStartup survives an Antigravity conversation that fails to 
   const afterStartFailure = 1
   const afterAllAgents = 1
   expect(notifications).toBe(afterOpening + afterStartFailure + afterAllAgents)
+})
+
+test('auto start skips manually paused agents', async () => {
+  changeAppSettings(dir, { autoStartAgents: true })
+  updateAgent(dir, 'codex', { paused: true })
+  const opened: string[] = []
+  await restoreAgentsOnStartup(dir, eventsCounting(), {
+    hasHc: () => true,
+    list: async () => [],
+    open: async ({ id }) => {
+      opened.push(id)
+      return id
+    },
+    startAgy: async () => {},
+  })
+  expect(opened).toEqual(['claude', 'agy'])
 })

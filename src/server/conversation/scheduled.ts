@@ -98,6 +98,7 @@ export class ScheduledMessages {
   private async deliver({ agentId, text, threadPrefix }: StoredSchedule) {
     const agent = findTarget(this.dir, agentId)
     if (!agent) return null
+    if (agent.paused) return failureReasons.unavailable
     const message = outgoingScheduledText(text)
     const sentAtMs = Date.now()
     const result = await this.send(message, this.events, threadPrefix, agent)

@@ -190,7 +190,11 @@ function AgentRow({
           <span class="agent-status" data-status={status}>
             {status === 'working' && <Spinner size={delegated ? 12 : 14} />}
             {(status === 'blocked' || status === 'confirm') && <AttentionIcon />}
-            {statusLabels[status] && <span class="agent-status-label">{statusLabels[status]}</span>}
+            {agent.paused ? (
+              <StrokeIcon path="M6 6h12v12H6z" size={16} />
+            ) : (
+              statusLabels[status] && <span class="agent-status-label">{statusLabels[status]}</span>
+            )}
           </span>
         )}
       </a>

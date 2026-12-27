@@ -549,6 +549,9 @@
   }
 
   &[data-status='stopped'] {
+    &:has(svg)::before {
+      display: none;
+    }
     color: var(--color-status-stopped);
     &::before {
       display: none;

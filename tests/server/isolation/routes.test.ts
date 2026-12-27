@@ -21,7 +21,12 @@ import type { TokenCheck } from '../../../src/server/isolation/token-check'
 import { recordCall, readToolLog } from '../../../src/server/isolation/tool-log'
 import { writeRemoteMcp } from '../../../src/server/mcp/remote-registry'
 import { destinations } from '../../../src/server/messaging/messages'
-import { findTarget, removeAgent, savedAgents } from '../../../src/server/projects/agents'
+import {
+  findTarget,
+  removeAgent,
+  savedAgents,
+  updateAgent,
+} from '../../../src/server/projects/agents'
 import { createLauncher } from '../../../src/server/projects/launch'
 import { launchCommand } from '../../../src/server/providers/commands'
 import { providerOf } from '../../../src/server/providers/providers'
@@ -416,4 +421,15 @@ test('Failed preparation removes the empty temporary output directory', async ()
     ),
   ).rejects.toThrow()
   expect(readdirSync(root)).toEqual(before)
+})
+
+test('a paused parent can create an isolated agent without becoming a messaging destination', async () => {
+  enable()
+  updateAgent(dir, 'claude', { paused: true })
+  const { status, body } = await send('POST', '/agents/claude/isolated-agents', request)
+  expect(status).toBe(201)
+  expect(findTarget(dir, body.id)?.isolation?.sourceAgentId).toBe('claude')
+  expect(findTarget(dir, body.id)?.paused).toBeUndefined()
+  expect(findTarget(dir, 'claude')?.paused).toBe(true)
+  expect(destinations(dir).map(({ id }) => id)).not.toContain('claude')
 })

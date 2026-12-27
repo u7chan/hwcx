@@ -29,6 +29,7 @@ import {
   agentStatuses,
   closeTerminal,
   isRestarting,
+  isStartingTerminal,
   openTerminal,
   restartTerminal,
 } from '../terminal/terminal'
@@ -44,6 +45,7 @@ import {
   type NewAgent,
 } from '../../shared/project'
 import {
+  updateAgent,
   reorderAgents,
   readNames,
   projectList,
@@ -94,6 +96,11 @@ export function agentSelector(dir: string, closing: Set<string>) {
     const id = query.agentId ?? ''
     const agent = findTarget(dir, id)
     if (!agent || closing.has(id)) return c.json({ error: '不明なエージェントです' }, 400)
+    if (
+      agent.paused &&
+      ((c.req.method !== 'GET' && c.req.method !== 'DELETE') || c.req.path.endsWith('/terminal'))
+    )
+      return c.json({ error: 'エージェントは停止中です' }, 409)
     c.env.target = agent
     return { agentId: id }
   })
@@ -151,6 +158,7 @@ export function projectRoutes(
   },
 ) {
   async function restartAgent(agent: Target, updateSettings?: () => Target) {
+    if (agent.paused) return { error: 'エージェントは停止中です', status: 409 } as const
     if (closing.has(agent.id)) return { error: '処理中です', status: 409 } as const
     try {
       if (agent.isolation) requireIsolation(dir, agent.cli)
@@ -415,6 +423,9 @@ export function projectRoutes(
           )
         const prompt = delegation && findDelegationPrompt(dir, delegation.promptId)
         const message = normalizeDelegationMessage(delegation?.message)
+        const sourceId = delegation?.sourceAgentId ?? sourceAgentId
+        if (sourceId && agents.some((agent) => agent.id === sourceId && agent.paused))
+          return c.json({ error: '依頼元のエージェントは停止中です' }, 409)
         let sourceSession: string | undefined
         if (delegation) {
           const { sourceAgentId } = delegation
@@ -605,6 +616,25 @@ export function projectRoutes(
         }
       },
     )
+    .post('/agents/:id/pause', async (c) => {
+      const id = c.req.param('id')
+      const agent = findTarget(dir, id)
+      if (!agent) return c.json({ error: 'エージェントが見つかりません' }, 404)
+      if (closing.has(id) || isStartingTerminal(id)) return c.json({ error: '処理中です' }, 409)
+      closing.add(id)
+      try {
+        const { warning } = await close(agent, '')
+        if (warning) return c.json({ error: '作業中・入力待ちのエージェントは停止できません' }, 409)
+        updateAgent(dir, id, { paused: true })
+        return c.json({ ok: true }, 200)
+      } catch (error) {
+        console.error(c.req.path, error)
+        return c.json({ error: 'エージェントを停止できませんでした' }, 503)
+      } finally {
+        closing.delete(id)
+        events.changed()
+      }
+    })
     .post('/agents/:id/start', async (c) => {
       const id = c.req.param('id')
       const agent = findTarget(dir, id)
@@ -614,6 +644,7 @@ export function projectRoutes(
         const start = open(agent, undefined, dir)
         events.changed()
         const address = await start
+        if (agent.paused) updateAgent(dir, id, { paused: undefined })
         startFirstAgyConversation(dir, events, agent, address)
         return c.json({ ok: true }, 200)
       } catch (error) {
@@ -669,7 +700,13 @@ export function projectRoutes(
           for (const [id, waitingTrigger] of reservations.waitingTriggers()) {
             if (next[id]) next[id] = { ...next[id], waitingTrigger }
           }
-          for (const { id, compactionPostponed, isolation } of savedAgents(dir)) {
+          for (const { id, compactionPostponed, isolation, paused } of savedAgents(dir)) {
+            if (paused)
+              next[id] = {
+                ...next[id],
+                state: next[id]?.state === 'starting' ? 'starting' : 'stopped',
+                paused,
+              }
             if (next[id] && isolation && !isolation.agentCreatesFolder)
               next[id] = { ...next[id], isolationFolder: isolation.folder }
             if (next[id] && compactionPostponed) next[id] = { ...next[id], compactionPostponed }
