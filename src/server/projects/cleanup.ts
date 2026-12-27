@@ -111,7 +111,7 @@ function localBranches(root: string) {
   const git = gitSync(
     root,
     'for-each-ref',
-    '--format=%(refname:lstrip=2)%00%(committerdate:unix)',
+    '--format=%(refname:lstrip=2)%00%(committerdate:unix)%00%(objectname)',
     'refs/heads',
   )
   if (!git.success) return []
@@ -120,10 +120,12 @@ function localBranches(root: string) {
     .split('\n')
     .flatMap((line) => {
       if (!line) return []
-      const [name, seconds] = line.split('\0')
-      if (!name) return []
+      const [name, seconds, head] = line.split('\0')
+      if (!name || !head) return []
       const unix = Number(seconds)
-      return [{ name, updatedAt: Number.isFinite(unix) && unix > 0 ? unix * 1000 : undefined }]
+      return [
+        { name, head, updatedAt: Number.isFinite(unix) && unix > 0 ? unix * 1000 : undefined },
+      ]
     })
 }
 
@@ -142,9 +144,19 @@ function commitTimestamps(root: string, oids: string[]) {
   return timestamps
 }
 
-async function dirtyPaths(paths: string[]) {
+function worktreesInUse(dir: string, projectId: string) {
+  return new Set(
+    savedAgents(dir)
+      .filter((agent) => agent.projectId === projectId)
+      .map((agent) => agent.worktreeId),
+  )
+}
+
+async function dirtyPaths(trees: DetailedWorktree[]) {
   const dirty = new Set<string>()
-  const waiting = [...paths]
+  const waiting = trees
+    .filter((tree) => tree.id !== 'main' && tree.available && !tree.locked)
+    .map((tree) => tree.path)
   async function work() {
     for (let path = waiting.shift(); path; path = waiting.shift()) {
       if (!(await isClean(path))) dirty.add(path)
@@ -205,18 +217,8 @@ export async function projectCleanupInfo(
     root,
     trees.flatMap((tree) => (tree.head && !branchTimestamps.has(tree.branch) ? [tree.head] : [])),
   )
-  const usedWorktreeIds = new Set(
-    savedAgents(dir)
-      .filter((agent) => agent.projectId === projectId)
-      .map((agent) => agent.worktreeId),
-  )
-  const pathsToCheck = trees
-    .filter(
-      (tree) =>
-        tree.id !== 'main' && tree.available && !tree.locked && !usedWorktreeIds.has(tree.id),
-    )
-    .map((tree) => tree.path)
-  const dirty = await dirtyPaths(pathsToCheck)
+  const usedWorktreeIds = worktreesInUse(dir, projectId)
+  const dirty = await dirtyPaths(trees.filter((tree) => !usedWorktreeIds.has(tree.id)))
   const checkedOut = checkedOutBranches(trees)
 
   const worktrees: CleanupWorktree[] = trees
@@ -269,19 +271,34 @@ export async function cleanupProject(
   projectId: string,
   input: { worktrees: string[]; branches: string[]; forceBranches: string[] },
 ): Promise<CleanupResult | undefined> {
-  const project = projectCheckout(dir, projectId)
-  const mainTree = project?.worktrees[0]
-  if (!project || !mainTree?.available) return
-  const root = mainTree.path
+  let project = projectCheckout(dir, projectId)
+  if (!project?.worktrees[0]?.available) return
+  const root = project.worktrees[0].path
+  const paths = new Set(input.worktrees)
+  const selected = project.worktrees.filter((tree) => paths.has(tree.path))
+  const names = new Set(input.branches)
+  const selectedBranches = () =>
+    names.size ? localBranches(root).filter(({ name }) => names.has(name)) : []
+  let initialHeads: Map<string, string> | undefined
+  let dirty = new Set<string>()
+  if (selected.length) {
+    initialHeads = new Map(selectedBranches().map(({ name, head }) => [name, head]))
+    dirty = await dirtyPaths(selected)
+    project = projectCheckout(dir, projectId)
+    if (!project?.worktrees[0]?.available || project.worktrees[0].path !== root) return
+  }
   const defaultBranch = resolvedDefaultBranch(project)
   const deletedWorktrees: string[] = []
   const deletedBranches: string[] = []
   const failures: CleanupFailure[] = []
   const forceSet = new Set(input.forceBranches)
 
+  const selectedTrees = new Map(selected.map((tree) => [tree.path, tree]))
   const currentTrees = new Map(project.worktrees.map((tree) => [tree.path, tree]))
-  for (const path of new Set(input.worktrees)) {
-    const tree = currentTrees.get(path)
+  const usedWorktreeIds = worktreesInUse(dir, projectId)
+  const changedBranches = new Set<string>()
+  for (const path of paths) {
+    const tree = selectedTrees.get(path)
     const label = tree && tree.branch !== detachedHead ? tree.branch : basename(path)
     const fail = (reason: string) =>
       failures.push({ kind: 'worktree', target: path, label, reason })
@@ -293,18 +310,20 @@ export async function cleanupProject(
       fail('メインのワークツリーは削除できません')
       continue
     }
+    if (!Bun.deepEquals(tree, currentTrees.get(path))) {
+      changedBranches.add(tree.branch)
+      fail('ワークツリーの状態が変わりました。画面を開き直してからお試しください')
+      continue
+    }
     if (tree.locked) {
       fail('ロックされているため削除できません')
       continue
     }
-    if (tree.available && !(await isClean(tree.path))) {
+    if (dirty.has(path)) {
       fail('未コミットの変更や未追跡ファイルがあります')
       continue
     }
-    const inUse = savedAgents(dir).some(
-      (agent) => agent.projectId === projectId && agent.worktreeId === tree.id,
-    )
-    if (inUse) {
+    if (usedWorktreeIds.has(tree.id)) {
       fail('エージェントが使用中です')
       continue
     }
@@ -312,21 +331,28 @@ export async function cleanupProject(
     else fail('ワークツリーを削除できませんでした')
   }
 
-  const checkedOut = checkedOutBranches(detailedWorktrees(root))
-  const branches = localBranches(root)
-  const existingBranches = new Set(branches.map((item) => item.name))
-  const targets = mergeTargets(root, project.worktreeBase, defaultBranch)
+  const branches = selectedBranches()
+  const currentHeads = new Map(branches.map(({ name, head }) => [name, head]))
+  const checkedOut = checkedOutBranches(branches.length ? detailedWorktrees(root) : [])
+  const targets = branches.length ? mergeTargets(root, project.worktreeBase, defaultBranch) : []
   const mergedSet = mergedBranchNames(root, targets, branches)
 
-  for (const name of new Set(input.branches)) {
+  for (const name of names) {
     const fail = (reason: string) =>
       failures.push({ kind: 'branch', target: name, label: name, reason })
-    if (!existingBranches.has(name)) {
+    if (!currentHeads.has(name)) {
       fail('ブランチが見つかりません')
       continue
     }
     if (name === defaultBranch) {
       fail('デフォルトブランチは削除できません')
+      continue
+    }
+    if (
+      changedBranches.has(name) ||
+      (initialHeads && initialHeads.get(name) !== currentHeads.get(name))
+    ) {
+      fail('ブランチの状態が変わりました。画面を開き直してからお試しください')
       continue
     }
     if (checkedOut.has(name)) {

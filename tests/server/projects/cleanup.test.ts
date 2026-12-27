@@ -482,6 +482,50 @@ test('squash-merged branches count as merged until they gain new commits', async
   }
 })
 
+test.each(['switch', 'commit'])(
+  'cleanup protects a worktree and its branch after a concurrent %s',
+  async (change) => {
+    const dir = await createSandbox()
+    try {
+      const root = dir + '/sandbox'
+      const linked = dir + '/linked'
+      await commit(root, 'init', '2026-01-10T00:00:00Z')
+      await Bun.$`git -C ${root} worktree add -q -b topic ${linked}`
+      await Bun.$`git -C ${root} branch moving`
+      await Bun.$`git -C ${root} branch unchanged`
+      await commit(root, 'next', '2026-01-11T00:00:00Z')
+      const app = createApi(dir)
+      const cookie = (await submit(app, 'register')).headers.get('set-cookie')!.split(';')[0]!
+      const status = await holdGitStatus(root)
+      const cleaning = app.request('/projects/sandbox/cleanup', {
+        method: 'POST',
+        headers: { cookie, 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          worktrees: [linked],
+          branches: ['topic', 'moving', 'unchanged'],
+          forceBranches: ['topic', 'moving'],
+        }),
+      })
+      await status.untilRunning()
+      await Bun.$`git -C ${root} update-ref refs/heads/moving refs/heads/main`
+      if (change === 'switch')
+        await Bun.$`git -C ${linked} -c core.fsmonitor=false switch -qc other`
+      else await Bun.$`git -C ${linked} update-ref HEAD refs/heads/main`
+      await status.release()
+      const result = (await (await cleaning).json()) as CleanupResult
+      expect(result.deletedWorktrees).toEqual([])
+      expect(result.deletedBranches).toEqual(['unchanged'])
+      expect(result.failures.map(({ target }) => target)).toEqual([linked, 'topic', 'moving'])
+      expect(worktrees(root)).toHaveLength(2)
+      expect(await branchExists(root, 'topic')).toBe(true)
+      expect(await branchExists(root, 'moving')).toBe(true)
+      expect(await branchExists(root, 'unchanged')).toBe(false)
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  },
+)
+
 test('cleanup keeps a worktree that gains an agent while it is checked', async () => {
   const dir = mkdtempSync(tmpdir() + '/hwcx-cleanup-race-')
   try {
