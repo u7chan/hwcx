@@ -1,7 +1,7 @@
 import { accessSync, constants, statSync } from 'node:fs'
 import { isAbsolute } from 'node:path'
 import type { RestartFailure, SelfRestartSettings } from '../../shared/self-restart'
-import { registeredProject } from '../projects/registry'
+import { registeredWorktrees } from '../projects/registry'
 import { readSettings, writeSettings } from '../settings'
 
 const responseFlushMs = 100
@@ -48,7 +48,7 @@ export function createSelfRestart(dir: string, onServer: boolean) {
   }
 
   function targetCheckout(projectId: string) {
-    return registeredProject(dir, projectId)?.worktrees[0]?.path
+    return registeredWorktrees(dir, projectId)?.[0]?.path
   }
 
   function start() {

@@ -3,7 +3,7 @@ import type { EnvironmentFolder } from '../../shared/environment'
 import { envExampleNames } from '../../shared/env-file'
 import { exampleKeys } from '../conversation/env-file'
 import { gitRecords } from '../conversation/workspace-tree'
-import { registeredProject } from '../projects/registry'
+import { registeredWorktrees } from '../projects/registry'
 
 const appFileNames = new Set([
   'package.json',
@@ -42,9 +42,9 @@ async function appFolders(worktree: string) {
 }
 
 export async function environmentFolders(dir: string, projectId: string) {
-  const project = registeredProject(dir, projectId)
-  if (!project) return
-  const worktrees = project.worktrees.filter((tree) => tree.available).map((tree) => tree.path)
+  const trees = registeredWorktrees(dir, projectId)
+  if (!trees) return
+  const worktrees = trees.filter((tree) => tree.available).map((tree) => tree.path)
   const found = await Promise.all(worktrees.map(appFolders))
   const folders = [...new Set([root, ...found.flat()])].toSorted()
   return Promise.all(

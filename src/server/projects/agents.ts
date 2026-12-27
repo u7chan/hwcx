@@ -7,7 +7,7 @@ import type { Agent, Project, Provider } from '../../shared/project'
 import { isolatedDir } from '../isolation/paths'
 import { isOutOfReach } from '../isolation/reach'
 import { keepNameInUsageLog } from '../isolation/usage-log'
-import { registeredProject, registeredProjects } from './registry'
+import { registeredProjects, registeredWorktrees } from './registry'
 import { removeAgentSession } from './sessions'
 import { reorder } from '../order'
 import { readSettings, writeSettings } from '../settings'
@@ -185,17 +185,15 @@ export function findWorktreeWorkspace(
   projectId: string,
   worktreeId: string,
 ): Workspace | undefined {
-  const tree = registeredProject(dir, projectId)?.worktrees.find((item) => item.id === worktreeId)
+  const tree = registeredWorktrees(dir, projectId)?.find((item) => item.id === worktreeId)
   if (tree?.available) return { cwd: tree.path }
 }
 
 export function findTarget(dir: string, id: string): Target | undefined {
   const agent = savedAgents(dir).find((item) => item.id === id)
   if (!agent) return
-  const tree = registeredProject(dir, agent.projectId)?.worktrees.find(
-    (item) => item.id === agent.worktreeId,
-  )
-  if (!tree?.available) return
+  const workspace = findWorktreeWorkspace(dir, agent.projectId, agent.worktreeId)
+  if (!workspace) return
   return {
     id,
     cli: agent.provider,
@@ -206,7 +204,7 @@ export function findTarget(dir: string, id: string): Target | undefined {
     compactionPostponed: agent.compactionPostponed,
     remoteMcpServers: agent.remoteMcpServers,
     ...(agent.isolation ? { isolation: { ...agent.isolation, dir: isolatedDir(dir, id) } } : {}),
-    cwd: tree.path,
+    cwd: workspace.cwd,
     name: terminalName(id),
   }
 }
