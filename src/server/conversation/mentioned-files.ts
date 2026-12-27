@@ -1,7 +1,6 @@
 import { markdownImagePattern } from '../../shared/attachments'
 import { isAbsolute } from 'node:path'
 import type { Target } from '../projects/agents'
-import { mentionedCommits } from './commits'
 import { imageExtensionPattern } from './attachments'
 import { generatedImageAt } from './generated-images'
 import type { Message } from './history'
@@ -50,14 +49,13 @@ export async function withMentionedFiles(
       ? paths[i].startsWith('/tmp/')
       : message.images || isAbsolute(paths[i]) || inlinePaths.has(reference),
   )
-  const [urls, files, commits] = await Promise.all([
+  const [urls, files] = await Promise.all([
     Promise.all(
       imagePaths.map((path) =>
         mentionedImageUrl(agent, localPath(path), mentioned, temporaryPaths),
       ),
     ),
     Promise.all(paths.map((path) => linkedFile(agent.cwd, path, mentioned))),
-    mentionedCommits(agent.cwd, message.text),
   ])
   const inlineImages: Record<string, string> = {}
   for (const [i, url] of urls.entries()) {
@@ -77,6 +75,5 @@ export async function withMentionedFiles(
     ...(images.size ? { images: [...images] } : {}),
     ...(hasInlineImages ? { inlineImages } : {}),
     ...(links.length ? { links } : {}),
-    ...(commits.length ? { commits } : {}),
   }
 }
