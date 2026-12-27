@@ -54,9 +54,7 @@ export function canDisableSkills(provider: Provider) {
   return provider !== 'agy'
 }
 
-export function canPostponeCompaction(provider: Provider) {
-  return provider === 'claude' || provider === 'agy'
-}
+export const codexPostponedCompaction = { contextWindow: 872_000, threshold: 700_000 }
 
 export type Agent = {
   permissionMode?: PermissionMode

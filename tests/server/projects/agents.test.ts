@@ -146,7 +146,7 @@ test('created agents persist and route requests to distinct terminals in the sel
     { provider: 'agy', permissionMode: 'auto' },
     { provider: 'agy', skillsDisabled: true },
     { skillsDisabled: 'yes' },
-    { provider: 'codex', compactionPostponed: true },
+    { provider: 'codex', compactionPostponed: 1 },
     { provider: 'claude', compactionPostponed: 'yes' },
   ])
     expect((await post(invalid)).status).toBe(400)
@@ -402,7 +402,6 @@ test('switching compaction saves the setting only when the agent is restarted', 
       })
     ).status
   expect(await change('unknown', true)).toBe(404)
-  expect(await change('codex', true)).toBe(400)
   expect(await change('claude', 'yes')).toBe(400)
   expect(await change('claude', true)).toBe(409)
   expect(findTarget(dir, 'claude')?.compactionPostponed).toBeUndefined()
@@ -410,6 +409,10 @@ test('switching compaction saves the setting only when the agent is restarted', 
   expect(await change('claude', true)).toBe(200)
   expect(await change('claude', true)).toBe(200)
   expect(restarts).toBe(2)
+  expect(await change('codex', true)).toBe(200)
+  expect(findTarget(dir, 'codex')?.compactionPostponed).toBe(true)
+  expect(await change('codex', false)).toBe(200)
+  expect(findTarget(dir, 'codex')?.compactionPostponed).toBe(false)
   expect(await change('agy', true)).toBe(200)
   expect(findTarget(dir, 'agy')?.compactionPostponed).toBe(true)
   expect(await change('agy', false)).toBe(200)

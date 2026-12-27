@@ -9,7 +9,6 @@ import {
   isPermissionMode,
   isProvider,
   canDisableSkills,
-  canPostponeCompaction,
   detachedHead,
   type Agent,
   type PermissionMode,
@@ -254,7 +253,7 @@ function AddAgentForm({
             provider,
             permissionMode,
             skillsDisabled: canDisableSkills(provider) && !skillsOn,
-            compactionPostponed: canPostponeCompaction(provider) && compactionPostponed,
+            compactionPostponed,
             model: model?.id,
             effort,
             remoteMcpNames: remoteMcpOn ? remoteMcpNames : [],
@@ -501,21 +500,20 @@ function AddAgentForm({
                   </div>
                 )
               )}
-              {canPostponeCompaction(provider) && (
-                <div class="compaction-picker">
-                  自動圧縮
-                  <ModeSwitch
-                    value={compactionPostponed}
-                    options={[
-                      [false, '標準'],
-                      [true, '長め'],
-                    ]}
-                    disabled={saving}
-                    onChange={setCompactionPostponed}
-                  />
-                  <small>{compactionLengthsText(provider)}トークンで圧縮</small>
-                </div>
-              )}
+
+              <div class="compaction-picker">
+                自動圧縮
+                <ModeSwitch
+                  value={compactionPostponed}
+                  options={[
+                    [false, '標準'],
+                    [true, '長め'],
+                  ]}
+                  disabled={saving}
+                  onChange={setCompactionPostponed}
+                />
+                <small>{compactionLengthsText(provider)}トークンで圧縮</small>
+              </div>
             </div>
           </details>
         </div>
