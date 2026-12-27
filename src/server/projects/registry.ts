@@ -18,6 +18,10 @@ function registrations(dir: string): Registration[] {
   return readSettings(dir + '/projects.json', [])
 }
 
+function registration(dir: string, id: string) {
+  return registrations(dir).find((item) => item.id === id)
+}
+
 export function registerProject(dir: string, input: string) {
   const path = repositoryRoot(input)
   if (!path) return 'invalid'
@@ -52,19 +56,28 @@ function locateFavoritePaths(paths: string[], trees: Worktree[]): FavoritePath[]
   }))
 }
 
-function toProject({ id, path, favoritePaths = [], favoritePrompts = [] }: Registration): Project {
+function ownWorktrees(path: string) {
   const trees = worktrees(path)
-  const ownTrees = trees[0]?.path === path ? trees : []
-  const url = trees[0]?.path === path && originUrl(path)
+  return trees[0]?.path === path ? trees : []
+}
+
+export function registeredWorktrees(dir: string, id: string) {
+  const project = registration(dir, id)
+  return project && ownWorktrees(project.path)
+}
+
+function toProject({ id, path, favoritePaths = [], favoritePrompts = [] }: Registration): Project {
+  const trees = ownWorktrees(path)
+  const url = trees.length ? originUrl(path) : undefined
   return {
     id,
     name: basename(path),
     repository: url
       ? { kind: 'remote', url }
       : { kind: 'local', path, displayPath: displayPath(path) },
-    worktreeBase: trees[0]?.path === path ? worktreeBase(path) : undefined,
-    worktrees: ownTrees,
-    favoritePaths: locateFavoritePaths(favoritePaths, ownTrees),
+    worktreeBase: trees.length ? worktreeBase(path) : undefined,
+    worktrees: trees,
+    favoritePaths: locateFavoritePaths(favoritePaths, trees),
     favoritePrompts,
     agents: [],
   }
@@ -75,12 +88,12 @@ export function registeredProjects(dir: string) {
 }
 
 export function registeredProject(dir: string, id: string) {
-  const registration = registrations(dir).find((item) => item.id === id)
-  return registration && toProject(registration)
+  const project = registration(dir, id)
+  return project && toProject(project)
 }
 
 export function isRegisteredProject(dir: string, id: string) {
-  return registrations(dir).some((item) => item.id === id)
+  return !!registration(dir, id)
 }
 
 export function registeredProjectId(dir: string, path: string) {
@@ -112,8 +125,8 @@ export function removeFavoritePaths(dir: string, id: string, removed: string[]) 
 }
 
 export function readFavoritePrompts(dir: string, id: string) {
-  const registration = registrations(dir).find((item) => item.id === id)
-  return registration && (registration.favoritePrompts ?? [])
+  const project = registration(dir, id)
+  return project && (project.favoritePrompts ?? [])
 }
 
 export function writeFavoritePrompts(dir: string, id: string, favoritePrompts: FavoritePrompt[]) {

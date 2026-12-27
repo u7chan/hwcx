@@ -4,6 +4,7 @@ import { createApi } from '../../../src/server/api'
 import { writeRemoteMcp } from '../../../src/server/mcp/remote-registry'
 import {
   findTarget,
+  findWorktreeWorkspace,
   savedAgents,
   setCompactionPostponed,
   type Target,
@@ -35,6 +36,16 @@ test('GET /projects returns Git projects with agents and worktrees', async () =>
       worktrees: [{ id: 'main', path: dir + '/sandbox', branch: 'main', available: true }],
     },
   ])
+})
+
+test('a missing repository never falls back to its parent checkout', async () => {
+  const cwd = dir + '/sandbox'
+  expect(findTarget(dir, 'codex')?.cwd).toBe(cwd)
+  expect(findWorktreeWorkspace(dir, 'sandbox', 'main')).toEqual({ cwd })
+  await Bun.$`git init -q -b main ${dir}`
+  rmSync(cwd + '/.git', { recursive: true })
+  expect(findTarget(dir, 'codex')).toBeUndefined()
+  expect(findWorktreeWorkspace(dir, 'sandbox', 'main')).toBeUndefined()
 })
 
 test('agent status events send only changed statuses and clear them when reading fails', async () => {
