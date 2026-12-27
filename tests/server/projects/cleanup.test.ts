@@ -329,6 +329,12 @@ test('agent close can optionally delete merged or confirmed unmerged worktree br
     expect(
       await (await app.request(`/agents/${mergedAgent}/worktree-branch`, { headers })).json(),
     ).toEqual({ branch: 'topic-merged', merged: true, noCommits: true })
+    const duplicate = dir + '/wt-duplicate'
+    await Bun.$`git -C ${root} worktree add -q --force ${duplicate} topic-merged`
+    expect(
+      await (await app.request(`/agents/${mergedAgent}/worktree-branch`, { headers })).json(),
+    ).toEqual({ branch: null, merged: false, noCommits: false })
+    await Bun.$`git -C ${root} worktree remove ${duplicate}`
     expect(
       await (await app.request(`/agents/${landedAgent}/worktree-branch`, { headers })).json(),
     ).toEqual({ branch: 'topic-landed', merged: true, noCommits: false })

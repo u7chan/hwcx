@@ -8,10 +8,10 @@ import {
   type CleanupFailure,
   type CleanupResult,
   type CleanupWorktree,
-  type Project,
   type ProjectCleanupInfo,
 } from '../../shared/project'
-import { projectList, removableWorktreeRoot, savedAgents } from './agents'
+import { agentCheckout, projectList, savedAgents } from './agents'
+import { projectCheckout, type ProjectCheckout } from './registry'
 import {
   detailedWorktrees,
   gitSync,
@@ -22,7 +22,7 @@ import {
 
 const maxConcurrentStatusChecks = 6
 
-function resolvedDefaultBranch(project: Project) {
+function resolvedDefaultBranch(project: ProjectCheckout) {
   const name = defaultBranchName(project)
   return name && name !== detachedHead ? name : undefined
 }
@@ -72,7 +72,7 @@ function isSquashMerged(root: string, branch: string, targets: string[]) {
   })
 }
 
-function mergedBranchNames(root: string, targets: string[]) {
+function mergedBranchNames(root: string, targets: string[], branches: { name: string }[]) {
   const merged = new Set<string>()
   for (const target of targets) {
     const git = gitSync(
@@ -87,7 +87,7 @@ function mergedBranchNames(root: string, targets: string[]) {
       if (line) merged.add(line)
     }
   }
-  for (const { name } of localBranches(root)) {
+  for (const { name } of branches) {
     if (!merged.has(name) && isSquashMerged(root, name, targets)) merged.add(name)
   }
   return merged
@@ -191,21 +191,25 @@ export async function projectCleanupInfo(
   dir: string,
   projectId: string,
 ): Promise<ProjectCleanupInfo | undefined> {
-  const project = projectList(dir).find((item) => item.id === projectId)
+  const project = projectCheckout(dir, projectId)
   const mainTree = project?.worktrees[0]
   if (!project || !mainTree?.available) return
   const root = mainTree.path
   const defaultBranch = resolvedDefaultBranch(project)
-  const trees = detailedWorktrees(root)
+  const trees = project.worktrees
   const targets = mergeTargets(root, project.worktreeBase, defaultBranch)
-  const mergedSet = mergedBranchNames(root, targets)
   const rawBranches = localBranches(root)
+  const mergedSet = mergedBranchNames(root, targets, rawBranches)
   const branchTimestamps = new Map(rawBranches.map((item) => [item.name, item.updatedAt]))
   const headTimestamps = commitTimestamps(
     root,
     trees.flatMap((tree) => (tree.head && !branchTimestamps.has(tree.branch) ? [tree.head] : [])),
   )
-  const usedWorktreeIds = new Set(project.agents.map((agent) => agent.worktreeId))
+  const usedWorktreeIds = new Set(
+    savedAgents(dir)
+      .filter((agent) => agent.projectId === projectId)
+      .map((agent) => agent.worktreeId),
+  )
   const pathsToCheck = trees
     .filter(
       (tree) =>
@@ -265,7 +269,7 @@ export async function cleanupProject(
   projectId: string,
   input: { worktrees: string[]; branches: string[]; forceBranches: string[] },
 ): Promise<CleanupResult | undefined> {
-  const project = projectList(dir).find((item) => item.id === projectId)
+  const project = projectCheckout(dir, projectId)
   const mainTree = project?.worktrees[0]
   if (!project || !mainTree?.available) return
   const root = mainTree.path
@@ -275,7 +279,7 @@ export async function cleanupProject(
   const failures: CleanupFailure[] = []
   const forceSet = new Set(input.forceBranches)
 
-  const currentTrees = new Map(detailedWorktrees(root).map((tree) => [tree.path, tree]))
+  const currentTrees = new Map(project.worktrees.map((tree) => [tree.path, tree]))
   for (const path of new Set(input.worktrees)) {
     const tree = currentTrees.get(path)
     const label = tree && tree.branch !== detachedHead ? tree.branch : basename(path)
@@ -309,9 +313,10 @@ export async function cleanupProject(
   }
 
   const checkedOut = checkedOutBranches(detailedWorktrees(root))
-  const existingBranches = new Set(localBranches(root).map((item) => item.name))
+  const branches = localBranches(root)
+  const existingBranches = new Set(branches.map((item) => item.name))
   const targets = mergeTargets(root, project.worktreeBase, defaultBranch)
-  const mergedSet = mergedBranchNames(root, targets)
+  const mergedSet = mergedBranchNames(root, targets, branches)
 
   for (const name of new Set(input.branches)) {
     const fail = (reason: string) =>
@@ -352,23 +357,26 @@ export async function cleanupProject(
   }
 }
 
-function deletableWorktreeBranch(root: string, worktreePath: string, defaultBranch?: string) {
-  const trees = detailedWorktrees(root)
-  const tree = trees.find((item) => item.id !== 'main' && item.path === worktreePath)
-  if (!tree?.available || tree.branch === detachedHead || tree.branch === defaultBranch) return
-  if (trees.filter((item) => item.branch === tree.branch).length > 1) return
+function deletableWorktreeBranch(
+  project: ProjectCheckout,
+  tree: DetailedWorktree,
+  defaultBranch?: string,
+) {
+  if (tree.branch === detachedHead || tree.branch === defaultBranch) return
+  if (project.worktrees.some((item) => item.id !== tree.id && item.branch === tree.branch)) return
+  const root = project.worktrees[0].path
   if (gitSync(root, 'show-ref', '--verify', '--quiet', 'refs/heads/' + tree.branch).success)
     return tree.branch
 }
 
 export function agentWorktreeBranch(dir: string, agentId: string): AgentWorktreeBranch | undefined {
-  const project = projectList(dir).find((item) => item.agents.some((agent) => agent.id === agentId))
-  const agent = project?.agents.find((item) => item.id === agentId)
-  if (!project || !agent) return
-  const root = removableWorktreeRoot(dir, agentId, agent.worktreeId)
+  const checkout = agentCheckout(dir, agentId)
+  if (!checkout) return
+  const { project, linked } = checkout
   const defaultBranch = resolvedDefaultBranch(project)
-  const branch = root && deletableWorktreeBranch(root, agent.worktreeId, defaultBranch)
+  const branch = linked && deletableWorktreeBranch(project, linked, defaultBranch)
   if (!branch) return { branch: null, merged: false, noCommits: false }
+  const root = project.worktrees[0].path
   const targets = mergeTargets(root, project.worktreeBase, defaultBranch)
   const merged = isBranchMerged(root, branch, targets)
   return { branch, merged, noCommits: merged && hasNoCommitsSinceCreated(root, branch) }
@@ -381,13 +389,12 @@ export function prepareAgentBranchDeletion(
   branch: string,
   force: boolean,
 ): { root: string; targets: string[] } | { error: string } {
-  const project = projectList(dir).find((item) =>
-    item.agents.some((agent) => agent.id === agentId && agent.worktreeId === worktreePath),
-  )
-  const root = removableWorktreeRoot(dir, agentId, worktreePath)
-  if (!project || !root) return { error: 'メインの作業先は削除できません' }
+  const checkout = agentCheckout(dir, agentId)
+  if (checkout?.linked?.path !== worktreePath) return { error: 'メインの作業先は削除できません' }
+  const { project, linked } = checkout
+  const root = project.worktrees[0].path
   const defaultBranch = resolvedDefaultBranch(project)
-  if (deletableWorktreeBranch(root, worktreePath, defaultBranch) !== branch)
+  if (deletableWorktreeBranch(project, linked, defaultBranch) !== branch)
     return { error: 'ブランチの状態が変わりました。画面を開き直してからお試しください' }
   const targets = mergeTargets(root, project.worktreeBase, defaultBranch)
   if (!force && !isBranchMerged(root, branch, targets))
