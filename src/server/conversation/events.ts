@@ -5,15 +5,16 @@ import { NotInstalledError, requireHc } from '../terminal/installation'
 import { startupMs } from '../terminal/terminal'
 
 type Listener = { sessionId?: string; refresh: () => void; close: () => void }
+type Watcher = Pick<ReturnType<typeof startWatcher>, 'stdout' | 'kill'>
 
-function oneAtATime(task: () => Promise<void>) {
+function oneAtATime(active: () => boolean, task: () => Promise<void>) {
   let running = false
   let requested = false
   return async () => {
     requested = true
     if (running) return
     running = true
-    while (requested) {
+    while (requested && active()) {
       requested = false
       try {
         await task()
@@ -37,13 +38,11 @@ const coalesceEventsMs = 350
 export const rereadWhileWorkingMs = 2000
 
 export class HistoryEvents {
-  constructor(
-    private start: () => Pick<ReturnType<typeof startWatcher>, 'stdout' | 'kill'> = startWatcher,
-  ) {}
+  constructor(private start: () => Watcher = startWatcher) {}
 
   onTitle = new Map<string, (title: string) => void>()
   private listeners = new Set<Listener>()
-  private watcher?: Pick<ReturnType<typeof startWatcher>, 'stdout' | 'kill'>
+  private watcher?: Watcher
   private timer?: ReturnType<typeof setTimeout>
   private startupTimer?: ReturnType<typeof setTimeout>
 
@@ -52,6 +51,8 @@ export class HistoryEvents {
     if (!this.listeners.size) {
       clearTimeout(this.timer)
       this.timer = undefined
+      clearTimeout(this.startupTimer)
+      this.startupTimer = undefined
       this.watcher?.kill()
       this.watcher = undefined
     }
@@ -60,7 +61,7 @@ export class HistoryEvents {
 
   watchInBackground(read: () => Promise<void>, onClosed: () => void) {
     const listener: Listener = {
-      refresh: oneAtATime(read),
+      refresh: oneAtATime(() => this.listeners.has(listener), read),
       close: () => {
         if (this.remove(listener)) onClosed()
       },
@@ -96,13 +97,13 @@ export class HistoryEvents {
           if (session.revoked || session.expires <= Date.now()) return close()
           controller.enqueue(encoder.encode(data))
         }
-        const refresh = oneAtATime(async () => {
+        const active = () => this.listeners.has(listener)
+        const refresh = oneAtATime(active, async () => {
           clearTimeout(rereadTimer)
           const update = await read()
-          if (!this.listeners.has(listener)) return
+          if (!active()) return
           if (update) write('data: ' + JSON.stringify(update) + '\n\n')
-          if (isWorking() && this.listeners.has(listener))
-            rereadTimer = setTimeout(refresh, rereadWhileWorkingMs)
+          if (isWorking() && active()) rereadTimer = setTimeout(refresh, rereadWhileWorkingMs)
         })
         const listener: Listener = { sessionId: session.id, refresh, close }
         this.listeners.add(listener)
@@ -138,7 +139,7 @@ export class HistoryEvents {
   }
 
   recheckAfterStartup() {
-    if (this.startupTimer) return
+    if (!this.listeners.size || this.startupTimer) return
     this.startupTimer = setTimeout(() => {
       this.startupTimer = undefined
       this.changed()
@@ -146,8 +147,9 @@ export class HistoryEvents {
   }
 
   private async watch() {
+    let proc: Watcher | undefined
     try {
-      const proc = this.start()
+      proc = this.start()
       this.watcher = proc
       let initial = true
       const lines = createInterface({ input: Readable.from(proc.stdout) })
@@ -167,11 +169,12 @@ export class HistoryEvents {
         )
           this.changed()
       }
-      if (this.watcher !== proc) return
     } catch (error) {
+      if (this.watcher !== proc) return
       console.error('hc events', error)
       if (error instanceof NotInstalledError) return
     }
-    for (const listener of this.listeners) listener.close()
+    if (this.watcher !== proc) return
+    for (const listener of [...this.listeners]) listener.close()
   }
 }

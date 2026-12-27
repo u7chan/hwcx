@@ -68,6 +68,61 @@ test('a working conversation is read again without a terminal event until it sto
   }
 })
 
+test('stopping a watcher drops refreshes queued behind an unfinished read', async () => {
+  const events = new HistoryEvents(() => Bun.spawn(['cat'], { stdin: 'pipe', stdout: 'pipe' }))
+  const pending = Promise.withResolvers<void>()
+  let reads = 0
+  const stop = events.watchInBackground(
+    async () => {
+      reads++
+      await pending.promise
+    },
+    () => {},
+  )
+  jest.useFakeTimers()
+  try {
+    events.changed()
+    jest.advanceTimersByTime(1000)
+  } finally {
+    jest.useRealTimers()
+    stop()
+    pending.resolve()
+  }
+  await Bun.sleep(0)
+  expect(reads).toBe(1)
+})
+
+test('a late error from a stopped watcher does not close the next subscription', async () => {
+  const sources: ReadableStreamDefaultController<Uint8Array<ArrayBuffer>>[] = []
+  const events = new HistoryEvents(() => ({
+    stdout: new ReadableStream<Uint8Array<ArrayBuffer>>({
+      start(controller) {
+        sources.push(controller)
+      },
+    }),
+    kill() {},
+  }))
+  const closed: string[] = []
+  const watch = (name: string) =>
+    events.watchInBackground(
+      async () => {},
+      () => closed.push(name),
+    )
+  const first = watch('first')
+  first()
+  const second = watch('second')
+  try {
+    sources[0].error(new Error('old watcher stopped'))
+    await Bun.sleep(0)
+    expect(closed).toEqual([])
+    sources[1].close()
+    await Bun.sleep(0)
+    expect(closed).toEqual(['second'])
+  } finally {
+    second()
+  }
+})
+
 test('a watcher keeps reading after one read fails', async () => {
   const events = new HistoryEvents(() => Bun.spawn(['cat'], { stdin: 'pipe', stdout: 'pipe' }))
   let reads = 0
