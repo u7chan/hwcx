@@ -2,7 +2,6 @@ import { agentHash, type Agent } from '../../shared/project'
 import { UsageSummary } from '../settings/access-log'
 import { conversationLog, openAccessLog } from '../settings/access-log-store'
 import { agentStatuses } from './agent-status-store'
-import { canRequestPreview, previewRequestedIds, requestPreview } from './isolated-agents-store'
 import { reservedModelName } from './models-store'
 import { navigate } from './navigation-store'
 import { getSelectedAgent, isolatedAgentsOf } from './projects-store'
@@ -61,15 +60,6 @@ function IsolatedAgentCard({ agent, projectId }: { agent: Agent; projectId: stri
         </span>
       </p>
       <footer>
-        {progress === 'done' && !agent.isolation?.agentCreatesFolder && (
-          <button
-            type="button"
-            disabled={!canRequestPreview.value || previewRequestedIds.value.has(agent.id)}
-            onClick={() => void requestPreview(agent)}
-          >
-            プレビューを頼む
-          </button>
-        )}
         <button type="button" onClick={() => navigate(agentHash(projectId, agent.id), 'GUI')}>
           会話を開く
         </button>
