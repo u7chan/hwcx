@@ -1,7 +1,8 @@
 import { rmSync } from 'node:fs'
 import { afterEach, beforeEach, expect, test } from 'bun:test'
 import { createApi } from '../../../src/server/api'
-import { parseListeners, parsePortRange } from '../../../src/server/ports/ports'
+import { listPreviewPorts, parseListeners, parsePortRange } from '../../../src/server/ports/ports'
+import { registerProject, registeredProjectId } from '../../../src/server/projects/registry'
 import type { AgentTerminal } from '../../../src/server/terminal/terminal'
 import type { PreviewPort } from '../../../src/shared/ports'
 import { createSandbox, submit } from '../../helpers'
@@ -111,6 +112,49 @@ test('nothing is listed or stopped without a preview range', async () => {
   })
   expect(stop.status).toBe(404)
   expect((await createApi(dir).request('/ports')).status).toBe(401)
+})
+
+test('an empty preview range skips terminal discovery', async () => {
+  const server = Bun.serve({ port: 0, fetch: () => new Response() })
+  try {
+    let reads = 0
+    const range = { first: server.port!, last: server.port! }
+    const ports = await listPreviewPorts(dir, range, async () => {
+      reads++
+      return []
+    })
+    expect(ports).toEqual([])
+    expect(reads).toBe(0)
+  } finally {
+    await server.stop(true)
+  }
+})
+
+test('a preview that exits during terminal discovery is omitted', async () => {
+  const port = freePort()
+  const child = Bun.spawn(['bun', '-e', serveForever(port)], { cwd: dir })
+  spawned.push(child)
+  const { list } = await signedIn(port)
+  expect(await listed(list)).toHaveLength(1)
+  const ports = await listPreviewPorts(dir, { first: port, last: port }, async () => {
+    child.kill()
+    await child.exited
+    return []
+  })
+  expect(ports).toEqual([])
+})
+
+test('a preview without a known agent uses the innermost registered worktree', async () => {
+  const cwd = dir + '/sandbox/nested'
+  await Bun.$`git init -q -b main ${cwd}`
+  expect(registerProject(dir, cwd)).toBe('created')
+  const port = freePort()
+  const child = Bun.spawn(['bun', '-e', serveForever(port)], { cwd })
+  spawned.push(child)
+  const { list } = await signedIn(port)
+  const [found] = await listed(list)
+  expect(found).toMatchObject({ projectId: registeredProjectId(dir, cwd), worktreeId: 'main' })
+  expect(found!.agentId).toBeUndefined()
 })
 
 test('a server names the agent that launched it and stops alone inside a shared group', async () => {

@@ -3,7 +3,6 @@ import { validator } from 'hono/validator'
 import type { PreviewPorts } from '../../shared/ports'
 import type { AuthBindings } from '../auth/auth'
 import { previewUrlTemplates } from '../messaging/config'
-import { projectList } from '../projects/agents'
 import type { agentTerminals } from '../terminal/terminal'
 import { listPreviewPorts, parsePortRange, stopPreviewPort } from './ports'
 
@@ -22,8 +21,7 @@ export function portRoutes(
       }
       if (!range) return c.json(empty, 200)
       try {
-        const terminals = await getAgentTerminals().catch(() => [])
-        const ports = await listPreviewPorts(range, terminals, projectList(dir))
+        const ports = await listPreviewPorts(dir, range, getAgentTerminals)
         return c.json({ ...empty, ports }, 200)
       } catch (error) {
         console.error(c.req.path, error)

@@ -72,6 +72,12 @@ export function registeredWorktrees(dir: string, id: string) {
   return project && ownWorktrees(project.path)
 }
 
+export function worktreeLocations(dir: string) {
+  return registrations(dir).flatMap(({ id: projectId, path }) =>
+    ownWorktrees(path).map((tree) => ({ projectId, worktreeId: tree.id, path: tree.path })),
+  )
+}
+
 function checkout({ id, path }: Registration) {
   const trees = ownWorktrees(path)
   return { id, worktrees: trees, worktreeBase: trees.length ? worktreeBase(path) : undefined }
