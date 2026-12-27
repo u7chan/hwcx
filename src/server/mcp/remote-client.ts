@@ -1,3 +1,5 @@
+import { readEventData } from '../event-stream'
+
 type RpcMessage = {
   id?: unknown
   result?: Record<string, unknown>
@@ -22,46 +24,15 @@ export class RemoteHttpError extends Error {
 
 export class RemoteRpcError extends Error {}
 
-function eventData(event: string) {
-  return event
-    .split(/\r?\n/)
-    .filter((line) => line.startsWith('data:'))
-    .map((line) => line.slice('data:'.length).trimStart())
-    .join('\n')
-}
-
-async function readEventStreamReply(body: ReadableStream<Uint8Array>, id: number) {
-  const reader = body.getReader()
-  const decoder = new TextDecoder()
-  const separator = /\r?\n\r?\n/
-  let chunks: string[] = []
-  let tail = ''
-  try {
-    while (true) {
-      const { value, done } = await reader.read()
-      if (done) return
-      const text = decoder.decode(value, { stream: true })
-      const received = tail + text
-      tail = received.slice(-3)
-      chunks.push(text)
-      if (!separator.test(received)) continue
-      const events = chunks.join('').split(separator)
-      chunks = [events.pop()!]
-      for (const event of events) {
-        const data = eventData(event)
-        if (!data) continue
-        const message = JSON.parse(data) as RpcMessage | null
-        if (message?.id === id) return message
-      }
-    }
-  } finally {
-    reader.cancel().catch(() => {})
-  }
-}
-
 async function readReply(response: Response, id: number) {
-  if (response.body && response.headers.get('content-type')?.includes('text/event-stream'))
-    return readEventStreamReply(response.body, id)
+  if (response.body && response.headers.get('content-type')?.includes('text/event-stream')) {
+    for await (const data of readEventData(response.body.getReader())) {
+      if (!data) continue
+      const message = JSON.parse(data) as RpcMessage | null
+      if (message?.id === id) return message
+    }
+    return
+  }
   const message = (await response.json()) as RpcMessage | null
   if (message?.id === id) return message
 }
