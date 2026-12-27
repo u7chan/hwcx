@@ -10,6 +10,7 @@ import { writeSettings } from '../settings'
 import { readRemoteMcp } from '../mcp/remote-registry'
 import {
   addFavoritePath,
+  isRegisteredProject,
   registerProject,
   registeredProject,
   removeFavoritePaths,
@@ -519,8 +520,10 @@ export function projectRoutes(
       }),
       (c) => {
         const { projectId, agentId } = c.req.param()
-        const project = projectList(dir).find((item) => item.id === projectId)
-        if (!project?.agents.some((agent) => agent.id === agentId))
+        if (
+          !isRegisteredProject(dir, projectId) ||
+          !savedAgents(dir).some((agent) => agent.projectId === projectId && agent.id === agentId)
+        )
           return c.json({ error: 'エージェントが見つかりません' }, 404)
         const { name } = c.req.valid('json')
         const names = readNames(dir)

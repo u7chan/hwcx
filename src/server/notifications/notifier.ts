@@ -19,7 +19,7 @@ import { messagesIn, readConversation } from '../conversation/history'
 import { isNewOrUpdated, type PullRequest, type PullRequests } from '../conversation/pull-request'
 import type { DelegationReservations } from '../messaging/delegation-reservations'
 import type { Exchanges } from '../messaging/exchanges'
-import { findTarget, projectList, savedAgents } from '../projects/agents'
+import { agentDirectory, findTarget, savedAgents } from '../projects/agents'
 import { agentStatuses } from '../terminal/terminal'
 import {
   activeSubscriptions,
@@ -307,17 +307,14 @@ export class Notifier {
     const resolved = await announcement
     if (!resolved) return
     const { kinds, text } = resolved
-    const project = projectList(this.dir).find(({ agents }) =>
-      agents.some(({ id }) => id === agentId),
-    )
-    const agent = project?.agents.find(({ id }) => id === agentId)
-    if (!project || !agent || agent.notificationsDisabled) return
+    const agent = agentDirectory(this.dir).find(({ id }) => id === agentId)
+    if (!agent || agent.notificationsDisabled) return
     const named = agent.name !== providerLabels[agent.provider]
     const message = {
       title: named ? agent.name : agent.delegatedFrom?.promptName || title || agent.name,
-      body: `${project.name} ${text}`,
+      body: `${agent.project} ${text}`,
       agentId,
-      hash: agentHash(project.id, agentId),
+      hash: agentHash(agent.projectId, agentId),
     }
     const receivers = activeSubscriptions(this.dir).filter(
       ({ sessionId, mutedKinds }) =>
