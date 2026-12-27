@@ -38,7 +38,7 @@ export function pressHeading(event: PointerEvent, reorder: Reorder) {
 const rowDragThreshold = 4
 
 export function pressRow(event: PointerEvent, reorder: Reorder) {
-  if (event.pointerType !== 'mouse' || event.button !== 0) return
+  if ((event.pointerType !== 'mouse' && event.pointerType !== 'pen') || event.button !== 0) return
   const handle = event.currentTarget as HTMLElement
   if (isOnInnerControl(event, handle)) return
   event.preventDefault()
