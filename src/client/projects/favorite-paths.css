@@ -9,7 +9,6 @@
   margin-top: var(--space-sm);
   padding: 2px;
   overflow-y: auto;
-  overscroll-behavior: contain;
   scrollbar-width: thin;
   touch-action: pan-y pinch-zoom;
 
