@@ -210,7 +210,14 @@ export function createApi(dir: string, overrides: Partial<Dependencies> = {}) {
     .route('/', mcpRoutes(mcp))
     .route('/', systemPromptRoutes(dir, env, events))
     .get('/runtime', async (c) => c.json(await readRuntime()))
-    .get('/runtime/isolated', async (c) => c.json(await readIsolatedRuntime()))
+    .get('/runtime/isolated', async (c) => {
+      try {
+        return c.json(await readIsolatedRuntime(), 200)
+      } catch (error) {
+        console.error(c.req.path, error)
+        return c.json({ error: '隔離環境を取得できません' }, 503)
+      }
+    })
     .get('/host-load', (c) => c.json(readHostLoad()))
     .get('/core', async (c) => {
       try {
