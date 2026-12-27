@@ -156,7 +156,7 @@ async function dirtyPaths(paths: string[]) {
   return dirty
 }
 
-export function deleteLocalBranch(
+function deleteLocalBranch(
   root: string,
   branch: string,
   { force, targets }: { force: boolean; targets: string[] },
@@ -382,22 +382,23 @@ export function agentWorktreeBranch(dir: string, agentId: string): AgentWorktree
   return { branch, merged, noCommits: merged && hasNoCommitsSinceCreated(root, branch) }
 }
 
-export function prepareAgentBranchDeletion(
+export function prepareWorktreeRemoval(
   dir: string,
   agentId: string,
   worktreePath: string,
-  branch: string,
-  force: boolean,
-): { root: string; targets: string[] } | { error: string } {
+  branch?: string,
+  force = false,
+): { root: string; linked: DetailedWorktree; removeBranch?: () => boolean } | { error: string } {
   const checkout = agentCheckout(dir, agentId)
   if (checkout?.linked?.path !== worktreePath) return { error: 'メインの作業先は削除できません' }
   const { project, linked } = checkout
   const root = project.worktrees[0].path
+  if (branch === undefined) return { root, linked }
   const defaultBranch = resolvedDefaultBranch(project)
   if (deletableWorktreeBranch(project, linked, defaultBranch) !== branch)
     return { error: 'ブランチの状態が変わりました。画面を開き直してからお試しください' }
   const targets = mergeTargets(root, project.worktreeBase, defaultBranch)
   if (!force && !isBranchMerged(root, branch, targets))
     return { error: '未マージのブランチは削除できません' }
-  return { root, targets }
+  return { root, linked, removeBranch: () => deleteLocalBranch(root, branch, { force, targets }) }
 }

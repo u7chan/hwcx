@@ -181,11 +181,6 @@ export function agentCheckout(dir: string, agentId: string) {
   return { project, linked }
 }
 
-export function removableWorktreeRoot(dir: string, agentId: string, path: string) {
-  const checkout = agentCheckout(dir, agentId)
-  if (checkout?.linked?.path === path) return checkout.project.worktrees[0].path
-}
-
 export function agentsSharingWorktree(dir: string, agentId: string) {
   const saved = savedAgents(dir)
   const agent = saved.find((item) => item.id === agentId)
