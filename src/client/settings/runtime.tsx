@@ -1,6 +1,7 @@
+import { ModeSwitch } from '../mode-switch'
 import { CopyButton } from '../projects/copy-button'
 import { Spinner } from '../projects/status-icon'
-import { runtime, runtimeSections, runtimeText } from './runtime-store'
+import { isolated, loadRuntime, runtime, runtimeSections, runtimeText } from './runtime-store'
 import { SettingsGroup, SettingsLayout } from './settings-layout'
 
 export function RuntimePage() {
@@ -12,6 +13,14 @@ export function RuntimePage() {
       title="実行環境"
       action={sections && <CopyButton text={runtimeText(sections)} />}
     >
+      <ModeSwitch
+        value={isolated.value}
+        options={[
+          [false, 'ホスト'],
+          [true, '隔離環境'],
+        ]}
+        onChange={loadRuntime}
+      />
       {info === undefined && (
         <div class="settings-loading" role="status">
           <Spinner />

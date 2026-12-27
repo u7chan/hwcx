@@ -7,34 +7,58 @@ import type { Runtime } from '../../shared/runtime'
 type RuntimeItem = { label: string; value: string; missing?: boolean }
 type RuntimeSection = { title: string; items: RuntimeItem[] }
 
-export const runtime = signal<Runtime | null | undefined>(undefined)
+export const isolated = signal(false)
+type RuntimeInfo = Runtime | 'building' | 'missing'
+export const runtime = signal<RuntimeInfo | null | undefined>(undefined)
+let request = 0
 
-export async function loadRuntime() {
+export async function loadRuntime(showIsolated = false) {
+  const id = ++request
+  isolated.value = showIsolated
+  runtime.value = undefined
   try {
-    const response = await api.runtime.$get()
+    const response = showIsolated ? await api.runtime.isolated.$get() : await api.runtime.$get()
     if (!response.ok) throw new Error()
-    runtime.value = await response.json()
+    const result = await response.json()
+    if (id === request) runtime.value = result
   } catch {
-    runtime.value = null
+    if (id === request) runtime.value = null
   }
 }
 
-export function runtimeSections(info: Runtime): RuntimeSection[] {
-  const { user } = info
+export function runtimeSections(info: RuntimeInfo): RuntimeSection[] {
+  if (typeof info === 'string')
+    return [
+      {
+        title: '隔離イメージ',
+        items: [{ label: '状態', value: info === 'missing' ? '未作成' : '作成中' }],
+      },
+    ]
+  const { user, image } = info
   return [
-    {
-      title: 'HWCX',
-      items: [
-        { label: 'HWCX', value: pageRevision },
-        { label: 'Bun', value: info.bun },
-        { label: 'herdr-core', value: coreStatus.value },
-      ],
-    },
+    image
+      ? {
+          title: '隔離イメージ',
+          items: [
+            { label: '状態', value: '作成済み' },
+            { label: 'サイズ', value: Math.round(image.size / 1000000) + ' MB' },
+            { label: '作成日時', value: new Date(image.created).toLocaleString('ja-JP') },
+            { label: 'Bun', value: info.bun },
+          ],
+        }
+      : {
+          title: 'HWCX',
+          items: [
+            { label: 'HWCX', value: pageRevision },
+            { label: 'Bun', value: info.bun },
+            { label: 'herdr-core', value: coreStatus.value },
+          ],
+        },
     {
       title: 'システム',
       items: [
         { label: 'OS', value: info.os },
-        { label: 'ホスト名', value: info.hostname },
+        ...(info.hostname ? [{ label: 'ホスト名', value: info.hostname }] : []),
         { label: 'カーネル', value: info.kernel },
       ],
     },

@@ -40,6 +40,7 @@ import { systemPromptRoutes } from './system-prompt/routes'
 import { selfRestartRoutes } from './self-restart/routes'
 import { createSelfRestart } from './self-restart/self-restart'
 import { readRuntime } from './runtime/runtime'
+import { readIsolatedRuntime } from './runtime/isolated'
 import { readHostLoad } from './host-load/host-load'
 
 async function readCoreStatus(): Promise<{ core: { name: string }; version: string }> {
@@ -209,6 +210,7 @@ export function createApi(dir: string, overrides: Partial<Dependencies> = {}) {
     .route('/', mcpRoutes(mcp))
     .route('/', systemPromptRoutes(dir, env, events))
     .get('/runtime', async (c) => c.json(await readRuntime()))
+    .get('/runtime/isolated', async (c) => c.json(await readIsolatedRuntime()))
     .get('/host-load', (c) => c.json(readHostLoad()))
     .get('/core', async (c) => {
       try {
