@@ -6,7 +6,14 @@ import { gitStates } from './git-store'
 import { GitHubIcon } from './github-icon'
 import { ProjectMenu } from './project-menu'
 import { pressHeading, pressRow, preventTouchDefaultWhileDragging } from './drag-sort'
-import { StrokeIcon, infoIconPath, systemPromptOutdatedIconPath } from './stroke-icon'
+import { agentPullRequest } from './pull-request-store'
+import {
+  StrokeIcon,
+  mergedPullRequestIconPath,
+  pullRequestIconPath,
+  infoIconPath,
+  systemPromptOutdatedIconPath,
+} from './stroke-icon'
 import { computed } from 'hono/jsx/signal'
 import { AgentMenu } from './agent-menu'
 import { AgentInfoDialog, showAgentInfoDialog } from './agent-info'
@@ -116,6 +123,7 @@ function AgentRow({
 }) {
   const href = agentHash(projectId, agent.id)
   const name = agentDisplayName(agent)
+  const pr = computed(() => agentPullRequest(agent.id)).value
   const infoDialog = useRef<HTMLDialogElement>(null)
   const {
     state: status,
@@ -163,6 +171,16 @@ function AgentRow({
           </span>
         )}
         {cacheExpiresAt && <AgentCache expiresAt={cacheExpiresAt} />}
+        {pr && (
+          <span class="agent-pr" data-merged={String(pr.mergedAtMs !== null)}>
+            <StrokeIcon
+              path={pr.mergedAtMs !== null ? mergedPullRequestIconPath : pullRequestIconPath}
+              size={16}
+              strokeWidth={2.2}
+            />
+            <span>#{pr.number}</span>
+          </span>
+        )}
         {sinceMs && (
           <span class="agent-time" data-status={status}>
             {status === 'working' ? <Elapsed sinceMs={sinceMs} /> : formatFinishedTime(sinceMs)}

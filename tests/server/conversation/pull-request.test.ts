@@ -101,10 +101,11 @@ test('GET /conversation/pull-request caches results until refreshed and reports 
   await git('switch', '-qc', 'topic')
   const branches: Record<string, unknown[]> = { topic: [item(3)] }
   const { asked, pullRequests } = fakeGitHub(branches, {}, [])
+  const messages = [reply(`${repository}/pull/404`)]
   const app = createApi(dir, {
     pullRequests,
     getHistory: async () => ({
-      messages: [reply(`${repository}/pull/404`)],
+      messages,
       modelInfo: null,
       threadPrefix: 'thread',
       working: false,
@@ -129,6 +130,8 @@ test('GET /conversation/pull-request caches results until refreshed and reports 
   expect(await (await request('&refresh=1')).json()).toMatchObject({
     pullRequest: { mergedAtMs: Date.parse(mergedAt) },
   })
+  messages.push({ ...reply('次の依頼', 'user'), timestampMs: Date.parse(mergedAt) + 1 })
+  expect(await (await request()).json()).toEqual({ pullRequest: null })
   expect(asked).toEqual(['topic', 'topic'])
   branches.topic = []
   expect((await request('&refresh=1')).status).toBe(503)
