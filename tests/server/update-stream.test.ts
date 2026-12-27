@@ -11,6 +11,36 @@ function closeCode(socket: WebSocket) {
   })
 }
 
+function serveUpdates(body: ReadableStream<Uint8Array>) {
+  return Bun.serve<SocketData>({
+    hostname: '127.0.0.1',
+    port: 0,
+    websocket: websocket(new Set()),
+    fetch: (req, server) =>
+      server.upgrade(req, { data: new UpdateStream(new Response(body)) })
+        ? undefined
+        : new Response(null, { status: 426 }),
+  })
+}
+
+test('each complete event is forwarded once across byte and chunk boundaries', async () => {
+  const body = new ReadableStream<Uint8Array>({
+    start(controller) {
+      const encoder = new TextEncoder()
+      const first = encoder.encode('data: {"text":"更新"}\r\n\r')
+      for (const byte of first) controller.enqueue(new Uint8Array([byte]))
+      controller.enqueue(encoder.encode('\n: keep-alive\n\ndata: 2\n\ndata: 3\n\ndata: unfinished'))
+      controller.close()
+    },
+  })
+  using server = serveUpdates(body)
+  const socket = new WebSocket(server.url.href.replace('http', 'ws'))
+  const received: string[] = []
+  socket.onmessage = ({ data }) => received.push(data)
+  await closeCode(socket)
+  expect(received).toEqual(['{"text":"更新"}', '2', '3'])
+})
+
 test('updates reach the browser without keep-alives, and leaving stops the source', async () => {
   const stopped = Promise.withResolvers<void>()
   const body = new ReadableStream({
@@ -21,15 +51,7 @@ test('updates reach the browser without keep-alives, and leaving stops the sourc
     },
     cancel: () => stopped.resolve(),
   })
-  using server = Bun.serve<SocketData>({
-    hostname: '127.0.0.1',
-    port: 0,
-    websocket: websocket(new Set()),
-    fetch: (req, server) =>
-      server.upgrade(req, { data: new UpdateStream(new Response(body)) })
-        ? undefined
-        : new Response(null, { status: 426 }),
-  })
+  using server = serveUpdates(body)
   const socket = new WebSocket(server.url.href.replace('http', 'ws'))
   const received: unknown[] = []
   await new Promise<void>((resolve) => {
@@ -60,15 +82,7 @@ test('a broken source closes the browser connection without an unhandled rejecti
   const body = new ReadableStream({
     start: (controller) => controller.error(new Error('broken source')),
   })
-  using server = Bun.serve<SocketData>({
-    hostname: '127.0.0.1',
-    port: 0,
-    websocket: websocket(new Set()),
-    fetch: (req, server) =>
-      server.upgrade(req, { data: new UpdateStream(new Response(body)) })
-        ? undefined
-        : new Response(null, { status: 426 }),
-  })
+  using server = serveUpdates(body)
   expect(await closeCode(new WebSocket(server.url.href.replace('http', 'ws')))).toBe(1011)
   await Bun.sleep(0)
 })
