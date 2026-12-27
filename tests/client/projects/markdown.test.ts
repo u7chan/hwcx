@@ -105,6 +105,14 @@ test('longer code fences keep shorter fences inside as code', () => {
   expect(html).toContain('<strong>続き</strong>')
 })
 
+test('lines with backticks after the opening run do not start a code block', () => {
+  for (const line of ['```` ``` ```` は区切り', '```foo``` は区切り']) {
+    const html = String(Markdown({ text: `${line}\n\n**続き**` }))
+    expect(html).not.toContain('class="code-block"')
+    expect(html).toContain('<strong>続き</strong>')
+  }
+})
+
 test('sub tags render as subscript outside code', () => {
   const html = String(
     Markdown({
