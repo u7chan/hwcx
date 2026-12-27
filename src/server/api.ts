@@ -16,6 +16,7 @@ import { mcpRoutes } from './mcp/routes'
 import { remoteMcpRoutes } from './mcp/remote-routes'
 import { Notifier } from './notifications/notifier'
 import { notificationRoutes } from './notifications/routes'
+import { savedAgents } from './projects/agents'
 import { createLauncher } from './projects/launch'
 import { agentSelector, projectRoutes, workspaceSelector } from './projects/routes'
 import { appSettingsRoutes } from './app-settings/routes'
@@ -115,6 +116,18 @@ export function createApi(dir: string, overrides: Partial<Dependencies> = {}) {
       close,
     )
   reservations.watchWhilePending()
+
+  let statusUpdate: ReturnType<typeof agentStatuses> | undefined
+  function readStatusUpdate() {
+    if (!statusUpdate) {
+      statusUpdate = getAgentStatuses(savedAgents(dir), dir)
+      queueMicrotask(() => {
+        statusUpdate = undefined
+      })
+    }
+    return statusUpdate
+  }
+
   const notifier =
     overrides.notifier ??
     new Notifier(
@@ -124,7 +137,7 @@ export function createApi(dir: string, overrides: Partial<Dependencies> = {}) {
       pullRequests,
       reservations,
       getHistory,
-      getAgentStatuses,
+      readStatusUpdate,
     )
   notifier.watchWhileSubscribed()
   const selectAgent = agentSelector(dir, closing)
@@ -170,6 +183,7 @@ export function createApi(dir: string, overrides: Partial<Dependencies> = {}) {
         restart,
         events,
         getAgentStatuses,
+        readStatusUpdate,
         selfRestart,
         messages,
         launch,

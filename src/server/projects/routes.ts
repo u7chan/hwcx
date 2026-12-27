@@ -132,6 +132,7 @@ export function projectRoutes(
     restart,
     events,
     getAgentStatuses,
+    readStatusUpdate,
     selfRestart,
     messages,
     launch,
@@ -142,6 +143,7 @@ export function projectRoutes(
     restart: typeof restartTerminal
     events: HistoryEvents
     getAgentStatuses: typeof agentStatuses
+    readStatusUpdate: () => Promise<AgentStatuses>
     selfRestart: SelfRestart
     messages: Pick<AgentMessages, 'currentSession'>
     launch: Launch
@@ -663,7 +665,7 @@ export function projectRoutes(
       return events.subscribe(c.env.session!, c.req.raw.signal, async () => {
         let next: AgentStatuses = {}
         try {
-          next = await getAgentStatuses(savedAgents(dir), dir)
+          next = { ...(await readStatusUpdate()) }
           for (const [id, waitingTrigger] of reservations.waitingTriggers()) {
             if (next[id]) next[id] = { ...next[id], waitingTrigger }
           }
