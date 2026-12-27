@@ -9,5 +9,10 @@ export function isOutOfReach(
   const path = pathOrFolder.replace(/\/$/, '')
   if (isWithheld(path)) return true
   if (isInsideFolder(path, folder)) return false
-  return !lstatSync(dir + '/view/' + path, { throwIfNoEntry: false })
+  try {
+    lstatSync(dir + '/view/' + path)
+    return false
+  } catch {
+    return true
+  }
 }

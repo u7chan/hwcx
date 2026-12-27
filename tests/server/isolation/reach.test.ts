@@ -67,6 +67,18 @@ test('the file list marks what an isolated agent cannot see', async () => {
   expect(await outOfReach({ projectId: 'sandbox', worktreeId: 'main' })).toEqual([])
 })
 
+test('a shared file that later became a folder does not break the lists', async () => {
+  rmSync(dir + '/sandbox/package.json')
+  await write('package.json/nested.ts')
+  addFavoritePath(dir, 'sandbox', 'package.json/nested.ts')
+  expect(await outOfReach({ agentId: 'claude' })).toContain('package.json/nested.ts')
+  const [project] = await (await read('/projects')).json()
+  const { favoritePathsOutOfReach } = project.agents.find(
+    (agent: { id: string }) => agent.id === 'claude',
+  )
+  expect(favoritePathsOutOfReach).toEqual(['package.json/nested.ts'])
+})
+
 test('an isolated agent reports the favorite paths that it cannot see', async () => {
   for (const path of ['shared/', 'hidden/', 'package.json', 'README.md', 'work/'])
     addFavoritePath(dir, 'sandbox', path)
