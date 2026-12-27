@@ -13,6 +13,7 @@ import { readAgentSession, saveAgentSession } from '../../../src/server/projects
 import { AgentMessages } from '../../../src/server/messaging/messages'
 import { HistoryEvents } from '../../../src/server/conversation/events'
 import { writeSettings } from '../../../src/server/settings'
+import type { AgentStatuses } from '../../../src/shared/project'
 import { authorized, createSandbox, messageForm, submit } from '../../helpers'
 
 let dir: string
@@ -100,6 +101,45 @@ test('agent status events send only changed statuses and clear them when reading
     expect(readAgentIds).toEqual(Array(5).fill(['codex', 'claude', 'agy']))
   } finally {
     await reader.cancel()
+  }
+})
+
+test('status subscribers share each change without reusing an earlier snapshot', async () => {
+  const events = new HistoryEvents(() => Bun.spawn(['cat'], { stdin: 'pipe', stdout: 'pipe' }))
+  const snapshots: AgentStatuses[] = []
+  const app = createApi(dir, {
+    events,
+    getAgentStatuses: async () => {
+      const snapshot = { codex: { state: 'working', sinceMs: snapshots.length } }
+      snapshots.push(snapshot)
+      return snapshot
+    },
+  })
+  const cookie = (await submit(app, 'register')).headers.get('set-cookie')!.split(';')[0]!
+  async function subscribe() {
+    const response = await app.request('/agents/statuses', { headers: { cookie } })
+    const reader = response.body!.pipeThrough(new TextDecoderStream()).getReader()
+    expect((await reader.read()).value).toContain(': connected')
+    expect((await reader.read()).value).toContain('"state":"working"')
+    return reader
+  }
+  const first = await subscribe()
+  const second = await subscribe()
+  try {
+    const before = snapshots.length
+    setCompactionPostponed(dir, 'codex', true)
+    events.changed()
+    const [a, b] = await Promise.all([first.read(), second.read()])
+    expect(snapshots).toHaveLength(before + 1)
+    expect(a.value).toBe(b.value)
+    expect(a.value).toContain('"compactionPostponed":true')
+    expect(snapshots.at(-1)!.codex).not.toHaveProperty('compactionPostponed')
+    events.changed()
+    await Promise.all([first.read(), second.read()])
+    expect(snapshots).toHaveLength(before + 2)
+  } finally {
+    await first.cancel()
+    await second.cancel()
   }
 })
 

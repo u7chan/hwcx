@@ -15,12 +15,11 @@ import {
 import type { Session } from '../auth/auth'
 import { runInBackground } from '../background'
 import type { HistoryEvents } from '../conversation/events'
-import { messagesIn, readConversation } from '../conversation/history'
+import { messagesIn, type readConversation } from '../conversation/history'
 import { isNewOrUpdated, type PullRequest, type PullRequests } from '../conversation/pull-request'
 import type { DelegationReservations } from '../messaging/delegation-reservations'
 import type { Exchanges } from '../messaging/exchanges'
-import { agentDirectory, findTarget, savedAgents } from '../projects/agents'
-import { agentStatuses } from '../terminal/terminal'
+import { agentDirectory, findTarget } from '../projects/agents'
 import {
   activeSubscriptions,
   pushKeys,
@@ -100,8 +99,8 @@ export class Notifier {
     >,
     private pullRequests: Pick<PullRequests, 'findOnBranch' | 'findMentioned'>,
     private reservations: Pick<DelegationReservations, 'outcomeOfFinishedTurn'>,
-    private getHistory: typeof readConversation = readConversation,
-    private getStatuses = agentStatuses,
+    private getHistory: typeof readConversation,
+    private readStatusUpdate: () => Promise<AgentStatuses>,
     private send: (
       dir: string,
       target: PushTarget,
@@ -175,7 +174,7 @@ export class Notifier {
 
   private async readStatuses() {
     try {
-      const statuses = await this.getStatuses(savedAgents(this.dir), this.dir)
+      const statuses = await this.readStatusUpdate()
       if (Object.values(statuses).some(({ state }) => state === 'starting'))
         this.events.recheckAfterStartup()
       return statuses
