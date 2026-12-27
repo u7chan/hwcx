@@ -1,12 +1,10 @@
 .messages:has(> .empty-history):has(> :is(.isolated-agent, .isolated-scope)) {
+  grid-auto-rows: max-content;
   align-content: safe center;
   gap: 16px;
   padding-block: 16px;
   overflow-y: auto;
-
-  & > .empty-history {
-    min-height: 0;
-  }
+  touch-action: auto;
 }
 
 .messages > :is(.isolated-agent, .isolated-scope) {
