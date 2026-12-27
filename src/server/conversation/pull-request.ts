@@ -78,17 +78,32 @@ function shown(
 }
 
 export class PullRequests {
-  private cache = new Map<string, { at: number; result: unknown }>()
+  private cache = new Map<string, { expires: number; result: unknown }>()
+  private pending = new Map<string, Promise<unknown>>()
 
   constructor(private run = runGh) {}
 
   private async query(args: string[], refresh: boolean) {
     const key = args.join('\n')
-    const cached = this.cache.get(key)
-    if (!refresh && cached && Date.now() - cached.at < cacheMs) return cached.result
-    const result = await this.run([...args, ...jsonFields])
-    this.cache.set(key, { at: Date.now(), result })
-    return result
+    if (!refresh) {
+      const cached = this.cache.get(key)
+      if (cached && cached.expires > Date.now()) return cached.result
+      const running = this.pending.get(key)
+      if (running) return running
+    }
+    const request = this.run([...args, ...jsonFields])
+    this.pending.set(key, request)
+    try {
+      const result = await request
+      if (this.pending.get(key) === request) {
+        const now = Date.now()
+        for (const [id, cached] of this.cache) if (cached.expires <= now) this.cache.delete(id)
+        this.cache.set(key, { expires: now + cacheMs, result })
+      }
+      return result
+    } finally {
+      if (this.pending.get(key) === request) this.pending.delete(key)
+    }
   }
 
   async find(cwd: string, readMessages: () => Promise<Message[]>, refresh: boolean) {

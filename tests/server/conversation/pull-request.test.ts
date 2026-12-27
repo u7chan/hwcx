@@ -1,5 +1,5 @@
 import { rmSync } from 'node:fs'
-import { afterEach, beforeEach, expect, test } from 'bun:test'
+import { afterEach, beforeEach, expect, jest, test } from 'bun:test'
 import { createApi } from '../../../src/server/api'
 import type { Message } from '../../../src/server/conversation/history'
 import { PullRequests } from '../../../src/server/conversation/pull-request'
@@ -95,6 +95,51 @@ test('closed mentions and repositories outside GitHub show nothing', async () =>
   await git('remote', 'set-url', 'origin', 'git@example.org:example/acme.git')
   expect(await find(true)).toBeNull()
   expect(asked).toEqual(['5'])
+})
+
+test('concurrent lookups share a gh call and can retry after it fails', async () => {
+  await git('switch', '-qc', 'topic')
+  let calls = 0
+  const first = Promise.withResolvers<unknown[]>()
+  const pullRequests = new PullRequests(async () => (++calls === 1 ? first.promise : [item(2)]))
+  const find = () => pullRequests.findOnBranch(cwd, false)
+  const requests = Promise.allSettled([find(), find()])
+  first.reject(new Error('temporary failure'))
+  expect((await requests).map(({ status }) => status)).toEqual(['rejected', 'rejected'])
+  expect(calls).toBe(1)
+  expect(await find()).toMatchObject({ number: 2 })
+  expect(await find()).toMatchObject({ number: 2 })
+  expect(calls).toBe(2)
+})
+
+test('a slow lookup cannot overwrite a more recent forced refresh', async () => {
+  await git('switch', '-qc', 'topic')
+  let calls = 0
+  const first = Promise.withResolvers<unknown[]>()
+  const pullRequests = new PullRequests(async () => (++calls === 1 ? first.promise : [item(2)]))
+  const older = pullRequests.findOnBranch(cwd, false)
+  expect(await pullRequests.findOnBranch(cwd, true)).toMatchObject({ number: 2 })
+  first.resolve([item(1)])
+  expect(await older).toMatchObject({ number: 1 })
+  expect(await pullRequests.findOnBranch(cwd, false)).toMatchObject({ number: 2 })
+  expect(calls).toBe(2)
+})
+
+test('mentioned pull requests share a lookup until the cache expires', async () => {
+  const { asked, find } = fakeGitHub({}, { 5: item(5) }, [reply(repository + '/pull/5')])
+  jest.useFakeTimers()
+  try {
+    const results = await Promise.all([find(), find()])
+    expect(results.map((result) => result?.number)).toEqual([5, 5])
+    jest.advanceTimersByTime(59_999)
+    await find()
+    expect(asked).toEqual(['5'])
+    jest.advanceTimersByTime(1)
+    await find()
+    expect(asked).toEqual(['5', '5'])
+  } finally {
+    jest.useRealTimers()
+  }
 })
 
 test('GET /conversation/pull-request caches results until refreshed and reports gh failures', async () => {
