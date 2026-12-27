@@ -346,6 +346,7 @@ export function projectRoutes(
           skillsDisabled,
           compactionPostponed,
           delegation,
+          sourceAgentId,
         } = body
         const remoteMcpNames = body.remoteMcpNames ?? []
         if (!Array.isArray(remoteMcpNames))
@@ -359,6 +360,8 @@ export function projectRoutes(
             (delegation.trigger !== undefined && !delegationTriggers.includes(delegation.trigger)))
         )
           return c.json({ error: '依頼を選び直してください' }, 400)
+        if (sourceAgentId !== undefined && typeof sourceAgentId !== 'string')
+          return c.json({ error: '追加元のエージェントを確認してください' }, 400)
         if (permissionMode !== undefined && !isPermissionMode(provider, permissionMode))
           return c.json({ error: '権限モードを選び直してください' }, 400)
         if (
@@ -389,13 +392,14 @@ export function projectRoutes(
           compactionPostponed,
           remoteMcpNames,
           delegation,
+          sourceAgentId,
         }
       }),
       async (c) => {
         const projectId = c.req.param('projectId')
         const project = projectList(dir).find((item) => item.id === projectId)
         if (!project) return c.json({ error: 'プロジェクトが見つかりません' }, 404)
-        const { remoteMcpNames, delegation, ...input } = c.req.valid('json')
+        const { remoteMcpNames, delegation, sourceAgentId, ...input } = c.req.valid('json')
         const remoteMcpServers = readRemoteMcp(dir)
           .filter(({ name, enabled }) => enabled && remoteMcpNames.includes(name))
           .map(({ name, url }) => ({ name, url }))
@@ -428,6 +432,14 @@ export function projectRoutes(
               409,
             )
         }
+        if (
+          sourceAgentId !== undefined &&
+          !project.agents.some(
+            ({ id, isolation, worktreeId }) =>
+              id === sourceAgentId && !isolation && worktreeId === input.worktreeId,
+          )
+        )
+          return c.json({ error: '追加元のエージェントが見つかりません' }, 400)
         let outdatedBase: string | undefined
         if (input.worktreeId === 'new') {
           const root = project.worktrees[0]
@@ -455,7 +467,9 @@ export function projectRoutes(
           ...(remoteMcpServers.length ? { remoteMcpServers } : {}),
           ...(delegation && prompt
             ? { delegatedFrom: { agentId: delegation.sourceAgentId, promptName: prompt.name } }
-            : {}),
+            : sourceAgentId !== undefined
+              ? { delegatedFrom: { agentId: sourceAgentId } }
+              : {}),
         }
         const request = delegation &&
           prompt && {

@@ -64,7 +64,7 @@ export type Agent = {
   compactionPostponed?: boolean
   remoteMcpServers?: RemoteMcpServer[]
   notificationsDisabled?: boolean
-  delegatedFrom?: { agentId: string; promptName: string }
+  delegatedFrom?: { agentId: string; promptName?: string }
   isolation?: Isolation
   provider: Provider
   model?: string
@@ -77,6 +77,7 @@ export type Agent = {
 export type NewAgent = Omit<Agent, 'id' | 'remoteMcpServers' | 'delegatedFrom' | 'isolation'> & {
   remoteMcpNames?: string[]
   delegation?: Delegation
+  sourceAgentId?: string
 }
 
 export function agentHash(projectId: string, agentId: string) {

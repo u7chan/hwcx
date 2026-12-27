@@ -281,6 +281,25 @@ test('a request from an active conversation is accepted before the new agent rec
   expect(delegated).toHaveLength(1)
 })
 
+test('an agent added from a conversation without a request remembers its source', async () => {
+  const app = createApi(dir, { open: async () => 't1' })
+  const cookie = (await submit(app, 'register')).headers.get('set-cookie')!.split(';')[0]!
+  const post = (sourceAgentId: unknown, worktreeId = 'main') =>
+    app.request('/projects/sandbox/agents', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', cookie },
+      body: JSON.stringify({ provider: 'codex', name: '開発', worktreeId, sourceAgentId }),
+    })
+  for (const sourceAgentId of [1, 'unknown']) expect((await post(sourceAgentId)).status).toBe(400)
+  expect((await post('claude', 'new')).status).toBe(400)
+  const added = await post('claude')
+  expect(added.status).toBe(201)
+  expect((await added.json()).delegatedFrom).toEqual({ agentId: 'claude' })
+  const saved = savedAgents(dir).at(-1)!
+  expect(saved.delegatedFrom).toEqual({ agentId: 'claude' })
+  expect(saved).not.toHaveProperty('sourceAgentId')
+})
+
 test('closing needs confirmation for active work, removes the agent across restarts', async () => {
   const calls: string[] = []
   const app = createApi(dir, {

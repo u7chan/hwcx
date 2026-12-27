@@ -331,6 +331,7 @@ export async function createAgent(
     provider: Provider
     worktreeId: string
     delegation: Delegation | undefined
+    sourceAgentId: string | undefined
   },
 ) {
   try {

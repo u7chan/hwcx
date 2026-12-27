@@ -260,6 +260,7 @@ function AddAgentForm({
             remoteMcpNames: remoteMcpOn ? remoteMcpNames : [],
             worktreeId: newTree ? 'new' : (tree.current?.value ?? available.id),
             delegation,
+            sourceAgentId: delegation ? undefined : delegationSource?.id,
           })
           setSaving(false)
           setError(failure)
