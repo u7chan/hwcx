@@ -1,5 +1,10 @@
 import { legacyPluginDir, messagingOptions } from '../messaging/config'
-import type { permissionModes, Provider, PermissionMode } from '../../shared/project'
+import {
+  codexPostponedCompaction,
+  type permissionModes,
+  type Provider,
+  type PermissionMode,
+} from '../../shared/project'
 import {
   agyStandardCompactionWindows,
   defaultAppSettings,
@@ -83,6 +88,14 @@ export function launchCommand(agent: Target, postponedCompaction = defaultPostpo
     ...(model ? ['-m', model] : []),
     ...(effort ? ['-c', `model_reasoning_effort="${effort}"`] : []),
     ...(skillsDisabled ? skillsOffArgs.codex : []),
+    ...(compactionPostponed
+      ? [
+          '-c',
+          `model_context_window=${codexPostponedCompaction.contextWindow}`,
+          '-c',
+          `model_auto_compact_token_limit=${codexPostponedCompaction.threshold}`,
+        ]
+      : []),
     '-c',
     'tui.terminal_title=["thread-id"]',
   ]

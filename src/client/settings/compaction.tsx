@@ -3,7 +3,7 @@ import {
   postponedCompactionWindows,
   standardCompactionWindows,
 } from '../../shared/app-settings'
-import { providerLabels } from '../../shared/project'
+import { codexPostponedCompaction, providerLabels } from '../../shared/project'
 import { ModeSwitch } from '../mode-switch'
 import { ProviderIcon } from '../projects/provider-icons'
 import { compactionIconPath } from '../projects/stroke-icon'
@@ -88,6 +88,20 @@ export function CompactionPage() {
             ])}
             onChange={(window) => changeAppSettings({ agyPostponedCompactionWindow: window })}
           />
+        </ChoiceRow>
+      </SettingsGroup>
+      <SettingsGroup
+        title={
+          <>
+            <ProviderIcon id="codex" />
+            {providerLabels.codex}
+          </>
+        }
+        note="「長め」ではコンテキストを広げるため、利用上限に早く達する場合があります。モデルによっては目安より早く圧縮されます"
+      >
+        <ChoiceRow label="標準">Codex の設定に従う</ChoiceRow>
+        <ChoiceRow label="長め">
+          約{codexPostponedCompaction.threshold / 10_000}万トークン
         </ChoiceRow>
       </SettingsGroup>
     </SettingsLayout>

@@ -5,7 +5,7 @@ import {
   type PostponedCompactionWindow,
   type StandardCompactionWindow,
 } from '../../shared/app-settings'
-import type { Provider } from '../../shared/project'
+import { codexPostponedCompaction, type Provider } from '../../shared/project'
 import { api } from '../api'
 import { showMessage } from '../dialog-store'
 
@@ -25,6 +25,8 @@ export const compactionLengths: Record<
 }
 
 export function compactionLengthsText(provider: Provider) {
+  if (provider === 'codex')
+    return `標準はCodexの設定、長めは約${codexPostponedCompaction.threshold / 10_000}万`
   if (provider === 'agy') {
     const { agyStandardCompactionWindow: standard, agyPostponedCompactionWindow: postponed } =
       appSettings.value

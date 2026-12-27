@@ -37,7 +37,6 @@ import type { HistoryEvents } from '../conversation/events'
 import type { SelfRestart } from '../self-restart/self-restart'
 import {
   canDisableSkills,
-  canPostponeCompaction,
   isPermissionMode,
   type AgentStatuses,
   type NewAgent,
@@ -374,11 +373,7 @@ export function projectRoutes(
           (typeof skillsDisabled !== 'boolean' || (skillsDisabled && !canDisableSkills(provider)))
         )
           return c.json({ error: 'スキルの設定を選び直してください' }, 400)
-        if (
-          compactionPostponed !== undefined &&
-          (typeof compactionPostponed !== 'boolean' ||
-            (compactionPostponed && !canPostponeCompaction(provider)))
-        )
+        if (compactionPostponed !== undefined && typeof compactionPostponed !== 'boolean')
           return c.json({ error: '自動圧縮の設定を選び直してください' }, 400)
         if (model !== undefined || effort !== undefined) {
           const offered =
@@ -641,7 +636,7 @@ export function projectRoutes(
         const { postponed } = c.req.valid('json')
         const agent = findTarget(dir, id)
         if (!agent) return c.json({ error: 'エージェントが見つかりません' }, 404)
-        if (!canPostponeCompaction(agent.cli) || agent.isolation)
+        if (agent.isolation)
           return c.json({ error: 'このエージェントでは自動圧縮を切り替えられません' }, 400)
         if (!!agent.compactionPostponed === postponed) return c.json({ ok: true }, 200)
         let saved = false

@@ -272,6 +272,28 @@ test('disabled skills add a fixed flag that is retained when resuming', async ()
   }
 })
 
+test('Codex extends the context and sets the threshold only for postponed launch and resume', async () => {
+  const standard = { ...target, cli: 'codex' as const }
+  const postponed = { ...standard, compactionPostponed: true }
+  for (const thread of [undefined, '00000000-0000-4000-8000-000000000002']) {
+    const normal = await prepareCommand(standard, thread)
+    const longer = await prepareCommand(postponed, thread)
+    const overrides = [
+      '-c',
+      'model_context_window=872000',
+      '-c',
+      'model_auto_compact_token_limit=700000',
+    ]
+    const index = longer.indexOf(overrides[1]) - 1
+    expect(longer.slice(index, index + overrides.length)).toEqual(overrides)
+    expect(longer.toSpliced(index, overrides.length)).toEqual(normal)
+    expect(matchesCommand(standard, normal)).toBe(true)
+    expect(matchesCommand(postponed, longer)).toBe(true)
+    expect(matchesCommand(standard, longer)).toBe(false)
+    expect(matchesCommand(postponed, normal)).toBe(false)
+  }
+})
+
 test('Antigravity applies both compaction thresholds on launch and resume', async () => {
   const standard = { ...target, cli: 'agy' as const }
   const postponed = { ...standard, compactionPostponed: true }

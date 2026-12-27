@@ -5,7 +5,7 @@ import {
   historyStatus,
   sendMessage,
 } from './history-store'
-import { canPostponeCompaction, type Agent } from '../../shared/project'
+import type { Agent } from '../../shared/project'
 import { ModeSwitch } from '../mode-switch'
 import { compactionLengthsText } from '../settings/app-settings-store'
 import { restartWithCompaction } from './projects-store'
@@ -115,7 +115,7 @@ export function ContextMeter({ agent }: { agent: Agent }) {
               </tr>
             </tbody>
           </table>
-          {canPostponeCompaction(agent.provider) && !agent.isolation && (
+          {!agent.isolation && (
             <div class="compaction-timing">
               自動圧縮のタイミング
               <ModeSwitch
