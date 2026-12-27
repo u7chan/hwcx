@@ -61,6 +61,35 @@ const triggerHints: Record<DelegationTrigger, string> = {
   completed: '作業が終わったら送ります。質問して止まったときも送ります',
 }
 
+const defaultPermissionModes: Record<Provider, PermissionMode> = {
+  codex: 'bypass',
+  claude: 'auto',
+  agy: 'bypass',
+}
+
+const permissionModesWithoutLastChoices: Record<Provider, PermissionMode> = {
+  codex: 'ask',
+  claude: 'auto',
+  agy: 'edits',
+}
+
+const permissionHints: Record<Provider, Partial<Record<PermissionMode, string>>> = {
+  codex: {
+    'read-only': 'ファイルの変更には確認が必要です',
+    ask: '必要なときに確認しながら進めます',
+    bypass: 'サンドボックスと確認を無効にします',
+  },
+  claude: {
+    ask: '編集やコマンドの前に確認します',
+    auto: '確認を減らし、危険な操作は自動で止めます',
+    bypass: 'ツールの使用確認を省略します',
+  },
+  agy: {
+    edits: 'ファイルの編集は確認せずに進めます',
+    bypass: 'ツールの使用確認を省略します',
+  },
+}
+
 function worktreeLabel({ branch, path }: Worktree) {
   return branch === detachedHead ? branch + '（' + path.split('/').pop() + '）' : branch
 }
@@ -166,8 +195,9 @@ function AddAgentForm({
   const save = (key: string, value: string) => saveLastChoice(project.id + ':' + key, value)
   function savedChoices(id: Provider) {
     const mode = read('permission:' + id)
-    const [firstMode, secondMode] = permissionModes[id]
-    const defaultMode = firstMode === 'bypass' && !lastChoicesLoaded.value ? secondMode : firstMode
+    const defaultMode = (
+      lastChoicesLoaded.value ? defaultPermissionModes : permissionModesWithoutLastChoices
+    )[id]
     return {
       permissionMode: isPermissionMode(id, mode) && mode !== 'bypass' ? mode : defaultMode,
       skillsOn: read('skills:' + id) !== 'off',
@@ -408,39 +438,24 @@ function AddAgentForm({
           )}
           <ModelSelect choice={choice} saving={saving} />
           <EffortSlider choice={choice} saving={saving} />
-          <label>
+          <div class="permission-picker" data-permission-mode={permissionMode}>
             権限モード
-            <SelectBox>
-              <select
-                disabled={saving}
-                value={permissionMode}
-                onChange={(e) => {
-                  const mode = (e.target as HTMLSelectElement).value
-                  if (!isPermissionMode(provider, mode)) return
-                  save('permission:' + provider, mode)
-                  setPermissionMode(mode)
-                }}
-              >
-                {permissionModes[provider].map((mode) => (
-                  <option key={mode} value={mode}>
-                    {permissionLabels[mode]}
-                  </option>
-                ))}
-              </select>
-            </SelectBox>
-            {permissionMode === 'bypass' && (
-              <small class="permission-warning">
-                {provider === 'codex'
-                  ? 'サンドボックスと確認を無効にします'
-                  : 'ツールの使用確認を省略します'}
-              </small>
-            )}
+            <ModeSwitch
+              value={permissionMode}
+              options={permissionModes[provider].map((mode) => [mode, permissionLabels[mode]])}
+              disabled={saving}
+              onChange={(mode) => {
+                save('permission:' + provider, mode)
+                setPermissionMode(mode)
+              }}
+            />
+            <small class="permission-hint">{permissionHints[provider][permissionMode]}</small>
             {permissionUnsaved ? (
               <small>権限モードの選択を保存できませんでした</small>
             ) : (
               !lastChoicesLoaded.value && <small>前回の選択を読み込めませんでした</small>
             )}
-          </label>
+          </div>
           <details
             class="advanced-settings"
             onToggle={(event: Event) => {
