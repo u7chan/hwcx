@@ -186,12 +186,13 @@ export function Markdown({
     const line = lines[i++]
     if (!line.trim()) continue
     const style = reveal ? revealDelay(lineStarts[i - 1], text.length) : undefined
-    const fence = /^(\s*)```\s*([^\s{:,]*)/.exec(line)
+    const fence = /^(\s*)(`{3,})\s*([^\s{:,]*)/.exec(line)
     if (fence) {
-      const language = languageNamed(fence[2])
+      const language = languageNamed(fence[3])
       const fenceIndent = new RegExp(`^\\s{0,${fence[1].length}}`)
+      const closingFence = new RegExp(`^\\s*\`{${fence[2].length},}\\s*$`)
       const start = i
-      while (i < lines.length && lines[i].trim() !== '```') i++
+      while (i < lines.length && !closingFence.test(lines[i])) i++
       const codeText = lines
         .slice(start, i)
         .map((codeLine) => codeLine.replace(fenceIndent, ''))
@@ -205,7 +206,7 @@ export function Markdown({
         </div>
       )
       blocks.push(
-        fence[2].toLowerCase() === 'mermaid' ? (
+        fence[3].toLowerCase() === 'mermaid' ? (
           <MermaidDiagram source={codeText} style={style} fallback={codeBlock} />
         ) : (
           codeBlock
