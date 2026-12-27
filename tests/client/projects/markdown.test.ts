@@ -98,6 +98,21 @@ test('code fences indented inside list items render as code blocks without the i
   expect(html).toContain('<ol start="3"><li>確認</li></ol>')
 })
 
+test('longer code fences keep shorter fences inside as code', () => {
+  const html = String(Markdown({ text: '````\n## 案\n```\n図\n```\n1. 項目\n````\n**続き**' }))
+  expect(html.match(/class="code-block"/g)).toHaveLength(1)
+  expect(html).toContain('```\n図\n```')
+  expect(html).toContain('<strong>続き</strong>')
+})
+
+test('lines with backticks after the opening run do not start a code block', () => {
+  for (const line of ['```` ``` ```` は区切り', '```foo``` は区切り']) {
+    const html = String(Markdown({ text: `${line}\n\n**続き**` }))
+    expect(html).not.toContain('class="code-block"')
+    expect(html).toContain('<strong>続き</strong>')
+  }
+})
+
 test('sub tags render as subscript outside code', () => {
   const html = String(
     Markdown({
