@@ -234,13 +234,21 @@ export function conversationRoutes(
       validator('query', ({ refresh }: { refresh?: string }) => ({ refresh })),
       async (c) => {
         const agent = c.env.target!
-        const readMessages = async () => messagesIn(await getHistory(agent, dir))
+        let history: ReturnType<typeof messagesIn> | undefined
+        const readMessages = async () => (history ??= messagesIn(await getHistory(agent, dir)))
         try {
           const refresh = c.req.valid('query').refresh === '1'
-          return c.json(
-            { pullRequest: await pullRequests.find(agent.cwd, readMessages, refresh) },
-            200,
+          const pullRequest = await pullRequests.find(agent.cwd, readMessages, refresh)
+          const mergedAt = pullRequest?.mergedAtMs
+          if (
+            mergedAt != null &&
+            (await readMessages()).some(
+              ({ role, timestampMs }) =>
+                role === 'user' && timestampMs !== null && timestampMs > mergedAt,
+            )
           )
+            return c.json({ pullRequest: null }, 200)
+          return c.json({ pullRequest }, 200)
         } catch {
           return c.json({ error: 'プルリクエストを取得できません' }, 503)
         }

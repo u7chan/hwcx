@@ -54,7 +54,11 @@ import { FilePreview } from './projects/file-preview'
 import { loadModels } from './projects/models-store'
 import { watchAgentStatuses } from './projects/agent-status-store'
 import { watchDraftFiles } from './projects/drafts-store'
-import { refreshPullRequestAfterWork, watchPullRequest } from './projects/pull-request-store'
+import {
+  refreshPullRequestAfterWork,
+  watchPullRequest,
+  watchPullRequests,
+} from './projects/pull-request-store'
 
 let sidebarWidth = Number(readStorage('sidebar-width'))
 
@@ -159,6 +163,7 @@ void checkSession(() => Promise.all([loadAppSettings(), loadLastChoices()])).the
   effect(switchFilePreviewWithWorkspace)
   effect(refreshFileListAfterWork)
   effect(watchPullRequest)
+  effect(watchPullRequests)
   effect(refreshPullRequestAfterWork)
   void loadProjects()
   void loadModels()

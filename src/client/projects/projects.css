@@ -463,6 +463,24 @@
   }
 }
 
+.agent-pr {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 3px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--color-badge-green-text);
+  &[data-merged='true'] {
+    color: var(--color-badge-purple-text);
+  }
+  @container (width < 240px) {
+    & > span {
+      display: none;
+    }
+  }
+}
+
 .agent-time {
   flex: none;
   color: var(--color-text-subtle);
