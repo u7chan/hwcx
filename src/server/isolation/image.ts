@@ -8,7 +8,7 @@ const sources = ['Dockerfile', 'launch.ts', 'home-folder.ts']
 
 let building: Promise<string> | undefined
 
-function currentImage() {
+export function currentImage() {
   const hash = new Bun.CryptoHasher('sha256')
   for (const name of sources) hash.update(readFileSync(context + '/' + name))
   return `${repository}:${hash.digest('hex').slice(0, 12)}`
@@ -36,4 +36,8 @@ export async function prepareImage() {
   return (building ??= build(image).finally(() => {
     building = undefined
   }))
+}
+
+export function imageBuilding() {
+  return !!building
 }

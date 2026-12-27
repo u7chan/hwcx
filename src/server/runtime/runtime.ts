@@ -76,10 +76,10 @@ async function toolVersion({ name, commands }: (typeof tools)[number]) {
   const path = installedCommand(commands)
   if (!path) return null
   const version = versionFromOutput((await run([path, '--version'])) ?? '')
-  return version ? { name, version } : null
+  return version ? { name: path === 'fdfind' ? path : name, version } : null
 }
 
-export async function readRuntime(): Promise<Runtime> {
+export async function readRuntime(isolated = false): Promise<Runtime> {
   const user = userInfo()
   const [osRelease, groups, versions] = await Promise.all([
     Bun.file('/etc/os-release')
@@ -91,17 +91,19 @@ export async function readRuntime(): Promise<Runtime> {
   return {
     bun: Bun.version,
     os: osNameFromRelease(osRelease) ?? process.platform,
-    hostname: hostname(),
+    hostname: isolated ? undefined : hostname(),
     kernel: release(),
     user: {
       name: user.username,
       uid: user.uid,
       gid: user.gid,
       groups: groups?.trim().split(/\s+/).filter(Boolean) ?? [],
-      home: user.homedir,
+      home: isolated ? (process.env.HOME ?? user.homedir) : user.homedir,
       shell: user.shell,
       hasSudo: !!Bun.which('sudo'),
     },
     tools: versions.filter((tool): tool is RuntimeTool => tool !== null),
   }
 }
+
+if (import.meta.main) console.log(JSON.stringify(await readRuntime(true)))
