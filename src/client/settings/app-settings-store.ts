@@ -5,6 +5,7 @@ import {
   type PostponedCompactionWindow,
   type StandardCompactionWindow,
 } from '../../shared/app-settings'
+import { agyCompactionWindows, type Provider } from '../../shared/project'
 import { api } from '../api'
 import { showMessage } from '../dialog-store'
 
@@ -23,10 +24,14 @@ export const compactionLengths: Record<
   1_000_000: '97万',
 }
 
-export const compactionLengthsText = computed(() => {
+export function compactionLengthsText(provider: Provider) {
+  if (provider === 'agy') {
+    const { standard, postponed } = agyCompactionWindows
+    return `標準は${standard / 10_000}万、長めは${postponed / 10_000}万`
+  }
   const { standardCompactionWindow, postponedCompactionWindow } = appSettings.value
   return `標準は約${compactionLengths[standardCompactionWindow]}、長めは約${compactionLengths[postponedCompactionWindow]}`
-})
+}
 
 let savedSettings = defaultAppSettings
 let unsavedChanges: Partial<AppSettings> = {}

@@ -54,8 +54,10 @@ export function canDisableSkills(provider: Provider) {
   return provider !== 'agy'
 }
 
+export const agyCompactionWindows = { standard: 512_000, postponed: 700_000 }
+
 export function canPostponeCompaction(provider: Provider) {
-  return provider === 'claude'
+  return provider === 'claude' || provider === 'agy'
 }
 
 export type Agent = {

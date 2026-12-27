@@ -1,5 +1,10 @@
 import { legacyPluginDir, messagingOptions } from '../messaging/config'
-import type { permissionModes, Provider, PermissionMode } from '../../shared/project'
+import {
+  agyCompactionWindows,
+  type permissionModes,
+  type Provider,
+  type PermissionMode,
+} from '../../shared/project'
 import { defaultAppSettings } from '../../shared/app-settings'
 import type { Target } from '../projects/agents'
 import { dirname } from 'node:path'
@@ -84,6 +89,14 @@ export function launchCommand(agent: Target, postponedCompaction = defaultPostpo
   ]
 }
 
+function agyCompactionEnv(agent: Target) {
+  if (agent.cli !== 'agy') return []
+  const tokens = agent.compactionPostponed
+    ? agyCompactionWindows.postponed
+    : agyCompactionWindows.standard
+  return ['env', `AGY_CLI_AUTO_COMPACT_OVERRIDE=${tokens}`]
+}
+
 function options({ cli, cwd }: Target) {
   return cli === 'agy' ? agyTitleOptions(cwd) : cli === 'claude' ? claudeOptions : []
 }
@@ -97,6 +110,7 @@ export async function prepareCommand(
 ) {
   if (agent.cli === 'claude') await mkdir(contextDir, { recursive: true, mode: 0o700 })
   return [
+    ...agyCompactionEnv(agent),
     ...launchCommand(agent, postponedCompaction),
     ...options(agent),
     ...messaging,
@@ -112,6 +126,8 @@ export function matchesCommand(agent: Target, launchedArgs: string[]) {
     ? args[args.indexOf(compactionFlag) + 1]
     : undefined
   const expected = launchCommand(agent, launchedCompaction)
+  if (agent.cli === 'agy' && (args[0] === 'env' || agent.compactionPostponed))
+    expected.unshift(...agyCompactionEnv(agent))
   if (agent.cli === 'agy' && args[expected.length + 1] === legacyAgyTitleOptions[1])
     expected.push(...legacyAgyTitleOptions)
   else if (agent.cli === 'agy' && args[expected.length + 1] === agyTitleOptions()[1])

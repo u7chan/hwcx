@@ -513,7 +513,7 @@ function AddAgentForm({
                     disabled={saving}
                     onChange={setCompactionPostponed}
                   />
-                  <small>{compactionLengthsText.value}トークンで圧縮</small>
+                  <small>{compactionLengthsText(provider)}トークンで圧縮</small>
                 </div>
               )}
             </div>

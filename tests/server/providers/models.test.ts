@@ -271,6 +271,23 @@ test('disabled skills add a fixed flag that is retained when resuming', async ()
   }
 })
 
+test('Antigravity applies both compaction thresholds on launch and resume', async () => {
+  const standard = { ...target, cli: 'agy' as const }
+  const postponed = { ...standard, compactionPostponed: true }
+  for (const thread of [undefined, '00000000-0000-4000-8000-000000000002']) {
+    const normal = await prepareCommand(standard, thread)
+    const longer = await prepareCommand(postponed, thread, [], '', '1000000')
+    expect(normal.slice(0, 3)).toEqual(['env', 'AGY_CLI_AUTO_COMPACT_OVERRIDE=512000', 'agy'])
+    expect(longer).toEqual(normal.with(1, 'AGY_CLI_AUTO_COMPACT_OVERRIDE=700000'))
+    expect(matchesCommand(standard, normal)).toBe(true)
+    expect(matchesCommand(standard, normal.slice(2))).toBe(true)
+    expect(matchesCommand(postponed, normal.slice(2))).toBe(false)
+    expect(matchesCommand(postponed, longer)).toBe(true)
+    expect(matchesCommand(standard, longer)).toBe(false)
+    expect(matchesCommand(postponed, normal)).toBe(false)
+  }
+})
+
 test('postponed compaction adds the chosen length and still matches terminals launched with another one', async () => {
   const thread = '00000000-0000-4000-8000-000000000002'
   const standard = { ...target, cli: 'claude' as const }
