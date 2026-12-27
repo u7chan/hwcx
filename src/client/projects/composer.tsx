@@ -35,7 +35,7 @@ import {
 import { AddAgentDialog } from './add-agent'
 import { IsolatedRequestDialog } from './isolated-request'
 import { openIsolatedRequest as prepareIsolatedRequest } from './isolated-request-store'
-import { agentIconPath, projectsState } from './projects-store'
+import { agentIconPath, projectsState, startAgent } from './projects-store'
 import { showDialog } from '../dialog'
 import { loadDelegationPrompts } from '../settings/delegation-prompts-store'
 import { loadIsolation } from '../settings/isolation-store'
@@ -101,8 +101,21 @@ function bounceHeight(form: HTMLFormElement, resize: () => void) {
   })
 }
 
+function BrowseFiles() {
+  return (
+    <button type="button" class="browse-files" onClick={openAgentFiles}>
+      <StrokeIcon
+        size={21}
+        strokeWidth={2}
+        path="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"
+      />
+    </button>
+  )
+}
+
 type Props = {
   agent: Agent & { projectId: string }
+  showPaused: boolean
   hidden: boolean
   busy: boolean
   stop?: () => void
@@ -122,8 +135,37 @@ export function Composer(props: Props) {
   const draft = restoredFiles.value
   const hash = agentHash(props.agent.projectId, props.agent.id)
   if (draft?.hash !== hash) return null
+  function openIsolatedRequest() {
+    const { id, projectId, worktreeId } = props.agent
+    setRequestingIsolated(true)
+    void loadIsolation()
+    void prepareIsolatedRequest(id, projectId + '/' + worktreeId)
+    showDialog(isolatedRequestDialog.current)
+  }
   return (
     <>
+      {props.showPaused && (
+        <div class="live-status stopped-status" role="status">
+          <span class="agent-status" data-status="stopped">
+            停止中
+          </span>
+          <BrowseFiles />
+          {!props.agent.isolation && (
+            <button class="create-isolated" type="button" onClick={openIsolatedRequest}>
+              <StrokeIcon path={boxIconPath} size={18} />
+              隔離環境を作成
+            </button>
+          )}
+          <button
+            type="button"
+            class="resume-agent"
+            onClick={() => void startAgent(props.agent.id)}
+          >
+            <StrokeIcon path="M6 4l14 8-14 8V4Z" size={16} />
+            起動
+          </button>
+        </div>
+      )}
       <MessageForm
         key={draftRestorations.value}
         {...props}
@@ -136,13 +178,7 @@ export function Composer(props: Props) {
           void loadDelegationPrompts()
           showDialog(delegationDialog.current)
         }}
-        openIsolatedRequest={() => {
-          const { id, projectId, worktreeId } = props.agent
-          setRequestingIsolated(true)
-          void loadIsolation()
-          void prepareIsolatedRequest(id, projectId + '/' + worktreeId)
-          showDialog(isolatedRequestDialog.current)
-        }}
+        openIsolatedRequest={openIsolatedRequest}
       />
       <IsolatedRequestDialog
         dialogRef={isolatedRequestDialog}
@@ -402,13 +438,7 @@ function MessageForm({
       >
         <StrokeIcon size={22} strokeWidth={2.2} path="M12 5v14M5 12h14" />
       </button>
-      <button type="button" class="browse-files" onClick={openAgentFiles}>
-        <StrokeIcon
-          size={21}
-          strokeWidth={2}
-          path="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"
-        />
-      </button>
+      <BrowseFiles />
       <div id={attachMenuId} class="attach-menu" popover="auto" ref={attachMenu}>
         <button
           type="button"

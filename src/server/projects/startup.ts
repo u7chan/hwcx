@@ -65,7 +65,7 @@ export async function restoreAgentsOnStartup(
     if (!readAppSettings(dir).autoStartAgents) break
     if (running.has(terminalName(agent.id))) continue
     const target = findTarget(dir, agent.id)
-    if (!target) continue
+    if (!target || target.paused) continue
     try {
       const address = await deps.open(target, undefined, dir)
       events.changed()

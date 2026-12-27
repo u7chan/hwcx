@@ -372,7 +372,7 @@ export function Conversation({ agent }: { agent: Agent & { projectId: string } }
     return true
   }
   const name = agentDisplayName(agent)
-  const mode = conversationMode.value
+  const mode = agent.paused ? 'GUI' : conversationMode.value
   const status = historyStatus.value
   const restarting = restartingAgentIds.value.has(agent.id)
   const startingAgent = startingAgentIds.value.has(agent.id)
@@ -380,9 +380,14 @@ export function Conversation({ agent }: { agent: Agent & { projectId: string } }
   if (loading) lastLoading.current = loading
   const needsTui = status === 'tui'
   const composerHidden =
-    restarting || startingAgent || status === 'loading' || needsTui || stopped.value
+    restarting ||
+    startingAgent ||
+    status === 'loading' ||
+    needsTui ||
+    stopped.value ||
+    !!agent.paused
   const busy = !!loading || !!sending.value || (compacting.value && !working.value)
-  const switchDisabled = busy || !canSwitchConversation.value
+  const switchDisabled = !!agent.paused || busy || !canSwitchConversation.value
   const canStop = working.value || stopping.value
   const sendDisabled =
     sendingNow.value || busy || stopping.value || blocked.value || status !== 'ready'
@@ -417,6 +422,7 @@ export function Conversation({ agent }: { agent: Agent & { projectId: string } }
             {(['GUI', 'TUI'] as const).map((option) => (
               <button
                 key={option}
+                disabled={agent.paused && option === 'TUI'}
                 type="button"
                 aria-pressed={mode === option ? 'true' : 'false'}
                 onClick={() => setConversationMode(option)}
@@ -467,6 +473,7 @@ export function Conversation({ agent }: { agent: Agent & { projectId: string } }
       >
         <div class="messages">
           <div class="working history-notice" role="status" hidden={!loading}>
+            {startingAgent && <Spinner size={16} />}
             <span class="live-label">{loading ?? lastLoading.current}</span>
           </div>
           {!loading && (
@@ -474,7 +481,7 @@ export function Conversation({ agent }: { agent: Agent & { projectId: string } }
               {operatedByMouse && (
                 <SelectionToolbar canQuote={!busy && !blocked.value && !stopped.value} />
               )}
-              <History agentId={agent.id} />
+              {!(agent.paused && needsTui) && <History agentId={agent.id} />}
             </>
           )}
         </div>
@@ -502,7 +509,7 @@ export function Conversation({ agent }: { agent: Agent & { projectId: string } }
             </button>
           </div>
         )}
-        {!loading && waitingForTuiDraft.value && (
+        {!loading && !agent.paused && waitingForTuiDraft.value && (
           <div class="live-status" role="status">
             <span>TUI の書きかけを確認してください</span>
             <button type="button" class="open-tui" onClick={() => setConversationMode('TUI')}>
@@ -511,7 +518,7 @@ export function Conversation({ agent }: { agent: Agent & { projectId: string } }
             </button>
           </div>
         )}
-        {!loading && stopped.value && (
+        {!loading && stopped.value && !agent.paused && (
           <div class="live-status stopped-status" role="status">
             <span class="agent-status" data-status="stopped">
               未起動
@@ -525,6 +532,7 @@ export function Conversation({ agent }: { agent: Agent & { projectId: string } }
         )}
         <ConversationAlert />
         <Composer
+          showPaused={!loading && !!agent.paused}
           agent={agent}
           hidden={composerHidden}
           busy={busy || blocked.value}

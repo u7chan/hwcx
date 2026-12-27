@@ -541,3 +541,38 @@ test('starting a stopped agent opens its terminal and reports missing agents or 
     { id: 'claude', dir },
   ])
 })
+
+test('pausing keeps files and history and blocks terminal access and sends until start succeeds', async () => {
+  const session = crypto.randomUUID()
+  saveAgentSession(dir, 'codex', session)
+  await Bun.write(dir + '/sandbox/readme.txt', 'hello')
+  const app = createApi(dir, {
+    close: async ({ id }) => (id === 'claude' ? { warning: 'working' } : {}),
+    open: async () => {
+      throw new Error('offline')
+    },
+    getHistory: async () => 'stopped',
+  })
+  const cookie = (await submit(app, 'register')).headers.get('set-cookie')!.split(';')[0]!
+  const request = (path: string, method = 'POST') =>
+    app.request(path, { method, headers: { cookie } })
+  expect((await request('/agents/claude/pause')).status).toBe(409)
+  expect(findTarget(dir, 'claude')?.paused).toBeUndefined()
+  expect((await request('/agents/codex/pause')).status).toBe(200)
+  expect(readAgentSession(dir, 'codex')).toBe(session)
+  expect((await request('/conversation/history?agentId=codex', 'GET')).status).toBe(200)
+  expect(
+    await (await request('/conversation/workspace-tree?agentId=codex', 'GET')).text(),
+  ).toContain('readme.txt')
+  expect((await request('/terminal?agentId=codex', 'GET')).status).toBe(409)
+  expect((await request('/conversation/send?agentId=codex')).status).toBe(409)
+  expect((await request('/agents/codex/restart')).status).toBe(409)
+  expect((await request('/agents/codex/start')).status).toBe(503)
+  expect(findTarget(dir, 'codex')?.paused).toBe(true)
+  const reopened = createApi(dir, { open: async () => 't1' })
+  expect(
+    (await reopened.request('/agents/codex/start', { method: 'POST', headers: { cookie } })).status,
+  ).toBe(200)
+  expect(findTarget(dir, 'codex')?.paused).toBeUndefined()
+  expect(readAgentSession(dir, 'codex')).toBe(session)
+})

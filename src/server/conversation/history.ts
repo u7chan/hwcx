@@ -78,9 +78,9 @@ function formatConversation(
 export async function readConversation(agent: Target, dir?: string) {
   if (isStartingTerminal(agent.id)) return 'starting' as const
   const { cli } = agent
-  const terminal = await findTerminal(agent)
+  const terminal = agent.paused ? undefined : await findTerminal(agent)
   if (!terminal) {
-    await requireCli(cli)
+    if (!agent.paused) await requireCli(cli)
     const saved = dir ? readAgentSession(dir, agent.id) : undefined
     if (!saved) return 'stopped' as const
     const [history, sources] = await Promise.all([

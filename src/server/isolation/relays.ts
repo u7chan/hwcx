@@ -96,8 +96,8 @@ export async function stopRelay(id: string) {
 }
 
 export async function restoreRelays(dir: string) {
-  for (const { id, provider, isolation } of savedAgents(dir)) {
-    if (!isolation) continue
+  for (const { id, provider, isolation, paused } of savedAgents(dir)) {
+    if (!isolation || paused) continue
     try {
       await startRelay(dir, { id, cli: provider })
     } catch (error) {

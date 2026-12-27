@@ -331,6 +331,7 @@ export class DelegationReservations {
       if (!savedAgents(this.dir).some(({ id }) => id === sourceAgentId)) this.remove(reservation)
       return
     }
+    if (source.paused) return
     const outcomeRequested = this.reportOutcome.has(reservation)
     const terminal = await this.find(source)
     if (!this.isPending(reservation)) return

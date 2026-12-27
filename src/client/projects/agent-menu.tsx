@@ -20,6 +20,8 @@ import {
   loadUncommittedChanges,
   moveAgent,
   projectsState,
+  pauseAgent,
+  startAgent,
   restartAgent,
   restartingAgentIds,
   setAgentNotifications,
@@ -109,7 +111,9 @@ export function AgentMenu({
     projectsState.value.status === 'ready'
       ? projectsState.value.projects.find((item) => item.id === projectId)
       : undefined
-  const isolation = project?.agents.find((agent) => agent.id === agentId)?.isolation
+  const agent = project?.agents.find((agent) => agent.id === agentId)
+  const isolation = agent?.isolation
+  const paused = agent?.paused
   const worktreeAgents = project?.agents.filter((agent) => agent.worktreeId === worktreeId) ?? []
   const sharingAgentIds = worktreeAgents.map((agent) => agent.id).filter((id) => id !== agentId)
   const closingShared = deleting && sharingAgentIds.length > 0
@@ -163,18 +167,35 @@ export function AgentMenu({
           <button
             type="button"
             disabled={
-              !restartable ||
+              startingAgentIds.value.has(agentId) ||
               restartingAgentIds.value.has(agentId) ||
-              startingAgentIds.value.has(agentId)
+              (!paused && !restartable)
             }
             onClick={() => {
               menu.current?.hidePopover()
-              void restartAgent(agentId)
+              void (paused ? startAgent(agentId) : pauseAgent(agentId))
             }}
           >
-            <StrokeIcon path={refreshIconPath} />
-            再起動
+            <StrokeIcon path={paused ? 'M6 4l14 8-14 8V4Z' : 'M6 6h12v12H6z'} />
+            {paused ? '起動' : '停止'}
           </button>
+          {!paused && (
+            <button
+              type="button"
+              disabled={
+                !restartable ||
+                restartingAgentIds.value.has(agentId) ||
+                startingAgentIds.value.has(agentId)
+              }
+              onClick={() => {
+                menu.current?.hidePopover()
+                void restartAgent(agentId)
+              }}
+            >
+              <StrokeIcon path={refreshIconPath} />
+              再起動
+            </button>
+          )}
           <button
             type="button"
             class="danger"

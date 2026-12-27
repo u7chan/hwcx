@@ -37,7 +37,7 @@ function delegationText({ name, text }: DelegationPrompt, message: string) {
 
 export function destinations(dir: string) {
   return agentDirectory(dir)
-    .filter(({ isolation }) => !isolation)
+    .filter(({ isolation, paused }) => !isolation && !paused)
     .map(({ id, name, provider, project, projectId }) => ({
       id,
       name,
@@ -257,7 +257,7 @@ export class AgentMessages {
     if (id === sender) return 'invalid'
     const source = findTarget(this.dir, sender)
     const target = findTarget(this.dir, id)
-    if (!source || !target) return 'unavailable'
+    if (!source || !target || source.paused || target.paused) return 'unavailable'
     const session = await this.sessionId(source)
     const recipient = await this.find(target)
     if (!session || !recipient) return 'unavailable'
