@@ -2,6 +2,8 @@ import { type Context, Hono } from 'hono'
 import { validator } from 'hono/validator'
 import type { EnvEntry } from '../../shared/env-file'
 import type { AuthBindings } from '../auth/auth'
+import { isOutOfReach } from '../isolation/reach'
+import type { Workspace } from '../projects/agents'
 import type { workspaceSelector } from '../projects/routes'
 import { imageExtensionPattern } from './attachments'
 import { commitDiff, commitHashPattern, commitSummary } from './commits'
@@ -10,7 +12,12 @@ import { linkedFileResponse, zippedFolder } from './linked-files'
 import { workspacePage, type PagePreviews } from './page-previews'
 import { imageResponse, privateHeaders } from './private-response'
 import { workspaceFile } from './workspace-files'
-import { workspaceDiff, workspaceFiles, workspaceFolderFiles } from './workspace-tree'
+import {
+  workspaceDiff,
+  workspaceFiles,
+  workspaceFolderFiles,
+  type WorkspaceFile,
+} from './workspace-tree'
 
 export type TemporaryFiles = Map<string, Set<string>>
 
@@ -23,6 +30,13 @@ const filePathValidator = validator('query', ({ path }, c) =>
 function isEnvChange(entry: unknown): entry is Required<Pick<EnvEntry, 'key' | 'value'>> {
   const { key, value } = (entry ?? {}) as Record<string, unknown>
   return typeof key === 'string' && typeof value === 'string' && !/[\r\n\0]/.test(value)
+}
+
+function markOutOfReach(files: WorkspaceFile[], { isolation }: Workspace) {
+  if (!isolation) return files
+  return files.map((file) =>
+    isOutOfReach(isolation, file.path) ? { ...file, outOfReach: true } : file,
+  )
 }
 
 function envFailure(c: Context, error: unknown) {
@@ -58,11 +72,13 @@ export function workspaceRoutes(
       async (c) => {
         try {
           const { path } = c.req.valid('query')
-          if (path === undefined)
-            return c.json({ files: await workspaceFiles(c.env.workspace!.cwd) }, 200)
-          const files = await workspaceFolderFiles(c.env.workspace!.cwd, path)
+          const workspace = c.env.workspace!
+          const files =
+            path === undefined
+              ? await workspaceFiles(workspace.cwd)
+              : await workspaceFolderFiles(workspace.cwd, path)
           return files
-            ? c.json({ files }, 200)
+            ? c.json({ files: markOutOfReach(files, workspace) }, 200)
             : c.json({ error: 'フォルダーが見つかりません' }, 404)
         } catch (error) {
           console.error(c.req.path, error)

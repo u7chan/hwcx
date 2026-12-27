@@ -12,6 +12,7 @@ export type WorkspaceFile = {
   withheld?: 'hidden' | 'credential'
   folder?: boolean
   link?: FolderLink
+  outOfReach?: boolean
   added?: number
   removed?: number
 }

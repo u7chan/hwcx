@@ -24,6 +24,7 @@ import {
   foundFiles,
   ignoredFolders,
   isChangedFolderOpen,
+  isOutOfReach,
   isPresent,
   linkedFolderPath,
   linkProblemText,
@@ -35,6 +36,7 @@ import {
   visibleRevealedRow,
   revealRow,
   searchWords,
+  showsReach,
   setChangedFolderOpen,
   setFileSearch,
   splitPath,
@@ -42,7 +44,7 @@ import {
   withheldText,
 } from './file-tree-store'
 import { Spinner } from './status-icon'
-import { StrokeIcon, infoIconPath, lockIconPath, plusIconPath } from './stroke-icon'
+import { StrokeIcon, eyeOffIconPath, infoIconPath, lockIconPath, plusIconPath } from './stroke-icon'
 import './file-tree.css'
 
 type RowLook = 'tree' | 'found' | 'changed'
@@ -60,9 +62,16 @@ function RowLine({
   downloadable: boolean
   children: Child
 }) {
+  const outOfReach = isOutOfReach(path)
   return (
-    <div class="row-line" data-path={path} data-downloadable={String(downloadable)}>
+    <div
+      class="row-line"
+      data-path={path}
+      data-downloadable={String(downloadable)}
+      data-out-of-reach={outOfReach ? 'true' : undefined}
+    >
       {children}
+      {outOfReach && <StrokeIcon path={eyeOffIconPath} size={16} />}
       <button type="button" class="row-menu">
         ⋯
       </button>
@@ -642,6 +651,14 @@ export function FileTree({
           </button>
         )}
       </form>
+      {showsReach.value && (
+        <p class="reach-note">
+          <StrokeIcon path={eyeOffIconPath} size={16} />
+          <span>
+            このエージェントからは見えません。読み取り専用のファイルは、作成時点の内容が見えています
+          </span>
+        </p>
+      )}
       <div
         class="file-rows"
         ref={list}
@@ -650,7 +667,9 @@ export function FileTree({
         onPointerDown={(event: PointerEvent) => {
           rowMenu.press(event)
           const line = (event.target as Element).closest<HTMLElement>('.row-line')
-          if (line) line.draggable = event.pointerType === 'mouse' && draggable
+          if (line)
+            line.draggable =
+              event.pointerType === 'mouse' && draggable && !isOutOfReach(line.dataset.path ?? '')
         }}
         onClick={rowMenu.click}
         onDragStart={startDrag}
