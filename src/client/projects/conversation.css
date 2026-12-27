@@ -227,10 +227,9 @@
   &:has(> .empty-history) {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
+    grid-auto-rows: max-content;
     place-items: center;
-    min-height: 0;
-    overflow: clip;
-    touch-action: pinch-zoom;
+    align-content: safe center;
   }
 
   & > .working {
@@ -352,6 +351,7 @@
 
 .empty-history {
   max-width: 100%;
+  padding-block: 16px;
 
   & > svg {
     width: 40px;
