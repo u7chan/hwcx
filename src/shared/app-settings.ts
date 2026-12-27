@@ -7,6 +7,8 @@ export type StandardCompactionWindow = (typeof standardCompactionWindows)[number
 export const postponedCompactionWindows = [700_000, 1_000_000] as const
 export type PostponedCompactionWindow = (typeof postponedCompactionWindows)[number]
 
+export const agyStandardCompactionWindows = [400_000, 512_000] as const
+
 export const maxTitleLength = 30
 
 export type AppSettings = {
@@ -18,6 +20,8 @@ export type AppSettings = {
   autoStartAgents: boolean
   standardCompactionWindow: StandardCompactionWindow
   postponedCompactionWindow: PostponedCompactionWindow
+  agyStandardCompactionWindow: (typeof agyStandardCompactionWindows)[number]
+  agyPostponedCompactionWindow: PostponedCompactionWindow
   splitDiff: boolean
   indentGuides: boolean
 }
@@ -31,6 +35,8 @@ export const defaultAppSettings: AppSettings = {
   autoStartAgents: false,
   standardCompactionWindow: 400_000,
   postponedCompactionWindow: 700_000,
+  agyStandardCompactionWindow: 512_000,
+  agyPostponedCompactionWindow: 700_000,
   splitDiff: false,
   indentGuides: true,
 }

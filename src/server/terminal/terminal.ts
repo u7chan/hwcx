@@ -222,7 +222,7 @@ async function findOrStart(agent: Target, resumedThread?: string | null, dir?: s
         thread,
         messagingOptions(agent, true),
         readSystemPrompt(dir),
-        String(readAppSettings(dir).postponedCompactionWindow),
+        readAppSettings(dir),
       )
   const result =
     await Bun.$`hc run --json --bg --no-parent --name ${name} --label app=hwcx --cwd ${cwd} -- ${command}`

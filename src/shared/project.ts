@@ -55,7 +55,7 @@ export function canDisableSkills(provider: Provider) {
 }
 
 export function canPostponeCompaction(provider: Provider) {
-  return provider === 'claude'
+  return provider === 'claude' || provider === 'agy'
 }
 
 export type Agent = {

@@ -2,6 +2,8 @@
 
 ## 会話の特定・モデル・使用量
 
+- agy 1.6.4 では「長め」の会話を環境変数なしで再開しても70万のままになる。「標準」に戻すため、両方で `AGY_CLI_AUTO_COMPACT_OVERRIDE` を指定する。
+- `hc run` には端末ごとの環境変数を指定するオプションがないため、`env` 経由で起動する。hc は実行中の agy を認識するが、端末照合用の `argv` には `env` も残る（#140）。
 - `transcript.jsonl` は長い本文やツール引数の途中を `<truncated N bytes>` に置き換える。会話履歴の表示では省略されない `transcript_full.jsonl`（ない場合は `transcript.jsonl`）を読み、一覧の集計では軽い `transcript.jsonl` を使う（`src/server/providers/agy.ts`）。
 - 圧縮直後は端末タイトルに圧縮前の使用量が残る。transcript の `CHECKPOINT` が `DONE` になったら、次の `PLANNER_RESPONSE` に `input_tokens` が記録されるまで、会話画面と会話一覧の使用量を隠す。圧縮処理自体の入力トークン数は使わない（`src/server/providers/agy.ts`）。
 - 端末タイトルの会話 ID は送信前に空のことがあり（agy 1.6.0）、モデル情報だけは空 ID でも使う。モデル名末尾のエフォート重複は省き、旧形式タイトルの起動済み端末はフッターから補う。

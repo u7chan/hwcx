@@ -1,6 +1,10 @@
 import { legacyPluginDir, messagingOptions } from '../messaging/config'
 import type { permissionModes, Provider, PermissionMode } from '../../shared/project'
-import { defaultAppSettings } from '../../shared/app-settings'
+import {
+  agyStandardCompactionWindows,
+  defaultAppSettings,
+  postponedCompactionWindows,
+} from '../../shared/app-settings'
 import type { Target } from '../projects/agents'
 import { dirname } from 'node:path'
 import { mkdir } from 'node:fs/promises'
@@ -84,6 +88,8 @@ export function launchCommand(agent: Target, postponedCompaction = defaultPostpo
   ]
 }
 
+const agyCompactionOverride = (tokens: number) => `AGY_CLI_AUTO_COMPACT_OVERRIDE=${tokens}`
+
 function options({ cli, cwd }: Target) {
   return cli === 'agy' ? agyTitleOptions(cwd) : cli === 'claude' ? claudeOptions : []
 }
@@ -93,11 +99,15 @@ export async function prepareCommand(
   resumedThread?: string,
   messaging: string[] = [],
   systemPrompt = '',
-  postponedCompaction = defaultPostponedCompaction,
+  settings = defaultAppSettings,
 ) {
   if (agent.cli === 'claude') await mkdir(contextDir, { recursive: true, mode: 0o700 })
+  const agyWindow = agent.compactionPostponed
+    ? settings.agyPostponedCompactionWindow
+    : settings.agyStandardCompactionWindow
   return [
-    ...launchCommand(agent, postponedCompaction),
+    ...(agent.cli === 'agy' ? ['env', agyCompactionOverride(agyWindow)] : []),
+    ...launchCommand(agent, String(settings.postponedCompactionWindow)),
     ...options(agent),
     ...messaging,
     ...systemPromptArgs(agent.cli, systemPrompt),
@@ -112,6 +122,15 @@ export function matchesCommand(agent: Target, launchedArgs: string[]) {
     ? args[args.indexOf(compactionFlag) + 1]
     : undefined
   const expected = launchCommand(agent, launchedCompaction)
+  if (agent.cli === 'agy' && (args[0] === 'env' || agent.compactionPostponed)) {
+    const windows = agent.compactionPostponed
+      ? postponedCompactionWindows
+      : agyStandardCompactionWindows
+    const override = args[1]
+    if (!override || !windows.some((tokens) => agyCompactionOverride(tokens) === override))
+      return false
+    expected.unshift('env', override)
+  }
   if (agent.cli === 'agy' && args[expected.length + 1] === legacyAgyTitleOptions[1])
     expected.push(...legacyAgyTitleOptions)
   else if (agent.cli === 'agy' && args[expected.length + 1] === agyTitleOptions()[1])

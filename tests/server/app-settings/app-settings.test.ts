@@ -62,11 +62,20 @@ test('invalid settings are rejected without saving anything', async () => {
     { usageDisplay: 'other' },
     { standardCompactionWindow: 1_000_000 },
     { postponedCompactionWindow: 400_000 },
+    { agyStandardCompactionWindow: 700_000 },
+    { agyPostponedCompactionWindow: 512_000 },
     { unknown: true },
     { splitDiff: true, title: 1 },
   ])
     expect((await request('PATCH', '/settings', invalid)).status).toBe(400)
   expect(await settings()).toEqual(defaultAppSettings)
+})
+
+test('Antigravity compaction settings are saved independently of Claude Code', async () => {
+  const changes = { agyStandardCompactionWindow: 400_000, agyPostponedCompactionWindow: 1_000_000 }
+  expect((await request('PATCH', '/settings', changes)).status).toBe(200)
+  expect(await settings()).toEqual({ ...defaultAppSettings, ...changes })
+  expect(savedCompactions).toEqual([])
 })
 
 test('only the standard compaction length is written to Claude Code', async () => {

@@ -133,7 +133,7 @@ export function ContextMeter({ agent }: { agent: Agent }) {
                 }}
               />
               <small>切り替えると再起動して会話を続けます</small>
-              <small>次の起動から{compactionLengthsText.value}</small>
+              <small>次の起動から{compactionLengthsText(agent.provider)}</small>
             </div>
           )}
           <button
