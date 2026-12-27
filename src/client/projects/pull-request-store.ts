@@ -31,7 +31,6 @@ async function loadPullRequest(agentId: string, refresh: boolean) {
   pending.get(agentId)?.abort()
   const controller = new AbortController()
   pending.set(agentId, controller)
-  let result: PullRequest | null = null
   try {
     const response = await api.conversation['pull-request'].$get(
       {
@@ -40,21 +39,27 @@ async function loadPullRequest(agentId: string, refresh: boolean) {
       { init: { signal: controller.signal } },
     )
     const data = await response.json()
-    if ('pullRequest' in data) result = data.pullRequest
+    if (!controller.signal.aborted && 'pullRequest' in data)
+      requests.value = { ...requests.peek(), [agentId]: data.pullRequest }
   } catch {
-    result = null
+    return
   } finally {
-    if (!controller.signal.aborted) {
-      pending.delete(agentId)
-      requests.value = { ...requests.peek(), [agentId]: result }
-    }
+    if (!controller.signal.aborted) pending.delete(agentId)
   }
 }
 
-export function watchPullRequests() {
+const agentIds = computed(() => {
   const state = projectsState.value
-  if (!pageVisible.value || state.status !== 'ready') return
-  const ids = state.projects.flatMap((project) => project.agents.map((agent) => agent.id))
+  if (state.status !== 'ready') return ''
+  return state.projects
+    .flatMap((project) => project.agents.map((agent) => agent.id))
+    .sort()
+    .join('\n')
+})
+
+export function watchPullRequests() {
+  if (!pageVisible.value || !agentIds.value) return
+  const ids = agentIds.value.split('\n')
   let stopped = false
   let timer: ReturnType<typeof setTimeout>
   async function update() {
