@@ -2,6 +2,7 @@ import { existsSync, mkdirSync, readdirSync, rmSync, statSync } from 'node:fs'
 import { basename, dirname } from 'node:path'
 import {
   accessLogDays,
+  isAgyTelemetryHost,
   otherHosts,
   type AccessLog,
   type AccessLogSummary,
@@ -17,6 +18,7 @@ type LoggedAgent = Pick<Agent, 'id' | 'name' | 'provider' | 'model' | 'isolation
 const maxRefusedHosts = 200
 const maxHostLength = 260
 const saveIntervalMs = 1000
+const telemetrySaveIntervalMs = 60_000
 const keptMs = accessLogDays * 86_400_000
 const retryIntervalMs = 30_000
 const recorders = new Map<string, AccessRecorder>()
@@ -94,7 +96,7 @@ class AccessRecorder {
   private readonly unsaved = new Map<string, HostAccess>()
   private refused: RefusedTimes = new Map()
   private inUse = false
-  private pendingSave?: Timer
+  private pendingSave?: { timer: Timer; delayMs: number }
   private failed = false
 
   constructor(
@@ -130,13 +132,21 @@ class AccessRecorder {
   }
 
   private saveAfter(delayMs: number) {
-    this.pendingSave ??= setTimeout(() => this.save(), delayMs)
+    if (
+      this.pendingSave &&
+      (this.pendingSave.delayMs !== telemetrySaveIntervalMs || delayMs === telemetrySaveIntervalMs)
+    )
+      return
+    clearTimeout(this.pendingSave?.timer)
+    this.pendingSave = { timer: setTimeout(() => this.save(), delayMs), delayMs }
   }
 
   record(host: string, allowed: boolean) {
     if (!this.unsaved.size) this.readRefusedTimes()
+    const repeatedTelemetry =
+      !allowed && this.refused.has(host) && isAgyTelemetryHost(this.agent.provider, host)
     addAccess(this.unsaved, { host, allowed, count: 1, lastAt: Date.now() }, this.refused)
-    this.saveAfter(saveIntervalMs)
+    this.saveAfter(repeatedTelemetry ? telemetrySaveIntervalMs : saveIntervalMs)
   }
 
   addedTo(stored: StoredLog | undefined): StoredLog | undefined {
@@ -156,7 +166,7 @@ class AccessRecorder {
   }
 
   save() {
-    clearTimeout(this.pendingSave)
+    clearTimeout(this.pendingSave?.timer)
     this.pendingSave = undefined
     if (!this.unsaved.size) return
     try {

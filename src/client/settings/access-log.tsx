@@ -1,6 +1,7 @@
 import type { Child } from 'hono/jsx'
 import {
   accessLogDays,
+  isAgyTelemetryHost,
   maxToolCalls,
   otherHosts,
   type AccessLogSummary,
@@ -189,6 +190,8 @@ function Hosts({ title, note, hosts }: { title: string; note?: string; hosts: Ho
 
 export function AccessLogPage() {
   const log = openedLog.value
+  const refused = log?.hosts.filter(({ allowed }) => !allowed) ?? []
+  const telemetry = refused.filter(({ host }) => log && isAgyTelemetryHost(log.provider, host))
   return (
     <SettingsLayout page="isolation/log/detail" title="実行履歴">
       {accessLogError.value && <span role="alert">{accessLogError.value}</span>}
@@ -211,8 +214,15 @@ export function AccessLogPage() {
           <Hosts
             title="拒否した接続先"
             note="エージェントの通信先に加え、CLI の自動送信（利用状況など）も含まれます"
-            hosts={log.hosts.filter(({ allowed }) => !allowed)}
+            hosts={refused.filter((access) => !telemetry.includes(access))}
           />
+          {telemetry.length > 0 && (
+            <Hosts
+              title="CLI の自動送信先（拒否）"
+              hosts={telemetry}
+              note="Antigravity が利用状況の送信に使う接続先です。同じ宛先へのほかの通信も含みます。"
+            />
+          )}
           <Hosts title="許可した接続先" hosts={log.hosts.filter(({ allowed }) => allowed)} />
         </>
       )}

@@ -2,6 +2,10 @@ import type { Provider } from './project'
 
 export type HostAccess = { host: string; allowed: boolean; count: number; lastAt: number }
 
+export function isAgyTelemetryHost(provider: Provider, host: string) {
+  return provider === 'agy' && host === 'play.googleapis.com'
+}
+
 export type AccessLogSummary = {
   agentId: string
   name: string
