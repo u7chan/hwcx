@@ -106,7 +106,12 @@ export function workspaceSelector(dir: string, closing: Set<string>) {
       if (agentId !== undefined) {
         const agent = findTarget(dir, agentId)
         if (!agent || closing.has(agentId)) return c.json({ error: '不明なエージェントです' }, 400)
-        c.env.workspace = { cwd: agent.cwd, agentId, cli: agent.cli }
+        c.env.workspace = {
+          cwd: agent.cwd,
+          agentId,
+          cli: agent.cli,
+          isolation: agent.isolation,
+        }
         return { agentId }
       }
       const workspace = findWorktreeWorkspace(dir, projectId, worktreeId)

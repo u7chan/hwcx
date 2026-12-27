@@ -2,7 +2,12 @@ import { computed, signal } from 'hono/jsx/signal'
 import type { FolderLink, WorkspaceFile } from '../../server/conversation/workspace-tree'
 import { envExampleNames, isEnvPath } from '../../shared/env-file'
 import { api } from '../api'
-import { viewedWorkspaceKey, viewedWorkspaceQuery } from './projects-store'
+import {
+  browsedWorktree,
+  getSelectedAgent,
+  viewedWorkspaceKey,
+  viewedWorkspaceQuery,
+} from './projects-store'
 
 export type TreeFile = WorkspaceFile & { missing?: boolean }
 
@@ -181,6 +186,30 @@ function loadedIgnoredFiles() {
     if (state.status === 'ready') files.push(...state.files)
   return files
 }
+
+const outOfReachByPath = computed(() => {
+  const known = new Map<string, boolean>()
+  for (const file of [...(workspaceFiles.value ?? []), ...loadedIgnoredFiles()]) {
+    const outOfReach = !!file.outOfReach
+    known.set(file.folder ? file.path + '/' : file.path, outOfReach)
+    for (
+      let { folder } = splitPath(file.path);
+      folder;
+      folder = splitPath(folder.slice(0, -1)).folder
+    )
+      if (!outOfReach || !known.has(folder)) known.set(folder, outOfReach)
+  }
+  return known
+})
+
+export function isOutOfReach(path: string): boolean {
+  const known = outOfReachByPath.value.get(path)
+  if (known !== undefined) return known
+  const { folder } = splitPath(path.replace(/\/$/, ''))
+  return !!folder && isOutOfReach(folder)
+}
+
+export const showsReach = computed(() => !browsedWorktree.value && !!getSelectedAgent()?.isolation)
 
 export const visibleRevealedRow = computed(() => {
   const row = revealedRow.value

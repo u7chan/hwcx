@@ -120,6 +120,26 @@
   }
 }
 
+.row-line[data-out-of-reach] > svg {
+  flex: none;
+  color: var(--color-text-subtle);
+}
+
+.reach-note {
+  display: flex;
+  gap: 8px;
+  margin: 0;
+  padding: 4px 18px 8px;
+  color: var(--color-text-subtle);
+  font-size: 13px;
+  line-height: 1.5;
+
+  & svg {
+    flex: none;
+    margin-top: 2px;
+  }
+}
+
 .row-menu {
   flex: none;
   width: 44px;
@@ -210,7 +230,8 @@
   }
 }
 
-:is(.tree-row, .found-row)[data-dimmed] {
+:is(.tree-row, .found-row)[data-dimmed],
+[data-out-of-reach] > :is(.tree-row, .found-row) {
   & .file-name {
     color: var(--color-text-subtle);
   }

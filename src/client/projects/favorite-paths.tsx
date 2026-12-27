@@ -8,6 +8,7 @@ import {
   removeSelectedFavoritePaths,
   selectFavoritePaths,
 } from './favorite-paths-store'
+import { isOutOfReach } from './file-tree-store'
 import { getSelectedAgent } from './projects-store'
 import { ReferenceIcon, referenceName } from './reference-chip'
 import { addDraftReference } from './references-store'
@@ -21,6 +22,7 @@ export function FavoritePathButtons() {
   const paths = favoritePathsOf(agent?.projectId)
     .filter((item) => agent && item.worktreeIds.includes(agent.worktreeId))
     .map((item) => item.path)
+    .filter((path) => !agent?.favoritePathsOutOfReach?.includes(path) && !isOutOfReach(path))
   if (!paths.length) return null
   return (
     <div class="favorite-buttons">

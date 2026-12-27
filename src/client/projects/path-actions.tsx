@@ -3,8 +3,9 @@ import { useState } from 'hono/jsx'
 import { CopyIcon, copyText } from './copy-button'
 import { fileUrl, folderZipUrl } from './file-preview-store'
 import { addFavoritePath, removeFavoritePaths } from './favorite-paths-store'
+import { isOutOfReach } from './file-tree-store'
 import { viewedProject, viewedWorkspacePath } from './projects-store'
-import { StrokeIcon, downloadIconPath, favoriteIconPath } from './stroke-icon'
+import { StrokeIcon, downloadIconPath, eyeOffIconPath, favoriteIconPath } from './stroke-icon'
 
 const copiedNoticeMs = 900
 
@@ -58,12 +59,14 @@ export function PathActions({
   addToInput?: (path: string) => void
   close: () => void
 }) {
+  const outOfReach = isOutOfReach(path)
   const absolutePath = path.startsWith('/') ? path : `${viewedWorkspacePath()}/${path}`
   return (
     <>
       {addToInput && (
         <button
           type="button"
+          disabled={outOfReach}
           onClick={() => {
             close()
             addToInput(path)
@@ -71,6 +74,11 @@ export function PathActions({
         >
           <StrokeIcon path="M4 16v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v2 M3 12h11m-4-4 4 4-4 4" />
           入力欄に追加
+          {outOfReach && (
+            <span class="menu-note">
+              <StrokeIcon path={eyeOffIconPath} size={18} />
+            </span>
+          )}
         </button>
       )}
       {path !== absolutePath && <FavoriteItem path={path} close={close} />}

@@ -66,6 +66,7 @@ export type Agent = {
   notificationsDisabled?: boolean
   delegatedFrom?: { agentId: string; promptName?: string }
   isolation?: Isolation
+  favoritePathsOutOfReach?: string[]
   provider: Provider
   model?: string
   effort?: string

@@ -3,8 +3,9 @@ import { rmdirSync, rmSync } from 'node:fs'
 import { shortAgentId } from '../../shared/messaging'
 import { isGeneratedAgentId, terminalName } from './agent-id'
 import type { Isolation } from '../../shared/isolation'
-import type { Agent, Provider } from '../../shared/project'
+import type { Agent, Project, Provider } from '../../shared/project'
 import { isolatedDir } from '../isolation/paths'
+import { isOutOfReach } from '../isolation/reach'
 import { keepNameInUsageLog } from '../isolation/usage-log'
 import { registeredProject, registeredProjects } from './registry'
 import { removeAgentSession } from './sessions'
@@ -26,7 +27,12 @@ export type Target = Pick<
   cwd: string
   name: string
 }
-export type Workspace = { cwd: string; agentId?: string; cli?: Provider }
+export type Workspace = {
+  cwd: string
+  agentId?: string
+  cli?: Provider
+  isolation?: Target['isolation']
+}
 type SavedAgent = Agent & { projectId: string }
 
 export function savedAgents(dir: string): SavedAgent[] {
@@ -120,6 +126,20 @@ export function reorderAgents(dir: string, projectId: string, ids: string[]) {
   return true
 }
 
+function favoritePathsOutOfReach(
+  dir: string,
+  { id, isolation }: SavedAgent,
+  { favoritePaths }: Project,
+) {
+  if (!isolation) return {}
+  const scope = { ...isolation, dir: isolatedDir(dir, id) }
+  return {
+    favoritePathsOutOfReach: favoritePaths
+      .map(({ path }) => path)
+      .filter((path) => isOutOfReach(scope, path)),
+  }
+}
+
 export function projectList(dir: string) {
   const saved = savedAgents(dir)
   const names = readNames(dir)
@@ -127,10 +147,14 @@ export function projectList(dir: string) {
     ...project,
     agents: saved
       .filter((a) => a.projectId === project.id)
-      .map(({ projectId, ...agent }) => ({
-        ...agent,
-        name: names[projectId + '/' + agent.id] ?? agent.name,
-      })),
+      .map((saved) => {
+        const { projectId, ...agent } = saved
+        return {
+          ...agent,
+          ...favoritePathsOutOfReach(dir, saved, project),
+          name: names[projectId + '/' + agent.id] ?? agent.name,
+        }
+      }),
   }))
 }
 
