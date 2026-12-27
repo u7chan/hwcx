@@ -472,6 +472,7 @@ test('MCP initialize always explains how to respond and adds preview instruction
   ]) {
     const { instructions } = await init(env)
     expect(instructions).toContain('hwcx respond tool')
+    expect(instructions).toContain('serve it only as static files')
     expect(instructions).not.toContain('call_mcp_tool')
     expect(instructions).not.toContain('dev server')
   }

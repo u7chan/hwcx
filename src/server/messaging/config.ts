@@ -50,8 +50,16 @@ const environmentCommand = resolve(import.meta.dir, '../../../bin/hwcx-env')
 
 const environmentInstructions = `The user registers environment variables and secrets in hwcx. They reach only commands prefixed with ${environmentCommand} --, for example: ${environmentCommand} -- bun run dev. Run it in the app's own folder, because values depend on the current folder. Values already set in the shell win, for example: PORT=3101 ${environmentCommand} -- bun run dev. To see the available names, run ${environmentCommand} list. If a name is missing, ask the user to add it from 環境変数 in the project menu or settings of hwcx, never in the chat. Create a .env file only when a tool requires the file. Never print secrets, encode them, or save them to files; check only whether they are set.`
 
+const isolatedContentInstructions =
+  'When serving a folder made by an isolated agent (隔離エージェント), serve it only as static files. Never run its code, builds or package scripts, and never change its files. First check that it contains no symbolic links; if it does, or you cannot check, do not serve it and tell the user. Make an exception only when the user explicitly asks for it. This does not apply to other folders.'
+
 export function agentInstructions(env: Record<string, string | undefined> = process.env) {
-  return [respondInstructions, environmentInstructions, devServerPreviewInstructions(env)]
+  return [
+    respondInstructions,
+    environmentInstructions,
+    isolatedContentInstructions,
+    devServerPreviewInstructions(env),
+  ]
     .filter(Boolean)
     .join('\n\n')
 }

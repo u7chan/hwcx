@@ -45,16 +45,13 @@ export async function stopPorts(ports: PreviewPort[]) {
   }
 }
 
-export function previewUrlTemplate(port: number, templates: string[]) {
+export function previewUrl(port: number, templates: string[]) {
   const sameHost = templates.find(
     (template) =>
       URL.parse(template.replaceAll('{port}', String(port)))?.hostname === location.hostname,
   )
-  return sameHost ?? templates[0] ?? `http://${location.hostname}:{port}`
-}
-
-export function previewUrl(port: number, templates: string[]) {
-  return previewUrlTemplate(port, templates).replaceAll('{port}', String(port))
+  const template = sameHost ?? templates[0] ?? `http://${location.hostname}:{port}`
+  return template.replaceAll('{port}', String(port))
 }
 
 export function watchPorts() {
