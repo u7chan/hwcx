@@ -6,7 +6,7 @@ import { readSettings, writeSettings } from '../settings'
 import { resumableCodexThread } from '../providers/codex'
 import type { Target } from '../projects/agents'
 import { publicAgentId, type SendApproval } from '../../shared/messaging'
-import { findTarget, projectList } from '../projects/agents'
+import { agentDirectory, findTarget } from '../projects/agents'
 import type { HistoryEvents } from '../conversation/events'
 import { readAgentSession } from '../projects/sessions'
 import { findTerminal, isStartingTerminal } from '../terminal/terminal'
@@ -36,17 +36,15 @@ function delegationText({ name, text }: DelegationPrompt, message: string) {
 }
 
 export function destinations(dir: string) {
-  return projectList(dir).flatMap((project) =>
-    project.agents
-      .filter(({ isolation }) => !isolation)
-      .map(({ id, name, provider }) => ({
-        id,
-        name,
-        provider,
-        project: project.name,
-        projectId: project.id,
-      })),
-  )
+  return agentDirectory(dir)
+    .filter(({ isolation }) => !isolation)
+    .map(({ id, name, provider, project, projectId }) => ({
+      id,
+      name,
+      provider,
+      project,
+      projectId,
+    }))
 }
 
 export class AgentMessages {

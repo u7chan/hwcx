@@ -1,7 +1,8 @@
+import { rmSync } from 'node:fs'
 import { test, expect } from 'bun:test'
 import { createSandbox } from '../../helpers'
 import { HistoryEvents } from '../../../src/server/conversation/events'
-import { AgentMessages } from '../../../src/server/messaging/messages'
+import { AgentMessages, destinations } from '../../../src/server/messaging/messages'
 import { handleMcp } from '../../../src/server/messaging/mcp'
 import { messagingOptions, validCaller } from '../../../src/server/messaging/config'
 import { findTarget, removeAgent, savedAgents } from '../../../src/server/projects/agents'
@@ -69,6 +70,34 @@ async function setup(
     change: () => (thread = crypto.randomUUID()),
   }
 }
+
+test('destinations follow project and agent order and use the latest display names', async () => {
+  const dir = await createSandbox()
+  try {
+    const [codex, claude, agy] = savedAgents(dir)
+    writeSettings(dir + '/projects.json', [
+      { id: 'other', path: dir + '/second' },
+      { id: 'sandbox', path: dir + '/sandbox' },
+    ])
+    writeSettings(dir + '/agents.json', [
+      agy,
+      { ...claude, projectId: 'other' },
+      codex,
+      { ...codex, id: 'orphan', projectId: 'removed' },
+    ])
+    expect(destinations(dir).map(({ id }) => id)).toEqual(['claude', 'agy', 'codex'])
+    writeSettings(dir + '/agent-names.json', { 'other/claude': 'レビュー担当' })
+    expect(destinations(dir)[0]).toEqual({
+      id: 'claude',
+      name: 'レビュー担当',
+      provider: 'claude',
+      project: 'second',
+      projectId: 'other',
+    })
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
 
 test('approval covers one sending conversation and one destination project', async () => {
   const { send, sent, decide, change, messages } = await setup()

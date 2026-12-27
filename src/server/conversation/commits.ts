@@ -1,3 +1,4 @@
+import type { Message } from './history'
 import type { FileChange } from './workspace-tree'
 import {
   emptyTree,
@@ -13,8 +14,13 @@ const quotedCommitHash = /`([0-9a-f]{7,40})`/g
 
 export type CommitFile = { path: string; change: FileChange }
 
-export async function mentionedCommits(cwd: string, text: string) {
-  const hashes = [...new Set(Array.from(text.matchAll(quotedCommitHash), ([, hash]) => hash!))]
+export async function mentionedCommits(cwd: string, messages: Message[]) {
+  const mentions = messages.map(({ role, text }) =>
+    role === 'assistant'
+      ? [...new Set(Array.from(text.matchAll(quotedCommitHash), ([, hash]) => hash!))]
+      : [],
+  )
+  const hashes = [...new Set(mentions.flat())]
   if (!hashes.length) return []
   try {
     const git = Bun.spawn(
@@ -27,7 +33,8 @@ export async function mentionedCommits(cwd: string, text: string) {
     )
     const types = (await new Response(git.stdout).text()).split('\n')
     if ((await git.exited) !== 0) return []
-    return hashes.filter((_, i) => types[i] === 'commit')
+    const commits = new Set(hashes.filter((_, i) => types[i] === 'commit'))
+    return mentions.map((list) => list.filter((hash) => commits.has(hash)))
   } catch {
     return []
   }

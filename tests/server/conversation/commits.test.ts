@@ -1,8 +1,8 @@
 import { rmSync } from 'node:fs'
 import { afterEach, beforeEach, expect, test } from 'bun:test'
 import { createApi } from '../../../src/server/api'
-import { withMentionedFiles } from '../../../src/server/conversation/mentioned-files'
-import { createSandbox, submit } from '../../helpers'
+import { mentionedCommits } from '../../../src/server/conversation/commits'
+import { authorized, createSandbox, submit } from '../../helpers'
 
 let dir: string
 let cwd: string
@@ -34,20 +34,31 @@ async function signedIn() {
 test('replies link only quoted hashes of commits in the workspace', async () => {
   const first = await commit('first', { 'a.ts': 'a\n' })
   const blob = (await git('rev-parse', 'HEAD:a.ts')).text().trim()
-  const message = await withMentionedFiles(
-    { id: 'codex', cli: 'codex', cwd, name: '' },
-    {
-      role: 'assistant',
-      text: `\`${first}\` を確認、${first}、\`deadbee\`、\`${blob}\`、\`60f946aac7ea6d462c6b8319\`、\`${first}\``,
-      timestampMs: null,
-    },
-  )
-  expect(message.commits).toEqual([first])
-  const outsideGit = await withMentionedFiles(
-    { id: 'codex', cli: 'codex', cwd: dir, name: '' },
-    { role: 'assistant', text: `\`${first}\``, timestampMs: null },
-  )
-  expect(outsideGit.commits).toBeUndefined()
+  const second = await commit('second', { 'a.ts': 'b\n' })
+  const reply = (text: string) => ({ role: 'assistant' as const, text, timestampMs: null })
+  const messages = [
+    reply(`\`${first}\` を確認、${second}、\`deadbee\`、\`${blob}\`、\`${first}\``),
+    { ...reply(`\`${first}\``), role: 'user' as const },
+    reply(`\`${second}\`、\`${first}\``),
+    reply('無関係な `60f946aac7ea6d462c6b8319`'),
+  ]
+  const app = createApi(dir, {
+    getHistory: async () => ({
+      messages,
+      modelInfo: null,
+      threadPrefix: 'active',
+      working: false,
+      blocked: false,
+    }),
+  })
+  const response = await authorized(app, '/conversation/history?agentId=codex')
+  expect((await response.json()).messages).toEqual([
+    { ...messages[0], commits: [first] },
+    messages[1],
+    { ...messages[2], commits: [second, first] },
+    messages[3],
+  ])
+  expect(await mentionedCommits(dir, messages)).toEqual([])
 })
 
 test('a commit lists its files and diffs each against its parent', async () => {

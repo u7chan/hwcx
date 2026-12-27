@@ -8,10 +8,10 @@ import {
   type CleanupFailure,
   type CleanupResult,
   type CleanupWorktree,
-  type Project,
   type ProjectCleanupInfo,
 } from '../../shared/project'
-import { projectList, removableWorktreeRoot, savedAgents } from './agents'
+import { agentCheckout, projectList, savedAgents } from './agents'
+import { projectCheckout, type ProjectCheckout } from './registry'
 import {
   detailedWorktrees,
   gitSync,
@@ -22,7 +22,7 @@ import {
 
 const maxConcurrentStatusChecks = 6
 
-function resolvedDefaultBranch(project: Project) {
+function resolvedDefaultBranch(project: ProjectCheckout) {
   const name = defaultBranchName(project)
   return name && name !== detachedHead ? name : undefined
 }
@@ -72,7 +72,7 @@ function isSquashMerged(root: string, branch: string, targets: string[]) {
   })
 }
 
-function mergedBranchNames(root: string, targets: string[]) {
+function mergedBranchNames(root: string, targets: string[], branches: { name: string }[]) {
   const merged = new Set<string>()
   for (const target of targets) {
     const git = gitSync(
@@ -87,7 +87,7 @@ function mergedBranchNames(root: string, targets: string[]) {
       if (line) merged.add(line)
     }
   }
-  for (const { name } of localBranches(root)) {
+  for (const { name } of branches) {
     if (!merged.has(name) && isSquashMerged(root, name, targets)) merged.add(name)
   }
   return merged
@@ -111,7 +111,7 @@ function localBranches(root: string) {
   const git = gitSync(
     root,
     'for-each-ref',
-    '--format=%(refname:lstrip=2)%00%(committerdate:unix)',
+    '--format=%(refname:lstrip=2)%00%(committerdate:unix)%00%(objectname)',
     'refs/heads',
   )
   if (!git.success) return []
@@ -120,10 +120,12 @@ function localBranches(root: string) {
     .split('\n')
     .flatMap((line) => {
       if (!line) return []
-      const [name, seconds] = line.split('\0')
-      if (!name) return []
+      const [name, seconds, head] = line.split('\0')
+      if (!name || !head) return []
       const unix = Number(seconds)
-      return [{ name, updatedAt: Number.isFinite(unix) && unix > 0 ? unix * 1000 : undefined }]
+      return [
+        { name, head, updatedAt: Number.isFinite(unix) && unix > 0 ? unix * 1000 : undefined },
+      ]
     })
 }
 
@@ -142,9 +144,19 @@ function commitTimestamps(root: string, oids: string[]) {
   return timestamps
 }
 
-async function dirtyPaths(paths: string[]) {
+function worktreesInUse(dir: string, projectId: string) {
+  return new Set(
+    savedAgents(dir)
+      .filter((agent) => agent.projectId === projectId)
+      .map((agent) => agent.worktreeId),
+  )
+}
+
+async function dirtyPaths(trees: DetailedWorktree[]) {
   const dirty = new Set<string>()
-  const waiting = [...paths]
+  const waiting = trees
+    .filter((tree) => tree.id !== 'main' && tree.available && !tree.locked)
+    .map((tree) => tree.path)
   async function work() {
     for (let path = waiting.shift(); path; path = waiting.shift()) {
       if (!(await isClean(path))) dirty.add(path)
@@ -156,7 +168,7 @@ async function dirtyPaths(paths: string[]) {
   return dirty
 }
 
-export function deleteLocalBranch(
+function deleteLocalBranch(
   root: string,
   branch: string,
   { force, targets }: { force: boolean; targets: string[] },
@@ -191,28 +203,22 @@ export async function projectCleanupInfo(
   dir: string,
   projectId: string,
 ): Promise<ProjectCleanupInfo | undefined> {
-  const project = projectList(dir).find((item) => item.id === projectId)
+  const project = projectCheckout(dir, projectId)
   const mainTree = project?.worktrees[0]
   if (!project || !mainTree?.available) return
   const root = mainTree.path
   const defaultBranch = resolvedDefaultBranch(project)
-  const trees = detailedWorktrees(root)
+  const trees = project.worktrees
   const targets = mergeTargets(root, project.worktreeBase, defaultBranch)
-  const mergedSet = mergedBranchNames(root, targets)
   const rawBranches = localBranches(root)
+  const mergedSet = mergedBranchNames(root, targets, rawBranches)
   const branchTimestamps = new Map(rawBranches.map((item) => [item.name, item.updatedAt]))
   const headTimestamps = commitTimestamps(
     root,
     trees.flatMap((tree) => (tree.head && !branchTimestamps.has(tree.branch) ? [tree.head] : [])),
   )
-  const usedWorktreeIds = new Set(project.agents.map((agent) => agent.worktreeId))
-  const pathsToCheck = trees
-    .filter(
-      (tree) =>
-        tree.id !== 'main' && tree.available && !tree.locked && !usedWorktreeIds.has(tree.id),
-    )
-    .map((tree) => tree.path)
-  const dirty = await dirtyPaths(pathsToCheck)
+  const usedWorktreeIds = worktreesInUse(dir, projectId)
+  const dirty = await dirtyPaths(trees.filter((tree) => !usedWorktreeIds.has(tree.id)))
   const checkedOut = checkedOutBranches(trees)
 
   const worktrees: CleanupWorktree[] = trees
@@ -265,19 +271,34 @@ export async function cleanupProject(
   projectId: string,
   input: { worktrees: string[]; branches: string[]; forceBranches: string[] },
 ): Promise<CleanupResult | undefined> {
-  const project = projectList(dir).find((item) => item.id === projectId)
-  const mainTree = project?.worktrees[0]
-  if (!project || !mainTree?.available) return
-  const root = mainTree.path
+  let project = projectCheckout(dir, projectId)
+  if (!project?.worktrees[0]?.available) return
+  const root = project.worktrees[0].path
+  const paths = new Set(input.worktrees)
+  const selected = project.worktrees.filter((tree) => paths.has(tree.path))
+  const names = new Set(input.branches)
+  const selectedBranches = () =>
+    names.size ? localBranches(root).filter(({ name }) => names.has(name)) : []
+  let initialHeads: Map<string, string> | undefined
+  let dirty = new Set<string>()
+  if (selected.length) {
+    initialHeads = new Map(selectedBranches().map(({ name, head }) => [name, head]))
+    dirty = await dirtyPaths(selected)
+    project = projectCheckout(dir, projectId)
+    if (!project?.worktrees[0]?.available || project.worktrees[0].path !== root) return
+  }
   const defaultBranch = resolvedDefaultBranch(project)
   const deletedWorktrees: string[] = []
   const deletedBranches: string[] = []
   const failures: CleanupFailure[] = []
   const forceSet = new Set(input.forceBranches)
 
-  const currentTrees = new Map(detailedWorktrees(root).map((tree) => [tree.path, tree]))
-  for (const path of new Set(input.worktrees)) {
-    const tree = currentTrees.get(path)
+  const selectedTrees = new Map(selected.map((tree) => [tree.path, tree]))
+  const currentTrees = new Map(project.worktrees.map((tree) => [tree.path, tree]))
+  const usedWorktreeIds = worktreesInUse(dir, projectId)
+  const changedBranches = new Set<string>()
+  for (const path of paths) {
+    const tree = selectedTrees.get(path)
     const label = tree && tree.branch !== detachedHead ? tree.branch : basename(path)
     const fail = (reason: string) =>
       failures.push({ kind: 'worktree', target: path, label, reason })
@@ -289,18 +310,20 @@ export async function cleanupProject(
       fail('メインのワークツリーは削除できません')
       continue
     }
+    if (!Bun.deepEquals(tree, currentTrees.get(path))) {
+      changedBranches.add(tree.branch)
+      fail('ワークツリーの状態が変わりました。画面を開き直してからお試しください')
+      continue
+    }
     if (tree.locked) {
       fail('ロックされているため削除できません')
       continue
     }
-    if (tree.available && !(await isClean(tree.path))) {
+    if (dirty.has(path)) {
       fail('未コミットの変更や未追跡ファイルがあります')
       continue
     }
-    const inUse = savedAgents(dir).some(
-      (agent) => agent.projectId === projectId && agent.worktreeId === tree.id,
-    )
-    if (inUse) {
+    if (usedWorktreeIds.has(tree.id)) {
       fail('エージェントが使用中です')
       continue
     }
@@ -308,20 +331,28 @@ export async function cleanupProject(
     else fail('ワークツリーを削除できませんでした')
   }
 
-  const checkedOut = checkedOutBranches(detailedWorktrees(root))
-  const existingBranches = new Set(localBranches(root).map((item) => item.name))
-  const targets = mergeTargets(root, project.worktreeBase, defaultBranch)
-  const mergedSet = mergedBranchNames(root, targets)
+  const branches = selectedBranches()
+  const currentHeads = new Map(branches.map(({ name, head }) => [name, head]))
+  const checkedOut = checkedOutBranches(branches.length ? detailedWorktrees(root) : [])
+  const targets = branches.length ? mergeTargets(root, project.worktreeBase, defaultBranch) : []
+  const mergedSet = mergedBranchNames(root, targets, branches)
 
-  for (const name of new Set(input.branches)) {
+  for (const name of names) {
     const fail = (reason: string) =>
       failures.push({ kind: 'branch', target: name, label: name, reason })
-    if (!existingBranches.has(name)) {
+    if (!currentHeads.has(name)) {
       fail('ブランチが見つかりません')
       continue
     }
     if (name === defaultBranch) {
       fail('デフォルトブランチは削除できません')
+      continue
+    }
+    if (
+      changedBranches.has(name) ||
+      (initialHeads && initialHeads.get(name) !== currentHeads.get(name))
+    ) {
+      fail('ブランチの状態が変わりました。画面を開き直してからお試しください')
       continue
     }
     if (checkedOut.has(name)) {
@@ -352,45 +383,48 @@ export async function cleanupProject(
   }
 }
 
-function deletableWorktreeBranch(root: string, worktreePath: string, defaultBranch?: string) {
-  const trees = detailedWorktrees(root)
-  const tree = trees.find((item) => item.id !== 'main' && item.path === worktreePath)
-  if (!tree?.available || tree.branch === detachedHead || tree.branch === defaultBranch) return
-  if (trees.filter((item) => item.branch === tree.branch).length > 1) return
+function deletableWorktreeBranch(
+  project: ProjectCheckout,
+  tree: DetailedWorktree,
+  defaultBranch?: string,
+) {
+  if (tree.branch === detachedHead || tree.branch === defaultBranch) return
+  if (project.worktrees.some((item) => item.id !== tree.id && item.branch === tree.branch)) return
+  const root = project.worktrees[0].path
   if (gitSync(root, 'show-ref', '--verify', '--quiet', 'refs/heads/' + tree.branch).success)
     return tree.branch
 }
 
 export function agentWorktreeBranch(dir: string, agentId: string): AgentWorktreeBranch | undefined {
-  const project = projectList(dir).find((item) => item.agents.some((agent) => agent.id === agentId))
-  const agent = project?.agents.find((item) => item.id === agentId)
-  if (!project || !agent) return
-  const root = removableWorktreeRoot(dir, agentId, agent.worktreeId)
+  const checkout = agentCheckout(dir, agentId)
+  if (!checkout) return
+  const { project, linked } = checkout
   const defaultBranch = resolvedDefaultBranch(project)
-  const branch = root && deletableWorktreeBranch(root, agent.worktreeId, defaultBranch)
+  const branch = linked && deletableWorktreeBranch(project, linked, defaultBranch)
   if (!branch) return { branch: null, merged: false, noCommits: false }
+  const root = project.worktrees[0].path
   const targets = mergeTargets(root, project.worktreeBase, defaultBranch)
   const merged = isBranchMerged(root, branch, targets)
   return { branch, merged, noCommits: merged && hasNoCommitsSinceCreated(root, branch) }
 }
 
-export function prepareAgentBranchDeletion(
+export function prepareWorktreeRemoval(
   dir: string,
   agentId: string,
   worktreePath: string,
-  branch: string,
-  force: boolean,
-): { root: string; targets: string[] } | { error: string } {
-  const project = projectList(dir).find((item) =>
-    item.agents.some((agent) => agent.id === agentId && agent.worktreeId === worktreePath),
-  )
-  const root = removableWorktreeRoot(dir, agentId, worktreePath)
-  if (!project || !root) return { error: 'メインの作業先は削除できません' }
+  branch?: string,
+  force = false,
+): { root: string; linked: DetailedWorktree; removeBranch?: () => boolean } | { error: string } {
+  const checkout = agentCheckout(dir, agentId)
+  if (checkout?.linked?.path !== worktreePath) return { error: 'メインの作業先は削除できません' }
+  const { project, linked } = checkout
+  const root = project.worktrees[0].path
+  if (branch === undefined) return { root, linked }
   const defaultBranch = resolvedDefaultBranch(project)
-  if (deletableWorktreeBranch(root, worktreePath, defaultBranch) !== branch)
+  if (deletableWorktreeBranch(project, linked, defaultBranch) !== branch)
     return { error: 'ブランチの状態が変わりました。画面を開き直してからお試しください' }
   const targets = mergeTargets(root, project.worktreeBase, defaultBranch)
   if (!force && !isBranchMerged(root, branch, targets))
     return { error: '未マージのブランチは削除できません' }
-  return { root, targets }
+  return { root, linked, removeBranch: () => deleteLocalBranch(root, branch, { force, targets }) }
 }

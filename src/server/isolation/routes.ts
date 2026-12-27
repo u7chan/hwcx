@@ -8,7 +8,7 @@ import {
 import type { AuthBindings } from '../auth/auth'
 import { runInBackground } from '../background'
 import type { HistoryEvents } from '../conversation/events'
-import { findTarget, readNames, savedAgents } from '../projects/agents'
+import { findTarget, namedAgents, savedAgents } from '../projects/agents'
 import type { Launch } from '../projects/launch'
 import { getCatalog, offersModel } from '../providers/models'
 import { finishChatGptLogin, logOutOfChatGpt, startChatGptLogin } from './chatgpt-login'
@@ -31,14 +31,6 @@ const missingAgentError = '依頼元のエージェントが見つかりませ�
 const tokenErrors = {
   invalid: 'このトークンは使えません。発行し直してください',
   unconfirmed: 'トークンを確認できませんでした。もう一度お試しください',
-}
-
-function currentAgents(dir: string) {
-  const names = readNames(dir)
-  return savedAgents(dir).map((agent) => ({
-    ...agent,
-    name: names[agent.projectId + '/' + agent.id] ?? agent.name,
-  }))
 }
 
 type Dependencies = {
@@ -117,10 +109,10 @@ export function isolationRoutes(
       const revoked = await logOutOfChatGpt(dir)
       return c.json({ ...readIsolationSettings(dir), revoked }, 200)
     })
-    .get('/isolation/logs', (c) => c.json(listUsageLogs(dir, currentAgents(dir)), 200))
+    .get('/isolation/logs', (c) => c.json(listUsageLogs(dir, namedAgents(dir)), 200))
     .get('/isolation/logs/:id', (c) => {
       try {
-        const log = readUsageLog(dir, currentAgents(dir), c.req.param('id'))
+        const log = readUsageLog(dir, namedAgents(dir), c.req.param('id'))
         return log ? c.json(log, 200) : c.json({ error: 'まだ記録がありません' }, 404)
       } catch (error) {
         console.error(c.req.path, error)

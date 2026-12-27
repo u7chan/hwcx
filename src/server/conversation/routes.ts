@@ -13,6 +13,7 @@ import {
   withAttachments,
 } from './attachments'
 import { readGeneratedImage } from './generated-images'
+import { mentionedCommits } from './commits'
 import { withMentionedFiles } from './mentioned-files'
 import { imageResponse, privateHeaders } from './private-response'
 import type { TemporaryFiles } from './workspace-routes'
@@ -163,11 +164,17 @@ export function conversationRoutes(
       ? { messages: history.messages, compactingSinceMs: undefined }
       : compactions.apply(agent.id, history)
     const temporaryPaths = new Set<string>()
-    const messages = await Promise.all(
-      display.messages.map((message) =>
-        withMentionedFiles(agent, messageAttachments(dir, message), temporaryPaths),
+    const [messages, commits] = await Promise.all([
+      Promise.all(
+        display.messages.map((message) =>
+          withMentionedFiles(agent, messageAttachments(dir, message), temporaryPaths),
+        ),
       ),
-    )
+      mentionedCommits(agent.cwd, display.messages),
+    ])
+    for (const [index, hashes] of commits.entries()) {
+      if (hashes.length) messages[index] = { ...messages[index], commits: hashes }
+    }
     if (temporaryPaths.size) temporaryFiles.set(agent.id, temporaryPaths)
     else temporaryFiles.delete(agent.id)
     return {

@@ -1,8 +1,8 @@
 import { defaultBranchName, detachedHead } from '../../shared/project'
 import { savedAgents } from './agents'
 import { gitSync, isClean, runNetworkGit } from './repositories'
-import { registeredProject } from './registry'
-import type { BranchSync, Project, Worktree } from '../../shared/project'
+import { projectCheckout, type ProjectCheckout } from './registry'
+import type { BranchSync, Worktree } from '../../shared/project'
 
 const autoFetchIntervalMs = 5 * 60_000
 const maxConcurrentFetches = 4
@@ -98,14 +98,14 @@ function branchStatus(path: string, trees: Worktree[], defaultBranch: string) {
   }
 }
 
-async function hasUncommittedMainChanges(project: Project, defaultBranch: string) {
+async function hasUncommittedMainChanges(project: ProjectCheckout, defaultBranch: string) {
   const main = project.worktrees[0]!
   return main.branch !== defaultBranch && main.available && !(await isClean(main.path))
 }
 
 async function switchRefusal(
   dir: string,
-  project: Project,
+  project: ProjectCheckout,
   defaultBranch: string,
   branch?: string,
 ) {
@@ -129,13 +129,13 @@ export async function syncProject(
   worktreeId?: string,
   branch?: string,
 ) {
-  let project = registeredProject(dir, id)
+  let project = projectCheckout(dir, id)
   const root = project?.worktrees[0]?.path
   if (!project || !root) return { error: 'リポジトリが見つかりません' }
   let runningElsewhere = running.get(root)
   while (runningElsewhere && action === 'fetchAfterRemoval') {
     await runningElsewhere
-    project = registeredProject(dir, id)
+    project = projectCheckout(dir, id)
     if (project?.worktrees[0]?.path !== root)
       return { error: '作業先が変わりました。再読み込みしてください' }
     runningElsewhere = running.get(root)
@@ -149,7 +149,7 @@ export async function syncProject(
       const refusal = await switchRefusal(dir, project, defaultBranch, branch)
       if (refusal) return { error: refusal }
       const switched = await runGit(root, 'switch', defaultBranch)
-      project = registeredProject(dir, id)
+      project = projectCheckout(dir, id)
       if (!project?.worktrees[0]) return { error: 'リポジトリが見つかりません' }
       if (!switched) return { error: 'ブランチを切り替えられませんでした' }
     }

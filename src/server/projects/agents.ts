@@ -7,7 +7,7 @@ import type { Agent, Project, Provider } from '../../shared/project'
 import { isolatedDir } from '../isolation/paths'
 import { isOutOfReach } from '../isolation/reach'
 import { keepNameInUsageLog } from '../isolation/usage-log'
-import { registeredProject, registeredProjects } from './registry'
+import { projectCheckout, projectNames, registeredProjects, registeredWorktrees } from './registry'
 import { removeAgentSession } from './sessions'
 import { reorder } from '../order'
 import { readSettings, writeSettings } from '../settings'
@@ -49,6 +49,25 @@ export function newAgentId(dir: string) {
 
 export function readNames(dir: string): Record<string, string> {
   return readSettings(dir + '/agent-names.json', {})
+}
+
+export function namedAgents(dir: string) {
+  const names = readNames(dir)
+  return savedAgents(dir).map((agent) => ({
+    ...agent,
+    name: names[agent.projectId + '/' + agent.id] ?? agent.name,
+  }))
+}
+
+function agentsByProject(dir: string) {
+  return Map.groupBy(namedAgents(dir), (agent) => agent.projectId)
+}
+
+export function agentDirectory(dir: string) {
+  const groups = agentsByProject(dir)
+  return projectNames(dir).flatMap(({ id, name }) =>
+    (groups.get(id) ?? []).map((agent) => ({ ...agent, project: name })),
+  )
 }
 
 export function removeAgent(dir: string, id: string) {
@@ -141,32 +160,25 @@ function favoritePathsOutOfReach(
 }
 
 export function projectList(dir: string) {
-  const saved = savedAgents(dir)
-  const names = readNames(dir)
+  const groups = agentsByProject(dir)
   return registeredProjects(dir).map((project) => ({
     ...project,
-    agents: saved
-      .filter((a) => a.projectId === project.id)
-      .map((saved) => {
-        const { projectId, ...agent } = saved
-        return {
-          ...agent,
-          ...favoritePathsOutOfReach(dir, saved, project),
-          name: names[projectId + '/' + agent.id] ?? agent.name,
-        }
-      }),
+    agents: (groups.get(project.id) ?? []).map((saved) => {
+      const { projectId: _projectId, ...agent } = saved
+      return { ...agent, ...favoritePathsOutOfReach(dir, saved, project) }
+    }),
   }))
 }
 
-export function removableWorktreeRoot(dir: string, agentId: string, path: string) {
-  const project = projectList(dir).find((item) =>
-    item.agents.some((agent) => agent.id === agentId && agent.worktreeId === path),
-  )
+export function agentCheckout(dir: string, agentId: string) {
+  const agent = savedAgents(dir).find((item) => item.id === agentId)
+  if (!agent) return
+  const project = projectCheckout(dir, agent.projectId)
   if (!project) return
-  const linked = project.worktrees.some(
-    (tree) => tree.id !== 'main' && tree.path === path && tree.available,
+  const linked = project.worktrees.find(
+    (tree) => tree.id !== 'main' && tree.path === agent.worktreeId && tree.available,
   )
-  if (linked) return project.worktrees[0]?.path
+  return { project, linked }
 }
 
 export function agentsSharingWorktree(dir: string, agentId: string) {
@@ -185,17 +197,15 @@ export function findWorktreeWorkspace(
   projectId: string,
   worktreeId: string,
 ): Workspace | undefined {
-  const tree = registeredProject(dir, projectId)?.worktrees.find((item) => item.id === worktreeId)
+  const tree = registeredWorktrees(dir, projectId)?.find((item) => item.id === worktreeId)
   if (tree?.available) return { cwd: tree.path }
 }
 
 export function findTarget(dir: string, id: string): Target | undefined {
   const agent = savedAgents(dir).find((item) => item.id === id)
   if (!agent) return
-  const tree = registeredProject(dir, agent.projectId)?.worktrees.find(
-    (item) => item.id === agent.worktreeId,
-  )
-  if (!tree?.available) return
+  const workspace = findWorktreeWorkspace(dir, agent.projectId, agent.worktreeId)
+  if (!workspace) return
   return {
     id,
     cli: agent.provider,
@@ -206,7 +216,7 @@ export function findTarget(dir: string, id: string): Target | undefined {
     compactionPostponed: agent.compactionPostponed,
     remoteMcpServers: agent.remoteMcpServers,
     ...(agent.isolation ? { isolation: { ...agent.isolation, dir: isolatedDir(dir, id) } } : {}),
-    cwd: tree.path,
+    cwd: workspace.cwd,
     name: terminalName(id),
   }
 }

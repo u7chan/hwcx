@@ -4,6 +4,7 @@ import { createApi } from '../../../src/server/api'
 import { writeRemoteMcp } from '../../../src/server/mcp/remote-registry'
 import {
   findTarget,
+  findWorktreeWorkspace,
   savedAgents,
   setCompactionPostponed,
   type Target,
@@ -11,6 +12,8 @@ import {
 import { readAgentSession, saveAgentSession } from '../../../src/server/projects/sessions'
 import { AgentMessages } from '../../../src/server/messaging/messages'
 import { HistoryEvents } from '../../../src/server/conversation/events'
+import { writeSettings } from '../../../src/server/settings'
+import type { AgentStatuses } from '../../../src/shared/project'
 import { authorized, createSandbox, messageForm, submit } from '../../helpers'
 
 let dir: string
@@ -32,9 +35,21 @@ test('GET /projects returns Git projects with agents and worktrees', async () =>
       agents: expect.arrayContaining([
         expect.objectContaining({ id: 'codex', worktreeId: 'main' }),
       ]),
-      worktrees: [{ id: 'main', path: dir + '/sandbox', branch: 'main', available: true }],
     },
   ])
+  expect(projects[0].worktrees).toEqual([
+    { id: 'main', path: dir + '/sandbox', branch: 'main', available: true },
+  ])
+})
+
+test('a missing repository never falls back to its parent checkout', async () => {
+  const cwd = dir + '/sandbox'
+  expect(findTarget(dir, 'codex')?.cwd).toBe(cwd)
+  expect(findWorktreeWorkspace(dir, 'sandbox', 'main')).toEqual({ cwd })
+  await Bun.$`git init -q -b main ${dir}`
+  rmSync(cwd + '/.git', { recursive: true })
+  expect(findTarget(dir, 'codex')).toBeUndefined()
+  expect(findWorktreeWorkspace(dir, 'sandbox', 'main')).toBeUndefined()
 })
 
 test('agent status events send only changed statuses and clear them when reading fails', async () => {
@@ -86,6 +101,45 @@ test('agent status events send only changed statuses and clear them when reading
     expect(readAgentIds).toEqual(Array(5).fill(['codex', 'claude', 'agy']))
   } finally {
     await reader.cancel()
+  }
+})
+
+test('status subscribers share each change without reusing an earlier snapshot', async () => {
+  const events = new HistoryEvents(() => Bun.spawn(['cat'], { stdin: 'pipe', stdout: 'pipe' }))
+  const snapshots: AgentStatuses[] = []
+  const app = createApi(dir, {
+    events,
+    getAgentStatuses: async () => {
+      const snapshot = { codex: { state: 'working', sinceMs: snapshots.length } }
+      snapshots.push(snapshot)
+      return snapshot
+    },
+  })
+  const cookie = (await submit(app, 'register')).headers.get('set-cookie')!.split(';')[0]!
+  async function subscribe() {
+    const response = await app.request('/agents/statuses', { headers: { cookie } })
+    const reader = response.body!.pipeThrough(new TextDecoderStream()).getReader()
+    expect((await reader.read()).value).toContain(': connected')
+    expect((await reader.read()).value).toContain('"state":"working"')
+    return reader
+  }
+  const first = await subscribe()
+  const second = await subscribe()
+  try {
+    const before = snapshots.length
+    setCompactionPostponed(dir, 'codex', true)
+    events.changed()
+    const [a, b] = await Promise.all([first.read(), second.read()])
+    expect(snapshots).toHaveLength(before + 1)
+    expect(a.value).toBe(b.value)
+    expect(a.value).toContain('"compactionPostponed":true')
+    expect(snapshots.at(-1)!.codex).not.toHaveProperty('compactionPostponed')
+    events.changed()
+    await Promise.all([first.read(), second.read()])
+    expect(snapshots).toHaveLength(before + 2)
+  } finally {
+    await first.cancel()
+    await second.cancel()
   }
 })
 
@@ -282,6 +336,12 @@ test('a request from an active conversation is accepted before the new agent rec
 })
 
 test('an agent added from a conversation without a request remembers its source', async () => {
+  writeSettings(
+    dir + '/agents.json',
+    savedAgents(dir).map((agent) =>
+      agent.id === 'agy' ? { ...agent, projectId: 'other' } : agent,
+    ),
+  )
   const app = createApi(dir, { open: async () => 't1' })
   const cookie = (await submit(app, 'register')).headers.get('set-cookie')!.split(';')[0]!
   const post = (sourceAgentId: unknown, worktreeId = 'main') =>
@@ -290,7 +350,8 @@ test('an agent added from a conversation without a request remembers its source'
       headers: { 'Content-Type': 'application/json', cookie },
       body: JSON.stringify({ provider: 'codex', name: '開発', worktreeId, sourceAgentId }),
     })
-  for (const sourceAgentId of [1, 'unknown']) expect((await post(sourceAgentId)).status).toBe(400)
+  for (const sourceAgentId of [1, 'unknown', 'agy'])
+    expect((await post(sourceAgentId)).status).toBe(400)
   expect((await post('claude', 'new')).status).toBe(400)
   const added = await post('claude')
   expect(added.status).toBe(201)

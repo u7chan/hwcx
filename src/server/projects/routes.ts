@@ -10,8 +10,10 @@ import { writeSettings } from '../settings'
 import { readRemoteMcp } from '../mcp/remote-registry'
 import {
   addFavoritePath,
+  isRegisteredProject,
   registerProject,
-  registeredProject,
+  projectCheckout,
+  readFavoritePaths,
   removeFavoritePaths,
   reorderProjects,
   unregisterProject,
@@ -130,6 +132,7 @@ export function projectRoutes(
     restart,
     events,
     getAgentStatuses,
+    readStatusUpdate,
     selfRestart,
     messages,
     launch,
@@ -140,6 +143,7 @@ export function projectRoutes(
     restart: typeof restartTerminal
     events: HistoryEvents
     getAgentStatuses: typeof agentStatuses
+    readStatusUpdate: () => Promise<AgentStatuses>
     selfRestart: SelfRestart
     messages: Pick<AgentMessages, 'currentSession'>
     launch: Launch
@@ -243,9 +247,9 @@ export function projectRoutes(
       },
     )
     .get('/projects/:projectId/favorite-paths', (c) => {
-      const project = registeredProject(dir, c.req.param('projectId'))
-      if (!project) return c.json({ error: 'プロジェクトが見つかりません' }, 404)
-      return c.json(project.favoritePaths, 200)
+      const paths = readFavoritePaths(dir, c.req.param('projectId'))
+      if (!paths) return c.json({ error: 'プロジェクトが見つかりません' }, 404)
+      return c.json(paths, 200)
     })
     .post(
       '/projects/:projectId/favorite-paths',
@@ -397,8 +401,9 @@ export function projectRoutes(
       }),
       async (c) => {
         const projectId = c.req.param('projectId')
-        const project = projectList(dir).find((item) => item.id === projectId)
+        const project = projectCheckout(dir, projectId)
         if (!project) return c.json({ error: 'プロジェクトが見つかりません' }, 404)
+        const agents = savedAgents(dir).filter((agent) => agent.projectId === projectId)
         const { remoteMcpNames, delegation, sourceAgentId, ...input } = c.req.valid('json')
         const remoteMcpServers = readRemoteMcp(dir)
           .filter(({ name, enabled }) => enabled && remoteMcpNames.includes(name))
@@ -418,7 +423,7 @@ export function projectRoutes(
               { error: '選んだ依頼が見つかりません。開き直してからお試しください' },
               400,
             )
-          if (!project.agents.some(({ id, isolation }) => id === sourceAgentId && !isolation))
+          if (!agents.some(({ id, isolation }) => id === sourceAgentId && !isolation))
             return c.json({ error: '依頼元のエージェントが見つかりません' }, 400)
           if (message && !prompt.acceptsMessage)
             return c.json(
@@ -434,7 +439,7 @@ export function projectRoutes(
         }
         if (
           sourceAgentId !== undefined &&
-          !project.agents.some(
+          !agents.some(
             ({ id, isolation, worktreeId }) =>
               id === sourceAgentId && !isolation && worktreeId === input.worktreeId,
           )
@@ -519,8 +524,10 @@ export function projectRoutes(
       }),
       (c) => {
         const { projectId, agentId } = c.req.param()
-        const project = projectList(dir).find((item) => item.id === projectId)
-        if (!project?.agents.some((agent) => agent.id === agentId))
+        if (
+          !isRegisteredProject(dir, projectId) ||
+          !savedAgents(dir).some((agent) => agent.projectId === projectId && agent.id === agentId)
+        )
           return c.json({ error: 'エージェントが見つかりません' }, 404)
         const { name } = c.req.valid('json')
         const names = readNames(dir)
@@ -658,7 +665,7 @@ export function projectRoutes(
       return events.subscribe(c.env.session!, c.req.raw.signal, async () => {
         let next: AgentStatuses = {}
         try {
-          next = await getAgentStatuses(savedAgents(dir), dir)
+          next = { ...(await readStatusUpdate()) }
           for (const [id, waitingTrigger] of reservations.waitingTriggers()) {
             if (next[id]) next[id] = { ...next[id], waitingTrigger }
           }

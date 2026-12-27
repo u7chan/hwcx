@@ -45,13 +45,12 @@ export function detailedWorktrees(path: string): DetailedWorktree[] {
   })
 }
 
-export function worktrees(path: string): Worktree[] {
-  return detailedWorktrees(path).map(({ id, path: worktreePath, branch, available }) => ({
-    id,
-    path: worktreePath,
-    branch,
-    available,
-  }))
+export function worktreeSummary({ id, path, branch, available }: DetailedWorktree): Worktree {
+  return { id, path, branch, available }
+}
+
+export function worktrees(path: string) {
+  return detailedWorktrees(path).map(worktreeSummary)
 }
 
 export function repositoryRoot(input: string) {

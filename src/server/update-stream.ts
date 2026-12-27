@@ -1,19 +1,19 @@
 import type { ServerWebSocket } from 'bun'
+import { readEventData } from './event-stream'
 
 export class UpdateStream {
-  private reader?: ReadableStreamDefaultReader<string>
+  private reader?: ReadableStreamDefaultReader<Uint8Array>
 
   constructor(private response: Response) {}
 
   async forward(ws: ServerWebSocket<unknown>) {
     if (!this.response.ok || !this.response.body) return ws.close(1008, 'Refused')
-    this.reader = this.response.body.pipeThrough(new TextDecoderStream()).getReader()
-    while (true) {
-      const { done, value } = await this.reader.read()
-      if (done) return ws.close()
-      if (value.startsWith('data: ')) ws.sendText(value.slice('data: '.length).trim())
+    this.reader = this.response.body.getReader()
+    for await (const data of readEventData(this.reader)) {
+      if (data) ws.sendText(data)
       else ws.ping()
     }
+    ws.close()
   }
 
   close() {

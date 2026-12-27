@@ -1,7 +1,8 @@
 import { readFileSync, readlinkSync, statSync } from 'node:fs'
 import type { PreviewPort } from '../../shared/ports'
-import type { Project } from '../../shared/project'
-import type { AgentTerminal } from '../terminal/terminal'
+import { agentDirectory } from '../projects/agents'
+import { worktreeLocations } from '../projects/registry'
+import type { AgentTerminal, agentTerminals } from '../terminal/terminal'
 
 type PortRange = { first: number; last: number }
 type Listener = { port: number; pid: number; name: string }
@@ -111,15 +112,18 @@ async function snapshot(range: PortRange) {
   return { listeners, processes: parseProcesses(table) }
 }
 
-function worktreeContaining(projects: Project[], cwd: string) {
-  let found: { projectId: string; worktreeId: string; length: number } | undefined
-  for (const project of projects)
-    for (const tree of project.worktrees) {
-      const inside = cwd === tree.path || cwd.startsWith(tree.path + '/')
-      if (inside && tree.path.length > (found?.length ?? -1))
-        found = { projectId: project.id, worktreeId: tree.id, length: tree.path.length }
-    }
-  return found && { projectId: found.projectId, worktreeId: found.worktreeId }
+function previewLocator(dir: string) {
+  const agents = new Map(agentDirectory(dir).map((agent) => [agent.id, agent]))
+  let worktrees: ReturnType<typeof worktreeLocations> | undefined
+  return (agentId: string | undefined, cwd: string) => {
+    const agent = agentId && agents.get(agentId)
+    if (agent)
+      return { agentId: agent.id, projectId: agent.projectId, worktreeId: agent.worktreeId }
+    if (!cwd) return
+    worktrees ??= worktreeLocations(dir).sort((a, b) => b.path.length - a.path.length)
+    const tree = worktrees.find(({ path }) => cwd === path || cwd.startsWith(path + '/'))
+    if (tree) return { projectId: tree.projectId, worktreeId: tree.worktreeId }
+  }
 }
 
 function launchedBy(
@@ -139,23 +143,21 @@ function launchedBy(
 }
 
 export async function listPreviewPorts(
+  dir: string,
   range: PortRange,
-  terminals: AgentTerminal[],
-  projects: Project[],
+  getAgentTerminals: typeof agentTerminals,
 ): Promise<PreviewPort[]> {
   const { listeners, processes } = await snapshot(range)
+  if (!listeners.length) return []
   const now = Date.now()
+  const terminals = await getAgentTerminals().catch(() => [])
+  const locate = previewLocator(dir)
   return listeners
+    .filter(({ pid }) => isOwnProcess(pid))
     .map(({ port, pid, name }) => {
       const cwd = workingFolder(pid)
       const startedAtMs = now - (processes.get(pid)?.elapsedSeconds ?? 0) * 1000
       const agentId = launchedBy(pid, startedAtMs, processes, terminals)
-      const project = projects.find((item) => item.agents.some((agent) => agent.id === agentId))
-      const agent = project?.agents.find((item) => item.id === agentId)
-      const place =
-        project && agent
-          ? { agentId: agent.id, projectId: project.id, worktreeId: agent.worktreeId }
-          : worktreeContaining(projects, cwd)
       return {
         port,
         pid,
@@ -163,7 +165,7 @@ export async function listPreviewPorts(
         command: commandLine(pid) || name,
         cwd,
         startedAtMs,
-        ...place,
+        ...locate(agentId, cwd),
       }
     })
     .toSorted((a, b) => a.port - b.port || a.pid - b.pid)

@@ -2,10 +2,12 @@ import { expect, test } from 'bun:test'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { createApi } from '../../../src/server/api'
+import { findTarget, savedAgents } from '../../../src/server/projects/agents'
 import { registerProject, registeredProjects } from '../../../src/server/projects/registry'
 import { worktrees } from '../../../src/server/projects/repositories'
+import { writeSettings } from '../../../src/server/settings'
 import type { CleanupResult, ProjectCleanupInfo } from '../../../src/shared/project'
-import { holdGitStatus, submit } from '../../helpers'
+import { createSandbox, holdGitStatus, submit } from '../../helpers'
 
 async function commit(path: string, message: string, date: string) {
   await Bun.$`git -C ${path} -c user.name=test -c user.email=test@example.org commit -qm ${message} --allow-empty`.env(
@@ -329,6 +331,12 @@ test('agent close can optionally delete merged or confirmed unmerged worktree br
     expect(
       await (await app.request(`/agents/${mergedAgent}/worktree-branch`, { headers })).json(),
     ).toEqual({ branch: 'topic-merged', merged: true, noCommits: true })
+    const duplicate = dir + '/wt-duplicate'
+    await Bun.$`git -C ${root} worktree add -q --force ${duplicate} topic-merged`
+    expect(
+      await (await app.request(`/agents/${mergedAgent}/worktree-branch`, { headers })).json(),
+    ).toEqual({ branch: null, merged: false, noCommits: false })
+    await Bun.$`git -C ${root} worktree remove ${duplicate}`
     expect(
       await (await app.request(`/agents/${landedAgent}/worktree-branch`, { headers })).json(),
     ).toEqual({ branch: 'topic-landed', merged: true, noCommits: false })
@@ -384,6 +392,41 @@ test('agent close can optionally delete merged or confirmed unmerged worktree br
   }
 })
 
+test.each(['switch', 'commit'])(
+  'agent close keeps a worktree after a concurrent %s',
+  async (change) => {
+    const dir = await createSandbox()
+    try {
+      const root = dir + '/sandbox'
+      const linked = dir + '/linked'
+      await commit(root, 'init', '2026-01-10T00:00:00Z')
+      await Bun.$`git -C ${root} worktree add -q -b topic ${linked}`
+      writeSettings(dir + '/agents.json', [{ ...savedAgents(dir)[0], worktreeId: linked }])
+      const app = createApi(dir, {
+        close: async () => {
+          if (change === 'switch') await Bun.$`git -C ${linked} switch -qc other`
+          else await commit(linked, 'new work', '2026-01-11T00:00:00Z')
+          return {}
+        },
+      })
+      const cookie = (await submit(app, 'register')).headers.get('set-cookie')!.split(';')[0]!
+      const response = await app.request('/agents/codex/close', {
+        method: 'POST',
+        headers: { cookie, 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          deleteWorktree: linked,
+          ...(change === 'commit' ? { deleteBranch: 'topic', forceDeleteBranch: true } : {}),
+        }),
+      })
+      expect(response.status).toBe(409)
+      expect(findTarget(dir, 'codex')?.cwd).toBe(linked)
+      expect(await branchExists(root, 'topic')).toBe(true)
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  },
+)
+
 test('squash-merged branches count as merged until they gain new commits', async () => {
   const dir = mkdtempSync(tmpdir() + '/hwcx-cleanup-squash-')
   try {
@@ -438,6 +481,50 @@ test('squash-merged branches count as merged until they gain new commits', async
     rmSync(dir, { recursive: true, force: true })
   }
 })
+
+test.each(['switch', 'commit'])(
+  'cleanup protects a worktree and its branch after a concurrent %s',
+  async (change) => {
+    const dir = await createSandbox()
+    try {
+      const root = dir + '/sandbox'
+      const linked = dir + '/linked'
+      await commit(root, 'init', '2026-01-10T00:00:00Z')
+      await Bun.$`git -C ${root} worktree add -q -b topic ${linked}`
+      await Bun.$`git -C ${root} branch moving`
+      await Bun.$`git -C ${root} branch unchanged`
+      await commit(root, 'next', '2026-01-11T00:00:00Z')
+      const app = createApi(dir)
+      const cookie = (await submit(app, 'register')).headers.get('set-cookie')!.split(';')[0]!
+      const status = await holdGitStatus(root)
+      const cleaning = app.request('/projects/sandbox/cleanup', {
+        method: 'POST',
+        headers: { cookie, 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          worktrees: [linked],
+          branches: ['topic', 'moving', 'unchanged'],
+          forceBranches: ['topic', 'moving'],
+        }),
+      })
+      await status.untilRunning()
+      await Bun.$`git -C ${root} update-ref refs/heads/moving refs/heads/main`
+      if (change === 'switch')
+        await Bun.$`git -C ${linked} -c core.fsmonitor=false switch -qc other`
+      else await Bun.$`git -C ${linked} update-ref HEAD refs/heads/main`
+      await status.release()
+      const result = (await (await cleaning).json()) as CleanupResult
+      expect(result.deletedWorktrees).toEqual([])
+      expect(result.deletedBranches).toEqual(['unchanged'])
+      expect(result.failures.map(({ target }) => target)).toEqual([linked, 'topic', 'moving'])
+      expect(worktrees(root)).toHaveLength(2)
+      expect(await branchExists(root, 'topic')).toBe(true)
+      expect(await branchExists(root, 'moving')).toBe(true)
+      expect(await branchExists(root, 'unchanged')).toBe(false)
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  },
+)
 
 test('cleanup keeps a worktree that gains an agent while it is checked', async () => {
   const dir = mkdtempSync(tmpdir() + '/hwcx-cleanup-race-')
