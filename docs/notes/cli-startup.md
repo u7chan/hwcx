@@ -8,6 +8,7 @@
 - ホスト起動直後は `hc` の起動が hwcx より遅れることがあるため、起動時の端末一覧取得は失敗時に数回リトライする（`src/server/projects/startup.ts`）。
 - 起動してから会話を特定できるまで、Codex は2秒ほど、Claude Code は1秒弱かかる。この間を確認待ちと区別するため、端末の起動から5秒間は「起動中」として扱う（`src/server/terminal/terminal.ts`）。
 - フォルダーの信頼確認が出ている間、Claude Code と Antigravity の状態は blocked になるが、Codex の状態は空のままで、hc のイベントも出ない。そのため5秒後に状態を読み直し、会話が見つからなければ TUI での確認を案内する（`src/server/conversation/events.ts`）。
+- エージェントの終了中は、CLI が落ちてから端末が消えるまで会話を特定できず、信頼確認待ちと同じ状態に見える。一覧に「TUI確認」が一瞬出ないよう、終了処理が済むまで画面には直前の状態を出し続ける（`src/client/projects/agent-status-store.ts`）。
 - Codex と Claude Code は信頼済みリポジトリから作ったワークツリーでは確認を出さないが、Antigravity はパス完全一致でワークツリーごとに確認を出すため、起動時は常に `--settings` の `trustedWorkspaces` に作業先を渡す（設定ファイルには保存されない）。更新前に起動済みの端末を見失わないよう、照合では `trustedWorkspaces` なしの引数も受け入れる（`src/server/providers/commands.ts`）。
 - 未信頼フォルダーでは3つの CLI とも会話 ID なしで信頼確認を出し、確認文言は信頼後も履歴に残るため画面の末尾20行だけで判定する（`src/server/terminal/trust.ts`）。
 - Claude Code は初期選択が `No, exit` のため承認項目が選ばれたことを確かめてから Enter を送り、文言が `repository` のときはワークツリー起動でも元リポジトリ全体が信頼されるため元リポジトリのパスを GUI に出す（`src/server/terminal/trust.ts`、`src/server/terminal/messages.ts`）。

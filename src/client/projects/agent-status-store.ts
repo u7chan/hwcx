@@ -8,16 +8,33 @@ import { startupModelName } from './models-store'
 const fetchedAgentStatuses = signal<AgentStatuses>({})
 export const pageVisible = signal(!document.hidden)
 const seenDoneAgentIds = signal<ReadonlySet<string>>(new Set())
+const statusesBeforeClosing = signal<AgentStatuses>({})
 
-export const agentStatuses = computed(() => {
+export const agentStatuses = computed<AgentStatuses>(() => {
   const seen = seenDoneAgentIds.value
-  return Object.fromEntries(
+  const latest = Object.fromEntries(
     Object.entries(fetchedAgentStatuses.value).map(([id, status]) => [
       id,
       status.state === 'done' && seen.has(id) ? { ...status, state: 'idle' } : status,
     ]),
   )
+  return { ...latest, ...statusesBeforeClosing.value }
 })
+
+export async function keepStatusesWhileClosing<T>(ids: string[], close: () => Promise<T>) {
+  const statuses = agentStatuses.peek()
+  statusesBeforeClosing.value = {
+    ...statusesBeforeClosing.peek(),
+    ...Object.fromEntries(ids.flatMap((id) => (statuses[id] ? [[id, statuses[id]]] : []))),
+  }
+  try {
+    return await close()
+  } finally {
+    statusesBeforeClosing.value = Object.fromEntries(
+      Object.entries(statusesBeforeClosing.peek()).filter(([id]) => !ids.includes(id)),
+    )
+  }
+}
 
 export function agentDisplayName(agent: Agent) {
   if (agent.name !== providerLabels[agent.provider]) return agent.name
