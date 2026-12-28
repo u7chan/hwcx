@@ -90,7 +90,7 @@ export function UsageDialog() {
 
   return (
     <Dialog dialogRef={usageDialog} title="利用枠" closesOnOutsideTap>
-      {rows.map(({ provider, version, failed, fiveHour, week, outdated }) => (
+      {rows.map(({ provider, version, updateVersion, failed, fiveHour, week, outdated }) => (
         <div key={provider} class="usage-detail">
           <div class="usage-provider">
             <ProviderIcon id={provider} />
@@ -98,11 +98,12 @@ export function UsageDialog() {
             {version && (
               <a
                 class="usage-version"
+                data-update={String(updateVersion !== null)}
                 href={releaseUrls[provider]}
                 target="_blank"
                 rel="noreferrer"
               >
-                <span>v{version}</span>
+                <span>{updateVersion ? `v${version} → v${updateVersion}` : `v${version}`}</span>
                 <StrokeIcon path={externalLinkIconPath} size={14} />
               </a>
             )}
@@ -147,9 +148,11 @@ export function Usage() {
         onClick={() => showDialog(usageDialog.current)}
       >
         {!rows.length && refreshingUsage.value && <UsageSkeleton />}
-        {rows.map(({ provider, fiveHour, week, outdated }) => (
+        {rows.map(({ provider, updateVersion, fiveHour, week, outdated }) => (
           <span key={provider} class="usage-row" data-outdated={String(outdated)}>
-            <ProviderIcon id={provider} />
+            <span class="usage-icon" data-update={String(updateVersion !== null)}>
+              <ProviderIcon id={provider} />
+            </span>
             <span class="usage-window">5h</span>
             <UsageBar window={fiveHour} />
             <UsageValue window={fiveHour} />

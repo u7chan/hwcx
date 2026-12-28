@@ -6,3 +6,5 @@
 - `/usage` の出力はテキスト形式のため、`TZ=UTC` で起動して「Current session」と「Current week (all models)」の行だけを読む（`src/server/usage/claude.ts`）。
 - agy は未ログインで `/usage` を実行するとログイン待ちで止まるおそれがあるため、先に `agy models` で判定する。`3p-` で始まる枠はリセット時刻を持たないため、`gemini-` の枠だけを読む（`src/server/usage/agy.ts`）。
 - Codex の `primary` は5時間枠とは限らない。枠の種類は `windowDurationMins` で見分ける（`src/server/usage/codex.ts`）。
+- 最新版は GitHub Releases ではなく、更新時に実際に入る版の配布元（Claude Code と Codex は npm の `latest`、agy は公式インストーラーが読む manifest）から得る。GitHub を見ると、配布前の版を案内して更新しても通知が消えないことがある（`src/server/usage/latest-version.ts`）。
+- agy の manifest の URL は `https://antigravity.google/cli/install.sh` に書かれた値で、変わると agy の通知だけが出なくなる（`src/server/usage/latest-version.ts`）。

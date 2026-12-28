@@ -5,6 +5,7 @@ import { createApi } from '../../../src/server/api'
 import { parseAgyUsage, readAgyUsage } from '../../../src/server/usage/agy'
 import { parseClaudeUsage, readClaudeUsage } from '../../../src/server/usage/claude'
 import { parseCodexUsage } from '../../../src/server/usage/codex'
+import { createLatestVersions } from '../../../src/server/usage/latest-version'
 import { createUsage } from '../../../src/server/usage/usage'
 import { submit } from '../../helpers'
 
@@ -108,12 +109,14 @@ test('usage keeps its refresh intervals, joins running reads and keeps the last 
     },
     () => time,
     async () => result('2.1.353 (Claude Code)\n'),
+    async () => null,
   )
   const [first, joined] = await Promise.all([usage.refresh(false), usage.refresh(true)])
   expect(first).toEqual([
     {
       provider: 'claude',
       version: '2.1.353',
+      updateVersion: null,
       failed: false,
       fiveHour: 'unlimited',
       week: 'unlimited',
@@ -146,6 +149,7 @@ test('usage caches CLI versions independently of version command failures', asyn
       if (provider === 'claude') throw new Error()
       return result(provider === 'codex' ? 'codex-cli 0.179.0' : '1.6.1')
     },
+    async () => null,
   )
   await usage.refresh(false)
   await usage.refresh(true)
@@ -155,6 +159,50 @@ test('usage caches CLI versions independently of version command failures', asyn
     ['0.179.0', false],
     ['1.6.1', false],
   ])
+})
+
+test('usage reports a latest version only when it is newer than the installed one', async () => {
+  const windows = async () => ({ fiveHour: 'unlimited', week: 'unlimited' }) as const
+  const installed = { claude: '2.1.99', codex: 'codex-cli 0.181.0', agy: '1.6.4' }
+  const latest = { claude: '2.1.100', codex: '0.180.0', agy: null }
+  const usage = createUsage(
+    { claude: windows, codex: windows, agy: windows },
+    () => 0,
+    async (provider) => result(installed[provider as keyof typeof installed]),
+    async (provider) => latest[provider],
+  )
+  expect((await usage.refresh(false)).map(({ updateVersion }) => updateVersion)).toEqual([
+    '2.1.100',
+    null,
+    null,
+  ])
+})
+
+test('latest versions are cached and survive failed or malformed responses', async () => {
+  let time = 0
+  let requests = 0
+  let load = async (): Promise<unknown> => '1.0.0'
+  const read = createLatestVersions(
+    () => time,
+    () => {
+      requests++
+      return load()
+    },
+  )
+  expect(await read('claude')).toBe('1.0.0')
+  time = 3 * 60 * 60_000 - 1
+  expect(await read('claude')).toBe('1.0.0')
+  expect(requests).toBe(1)
+  time++
+  load = async () => {
+    throw new Error()
+  }
+  expect(await read('claude')).toBe('1.0.0')
+  load = async () => '<html>'
+  expect(await read('claude')).toBe('1.0.0')
+  expect(await read('codex')).toBeNull()
+  load = async () => '1.1.0'
+  expect(await read('claude')).toBe('1.1.0')
 })
 
 test('usage routes require a login', async () => {
