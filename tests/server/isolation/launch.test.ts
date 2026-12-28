@@ -37,9 +37,10 @@ beforeEach(async () => {
   writeFileSync(
     dir + '/bin/docker',
     `#!/bin/sh
+base=$(dirname "$0")/..
 case "$1 $2" in
-  'container ls') echo "$5" >> ${dir}/filters; cat ${dir}/running 2>/dev/null; exit 0 ;;
-  'rm -f') rm ${dir}/running ;;
+  'container ls') echo "$5" >> "$base/filters"; cat "$base/running" 2>/dev/null; exit 0 ;;
+  'rm -f') rm "$base/running" ;;
 esac`,
   )
   writeFileSync(dir + '/bin/claude', Buffer.alloc(20_000))
@@ -52,9 +53,12 @@ esac`,
 })
 
 afterEach(async () => {
-  await removeContainer(agent)
-  process.env.PATH = originalPath
-  rmSync(dir, { recursive: true, force: true })
+  try {
+    await removeContainer(agent)
+  } finally {
+    process.env.PATH = originalPath
+    rmSync(dir, { recursive: true, force: true })
+  }
 })
 
 function mountsIn(command: string[]) {
@@ -82,17 +86,23 @@ function claimCredentials() {
 }
 
 test('A container starts without a network, privileges, or a writable root', async () => {
-  const command = (await launch()).join(' ')
-  expect(command).toStartWith('docker run ')
-  for (const option of [
-    '--network none',
-    '--read-only',
-    '--cap-drop ALL',
-    '--security-opt no-new-privileges',
-    '--pids-limit 512',
-    `--user ${process.getuid!()}:${process.getgid!()}`,
-  ])
-    expect(command).toContain(` ${option} `)
+  const command = await launch()
+  expect(command.slice(0, 2)).toEqual(['docker', 'run'])
+  expect(command).toContain('--read-only')
+  const valueOf = (option: string) => command[command.indexOf(option) + 1]
+  expect({
+    network: valueOf('--network'),
+    droppedCapabilities: valueOf('--cap-drop'),
+    security: valueOf('--security-opt'),
+    processes: valueOf('--pids-limit'),
+    user: valueOf('--user'),
+  }).toEqual({
+    network: 'none',
+    droppedCapabilities: 'ALL',
+    security: 'no-new-privileges',
+    processes: '512',
+    user: `${process.getuid!()}:${process.getgid!()}`,
+  })
 })
 
 test('Only the work folder and the home are writable, and the project itself is not shown', async () => {
@@ -100,10 +110,18 @@ test('Only the work folder and the home are writable, and the project itself is 
   const quoted = cwd + '/my ""app"", v2'
   expect(command).toContain(`"type=bind","source=${quoted}","target=${quoted}"`)
   const mounts = mountsIn(command)
-  expect(mounts.filter(({ writable }) => writable)).toEqual([
-    { source: `${cwd}/${folder}`, target: `${cwd}/${folder}`, writable: true },
-    { source: agentDir + '/home', target: '/home/agent', writable: true },
-  ])
+  const writable = mounts.filter((mount) => mount.writable)
+  expect(writable).toHaveLength(2)
+  expect(writable).toContainEqual({
+    source: `${cwd}/${folder}`,
+    target: `${cwd}/${folder}`,
+    writable: true,
+  })
+  expect(writable).toContainEqual({
+    source: agentDir + '/home',
+    target: '/home/agent',
+    writable: true,
+  })
   const sourceOf = Object.fromEntries(mounts.map(({ source, target }) => [target, source]))
   expect(sourceOf).toMatchObject({
     [cwd]: agentDir + '/view',
