@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test'
-import { mkdtempSync, rmSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { createApi } from '../../../src/server/api'
 import { findTarget, savedAgents } from '../../../src/server/projects/agents'
@@ -217,7 +217,15 @@ test('POST /projects/:id/cleanup removes valid targets and reports protected or 
     expect((await post({ branches: ['merged-a'] }, 'missing')).status).toBe(404)
 
     const res = await post({
-      worktrees: [root, cleanTree, dirtyTree, prunableTree, inUseTree, lockedTree],
+      worktrees: [
+        root,
+        cleanTree,
+        dirtyTree,
+        prunableTree,
+        inUseTree,
+        lockedTree,
+        dir + '/wt-missing',
+      ],
       branches: [
         'main',
         'merged-a',
@@ -226,6 +234,7 @@ test('POST /projects/:id/cleanup removes valid targets and reports protected or 
         'unmerged-force',
         'wt-clean',
         'wt-in-use',
+        'missing',
       ],
       forceBranches: ['unmerged-force'],
     })
@@ -239,14 +248,16 @@ test('POST /projects/:id/cleanup removes valid targets and reports protected or 
       'unmerged-force',
       'wt-clean',
     ])
-    expect(result.failures.map((item) => [item.kind, item.target])).toEqual([
-      ['worktree', root],
-      ['worktree', dirtyTree],
-      ['worktree', inUseTree],
-      ['worktree', lockedTree],
-      ['branch', 'main'],
-      ['branch', 'unmerged-keep'],
-      ['branch', 'wt-in-use'],
+    expect(result.failures.map((item) => [item.kind, item.target, item.reason])).toEqual([
+      ['worktree', root, 'メインのワークツリーは削除できません'],
+      ['worktree', dirtyTree, '未コミットの変更や未追跡ファイルがあります'],
+      ['worktree', inUseTree, 'エージェントが使用中です'],
+      ['worktree', lockedTree, 'ロックされているため削除できません'],
+      ['worktree', dir + '/wt-missing', 'ワークツリーが見つかりません'],
+      ['branch', 'main', 'デフォルトブランチは削除できません'],
+      ['branch', 'unmerged-keep', '未マージのため削除できません'],
+      ['branch', 'wt-in-use', 'ワークツリーで使用中のため削除できません'],
+      ['branch', 'missing', 'ブランチが見つかりません'],
     ])
     expect(worktrees(root).map((tree) => tree.path)).toEqual([
       root,
@@ -270,6 +281,173 @@ test('POST /projects/:id/cleanup removes valid targets and reports protected or 
     rmSync(dir, { recursive: true, force: true })
   }
 })
+
+async function withRepository(
+  run: (repository: {
+    dir: string
+    root: string
+    app: ReturnType<typeof createApi>
+    headers: Record<string, string>
+    info: () => Promise<ProjectCleanupInfo>
+    cleanup: (body: object) => Promise<CleanupResult>
+  }) => Promise<void>,
+) {
+  const dir = await createSandbox()
+  try {
+    const root = dir + '/sandbox'
+    await commit(root, 'init', '2026-01-10T00:00:00Z')
+    const app = createApi(dir, { close: async () => ({}) })
+    const cookie = (await submit(app, 'register')).headers.get('set-cookie')!.split(';')[0]!
+    const headers = { cookie, 'Content-Type': 'application/json' }
+    const path = '/projects/sandbox/cleanup'
+    await run({
+      dir,
+      root,
+      app,
+      headers,
+      info: async () => (await (await app.request(path, { headers })).json()) as ProjectCleanupInfo,
+      cleanup: async (body) =>
+        (await (
+          await app.request(path, { method: 'POST', headers, body: JSON.stringify(body) })
+        ).json()) as CleanupResult,
+    })
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+}
+
+async function trackOriginMain(root: string) {
+  await Bun.$`git -C ${root} update-ref refs/remotes/origin/main main`
+  await Bun.$`git -C ${root} symbolic-ref refs/remotes/origin/HEAD refs/remotes/origin/main`
+}
+
+test('the default branch is kept even when it is not checked out and deletion is forced', () =>
+  withRepository(async ({ root, cleanup }) => {
+    await trackOriginMain(root)
+    await Bun.$`git -C ${root} switch -qc topic`
+    const result = await cleanup({ branches: ['main'], forceBranches: ['main'] })
+    expect(result.deletedBranches).toEqual([])
+    expect(await branchExists(root, 'main')).toBe(true)
+  }))
+
+test('a pushed branch that is not merged into the default branch is kept', () =>
+  withRepository(async ({ root, cleanup }) => {
+    await Bun.$`git -C ${root} remote add origin ${root}`
+    await trackOriginMain(root)
+    await Bun.$`git -C ${root} switch -qc pushed`
+    await commit(root, 'pushed', '2026-01-11T00:00:00Z')
+    await Bun.$`git -C ${root} update-ref refs/remotes/origin/pushed pushed`
+    await Bun.$`git -C ${root} branch -q --set-upstream-to=origin/pushed`.quiet()
+    await Bun.$`git -C ${root} switch -q main`
+    const result = await cleanup({ branches: ['pushed'] })
+    expect(result.deletedBranches).toEqual([])
+    expect(await branchExists(root, 'pushed')).toBe(true)
+  }))
+
+test('branches merged or squashed only into the local default branch count as merged', () =>
+  withRepository(async ({ root, info, cleanup }) => {
+    await trackOriginMain(root)
+    for (const branch of ['merged', 'squashed']) {
+      await Bun.$`git -C ${root} switch -qc ${branch} main`
+      await Bun.write(`${root}/${branch}.txt`, branch)
+      await Bun.$`git -C ${root} add .`
+      await commit(root, branch, '2026-01-11T00:00:00Z')
+      await Bun.$`git -C ${root} switch -q main`
+      if (branch === 'merged') await Bun.$`git -C ${root} merge -q --ff-only merged`
+      else {
+        await Bun.$`git -C ${root} merge -q --squash squashed`.quiet()
+        await commit(root, 'squash', '2026-01-12T00:00:00Z')
+      }
+    }
+    await Bun.$`git -C ${root} switch -qc elsewhere origin/main --no-track`
+    const merged = (await info()).branches.filter((branch) => branch.merged)
+    expect(merged.map(({ name }) => name).toSorted()).toEqual([
+      'elsewhere',
+      'main',
+      'merged',
+      'squashed',
+    ])
+    const result = await cleanup({ branches: ['merged', 'squashed'] })
+    expect(result.deletedBranches).toEqual(['merged', 'squashed'])
+  }))
+
+test('a branch merged only on origin counts as merged without a remote HEAD', () =>
+  withRepository(async ({ root, info }) => {
+    await Bun.$`git -C ${root} switch -qc landed`
+    await commit(root, 'landed', '2026-01-11T00:00:00Z')
+    await Bun.$`git -C ${root} update-ref refs/remotes/origin/main landed`
+    await Bun.$`git -C ${root} switch -q main`
+    expect((await info()).branches.find(({ name }) => name === 'landed')?.merged).toBe(true)
+  }))
+
+test('without a known default branch, merges are judged from the detached HEAD', () =>
+  withRepository(async ({ root, info }) => {
+    await Bun.$`git -C ${root} branch -m main trunk`
+    await Bun.$`git -C ${root} branch merged`
+    await Bun.$`git -C ${root} switch -q --detach`
+    const { defaultBranch, branches } = await info()
+    expect(defaultBranch).toBeUndefined()
+    expect(branches.map(({ name, merged }) => [name, merged])).toEqual([
+      ['merged', true],
+      ['trunk', true],
+    ])
+  }))
+
+test('agents of other projects do not mark a worktree as in use', () =>
+  withRepository(async ({ dir, info }) => {
+    writeSettings(dir + '/agents.json', [{ ...savedAgents(dir)[0], projectId: 'other' }])
+    expect((await info()).worktrees).toMatchObject([{ id: 'main', inUse: false }])
+  }))
+
+test('targets that Git refuses to delete are reported as failures', () =>
+  withRepository(async ({ dir, root, cleanup }) => {
+    const linked = dir + '/linked'
+    await Bun.$`git -C ${root} worktree add -q -b topic ${linked}`
+    await Bun.$`git -C ${linked} -c protocol.file.allow=always submodule --quiet add ${root} nested`.quiet()
+    await commit(linked, 'submodule', '2026-01-11T00:00:00Z')
+    await Bun.$`git -C ${root} branch held`
+    const hooks = dir + '/hooks'
+    mkdirSync(hooks)
+    writeFileSync(hooks + '/reference-transaction', '#!/bin/sh\nexit 1\n', { mode: 0o755 })
+    await Bun.$`git -C ${root} config core.hooksPath ${hooks}`
+    const result = await cleanup({ worktrees: [linked], branches: ['held'] })
+    expect(result.deletedWorktrees).toEqual([])
+    expect(result.deletedBranches).toEqual([])
+    expect(result.failures.map(({ reason }) => reason)).toEqual([
+      'ワークツリーを削除できませんでした',
+      'ブランチを削除できませんでした',
+    ])
+    expect(worktrees(root)).toHaveLength(2)
+    expect(await branchExists(root, 'held')).toBe(true)
+  }))
+
+test('agent close never deletes the default branch or a branch of another worktree', () =>
+  withRepository(async ({ dir, root, app, headers }) => {
+    await trackOriginMain(root)
+    await Bun.$`git -C ${root} branch unrelated`
+    await Bun.$`git -C ${root} switch -qc elsewhere`
+    for (const [checkedOut, requested] of [
+      ['main', 'main'],
+      ['topic', 'unrelated'],
+    ] as const) {
+      const linked = dir + '/linked-' + checkedOut
+      if (checkedOut === 'topic') await Bun.$`git -C ${root} branch topic`
+      await Bun.$`git -C ${root} worktree add -q ${linked} ${checkedOut}`
+      writeSettings(dir + '/agents.json', [{ ...savedAgents(dir)[0], worktreeId: linked }])
+      const response = await app.request('/agents/codex/close', {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({
+          deleteWorktree: linked,
+          deleteBranch: requested,
+          forceDeleteBranch: true,
+        }),
+      })
+      expect(response.status).toBe(409)
+      expect(await branchExists(root, requested)).toBe(true)
+      expect(findTarget(dir, 'codex')?.cwd).toBe(linked)
+    }
+  }))
 
 test('agent close can optionally delete merged or confirmed unmerged worktree branches', async () => {
   const dir = mkdtempSync(tmpdir() + '/hwcx-close-branch-')
