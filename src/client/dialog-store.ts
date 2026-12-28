@@ -3,6 +3,7 @@ import { signal } from 'hono/jsx/signal'
 type Confirmation = {
   description: string
   label: string
+  requiredText?: { label: string; value: string }
   onConfirm: () => void
 }
 

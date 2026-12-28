@@ -57,6 +57,16 @@ const githubPages = [
   },
 ]
 
+function unregisterConfirmation(projectName: string) {
+  const typeable = projectName.trim() && !/[\r\n]/.test(projectName)
+  return typeable
+    ? {
+        label: `確認のため、プロジェクト名「${projectName}」を入力してください`,
+        value: projectName,
+      }
+    : { label: '確認のため、「登録解除」と入力してください', value: '登録解除' }
+}
+
 function GitMenuItems({ project }: { project: Project }) {
   const state = gitStates.value[project.id]
   const branch = state?.defaultBranch ?? defaultBranchName(project)
@@ -389,6 +399,7 @@ export function ProjectMenu({ project }: { project: Project }) {
                 description:
                   'リポジトリと作業ファイルは残ります。このプロジェクトの環境変数は削除されます',
                 label: '解除する',
+                requiredText: unregisterConfirmation(project.name),
                 onConfirm: async () => {
                   setRemoving(true)
                   const error = await unregisterProject(project.id)

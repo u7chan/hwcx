@@ -115,6 +115,11 @@
     }
   }
 
+  & .required-text {
+    display: grid;
+    gap: var(--space-sm);
+  }
+
   & .command-output {
     margin: 0;
     white-space: pre-wrap;
@@ -158,6 +163,10 @@
     &.danger {
       background: var(--color-danger-solid);
       color: var(--color-on-danger);
+      &:disabled {
+        opacity: 0.5;
+        cursor: default;
+      }
       &:enabled:active {
         background: var(--color-danger-solid-pressed);
       }
