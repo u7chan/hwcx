@@ -76,13 +76,17 @@ function syncAgentSettings(statuses: AgentStatuses) {
 }
 
 let agentSyncVersion = 0
-let closingAnimations: Promise<unknown> = Promise.resolve()
+const closingAnimations = new Set<Promise<void>>()
+
+async function waitForClosingAnimations() {
+  while (closingAnimations.size) await Promise.allSettled(closingAnimations)
+}
 
 export async function syncProjectAgents(statuses: AgentStatuses) {
   syncAgentSettings(statuses)
   const agentIds = Object.keys(statuses)
   const version = ++agentSyncVersion
-  await closingAnimations
+  await waitForClosingAnimations()
   if (version !== agentSyncVersion) return
   const state = projectsState.peek()
   if (state.status !== 'ready') return
@@ -100,7 +104,7 @@ export async function syncProjectAgents(statuses: AgentStatuses) {
     const response = await api.projects.$get()
     if (!response.ok) return
     const projects = await response.json()
-    await closingAnimations
+    await waitForClosingAnimations()
     if (version !== agentSyncVersion) return
     if (projectsState.peek() !== state) return await syncProjectAgents(statuses)
     projectsState.value = { status: 'ready', projects }
@@ -292,8 +296,12 @@ export async function closeAgent(
     }
     const previous = projectsState.value
     const closingAnimation = onClosed()
-    closingAnimations = Promise.allSettled([closingAnimations, closingAnimation])
-    await closingAnimation
+    closingAnimations.add(closingAnimation)
+    try {
+      await closingAnimation
+    } finally {
+      closingAnimations.delete(closingAnimation)
+    }
     if (projectsState.value === previous) {
       projectsState.value = { status: 'ready', projects: data.projects }
     } else {
