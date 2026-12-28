@@ -2,11 +2,11 @@ import { mkdirSync, renameSync, rmSync } from 'node:fs'
 import { afterEach, beforeEach, expect, test } from 'bun:test'
 import { createApi } from '../../../src/server/api'
 import { HistoryEvents } from '../../../src/server/conversation/events'
-import type { Message } from '../../../src/server/conversation/history'
+import type { Message, readConversation } from '../../../src/server/conversation/history'
 import type { PullRequest } from '../../../src/server/conversation/pull-request'
 import { AgentMessages } from '../../../src/server/messaging/messages'
 import { DelegationReservations } from '../../../src/server/messaging/delegation-reservations'
-import { removeAgent } from '../../../src/server/projects/agents'
+import { removeAgent, savedAgents, updateAgent } from '../../../src/server/projects/agents'
 import { createLauncher, type LaunchDelegation } from '../../../src/server/projects/launch'
 import {
   reviewPrompt,
@@ -71,7 +71,17 @@ function setup() {
     pullRequest: null as PullRequest | null,
   }
   const opened: string[] = []
-  const child = { status: 'idle', completedTurns: 0 }
+  const child = {
+    status: 'idle',
+    completedTurns: 0,
+    threadPrefix: undefined as string | undefined,
+    messages: [] as Message[],
+    scheduled: false,
+    closeWarning: undefined as string | undefined,
+  }
+  const conversation = {
+    read: undefined as (() => Awaited<ReturnType<typeof readConversation>>) | undefined,
+  }
   const closing = new Set<string>()
   const closed: string[] = []
   const deliveries: string[] = []
@@ -81,7 +91,7 @@ function setup() {
     send: async (_onConfirming?: () => void) => {},
   }
   const github = { respond: async () => {} }
-  const terminal = { respond: async () => {} }
+  const terminal = { respond: async () => {}, open: () => {} }
   const watchers = new Set<() => Promise<void>>()
   const events = {
     changed: () => {},
@@ -97,6 +107,7 @@ function setup() {
       createLauncher(
         dir,
         async ({ id }) => {
+          terminal.open()
           opened.push(id)
           return 't2'
         },
@@ -116,21 +127,22 @@ function setup() {
           return source.pullRequest
         },
       },
-      { view: () => undefined },
+      { view: () => (child.scheduled ? { text: '予約', dueAtMs: 1 } : undefined) },
       closing,
       async ({ id }, _, address) => {
         expect(closing.has(id)).toBe(true)
         expect(address).toBe('t2')
         closed.push(id)
-        return {}
+        return child.closeWarning ? { warning: child.closeWarning } : {}
       },
       async ({ id }) => {
         await terminal.respond()
         return id !== 'claude'
           ? {
-              ...child,
+              status: child.status,
+              completedTurns: child.completedTurns,
+              threadPrefix: child.threadPrefix,
               address: 't2',
-              threadPrefix: undefined,
               starting: false,
               selection: undefined,
               context: null,
@@ -149,13 +161,24 @@ function setup() {
                 status: source.status,
               }
       },
-      async () => ({
-        messages: [source.last],
-        modelInfo: null,
-        threadPrefix: source.threadPrefix,
-        working: source.status === 'working',
-        blocked: source.status === 'blocked',
-      }),
+      async ({ id }) => {
+        if (id !== 'claude')
+          return {
+            messages: child.messages,
+            modelInfo: null,
+            threadPrefix: child.threadPrefix!,
+            working: false,
+            blocked: false,
+          }
+        if (conversation.read) return conversation.read()
+        return {
+          messages: [source.last],
+          modelInfo: null,
+          threadPrefix: source.threadPrefix,
+          working: source.status === 'working',
+          blocked: source.status === 'blocked',
+        }
+      },
       settleMs,
       intervalMs,
     )
@@ -170,6 +193,7 @@ function setup() {
     opened,
     watchers,
     child,
+    conversation,
     closed,
     closing,
     deliveries,
@@ -243,6 +267,59 @@ test('cancellation closes only an unused recipient', async () => {
     await change({})
     expect(reservations.waitingTriggers().size).toBe(0)
     expect(closed).toEqual([opened[0]!])
+  }
+})
+
+test('cancellation keeps a recipient that is already in use', async () => {
+  for (const [used, closeAttempts] of [
+    [{ status: 'done' }, 0],
+    [{ scheduled: true }, 0],
+    [{ threadPrefix, messages: [reply()] }, 0],
+    [{ closeWarning: 'changed' }, 1],
+  ] as const) {
+    const { reservations, opened, child, closed, reserve, change } = setup()
+    Object.assign(child, used)
+    await reserve('completed')
+    reservations.cancel('claude', reservations.view('claude')[0]!.id)
+    await change({})
+    expect(closed).toHaveLength(closeAttempts)
+    expect(savedAgents(dir).some(({ id }) => id === opened[0])).toBe(true)
+  }
+})
+
+test('cancellation keeps a recipient that has delegated work itself', async () => {
+  const { reservations, opened, closed, outcome, reserve, change } = setup()
+  outcome.send = () => new Promise(() => {})
+  await reserve('completed')
+  reservations.sendNow('sandbox', settings, { ...delegation, sourceAgentId: opened[0]! })
+  reservations.cancel('claude', reservations.view('claude')[0]!.id)
+  await change({})
+  expect(closed).toEqual([])
+})
+
+test('dismissing an undelivered request keeps its recipient', async () => {
+  const { reservations, closed, outcome, reserve, change } = setup()
+  outcome.delegated = 'failed'
+  await reserve('completed')
+  await change({ status: 'done', completedTurns: 4 })
+  expect(reservations.cancel('claude', reservations.view('claude')[0]!.id)).toBe('cancelled')
+  await change({})
+  expect(closed).toEqual([])
+})
+
+test('a reservation cancelled while its finished work is being checked is not sent', async () => {
+  for (const checked of ['github', 'terminal'] as const) {
+    const current = setup()
+    const { reservations, deliveries, reserve, change } = current
+    await reserve('pullRequest')
+    const { id } = reservations.view('claude')[0]!
+    current[checked].respond = async () => {
+      current[checked].respond = async () => {}
+      reservations.cancel('claude', id)
+    }
+    await change({ status: 'done', completedTurns: 4, pullRequest: pullRequest(1) })
+    expect(reservations.view('claude')).toEqual([])
+    expect(deliveries).toEqual([])
   }
 })
 
@@ -719,6 +796,137 @@ test('work that resumes while GitHub is answering is not treated as finished', a
   expect(deliveries).toEqual([])
   expect(reservations.view('claude')[0]?.state).toBe('currentTurn')
   await change({ status: 'done', completedTurns: 5 })
+  expect(deliveries).toHaveLength(1)
+})
+
+test('work that changes while GitHub is answering is judged again before sending', async () => {
+  for (const [before, after, reason] of [
+    [{}, { threadPrefix: 'another' }, '会話が切り替わった'],
+    [{}, { completedTurns: 5, last: reply('interrupted') }, '中断かエラー'],
+    [leavingBackgroundTasks(1), { repliedAtMs: 2, last: reply('interrupted') }, '中断かエラー'],
+  ] as const) {
+    const { source, github, reservations, deliveries, reserve, change } = setup()
+    await reserve('pullRequest')
+    github.respond = async () => {
+      github.respond = async () => {}
+      Object.assign(source, after)
+    }
+    await change({
+      status: 'done',
+      completedTurns: 4,
+      pullRequest: pullRequest(1),
+      ...before,
+    })
+    await change({})
+    expect(deliveries).toEqual([])
+    expect(reservations.view('claude')[0]?.failure).toContain(reason)
+    rmSync(dir + '/delegation-reservations.json')
+  }
+})
+
+test('finished work whose conversation cannot be read stops the request', async () => {
+  for (const read of [
+    () => null,
+    () => {
+      throw new Error('history failed')
+    },
+  ]) {
+    const { conversation, reservations, deliveries, reserve, change } = setup()
+    conversation.read = read
+    await reserve('completed')
+    await change({ status: 'done', completedTurns: 4 })
+    expect(deliveries).toEqual([])
+    expect(reservations.view('claude')[0]?.failure).toContain('確認できなかった')
+    rmSync(dir + '/delegation-reservations.json')
+  }
+})
+
+test('a request waits while the conversation is blocked or belongs to another session', async () => {
+  for (const unsettled of [{ blocked: true }, { threadPrefix: 'another' }]) {
+    const { conversation, deliveries, reserve, change } = setup()
+    conversation.read = () => ({
+      messages: [reply()],
+      modelInfo: null,
+      threadPrefix,
+      working: false,
+      blocked: false,
+      ...unsettled,
+    })
+    await reserve('completed')
+    await change({ status: 'done', completedTurns: 4 })
+    expect(deliveries).toEqual([])
+    conversation.read = undefined
+    await change({})
+    expect(deliveries).toHaveLength(1)
+  }
+})
+
+test('a reservation waits while its source agent is paused', async () => {
+  const { reservations, reserve, change } = setup()
+  await reserve('completed')
+  updateAgent(dir, 'claude', { paused: true })
+  await change({ address: null })
+  expect(reservations.view('claude')).toMatchObject([{ state: 'currentTurn' }])
+  expect(reservations.view('claude')[0]).not.toHaveProperty('failure')
+})
+
+test('only one of two simultaneous reservations is accepted', async () => {
+  const { opened, reserve } = setup()
+  const results = await Promise.all([reserve('completed'), reserve('completed')])
+  expect(results.toSorted()).toEqual(['exists', 'reserved'])
+  expect(opened).toHaveLength(1)
+})
+
+test('a reservation is refused when its source changes while GitHub is answering', async () => {
+  for (const changed of [{ address: 't2' }, { threadPrefix: 'another' }]) {
+    const { source, github, reservations, reserve } = setup()
+    github.respond = async () => void Object.assign(source, changed)
+    expect(await reserve('pullRequest')).toBe('changed')
+    expect(reservations.view('claude')).toEqual([])
+  }
+})
+
+test('a reservation is not left behind when its recipient cannot be added', async () => {
+  const { reservations, reserve } = setup()
+  mkdirSync(dir + '/agents.json.tmp')
+  await expect(reserve('completed')).rejects.toThrow()
+  expect(reservations.view('claude')).toEqual([])
+})
+
+test('a request is not sent to an agent that did not start', async () => {
+  const { terminal, reservations, deliveries } = setup()
+  terminal.open = () => {
+    throw new Error('open failed')
+  }
+  reservations.sendNow('sandbox', settings, delegation)
+  await Bun.sleep(settleMs)
+  expect(deliveries).toEqual([])
+  expect(reservations.view('claude')).toMatchObject([{ retryable: true }])
+})
+
+test('a request being sent or confirmed is neither sent again nor replaced', async () => {
+  const { reservations, deliveries, outcome, reserve, change } = setup()
+  const confirming = Promise.withResolvers<void>()
+  const confirmed = Promise.withResolvers<void>()
+  outcome.delegated = 'sourceSwitched'
+  outcome.send = async (onConfirming) => {
+    await confirming.promise
+    onConfirming!()
+    await confirmed.promise
+  }
+  await reserve('completed')
+  await change({ status: 'done', completedTurns: 4 })
+  const { id } = reservations.view('claude')[0]!
+  expect(await reserve('completed')).toBe('exists')
+  confirming.resolve()
+  await Bun.sleep(1)
+  expect(reservations.view('claude')).toMatchObject([{ id, state: 'confirming' }])
+  expect(reservations.retry('claude', id, threadPrefix)).toBe('sending')
+  expect(await reserve('completed')).toBe('reserved')
+  expect(reservations.view('claude')).toMatchObject([{ id, state: 'confirming' }, {}])
+  confirmed.resolve()
+  await Bun.sleep(1)
+  expect(reservations.view('claude')[0]).toMatchObject({ id, retryable: true })
   expect(deliveries).toHaveLength(1)
 })
 
