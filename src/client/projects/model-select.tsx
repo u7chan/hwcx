@@ -2,7 +2,7 @@ import { useState } from 'hono/jsx'
 import type { Provider } from '../../shared/project'
 import { SelectBox } from '../select-box'
 import { readLastChoice, saveLastChoice } from '../settings/last-choices-store'
-import { catalog, loadModels } from './models-store'
+import { catalog, loadModels, offeredModels } from './models-store'
 import { Spinner } from './status-icon'
 
 export function useModelChoice(projectId: string, provider: Provider) {
@@ -13,7 +13,7 @@ export function useModelChoice(projectId: string, provider: Provider) {
   }
   const modelKey = projectId + ':model:' + provider
   const modelId = choices[modelKey] ?? readLastChoice(modelKey)
-  const models = catalog.value?.[provider] ?? []
+  const models = offeredModels(provider)
   const model = models.find((m) => m.id === modelId) ?? models.find((m) => m.isDefault) ?? models[0]
   const effortKey = projectId + ':effort:' + provider + ':' + model?.id
   const level = choices[effortKey] ?? readLastChoice(effortKey)

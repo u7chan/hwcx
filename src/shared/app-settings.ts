@@ -22,6 +22,7 @@ export type AppSettings = {
   postponedCompactionWindow: PostponedCompactionWindow
   agyStandardCompactionWindow: (typeof agyStandardCompactionWindows)[number]
   agyPostponedCompactionWindow: PostponedCompactionWindow
+  offersClaudeInAgy: boolean
   splitDiff: boolean
   indentGuides: boolean
 }
@@ -37,6 +38,7 @@ export const defaultAppSettings: AppSettings = {
   postponedCompactionWindow: 700_000,
   agyStandardCompactionWindow: 512_000,
   agyPostponedCompactionWindow: 700_000,
+  offersClaudeInAgy: false,
   splitDiff: false,
   indentGuides: true,
 }

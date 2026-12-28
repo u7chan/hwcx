@@ -351,6 +351,11 @@ test('Antigravity keeps fixed-effort models and ignores incomplete titles', () =
   const fixed = agyModel(prefix + ' ["Gemini 4 Neon",null]', id)
   expect(fixed?.displayName).toBe('Gemini 4 Neon')
   expect(fixed?.effort).toBeUndefined()
+  expect(agyModel(prefix + ' ["Claude Sonnet 5.5 (Low)","low"]', id)).toEqual({
+    model: 'claude-sonnet-5-5',
+    displayName: 'Claude Sonnet 5.5',
+    effort: 'low',
+  })
   for (const suffix of ['', ' [null,null]', ' ["Gemini', ' [invalid]']) {
     expect(agyModel(prefix + suffix, id)).toBeUndefined()
   }

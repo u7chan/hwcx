@@ -1,5 +1,8 @@
-import { providerLabels, type Provider } from '../../shared/project'
+import { providerLabels, type Agent, type Provider } from '../../shared/project'
+import type { ProviderUsage } from '../../shared/usage'
 import { Dialog, showDialog } from '../dialog'
+import { modelInfo } from '../projects/history-store'
+import { isClaudeInAgy } from '../projects/models-store'
 import { ProviderIcon } from '../projects/provider-icons'
 import { StrokeIcon, clockIconPath, externalLinkIconPath } from '../projects/stroke-icon'
 import { Spinner } from '../projects/status-icon'
@@ -77,6 +80,29 @@ function UsageSkeleton() {
   ))
 }
 
+function claudeInAgyUsage(usage: ProviderUsage) {
+  if (!appSettings.value.offersClaudeInAgy || !usage.claudeInAgy) return null
+  return { ...usage, ...usage.claudeInAgy }
+}
+
+function ClaudeInAgyRow({ usage }: { usage: ProviderUsage }) {
+  const display = appSettings.value.usageDisplay
+  const claude = claudeInAgyUsage(usage)
+  if (display === 'hidden' || !claude) return null
+  const { fiveHour, week, outdated } = usageView(claude, now.value, display)
+  return (
+    <div class="usage-row usage-claude-in-agy" data-outdated={String(outdated)}>
+      <span>Claude</span>
+      <span class="usage-window">5時間</span>
+      <UsageBar window={fiveHour} />
+      <UsageValue window={fiveHour} />
+      <span class="usage-window">週</span>
+      <UsageBar window={week} />
+      <UsageValue window={week} />
+    </div>
+  )
+}
+
 export function UsageDialog() {
   const display = appSettings.value.usageDisplay
   const rows =
@@ -85,12 +111,13 @@ export function UsageDialog() {
       : usages.value.map((usage) => ({
           ...usage,
           ...usageView(usage, now.value, display),
+          usage,
         }))
   const fetchedAt = usages.value.flatMap((usage) => usage.fetchedAt ?? [])
 
   return (
     <Dialog dialogRef={usageDialog} title="利用枠" closesOnOutsideTap>
-      {rows.map(({ provider, version, updateVersion, failed, fiveHour, week, outdated }) => (
+      {rows.map(({ provider, version, updateVersion, failed, fiveHour, week, outdated, usage }) => (
         <div key={provider} class="usage-detail">
           <div class="usage-provider">
             <ProviderIcon id={provider} />
@@ -113,6 +140,7 @@ export function UsageDialog() {
             <UsageColumn title="5時間" window={fiveHour} />
             <UsageColumn title="週" window={week} />
           </div>
+          <ClaudeInAgyRow usage={usage} />
         </div>
       ))}
       <div class="usage-fetched">
@@ -166,10 +194,12 @@ export function Usage() {
   )
 }
 
-export function ComposerUsage({ provider }: { provider: Provider }) {
+export function ComposerUsage({ agent }: { agent: Agent }) {
   const display = appSettings.value.usageDisplay
   if (display === 'hidden') return null
-  const usage = usages.value.find((item) => item.provider === provider)
+  const providerUsage = usages.value.find((item) => item.provider === agent.provider)
+  const usesClaudeInAgy = isClaudeInAgy(agent.provider, modelInfo.value?.id ?? agent.model)
+  const usage = providerUsage && usesClaudeInAgy ? claudeInAgyUsage(providerUsage) : providerUsage
   if (!usage) return null
   const { fiveHour, week, outdated } = usageView(usage, now.value, display)
 

@@ -25,6 +25,15 @@ test('reads the model and effort without returning other footer text', () => {
   })
 })
 
+test('reads the Claude ID in Antigravity as agy lists it', () => {
+  expect(parseModelInfo('agy', '? for shortcuts      auto · Claude Sonnet 5.5 · low')).toEqual({
+    model: 'Claude Sonnet 5.5',
+    id: 'claude-sonnet-5-5',
+    effort: 'low',
+    permissionMode: 'auto',
+  })
+})
+
 test('ignores earlier messages and unknown footer formats', () => {
   expect(parseModelInfo('codex', 'GPT-6-Luna high · example\n>\n---\nmenu')).toBeNull()
   expect(parseModelInfo('claude', 'unknown model high')).toBeNull()

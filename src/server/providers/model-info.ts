@@ -1,5 +1,6 @@
 import type { Target } from '../projects/agents'
 import { readHomeJson } from '../isolation/home-files'
+import { agyModelId } from './agy'
 import { claudeHomeOf } from './claude'
 import { uuidPattern } from '../uuid'
 import type { Provider, permissionLabels } from '../../shared/project'
@@ -84,8 +85,7 @@ export function parseModelInfo(cli: Provider, screen: string, selection?: Select
     if (!match) continue
     if (codex?.model && codex.model.toLowerCase() !== match[1].toLowerCase()) continue
     const model = codex?.model ?? match[1]
-    const slug = model.toLowerCase().replace(/ +/g, '-')
-    const id = cli === 'claude' ? 'claude-' + slug.replaceAll('.', '-') : (codex?.model ?? slug)
+    const id = codex?.model ?? agyModelId(cli === 'claude' ? 'claude ' + model : model)
     return {
       model,
       id,

@@ -11,7 +11,8 @@
 - `/new` は、最初の発言で transcript が作られる前に lock を取る。transcript がない lock も、進行中の会話として扱う（`src/server/providers/agy.ts`）。
 - `--dangerously-skip-permissions` は `--mode` と独立している。フルアクセスを指定した場合はフッターの実行モードより起動時の指定を優先して表示する。
 - フッター右下の先頭の項目（`auto · Gemini 4 Hydrogen · low` の `auto`）は、`--mode` で指定する実行モード（accept-edits・auto・plan）を表す（`src/server/providers/model-info.ts`）。
-- `agy models` には、Gemini 4 系と Helium のほかに Orchestrator（`gemini-pro-orchestrator…`）と Claude のモデルも並ぶ。選択肢には `gemini-` の後に数字が続くモデルと `gemini-helium` だけを出す（`src/server/providers/models.ts`）。
+- `agy models` には、Gemini 4 系と Helium のほかに Orchestrator（`gemini-pro-orchestrator…`）と Claude のモデルも並ぶ。選択肢には `gemini-` の後に数字が続くモデル、`gemini-helium`、Claude だけを出す（`src/server/providers/models.ts`）。
+- Claude のモデル名は、画面と端末のタイトルでは `Claude Sonnet 5.5`、`agy models` の識別子では `claude-sonnet-5-5` と、版の区切りが異なる。Gemini と違って点をハイフンに変えてそろえる（`src/server/providers/agy.ts`）。
 - 「自動」（`--mode auto`）は端末のサンドボックスを前提とし、AppArmor が非特権ユーザー名前空間を制限する環境では `sandbox unavailable` になる。そのため、エージェント追加時の選択肢に出さない（`src/shared/project.ts`）。
 - 会話のタイトルは transcript に残らないため、`conversation_summaries.db` の `conversation_summaries.title` から読む。`preview` にはタイトルが付く前の最初の発言が入るため使わない（`src/server/providers/agy.ts`）。
 

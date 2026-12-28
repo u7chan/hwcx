@@ -16,7 +16,7 @@ export function agyModels(output: string, configuredLabel?: string) {
     if (!slug || !label) continue
     const effort = levels.find((level) => slug.endsWith('-' + level))
     const id = effort ? slug.slice(0, -effort.length - 1) : slug
-    if (id !== 'gemini-helium' && !/^gemini-\d[a-z0-9.-]*$/.test(id)) continue
+    if (id !== 'gemini-helium' && !/^(?:gemini-\d|claude-)[a-z0-9.-]*$/.test(id)) continue
     const name = effort ? label.replace(/ \(\w+\)$/, '') : label
     const model = models.get(id) ?? { id, name, efforts: [], isDefault: false }
     if (effort) model.efforts.push(effort)
