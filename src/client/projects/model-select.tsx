@@ -1,8 +1,8 @@
 import { useState } from 'hono/jsx'
-import type { Provider } from '../../shared/project'
+import type { Model, Provider } from '../../shared/project'
 import { SelectBox } from '../select-box'
 import { readLastChoice, saveLastChoice } from '../settings/last-choices-store'
-import { catalog, loadModels, offeredModels } from './models-store'
+import { catalog, isClaudeInAgy, loadModels, offeredModels } from './models-store'
 import { Spinner } from './status-icon'
 
 export function useModelChoice(projectId: string, provider: Provider) {
@@ -20,6 +20,7 @@ export function useModelChoice(projectId: string, provider: Provider) {
   const efforts = model?.efforts ?? []
   const effort = efforts.includes(level) ? level : (model?.defaultEffort ?? efforts[0])
   return {
+    provider,
     models,
     model,
     efforts,
@@ -29,6 +30,18 @@ export function useModelChoice(projectId: string, provider: Provider) {
   }
 }
 
+function ModelOptions({ models }: { models: Model[] }) {
+  return (
+    <>
+      {models.map(({ id, name }) => (
+        <option key={id} value={id}>
+          {name}
+        </option>
+      ))}
+    </>
+  )
+}
+
 export function ModelSelect({
   choice,
   saving,
@@ -36,7 +49,8 @@ export function ModelSelect({
   choice: ReturnType<typeof useModelChoice>
   saving: boolean
 }) {
-  const { models, model, selectModel } = choice
+  const { provider, models, model, selectModel } = choice
+  const claudeModels = models.filter(({ id }) => isClaudeInAgy(provider, id))
   if (model)
     return (
       <label>
@@ -47,11 +61,18 @@ export function ModelSelect({
             value={model.id}
             onChange={(event) => selectModel((event.target as HTMLSelectElement).value)}
           >
-            {models.map(({ id, name }) => (
-              <option key={id} value={id}>
-                {name}
-              </option>
-            ))}
+            {claudeModels.length ? (
+              <>
+                <optgroup label="Gemini">
+                  <ModelOptions models={models.filter((m) => !claudeModels.includes(m))} />
+                </optgroup>
+                <optgroup label="Claude（別の利用枠）">
+                  <ModelOptions models={claudeModels} />
+                </optgroup>
+              </>
+            ) : (
+              <ModelOptions models={models} />
+            )}
           </select>
         </SelectBox>
       </label>
