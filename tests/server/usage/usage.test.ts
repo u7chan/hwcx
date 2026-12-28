@@ -50,7 +50,7 @@ test('Claude usage is skipped without a subscription login', async () => {
   expect(commands).toEqual(Array(2).fill('claude auth status --json'))
 })
 
-test('agy usage reads only the Gemini windows', async () => {
+test('agy usage reads the Claude windows apart from the Gemini ones', async () => {
   const output = (buckets: object[]) =>
     JSON.stringify({ command: { data: { groups: [{ buckets }] } } })
   const weekly = {
@@ -59,9 +59,15 @@ test('agy usage reads only the Gemini windows', async () => {
     reset_time: '2027-01-02T00:00:00Z',
   }
   const thirdParty = { id: '3p-5h', remaining_fraction: 0 }
-  expect(parseAgyUsage(output([thirdParty, weekly]))).toEqual({
-    fiveHour: 'unlimited',
+  const gemini = {
+    fiveHour: 'unlimited' as const,
     week: { percent: 25, resetsAt: Date.parse('2027-01-02T00:00:00Z') },
+  }
+  expect(parseAgyUsage(output([weekly]))).toEqual(gemini)
+  expect(parseAgyUsage(output([{ id: '3p-5h' }, weekly]))).toEqual(gemini)
+  expect(parseAgyUsage(output([thirdParty, weekly]))).toEqual({
+    ...gemini,
+    claudeInAgy: { fiveHour: { percent: 100, resetsAt: null }, week: 'unlimited' },
   })
   expect(() => parseAgyUsage(output([thirdParty]))).toThrow()
   expect(() => parseAgyUsage(output([{ id: 'gemini-5h' }]))).toThrow()

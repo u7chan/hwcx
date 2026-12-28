@@ -52,6 +52,11 @@ export function agyTitleOptions(cwd?: string) {
   )
 }
 
+export function agyModelId(displayName: string) {
+  const id = displayName.toLowerCase().replace(/ +/g, '-')
+  return id.startsWith('claude-') ? id.replaceAll('.', '-') : id
+}
+
 export function agyModel(title: string, id: string) {
   const match = /^agy ([a-f0-9-]*) \S+ \S+ \S+ (\[.*\])$/.exec(title)
   if (!match || (match[1] && match[1] !== id)) return
@@ -66,7 +71,7 @@ export function agyModel(title: string, id: string) {
       effort && label.toLowerCase().endsWith(' (' + effort + ')')
         ? label.slice(0, -effort.length - 3)
         : label
-    return { model: displayName.toLowerCase().replace(/ +/g, '-'), displayName, effort }
+    return { model: agyModelId(displayName), displayName, effort }
   } catch {
     return
   }

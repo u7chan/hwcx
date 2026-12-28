@@ -5,9 +5,16 @@ import {
 } from '../../shared/app-settings'
 import { codexPostponedCompaction, providerLabels } from '../../shared/project'
 import { ModeSwitch } from '../mode-switch'
+import { ToggleSwitch } from '../toggle-switch'
 import { ProviderIcon } from '../projects/provider-icons'
 import { appSettings, changeAppSettings, compactionLengths } from './app-settings-store'
-import { ChoiceRow, SettingsGroup, SettingsLayout, SettingsLink } from './settings-layout'
+import {
+  ChoiceRow,
+  SettingsGroup,
+  SettingsLabel,
+  SettingsLayout,
+  SettingsLink,
+} from './settings-layout'
 import { openSettingsPage } from './settings-page-store'
 
 const layersIconPath = 'm12 2 10 5-10 5L2 7ZM2 12l10 5 10-5M2 17l10 5 10-5'
@@ -29,6 +36,7 @@ export function ProvidersPage() {
     postponedCompactionWindow,
     agyStandardCompactionWindow,
     agyPostponedCompactionWindow,
+    offersClaudeInAgy,
   } = appSettings.value
   return (
     <SettingsLayout page="providers" title="プロバイダー">
@@ -83,8 +91,13 @@ export function ProvidersPage() {
             {providerLabels.agy}
           </>
         }
-        note="起動中のエージェントには再起動すると反映されます。モデルが指定した長さに対応していない場合は、モデルの既定値が使われます"
+        note="Claude の利用枠は Gemini と別です。自動圧縮は、起動中のエージェントには再起動すると反映されます。モデルが指定した長さに対応していない場合は、モデルの既定値が使われます"
       >
+        <ToggleSwitch
+          label={<SettingsLabel>Claude を使う</SettingsLabel>}
+          on={offersClaudeInAgy}
+          onChange={(on) => changeAppSettings({ offersClaudeInAgy: on })}
+        />
         <ChoiceRow label="自動圧縮（標準）">
           <ModeSwitch
             value={agyStandardCompactionWindow}

@@ -99,7 +99,11 @@ function windowView(window: UsageWindow | null, at: number, direction: UsageDire
   }
 }
 
-export function usageView(usage: ProviderUsage, at: number, direction: UsageDirection) {
+export function usageView(
+  usage: Pick<ProviderUsage, 'fiveHour' | 'week' | 'failed' | 'fetchedAt'>,
+  at: number,
+  direction: UsageDirection,
+) {
   const week = windowView(usage.week, at, direction)
   const fiveHour = windowView(usage.fiveHour, at, direction)
   const hasFiveHourLimit = fiveHour.level !== 'unlimited' && fiveHour.level !== 'unknown'

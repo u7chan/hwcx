@@ -1,6 +1,7 @@
 import { signal } from 'hono/jsx/signal'
 import { api } from '../api'
 import type { Agent, Catalog, Provider } from '../../shared/project'
+import { appSettings } from '../settings/app-settings-store'
 
 export const catalog = signal<Catalog | null | undefined>(undefined)
 export async function loadModels() {
@@ -12,6 +13,16 @@ export async function loadModels() {
   } catch {
     catalog.value ??= null
   }
+}
+
+export function isClaudeInAgy(provider: Provider, modelId = '') {
+  return provider === 'agy' && modelId.startsWith('claude-')
+}
+
+export function offeredModels(provider: Provider) {
+  const models = catalog.value?.[provider] ?? []
+  if (appSettings.value.offersClaudeInAgy) return models
+  return models.filter(({ id }) => !isClaudeInAgy(provider, id))
 }
 
 export function startupModelName(agent: Agent) {

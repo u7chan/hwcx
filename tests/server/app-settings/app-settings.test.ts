@@ -58,6 +58,7 @@ test('invalid settings are rejected without saving anything', async () => {
   for (const invalid of [
     null,
     { autoStartAgents: 'yes' },
+    { offersClaudeInAgy: 'yes' },
     { title: 'a'.repeat(31) },
     { usageDisplay: 'other' },
     { standardCompactionWindow: 1_000_000 },

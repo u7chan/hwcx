@@ -513,7 +513,7 @@ function MessageForm({
             <span>シェル</span>
           </button>
         ) : (
-          <ComposerUsage provider={agent.provider} />
+          <ComposerUsage agent={agent} />
         )}
         <ContextMeter agent={agent} />
       </div>

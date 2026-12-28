@@ -14,13 +14,25 @@ function readBucket(bucket?: Bucket): UsageWindow {
   }
 }
 
+function readWindows(buckets: Bucket[], group: string) {
+  const fiveHour = buckets.find((bucket) => bucket.id === group + '-5h')
+  const week = buckets.find((bucket) => bucket.id === group + '-weekly')
+  if (!fiveHour && !week) throw new Error(`agy usage has no ${group} window`)
+  return { fiveHour: readBucket(fiveHour), week: readBucket(week) }
+}
+
+function readClaudeWindows(buckets: Bucket[]) {
+  try {
+    return { claudeInAgy: readWindows(buckets, '3p') }
+  } catch {
+    return {}
+  }
+}
+
 export function parseAgyUsage(output: string): UsageWindows {
   const groups: { buckets: Bucket[] }[] = JSON.parse(output).command.data.groups
   const buckets = groups.flatMap((group) => group.buckets)
-  const fiveHour = buckets.find((bucket) => bucket.id === 'gemini-5h')
-  const week = buckets.find((bucket) => bucket.id === 'gemini-weekly')
-  if (!fiveHour && !week) throw new Error('agy usage has no Gemini window')
-  return { fiveHour: readBucket(fiveHour), week: readBucket(week) }
+  return { ...readWindows(buckets, 'gemini'), ...readClaudeWindows(buckets) }
 }
 
 export async function readAgyUsage(run = runCli) {
