@@ -50,10 +50,12 @@ function DialogForm({
   title,
   children,
   confirmLabel,
+  confirmDisabled = false,
 }: {
   title: string
   children: Child
   confirmLabel?: string
+  confirmDisabled?: boolean
 }) {
   return (
     <form method="dialog">
@@ -62,7 +64,7 @@ function DialogForm({
       <footer>
         <button>{confirmLabel ? 'キャンセル' : '閉じる'}</button>
         {confirmLabel && (
-          <button class="danger" value="confirm">
+          <button class="danger" value="confirm" disabled={confirmDisabled}>
             {confirmLabel}
           </button>
         )}

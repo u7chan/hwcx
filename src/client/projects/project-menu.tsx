@@ -389,6 +389,10 @@ export function ProjectMenu({ project }: { project: Project }) {
                 description:
                   'リポジトリと作業ファイルは残ります。このプロジェクトの環境変数は削除されます',
                 label: '解除する',
+                requiredText: {
+                  label: `確認のため、プロジェクト名「${project.name}」を入力してください`,
+                  value: project.name,
+                },
                 onConfirm: async () => {
                   setRemoving(true)
                   const error = await unregisterProject(project.id)
