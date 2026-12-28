@@ -85,6 +85,23 @@
   }
 }
 
+.usage-icon {
+  position: relative;
+  display: grid;
+
+  &[data-update='true']::after {
+    content: '';
+    position: absolute;
+    top: -2px;
+    right: 0;
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--color-status-working);
+    box-shadow: 0 0 0 1px var(--color-surface);
+  }
+}
+
 .usage-skeleton {
   & > :not(.usage-bar) {
     height: 8px;
@@ -255,10 +272,20 @@
   color: var(--color-text-muted);
   text-decoration: none;
 
+  &[data-update='true'] {
+    font-weight: 600;
+    color: var(--color-status-working);
+  }
+
   & span {
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+  }
+
+  &[data-update='true'] span {
+    text-align: right;
+    white-space: normal;
   }
 
   & svg {
