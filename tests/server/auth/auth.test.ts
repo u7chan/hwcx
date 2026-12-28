@@ -1,4 +1,4 @@
-import { rmSync, writeFileSync, readFileSync } from 'node:fs'
+import { rmSync, statSync, writeFileSync, readFileSync } from 'node:fs'
 import { afterEach, beforeEach, expect, test, setSystemTime, spyOn, mock } from 'bun:test'
 import { createApi } from '../../../src/server/api'
 import { clearPin } from '../../../src/server/auth/clear-pin'
@@ -106,6 +106,7 @@ test('a reverse proxy can mark the origin as https with X-Forwarded-Proto', asyn
     const request = (headers: Record<string, string>) =>
       app.request(http + path, { headers: { cookie, ...headers } })
     expect((await request({ origin: https, 'X-Forwarded-Proto': 'https' })).status).toBe(allowed)
+    expect((await request({ origin: http, 'X-Forwarded-Proto': 'http' })).status).toBe(allowed)
     expect((await request({ origin: https })).status).toBe(403)
     expect((await request({ origin: http, 'X-Forwarded-Proto': 'https' })).status).toBe(403)
   }
@@ -138,6 +139,36 @@ test('an invalid credentials file cannot be replaced by registration', async () 
   expect((await app.request('/projects')).status).toBe(500)
   expect((await submit(app, 'register')).status).toBe(409)
   expect(readFileSync(dir + '/auth.json', 'utf8')).toBe('{}')
+})
+
+test('credentials with a malformed PIN or secret are never accepted', async () => {
+  const app = createApi(dir)
+  app.onError((_error, c) => c.text('error', 500))
+  const pin = '012345'
+  const secret = 'a'.repeat(64)
+  const load = async (credentials: object) => {
+    writeFileSync(dir + '/auth.json', JSON.stringify(credentials))
+    return (await app.request('/auth/session')).status
+  }
+  expect(await load({ pin, secret })).toBe(200)
+  for (const malformed of [
+    { pin: 123456, secret },
+    { pin: '12345', secret },
+    { pin, secret: [secret] },
+    { pin, secret: '' },
+  ])
+    expect(await load(malformed)).toBe(500)
+})
+
+test('only the owner can read the stored PIN and secret', async () => {
+  const state = dir + '/state'
+  expect((await submit(createApi(state), 'register')).status).toBe(200)
+  expect(statSync(state).mode & 0o777).toBe(0o700)
+  expect(statSync(state + '/auth.json').mode & 0o777).toBe(0o600)
+})
+
+test('clear-pin succeeds when no PIN is registered', () => {
+  expect(() => clearPin(dir)).not.toThrow()
 })
 
 test('cross-origin registration, login and logout are rejected', async () => {
@@ -217,6 +248,21 @@ test('logout clears and revokes only the current session across restarts', async
     authenticated: false,
   })
   expect((await restarted.request('/projects', { headers: { cookie: other } })).status).toBe(200)
+})
+
+test('revoked sessions are forgotten once they have expired', async () => {
+  const app = createApi(dir)
+  const logout = async (response: Response) =>
+    app.request('/auth/logout', { method: 'POST', headers: { cookie: cookieOf(response) } })
+  const revoked = () => JSON.parse(readFileSync(dir + '/revoked.json', 'utf8')) as unknown[]
+  const start = Date.now()
+  setSystemTime(start)
+  await logout(await submit(app, 'register'))
+  await logout(await submit(app, 'login'))
+  expect(revoked()).toHaveLength(2)
+  setSystemTime(start + lifetime)
+  await logout(await submit(app, 'login'))
+  expect(revoked()).toHaveLength(1)
 })
 
 function startServer() {
