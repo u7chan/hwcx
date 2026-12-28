@@ -17,6 +17,7 @@ import {
   selectedAgentId,
   startingAgentIds,
 } from './projects-store'
+import { copyToMemory } from './drafts'
 import { restoreDraft } from './drafts-store'
 import { showMessage } from '../dialog-store'
 import type { ScheduledMessage } from '../../shared/scheduled'
@@ -520,6 +521,7 @@ export async function sendMessage(text: string, files: File[] = [], references: 
     const imageFiles = files.filter((file) => imageTypes.includes(file.type))
     const otherFiles = files.filter((file) => !imageTypes.includes(file.type))
     const images = await Promise.all(imageFiles.map(readImage))
+    const uploads = await Promise.all(files.map(copyToMemory))
     if (view !== refreshHistory) return false
     const agent = getSelectedAgent()
     const shellCommand = !!agent && isShellCommand(agent.provider, text)
@@ -547,7 +549,7 @@ export async function sendMessage(text: string, files: File[] = [], references: 
       form: {
         text: command ? text.trim() : text,
         threadPrefix: previous ?? '',
-        files,
+        files: uploads,
         references,
         autoInterrupt: appSettings.value.autoInterrupt && queued ? 'on' : 'off',
       },

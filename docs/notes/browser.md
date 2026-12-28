@@ -7,6 +7,7 @@
 - iPhone では、スリープから復帰したとき、`filter: blur()` でアニメーションしていた文字がぼけたまま残ることがある。そのため、返答を順に表示する演出では `filter` を使わない（`src/client/projects/markdown.css`）。
 - モーダルで開いた `<dialog>` の中では、フォーカスできない要素をクリックすると、`<dialog>` 自体にフォーカスが移る。`InfoHint` はフォーカスが外へ移ると閉じるため、パネルに `tabindex="-1"` を付け、クリックしたときにパネル自身がフォーカスを受けるようにする（`src/client/projects/info-hint.tsx`）。
 - iPhone（Safari・Chrome とも WebKit）では、`provider: claude` のように「英字 + `:`」で始まる文字列をコピーすると URL としても扱われ、貼り付け先によっては空白や改行が `%20`・`%0A` にエスケープされる。そのため、モデル情報のポップアップでコピーする文字列は `provider = claude` のように `=` でつなぐ（`src/client/projects/model-info.tsx`）。
+- iPhone（WebKit）では、IndexedDB から読み直した `File` を FormData で送ると本文が空になり、IndexedDB へ保存し直すと中身を読めなくなることがある。選んだ直後の `File` でも空になる報告があるため、復元した直後と送信の直前に、中身をメモリへ読み込んだ `File` に作り直す（`src/client/projects/drafts.ts`、`src/client/projects/history-store.ts`、WebKit の不具合 319985・235687）。
 - iPhone はキーボードを出しても `position: fixed` の基準の高さを変えず、表示範囲だけを下へずらす。画面の中央に置いたダイアログは上にはみ出すため、`visualViewport` の位置と高さを基準に置く（`src/client/visible-area.ts`、`src/client/dialog.css`）。
 - xterm.js は文字を canvas に描くため、スマホの長押しでは端末の文字を選択できない。そのため、表示中の画面の文字を `<pre>` に書き出して重ね、ブラウザ標準の選択でコピーできるようにする。端末側で折り返された行は改行せずにつなぐ（`src/client/projects/terminal.tsx`）。
 - PC のスクロールバーは会話の表示幅を狭めるが、会話の外にある処理中の行には影響しない。経過時間の右端がコマンドの所要時間とずれないよう、両方に `scrollbar-gutter: stable` を指定し、処理中の行にはこれを効かせるために `overflow: hidden` も付ける（`src/client/projects/conversation.css`）。

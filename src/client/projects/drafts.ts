@@ -29,9 +29,14 @@ function openDatabase() {
   return opening
 }
 
+export async function copyToMemory(file: File) {
+  const { name, type, lastModified } = file
+  return new File([await file.arrayBuffer()], name, { type, lastModified })
+}
+
 export async function draftFiles(hash: string, files?: File[]): Promise<File[]> {
   const db = await (database ??= openDatabase())
-  return new Promise((resolve, reject) => {
+  const stored = await new Promise<File[]>((resolve, reject) => {
     const tx = db.transaction('images', files ? 'readwrite' : 'readonly')
     const store = tx.objectStore('images')
     const request = !files
@@ -42,4 +47,5 @@ export async function draftFiles(hash: string, files?: File[]): Promise<File[]> 
     tx.oncomplete = () => resolve(files ?? request.result ?? [])
     tx.onabort = () => reject(tx.error)
   })
+  return files ? stored : Promise.all(stored.map(copyToMemory))
 }
