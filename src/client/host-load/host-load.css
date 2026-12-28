@@ -25,7 +25,7 @@
     }
   }
 
-  @container (width < 345px) {
+  @container (width < 295px) {
     flex: none;
 
     & .usage-bar {
@@ -33,8 +33,22 @@
     }
   }
 
-  @container (width < 316px) {
+  @container (width < 266px) {
     display: none;
+  }
+
+  &:has(~ .dialog-group > .ports-dialog) {
+    @container (width < 345px) {
+      flex: none;
+
+      & .usage-bar {
+        display: none;
+      }
+    }
+
+    @container (width < 316px) {
+      display: none;
+    }
   }
 }
 
