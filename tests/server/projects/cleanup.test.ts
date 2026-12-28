@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test'
-import { mkdtempSync, rmSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { createApi } from '../../../src/server/api'
 import { findTarget, savedAgents } from '../../../src/server/projects/agents'
@@ -406,7 +406,10 @@ test('targets that Git refuses to delete are reported as failures', () =>
     await Bun.$`git -C ${linked} -c protocol.file.allow=always submodule --quiet add ${root} nested`.quiet()
     await commit(linked, 'submodule', '2026-01-11T00:00:00Z')
     await Bun.$`git -C ${root} branch held`
-    await Bun.write(root + '/.git/refs/heads/held.lock', '')
+    const hooks = dir + '/hooks'
+    mkdirSync(hooks)
+    writeFileSync(hooks + '/reference-transaction', '#!/bin/sh\nexit 1\n', { mode: 0o755 })
+    await Bun.$`git -C ${root} config core.hooksPath ${hooks}`
     const result = await cleanup({ worktrees: [linked], branches: ['held'] })
     expect(result.deletedWorktrees).toEqual([])
     expect(result.deletedBranches).toEqual([])
