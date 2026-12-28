@@ -22,7 +22,6 @@ import { pageRevision } from '../core/revision-store'
 import { maxTitleLength, type UsageDisplay } from '../../shared/app-settings'
 import { AccessLogPage, AccessLogsPage, ToolCallPage } from './access-log'
 import { appSettings, changeAppSettings, defaultTitle } from './app-settings-store'
-import { CompactionPage, CompactionRow } from './compaction'
 import { DelegationPromptPage, DelegationPromptsPage } from './delegation-prompts'
 import { DockerCacheRow } from './docker-cache'
 import { EnvironmentPage } from './environment'
@@ -38,6 +37,7 @@ import {
   setNotifications,
 } from './notifications-store'
 import { PalettePage } from './palette'
+import { ProvidersPage, ProvidersRow } from './providers'
 import { RegisteredMcpDetailPage, RegisteredMcpPage } from './remote-mcp'
 import { RuntimePage } from './runtime'
 import { RestartButton, SelfRestartFailure, SelfRestartPage } from './self-restart'
@@ -236,7 +236,7 @@ function TopPage() {
           on={settings.autoStartAgents}
           onChange={(autoStartAgents) => changeAppSettings({ autoStartAgents })}
         />
-        <CompactionRow />
+        <ProvidersRow />
         <SettingsLink
           icon={systemPromptIconPath}
           label="システムプロンプト"
@@ -353,7 +353,7 @@ export function SettingsButton() {
 
 const pages: Record<SettingsPage, () => Child> = {
   top: TopPage,
-  compaction: CompactionPage,
+  providers: ProvidersPage,
   'system-prompt': SystemPromptPage,
   environment: EnvironmentPage,
   isolation: IsolationPage,

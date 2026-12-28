@@ -9,7 +9,7 @@ import {
 
 const topHash = '#settings'
 const subpages = [
-  'compaction',
+  'providers',
   'system-prompt',
   'environment',
   'isolation',
