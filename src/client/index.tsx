@@ -30,6 +30,7 @@ import { readStorage, writeStorage } from './storage'
 import { followVisibleArea } from './visible-area'
 import { Resizer } from './resizer'
 import { loadSelfRestartSettings } from './settings/self-restart-store'
+import { loadIsolation } from './settings/isolation-store'
 import { loadNotifications, reportViewedAgent } from './settings/notifications-store'
 import { loadLastChoices, watchLastChoices } from './settings/last-choices-store'
 import { loadDelegationPrompts } from './settings/delegation-prompts-store'
@@ -148,6 +149,7 @@ void checkSession(() => Promise.all([loadAppSettings(), loadLastChoices()])).the
   void loadSystemPrompt()
   void loadDelegationPrompts()
   void loadNotifications()
+  void loadIsolation()
   watchLastChoices()
   watchNow()
   watchUsage()
