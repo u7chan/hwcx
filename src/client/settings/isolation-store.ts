@@ -1,7 +1,8 @@
-import { signal } from 'hono/jsx/signal'
+import { computed, signal } from 'hono/jsx/signal'
 import {
   daysUntilTokenExpiry,
   expiryNoticeDays,
+  isolatedProviders,
   isLoginExpired,
   type ChatGptLogin,
   type IsolatedProvider,
@@ -12,6 +13,9 @@ import { agentStatuses } from '../projects/agent-status-store'
 import { projectsState } from '../projects/projects-store'
 
 export const isolationSettings = signal<IsolationSettings | null>(null)
+export const isolationEnabled = computed(() =>
+  isolatedProviders.some((provider) => isolationSettings.value?.[provider].enabled),
+)
 export const isolationError = signal('')
 export const savingIsolation = signal(false)
 export const askingConsent = signal<IsolatedProvider | null>(null)

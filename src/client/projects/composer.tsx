@@ -38,7 +38,7 @@ import { openIsolatedRequest as prepareIsolatedRequest } from './isolated-reques
 import { agentIconPath, projectsState, startAgent } from './projects-store'
 import { showDialog } from '../dialog'
 import { loadDelegationPrompts } from '../settings/delegation-prompts-store'
-import { loadIsolation } from '../settings/isolation-store'
+import { isolationEnabled, loadIsolation } from '../settings/isolation-store'
 import { loadRemoteMcpServers } from '../settings/remote-mcp-store'
 import './composer.css'
 
@@ -150,7 +150,7 @@ export function Composer(props: Props) {
             停止中
           </span>
           <BrowseFiles />
-          {!props.agent.isolation && (
+          {!props.agent.isolation && isolationEnabled.value && (
             <button class="create-isolated" type="button" onClick={openIsolatedRequest}>
               <StrokeIcon path={boxIconPath} size={18} />
               隔離環境を作成
@@ -464,16 +464,18 @@ function MessageForm({
               <StrokeIcon path={agentIconPath} size={20} />
               エージェントに依頼
             </button>
-            <button
-              type="button"
-              onClick={() => {
-                attachMenu.current?.hidePopover()
-                openIsolatedRequest()
-              }}
-            >
-              <StrokeIcon path={boxIconPath} size={20} />
-              隔離エージェントを作成
-            </button>
+            {isolationEnabled.value && (
+              <button
+                type="button"
+                onClick={() => {
+                  attachMenu.current?.hidePopover()
+                  openIsolatedRequest()
+                }}
+              >
+                <StrokeIcon path={boxIconPath} size={20} />
+                隔離エージェントを作成
+              </button>
+            )}
           </>
         )}
         <ToggleSwitch

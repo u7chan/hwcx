@@ -20,7 +20,6 @@ import {
 } from '../projects/stroke-icon'
 import { pageRevision } from '../core/revision-store'
 import { maxTitleLength, type UsageDisplay } from '../../shared/app-settings'
-import { isolatedProviders } from '../../shared/isolation'
 import { AccessLogPage, AccessLogsPage, ToolCallPage } from './access-log'
 import { appSettings, changeAppSettings, defaultTitle } from './app-settings-store'
 import { CompactionPage, CompactionRow } from './compaction'
@@ -29,7 +28,7 @@ import { DockerCacheRow } from './docker-cache'
 import { EnvironmentPage } from './environment'
 import { ChatGptLoginPage } from './chatgpt-login'
 import { IsolationPage, IsolationTokenPage } from './isolation'
-import { isolationSettings } from './isolation-store'
+import { isolationEnabled, isolationSettings } from './isolation-store'
 import { CliMcpPage, McpToolsPage } from './mcp'
 import { NotificationKindsPage, NotificationKindsRow } from './notifications'
 import {
@@ -252,13 +251,7 @@ function TopPage() {
         <SettingsLink
           icon={boxIconPath}
           label="隔離モード"
-          note={
-            isolationSettings.value
-              ? isolatedProviders.some((id) => isolationSettings.value?.[id].enabled)
-                ? 'オン'
-                : 'オフ'
-              : undefined
-          }
+          note={isolationSettings.value ? (isolationEnabled.value ? 'オン' : 'オフ') : undefined}
           onOpen={() => openSettingsPage('isolation')}
         />
         <SettingsLink
