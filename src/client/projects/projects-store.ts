@@ -41,7 +41,6 @@ export const agentIconPath =
   'M12 8V4H8M6 8h12a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2ZM2 14h2M20 14h2M15 13v2M9 13v2'
 
 export async function loadProjects() {
-  projectsState.value = { status: 'loading' }
   try {
     const response = await api.projects.$get()
     if (!response.ok) throw new Error()
@@ -77,11 +76,14 @@ function syncAgentSettings(statuses: AgentStatuses) {
 }
 
 let agentSyncVersion = 0
+let closingAnimations: Promise<unknown> = Promise.resolve()
 
 export async function syncProjectAgents(statuses: AgentStatuses) {
   syncAgentSettings(statuses)
   const agentIds = Object.keys(statuses)
   const version = ++agentSyncVersion
+  await closingAnimations
+  if (version !== agentSyncVersion) return
   const state = projectsState.peek()
   if (state.status !== 'ready') return
   const listed = state.projects.flatMap(({ agents }) => agents)
@@ -98,6 +100,7 @@ export async function syncProjectAgents(statuses: AgentStatuses) {
     const response = await api.projects.$get()
     if (!response.ok) return
     const projects = await response.json()
+    await closingAnimations
     if (version !== agentSyncVersion) return
     if (projectsState.peek() !== state) return await syncProjectAgents(statuses)
     projectsState.value = { status: 'ready', projects }
@@ -288,7 +291,9 @@ export async function closeAgent(
       if (chatHash.value === hash) navigate('', 'GUI')
     }
     const previous = projectsState.value
-    await onClosed()
+    const closingAnimation = onClosed()
+    closingAnimations = Promise.allSettled([closingAnimations, closingAnimation])
+    await closingAnimation
     if (projectsState.value === previous) {
       projectsState.value = { status: 'ready', projects: data.projects }
     } else {
