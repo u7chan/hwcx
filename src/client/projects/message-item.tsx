@@ -13,6 +13,8 @@ import { openCommitPreview } from './file-preview-store'
 import type { HistoryMessage } from './history-store'
 import { ImagePreview } from './image-preview'
 import { splitLeadingDirectory } from './leading-directory'
+import { previewPorts } from '../ports/ports-store'
+import { messagePreviewUrl } from '../ports/preview-url'
 import { Markdown } from './markdown'
 import { ReferenceChip } from './reference-chip'
 import { agentPage, linkAgentIds } from './agent-id-link'
@@ -61,6 +63,12 @@ function UserText({ text }: { text: string }) {
   )
 }
 
+function messageWebLink(href: string) {
+  const url = URL.parse(href)
+  if (!url || !['localhost', '127.0.0.1', '[::1]'].includes(url.hostname)) return
+  return messagePreviewUrl(url, previewPorts.value, location.hostname)
+}
+
 function AssistantBody({ message }: { message: HistoryMessage }) {
   return (
     <>
@@ -73,6 +81,7 @@ function AssistantBody({ message }: { message: HistoryMessage }) {
         openCommit={(hash) => void openCommitPreview(hash)}
         agentPage={agentPage}
         localLink={messageFileLink}
+        webLink={messageWebLink}
       />
       {!!message.links?.length && <FileLinks links={message.links} />}
     </>
