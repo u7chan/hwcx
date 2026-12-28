@@ -89,7 +89,18 @@
       }
     }
 
+    .select-box optgroup {
+      padding-top: 8px;
+      color: var(--color-text-subtle);
+      font-size: 12px;
+      font-weight: 400;
+      text-indent: 6px;
+    }
+
     .select-box option {
+      color: var(--color-text);
+      font-size: 16px;
+      text-indent: 0;
       min-height: 44px;
       padding-inline: 12px;
       border-radius: var(--radius-md);
