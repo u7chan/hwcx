@@ -6,22 +6,24 @@ import {
 import { codexPostponedCompaction, providerLabels } from '../../shared/project'
 import { ModeSwitch } from '../mode-switch'
 import { ProviderIcon } from '../projects/provider-icons'
-import { compactionIconPath } from '../projects/stroke-icon'
 import { appSettings, changeAppSettings, compactionLengths } from './app-settings-store'
 import { ChoiceRow, SettingsGroup, SettingsLayout, SettingsLink } from './settings-layout'
 import { openSettingsPage } from './settings-page-store'
 
-export function CompactionRow() {
+const layersIconPath = 'm12 2 10 5-10 5L2 7ZM2 12l10 5 10-5M2 17l10 5 10-5'
+
+export function ProvidersRow() {
   return (
     <SettingsLink
-      icon={compactionIconPath}
-      label="自動圧縮"
-      onOpen={() => openSettingsPage('compaction')}
+      icon={layersIconPath}
+      label="プロバイダー"
+      note="自動圧縮"
+      onOpen={() => openSettingsPage('providers')}
     />
   )
 }
 
-export function CompactionPage() {
+export function ProvidersPage() {
   const {
     standardCompactionWindow,
     postponedCompactionWindow,
@@ -29,7 +31,7 @@ export function CompactionPage() {
     agyPostponedCompactionWindow,
   } = appSettings.value
   return (
-    <SettingsLayout page="compaction" title="自動圧縮">
+    <SettingsLayout page="providers" title="プロバイダー">
       <SettingsGroup
         title={
           <>
@@ -39,7 +41,7 @@ export function CompactionPage() {
         }
         note="エージェントごとに選ぶ「標準」と「長め」で、圧縮が始まる目安です。長いほど途中で圧縮されにくくなりますが、利用上限に早く達しやすくなります。起動中のエージェントには、再起動すると反映されます"
       >
-        <ChoiceRow label="標準">
+        <ChoiceRow label="自動圧縮（標準）">
           <ModeSwitch
             value={standardCompactionWindow}
             options={standardCompactionWindows.map((window) => [
@@ -49,7 +51,7 @@ export function CompactionPage() {
             onChange={(window) => changeAppSettings({ standardCompactionWindow: window })}
           />
         </ChoiceRow>
-        <ChoiceRow label="長め">
+        <ChoiceRow label="自動圧縮（長め）">
           <ModeSwitch
             value={postponedCompactionWindow}
             options={postponedCompactionWindows.map((window) => [
@@ -69,8 +71,8 @@ export function CompactionPage() {
         }
         note="「長め」ではコンテキストを広げるため、利用上限に早く達する場合があります。モデルによっては目安より早く圧縮されます"
       >
-        <ChoiceRow label="標準">Codex の設定に従う</ChoiceRow>
-        <ChoiceRow label="長め">
+        <ChoiceRow label="自動圧縮（標準）">Codex の設定に従う</ChoiceRow>
+        <ChoiceRow label="自動圧縮（長め）">
           約{codexPostponedCompaction.threshold / 10_000}万トークン
         </ChoiceRow>
       </SettingsGroup>
@@ -83,7 +85,7 @@ export function CompactionPage() {
         }
         note="起動中のエージェントには再起動すると反映されます。モデルが指定した長さに対応していない場合は、モデルの既定値が使われます"
       >
-        <ChoiceRow label="標準">
+        <ChoiceRow label="自動圧縮（標準）">
           <ModeSwitch
             value={agyStandardCompactionWindow}
             options={agyStandardCompactionWindows.map((window) => [
@@ -93,7 +95,7 @@ export function CompactionPage() {
             onChange={(window) => changeAppSettings({ agyStandardCompactionWindow: window })}
           />
         </ChoiceRow>
-        <ChoiceRow label="長め">
+        <ChoiceRow label="自動圧縮（長め）">
           <ModeSwitch
             value={agyPostponedCompactionWindow}
             options={postponedCompactionWindows.map((window) => [
