@@ -199,10 +199,37 @@ test('Credentials given to the container never leave through a tool or into the 
     expect(await call('draw', input)).toMatchObject({ isError: true })
   await call(token, {}, token)
   expect(received).toEqual([])
-  answer = () => ({ isError: true, content: [{ type: 'text', text: 'bad ' + token }] })
+  answer = () => ({ isError: true, content: [{ type: 'text', text: `bad ${token} ${token}` }] })
   await call('draw')
   expect(calls().map(({ state }) => state)).toEqual(['failed', 'refused', 'refused', 'refused'])
   expect(readFileSync(`${dir}/tool-log/${id}.jsonl`, 'utf8')).not.toContain('sk-ant')
+})
+
+test('Malformed requests and notifications never run a tool', async () => {
+  const params = { name: 'draw', arguments: {} }
+  const { status } = await fetch('http://127.0.0.1/mcp/media', {
+    unix: relayDir(dir, id) + '/relay.sock',
+    headers: { connection: 'close' },
+  })
+  expect(status).toBe(405)
+  expect((await send({ jsonrpc: '1.0', method: 'tools/call', params })).status).toBe(400)
+  expect((await send({ id: undefined, method: 'tools/call', params })).status).toBe(202)
+  for (const input of ['text', ['list']]) {
+    const refused = await send({ method: 'tools/call', params: { name: 'draw', arguments: input } })
+    expect(await refused.json()).toMatchObject({ error: { code: -32602 } })
+  }
+  expect(received).toEqual([])
+  expect(calls()).toEqual([])
+})
+
+test('Only the owner can open the tool socket', () => {
+  expect(statSync(isolatedDir(dir, id) + '/tools.sock').mode & 0o777).toBe(0o600)
+})
+
+test('A long failure reason is cut in the log', async () => {
+  answer = () => ({ isError: true, content: [{ type: 'text', text: 'x'.repeat(600) }] })
+  await call('draw')
+  expect(calls()).toMatchObject([{ state: 'failed', reason: 'x'.repeat(500) }])
 })
 
 test('Long input is cut in the log but passed on in full', async () => {
@@ -256,10 +283,13 @@ test('A lost reply is recorded as unknown, because the tool may have run', async
   expect(await call('draw')).toMatchObject({ isError: true })
   answer = () => Response.json({ jsonrpc: '2.0', id: 2, error: { code: 1, message: 'No credit' } })
   expect(await call('draw')).toMatchObject({ isError: true })
+  answer = () => new Response('', { status: 404 })
+  expect(await call('draw')).toMatchObject({ isError: true })
   void upstream.stop(true)
   expect(await call('draw')).toMatchObject({ isError: true })
   expect(calls()).toMatchObject([
     { state: 'failed', reason: 'MCP サーバーに接続できませんでした' },
+    { state: 'failed', reason: 'MCP サーバーが HTTP 404 を返しました' },
     { state: 'failed', reason: 'No credit' },
     { state: 'unknown' },
   ])

@@ -77,6 +77,25 @@ test('A folder shown directly leaves out its subfolders', async () => {
   expect(await filesIn(view)).toEqual(['assets/.env.example', 'assets/logo.svg'])
 })
 
+test('A file shown by itself does not bring files whose names start the same', async () => {
+  await Bun.write(root + '/assets/logo.svg.bak', 'private')
+  await copyShownFolders(root, view, {
+    folder: 'apps/mine',
+    shown: [{ path: 'assets/logo.svg', directOnly: true, file: true }],
+  })
+  expect(await filesIn(view)).toEqual(['assets/logo.svg'])
+})
+
+test('Every file of a large folder is copied', async () => {
+  const names = Array.from({ length: 100 }, (_, index) => `many/${index}.txt`)
+  await Promise.all(names.map((name) => Bun.write(root + '/' + name, name)))
+  await copyShownFolders(root, view, {
+    folder: 'apps/mine',
+    shown: [{ path: 'many', directOnly: false }],
+  })
+  expect(await filesIn(view)).toEqual(names.sort())
+})
+
 test('Showing everything still leaves out the edited folder and Git history', async () => {
   await copyShownFolders(root, view, {
     folder: 'apps/mine',
@@ -143,13 +162,24 @@ test('An edited folder reached through a link is refused', async () => {
 })
 
 test('Secrets and packages inside the edited folder are found', async () => {
-  expect(await findWithheld(root, 'assets')).toEqual(
-    expect.arrayContaining([
-      { path: 'assets/.env', isFolder: false },
-      { path: 'assets/node_modules', isFolder: true },
-    ]),
-  )
-  expect(['.env', 'a/.env.local', '.git/HEAD', 'node_modules/a'].every(isWithheld)).toBe(true)
+  await Bun.write(root + '/assets/icons/.env.local', 'nested')
+  symlinkSync('.env.example', root + '/assets/.env.link')
+  const found = await findWithheld(root, 'assets')
+  expect(found.sort((a, b) => a.path.localeCompare(b.path))).toEqual([
+    { path: 'assets/.env', isFolder: false },
+    { path: 'assets/icons/.env.local', isFolder: false },
+    { path: 'assets/node_modules', isFolder: true },
+  ])
+  for (const path of [
+    '.env',
+    '.ENV',
+    '.envrc',
+    'a/.env.local',
+    '.env.example.local',
+    '.git/HEAD',
+    'node_modules/a',
+  ])
+    expect([path, isWithheld(path)]).toEqual([path, true])
   expect(['.env.example', 'design-tokens.css', '.github/a.yml'].some(isWithheld)).toBe(false)
 })
 

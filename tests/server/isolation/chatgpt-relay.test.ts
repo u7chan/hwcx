@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, expect, mock, spyOn, test } from 'bun:test'
-import { rmSync } from 'node:fs'
+import { rmSync, statSync } from 'node:fs'
 import { closeAccessLog } from '../../../src/server/isolation/access-log'
+import { isolatedDir } from '../../../src/server/isolation/paths'
 import { relayDir, startRelay, stopRelay } from '../../../src/server/isolation/relays'
 import { removeChatGptLogin, saveChatGptLogin } from '../../../src/server/isolation/settings'
 import { readUsageLog } from '../../../src/server/isolation/usage-log'
@@ -133,4 +134,12 @@ test('Relayed requests appear in the usage log as connections to OpenAI', async 
   expect(readUsageLog(dir, savedAgents(dir), id)?.hosts).toEqual([
     { host: 'api.openai.com', allowed: true, count: 2, lastAt: expect.any(Number) },
   ])
+})
+
+test('Only the owner can open the model socket, which closes together with the relay', async () => {
+  const unix = isolatedDir(dir, id) + '/model.sock'
+  expect(statSync(unix).mode & 0o777).toBe(0o600)
+  expect((await realFetch('http://hwcx/', { unix })).status).toBe(403)
+  await stopRelay(id)
+  await expect(realFetch('http://hwcx/', { unix })).rejects.toThrow()
 })

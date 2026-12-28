@@ -226,6 +226,7 @@ test('A running container is recognized by its name and launch settings', async 
   expect(matchesIsolatedCommand({ ...target, model: 'opus' }, command)).toBe(false)
   expect(matchesIsolatedCommand({ ...target, name: 'other' }, command)).toBe(false)
   expect(matchesIsolatedCommand(target, launchCommand(target))).toBe(false)
+  expect(matchesIsolatedCommand(target, ['other', ...command.slice(1)])).toBe(false)
 })
 
 test('An isolated Antigravity reads the conversation and images from its own home', async () => {
@@ -373,6 +374,11 @@ test('An agent can name one new root folder without seeing sibling projects or f
     return response.status
   }
   try {
+    const read = await fetch('http://localhost/folder', {
+      unix: relayDir(dir, id) + '/relay.sock',
+      headers: { 'X-Folder': 'by-get' },
+    })
+    expect(read.status).toBe(403)
     const agent = savedAgents(dir).find((a) => a.id === id)!
     recordAccess(dir, agent, 'example.com', true)
     saveAccessLogs()

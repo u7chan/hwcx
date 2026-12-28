@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, test } from 'bun:test'
-import { mkdtempSync, rmSync, statSync } from 'node:fs'
+import { mkdtempSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { connect, type Server } from 'node:net'
 import { tmpdir } from 'node:os'
 import type { Credentials } from '../../../src/server/isolation/isolated-cli'
@@ -48,7 +48,9 @@ test('Connections to other hosts, ports, and plain HTTP are refused', async () =
     'CONNECT other.example:443',
     'CONNECT allowed.example:80',
     'CONNECT allowed.example.other.example:443',
+    'CONNECT notallowed.example:443',
     'CONNECT 127.0.0.1:3000',
+    'GET allowed.example:443',
     'GET http://allowed.example/',
     'CONNECT user@Other.example:8443',
     'CONNECT a b',
@@ -59,6 +61,7 @@ test('Connections to other hosts, ports, and plain HTTP are refused', async () =
     ['other.example', false],
     ['allowed.example:80', false],
     ['allowed.example.other.example', false],
+    ['notallowed.example', false],
     ['127.0.0.1:3000', false],
     ['allowed.example', false],
     ['other.example:8443', false],
@@ -68,6 +71,7 @@ test('Connections to other hosts, ports, and plain HTTP are refused', async () =
 
 test('Overlong requests are dropped without being recorded', async () => {
   const host = 'a'.repeat(17_000)
+  expect(await exchange('CONNECT ' + host)).toBe('')
   expect(await exchange(`CONNECT ${host}:443 HTTP/1.1\r\n\r\n`)).toBe('')
   expect(await exchange('CONNECT ftp://x HTTP/1.1\r\n\r\n')).toStartWith('HTTP/1.1 403')
   expect(await exchange('GET ftp://files.example/ HTTP/1.1\r\n\r\n')).toStartWith('HTTP/1.1 403')
@@ -77,4 +81,12 @@ test('Overlong requests are dropped without being recorded', async () => {
 
 test('Only the owner can open the relay socket', () => {
   expect(statSync(dir + '/relay.sock').mode & 0o777).toBe(0o600)
+})
+
+test('A file left at the socket path does not prevent the relay from opening', async () => {
+  const path = dir + '/leftover.sock'
+  writeFileSync(path, '')
+  const reopened = await openRelay(path, { hosts: [], credentials: () => undefined, record() {} })
+  expect(statSync(path).isSocket()).toBe(true)
+  reopened.close()
 })

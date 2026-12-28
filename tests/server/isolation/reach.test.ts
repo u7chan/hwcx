@@ -80,7 +80,8 @@ test('a shared file that later became a folder does not break the lists', async 
 })
 
 test('an isolated agent reports the favorite paths that it cannot see', async () => {
-  for (const path of ['shared/', 'hidden/', 'package.json', 'README.md', 'work/'])
+  await write('work/.env/local.ts')
+  for (const path of ['shared/', 'hidden/', 'package.json', 'README.md', 'work/', 'work/.env/'])
     addFavoritePath(dir, 'sandbox', path)
   const [project] = await (await read('/projects')).json()
   const agents = Object.fromEntries(
@@ -89,6 +90,6 @@ test('an isolated agent reports the favorite paths that it cannot see', async ()
       agent.favoritePathsOutOfReach,
     ]),
   )
-  expect(agents).toEqual({ claude: ['hidden/', 'README.md'] })
+  expect(agents).toEqual({ claude: ['hidden/', 'README.md', 'work/.env/'] })
   expect(savedAgents(dir).some((agent) => 'favoritePathsOutOfReach' in agent)).toBe(false)
 })
