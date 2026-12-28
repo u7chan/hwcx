@@ -1,9 +1,10 @@
 import type { Provider } from '../../shared/project'
 
+const agyPlatform = `${process.platform}_${process.arch === 'x64' ? 'amd64' : process.arch}`
 const sources: Record<Provider, string> = {
   claude: 'https://registry.npmjs.org/@anthropic-ai/claude-code/latest',
   codex: 'https://registry.npmjs.org/@openai/codex/latest',
-  agy: 'https://antigravity-cli-auto-updater-974169037036.us-central1.run.app/manifests/linux_amd64.json',
+  agy: `https://antigravity-cli-auto-updater-974169037036.us-central1.run.app/manifests/${agyPlatform}.json`,
 }
 const cacheMs = 3 * 60 * 60_000
 const requestTimeoutMs = 5_000

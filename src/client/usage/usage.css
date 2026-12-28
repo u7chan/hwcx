@@ -257,6 +257,11 @@
   align-items: center;
   gap: 8px;
   font-weight: 600;
+  white-space: nowrap;
+
+  & > svg {
+    flex: none;
+  }
 }
 
 .usage-version {
