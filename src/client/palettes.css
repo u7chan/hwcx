@@ -175,8 +175,8 @@
     var(--palette-surface)
   );
   --color-badge-purple-text: var(--palette-purple);
-  --color-port-fill: color-mix(in srgb, var(--palette-purple) 16%, var(--palette-surface));
-  --color-port-text: var(--palette-purple);
+  --color-port-fill: color-mix(in srgb, var(--palette-cyan) 16%, var(--palette-surface));
+  --color-port-text: var(--palette-cyan);
   --color-status-working: var(--palette-accent);
   --color-status-done: var(--palette-green);
   --color-status-blocked: var(--palette-yellow);

@@ -84,8 +84,8 @@
   --color-badge-purple-fill: light-dark(#f3e8ff, #2e1650);
   --color-badge-purple-fill-pressed: light-dark(#e9d5ff, #43206f);
   --color-badge-purple-text: light-dark(#7e22ce, #d8b4fe);
-  --color-port-fill: light-dark(#ede9fe, #2e1f5e);
-  --color-port-text: light-dark(#6d28d9, #c4b5fd);
+  --color-port-fill: light-dark(#c8eafa, #0f4460);
+  --color-port-text: light-dark(#0b6285, #7dd9f8);
   --color-status-working: light-dark(#2563eb, #60a5fa);
   --color-status-done: light-dark(#08783d, #4ade80);
   --color-status-blocked: light-dark(#a83d00, #fbbf24);
