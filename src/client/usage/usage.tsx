@@ -85,21 +85,19 @@ function claudeInAgyUsage(usage: ProviderUsage) {
   return { ...usage, ...usage.claudeInAgy }
 }
 
-function ClaudeInAgyRow({ usage }: { usage: ProviderUsage }) {
+function ClaudeInAgyDetail({ usage }: { usage: ProviderUsage }) {
   const display = appSettings.value.usageDisplay
   const claude = claudeInAgyUsage(usage)
   if (display === 'hidden' || !claude) return null
   const { fiveHour, week, outdated } = usageView(claude, now.value, display)
   return (
-    <div class="usage-row usage-claude-in-agy" data-outdated={String(outdated)}>
-      <span>Claude</span>
-      <span class="usage-window">5時間</span>
-      <UsageBar window={fiveHour} />
-      <UsageValue window={fiveHour} />
-      <span class="usage-window">週</span>
-      <UsageBar window={week} />
-      <UsageValue window={week} />
-    </div>
+    <>
+      <div class="usage-claude-in-agy">Claude</div>
+      <div class="usage-columns" data-outdated={String(outdated)}>
+        <UsageColumn title="5時間" window={fiveHour} />
+        <UsageColumn title="週" window={week} />
+      </div>
+    </>
   )
 }
 
@@ -140,7 +138,7 @@ export function UsageDialog() {
             <UsageColumn title="5時間" window={fiveHour} />
             <UsageColumn title="週" window={week} />
           </div>
-          <ClaudeInAgyRow usage={usage} />
+          <ClaudeInAgyDetail usage={usage} />
         </div>
       ))}
       <div class="usage-fetched">
