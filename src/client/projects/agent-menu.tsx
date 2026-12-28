@@ -9,7 +9,7 @@ import { slideAgent } from './slide-items'
 import { slideMenu } from './slide-menu'
 import { StrokeIcon, bellIconPath, refreshIconPath, trashIconPath } from './stroke-icon'
 import { ProviderIcon } from './provider-icons'
-import { agentDisplayName, agentStatuses } from './agent-status-store'
+import { agentDisplayName, agentStatuses, keepStatusesWhileClosing } from './agent-status-store'
 import { notificationsOn } from '../settings/notifications-store'
 import { readLastChoice, saveLastChoice } from '../settings/last-choices-store'
 import { loadRemoteMcpServers } from '../settings/remote-mcp-store'
@@ -331,22 +331,25 @@ export function AgentMenu({
               deleting && deleteBranch && branchInfo?.branch ? branchInfo.branch : undefined
             const addsNextAgent = leavesProjectEmpty && prefersNextAgent
             if (addsNextAgent) void loadRemoteMcpServers()
-            const result = await closeAgent(
-              projectId,
-              agentId,
-              () => {
-                close.current?.close()
-                return dissolveAgents(deleting ? [agentId, ...sharingAgentIds] : [agentId])
-              },
-              {
-                confirmed: warning || (closingBusy ? 'working' : ''),
-                deleteWorktree: deleting ? worktreeId : undefined,
-                deleteBranch: removingBranch,
-                forceDeleteBranch: removingBranch ? !branchInfo?.merged : undefined,
-                discardChanges: hasChanges ? changes?.fingerprint : undefined,
-                sharingAgentIds: deleting ? sharingAgentIds : undefined,
-                addsNextAgent,
-              },
+            const closingIds = deleting ? [agentId, ...sharingAgentIds] : [agentId]
+            const result = await keepStatusesWhileClosing(closingIds, () =>
+              closeAgent(
+                projectId,
+                agentId,
+                () => {
+                  close.current?.close()
+                  return dissolveAgents(closingIds)
+                },
+                {
+                  confirmed: warning || (closingBusy ? 'working' : ''),
+                  deleteWorktree: deleting ? worktreeId : undefined,
+                  deleteBranch: removingBranch,
+                  forceDeleteBranch: removingBranch ? !branchInfo?.merged : undefined,
+                  discardChanges: hasChanges ? changes?.fingerprint : undefined,
+                  sharingAgentIds: deleting ? sharingAgentIds : undefined,
+                  addsNextAgent,
+                },
+              ),
             )
             if (deleting && result.error) {
               const latest = await loadUncommittedChanges(agentId)
