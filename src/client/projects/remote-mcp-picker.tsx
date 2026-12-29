@@ -2,7 +2,7 @@ import type { RemoteMcpServer } from '../../shared/mcp'
 import { ToggleSwitch } from '../toggle-switch'
 import { StrokeIcon } from './stroke-icon'
 
-export function RemoteMcpPickerRow({
+function RemoteMcpPickerRow({
   selectedNames,
   disabled,
   onOpen,
@@ -20,6 +20,26 @@ export function RemoteMcpPickerRow({
       </span>
       <StrokeIcon path="m9 18 6-6-6-6" size={16} />
     </button>
+  )
+}
+
+export function RemoteMcpPicker({
+  on,
+  selectedNames,
+  disabled,
+  onToggle,
+  onOpen,
+}: Parameters<typeof RemoteMcpPickerRow>[0] & {
+  on: boolean
+  onToggle: (on: boolean) => void
+}) {
+  return (
+    <div class="remote-mcp-picker">
+      <ToggleSwitch label="動的 MCP" on={on} disabled={disabled} onChange={onToggle} />
+      {on && (
+        <RemoteMcpPickerRow selectedNames={selectedNames} disabled={disabled} onOpen={onOpen} />
+      )}
+    </div>
   )
 }
 

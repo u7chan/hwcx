@@ -7,6 +7,8 @@ import {
   findWorktreeWorkspace,
   savedAgents,
   setCompactionPostponed,
+  removeAgent,
+  updateAgent,
   type Target,
 } from '../../../src/server/projects/agents'
 import { readAgentSession, saveAgentSession } from '../../../src/server/projects/sessions'
@@ -489,6 +491,162 @@ test('switching compaction saves the setting only when the agent is restarted', 
   outcome = 'failed'
   expect(await change('claude', false)).toBe(503)
   expect(findTarget(dir, 'claude')?.compactionPostponed).toBe(false)
+})
+
+test('changing settings saves them only when the agent is restarted', async () => {
+  const demo = { name: 'demo', url: 'http://demo.local/mcp' }
+  const unregistered = { name: 'unregistered', url: 'http://old.local/mcp' }
+  const disabled = { name: 'disabled', url: 'http://disabled.local/mcp' }
+  writeRemoteMcp(dir, [demo, { ...disabled, enabled: false }])
+  const isolation = { folder: 'work', files: [], returnsChanges: false }
+  writeSettings(
+    dir + '/agents.json',
+    savedAgents(dir).map((agent) => ({
+      ...agent,
+      model: 'saved-model',
+      effort: 'low',
+      ...(agent.id === 'claude' ? { remoteMcpServers: [unregistered] } : {}),
+      ...(agent.id === 'agy' ? { isolation } : {}),
+    })),
+  )
+  let outcome: 'busy' | 'restarted' | 'failed' = 'busy'
+  let launched: Target | undefined
+  let restarts = 0
+  const app = createApi(dir, {
+    readCatalog: async () => ({ codex: [], claude: [], agy: [] }),
+    restart: async (_agent, _resume, _dir, updateSettings) => {
+      restarts++
+      if (outcome === 'busy') return 'busy'
+      launched = updateSettings?.()
+      if (outcome === 'failed') throw new Error('failed')
+      return { address: 't1', resumed: true }
+    },
+  })
+  const headers = { 'Content-Type': 'application/json', cookie: '' }
+  headers.cookie = (await submit(app, 'register')).headers.get('set-cookie')!.split(';')[0]!
+  const change = async (id: string, changes: object) =>
+    (
+      await app.request('/agents/' + id + '/settings', {
+        method: 'PUT',
+        headers,
+        body: JSON.stringify({
+          model: 'saved-model',
+          effort: 'low',
+          previous: findTarget(dir, id) ?? {},
+          ...changes,
+        }),
+      })
+    ).status
+  const servers = (id: string) => findTarget(dir, id)?.remoteMcpServers
+
+  expect(await change('claude', { remoteMcpNames: ['demo'], previous: undefined })).toBe(400)
+  expect(await change('unknown', { remoteMcpNames: ['demo'] })).toBe(404)
+  expect(await change('agy', { remoteMcpNames: ['demo'] })).toBe(400)
+  expect(await change('claude', { model: 'not-offered', remoteMcpNames: [] })).toBe(400)
+  for (const remoteMcpNames of [
+    undefined,
+    'demo',
+    [1],
+    ['disabled'],
+    ['missing'],
+    ['demo', 'demo'],
+  ])
+    expect(await change('claude', { remoteMcpNames })).toBe(400)
+  expect(await change('codex', { remoteMcpNames: ['unregistered'] })).toBe(400)
+  expect(await change('claude', { remoteMcpNames: ['unregistered'] })).toBe(200)
+  expect(restarts).toBe(0)
+
+  expect(await change('claude', { remoteMcpNames: ['demo', 'unregistered'] })).toBe(409)
+  expect(servers('claude')).toEqual([unregistered])
+  outcome = 'restarted'
+  expect(await change('claude', { remoteMcpNames: ['demo', 'unregistered'] })).toBe(200)
+  expect(servers('claude')).toEqual([demo, unregistered])
+  expect(launched).toMatchObject({ id: 'claude', remoteMcpServers: [demo, unregistered] })
+  expect(servers('codex')).toBeUndefined()
+  expect(await change('claude', { remoteMcpNames: [] })).toBe(200)
+  expect(servers('claude')).toBeUndefined()
+  outcome = 'failed'
+  expect(await change('claude', { remoteMcpNames: ['demo'] })).toBe(503)
+  expect(servers('claude')).toEqual([demo])
+})
+
+test('settings are not applied after the agent changed while the model was checked', async () => {
+  const offered = { id: 'new', name: 'New', efforts: ['low'], isDefault: true }
+  const catalog = { codex: [offered], claude: [offered], agy: [offered] }
+  let checking = Promise.withResolvers<void>()
+  let resume = Promise.withResolvers<void>()
+  let restarts = 0
+  const app = createApi(dir, {
+    readCatalog: async () => {
+      checking.resolve()
+      await resume.promise
+      return catalog
+    },
+    close: async () => ({}),
+    restart: async (_agent, _resume, _dir, updateSettings) => {
+      restarts++
+      updateSettings?.()
+      return { address: 't1', resumed: true }
+    },
+  })
+  const headers = { 'Content-Type': 'application/json', cookie: '' }
+  headers.cookie = (await submit(app, 'register')).headers.get('set-cookie')!.split(';')[0]!
+  const post = (path: string) =>
+    app.request(path, { method: 'POST', headers, body: JSON.stringify({ confirmed: '' }) })
+  const changeDuring = async (id: string, interruption: () => unknown) => {
+    checking = Promise.withResolvers()
+    resume = Promise.withResolvers()
+    const { model, effort, remoteMcpServers } = findTarget(dir, id)!
+    const response = app.request('/agents/' + id + '/settings', {
+      method: 'PUT',
+      headers,
+      body: JSON.stringify({
+        model: 'new',
+        effort: 'low',
+        remoteMcpNames: [],
+        previous: { model, effort, remoteMcpServers },
+      }),
+    })
+    await checking.promise
+    await interruption()
+    resume.resolve()
+    return (await response).status
+  }
+
+  expect(await changeDuring('codex', () => post('/agents/codex/pause'))).toBe(409)
+  expect(findTarget(dir, 'codex')).toMatchObject({ paused: true })
+  expect(findTarget(dir, 'codex')?.model).not.toBe('new')
+  expect(await changeDuring('agy', () => post('/agents/agy/close'))).toBe(404)
+  const remoteMcpServers = [{ name: 'demo', url: 'http://demo.local/mcp' }]
+  expect(await changeDuring('claude', () => updateAgent(dir, 'claude', { remoteMcpServers }))).toBe(
+    409,
+  )
+  expect(findTarget(dir, 'claude')?.remoteMcpServers).toEqual(remoteMcpServers)
+  expect(restarts).toBe(0)
+  expect(await changeDuring('claude', () => {})).toBe(200)
+  expect(findTarget(dir, 'claude')).toMatchObject({ model: 'new', effort: 'low' })
+})
+
+test('a removed agent is not launched when its settings cannot be saved', async () => {
+  writeRemoteMcp(dir, [{ name: 'demo', url: 'http://demo.local/mcp' }])
+  let launched = false
+  const app = createApi(dir, {
+    restart: async (agent, _resume, _dir, updateSettings) => {
+      removeAgent(dir, agent.id)
+      updateSettings?.()
+      launched = true
+      return { address: 't1', resumed: true }
+    },
+  })
+  const headers = { 'Content-Type': 'application/json', cookie: '' }
+  headers.cookie = (await submit(app, 'register')).headers.get('set-cookie')!.split(';')[0]!
+  const response = await app.request('/agents/claude/settings', {
+    method: 'PUT',
+    headers,
+    body: JSON.stringify({ remoteMcpNames: ['demo'], previous: {} }),
+  })
+  expect(response.status).toBe(503)
+  expect(launched).toBe(false)
 })
 
 test('an open conversation stream follows a compaction change', async () => {

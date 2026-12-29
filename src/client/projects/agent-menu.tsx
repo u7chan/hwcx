@@ -7,7 +7,14 @@ import { branchMergeStatus } from './git-cleanup'
 import { OptionsMenu, SlidSubmenu, Submenu } from './options-menu'
 import { slideAgent } from './slide-items'
 import { slideMenu } from './slide-menu'
-import { StrokeIcon, bellIconPath, refreshIconPath, trashIconPath } from './stroke-icon'
+import {
+  StrokeIcon,
+  bellIconPath,
+  refreshIconPath,
+  settingsIconPath,
+  trashIconPath,
+} from './stroke-icon'
+import { openAgentSettings } from './agent-settings-store'
 import { ProviderIcon } from './provider-icons'
 import { agentDisplayName, agentStatuses, keepStatusesWhileClosing } from './agent-status-store'
 import { notificationsOn } from '../settings/notifications-store'
@@ -196,6 +203,23 @@ export function AgentMenu({
               再起動
             </button>
           )}
+          {agent && !paused && !isolation && (
+            <button
+              type="button"
+              disabled={
+                !restartable ||
+                restartingAgentIds.value.has(agentId) ||
+                startingAgentIds.value.has(agentId)
+              }
+              onClick={() => {
+                menu.current?.hidePopover()
+                openAgentSettings(agent)
+              }}
+            >
+              <StrokeIcon path={settingsIconPath} />
+              設定を変更
+            </button>
+          )}
           <button
             type="button"
             class="danger"
@@ -219,7 +243,7 @@ export function AgentMenu({
     slideMenu(menu.current!, 'submenu', () => setSubmenu(name))
   const rows = Math.max(
     1 + [primaryAction, movable, linked, notificationsOn.value].filter(Boolean).length,
-    1 + (movable ? moves.length : paused ? 2 : 3),
+    1 + (movable ? moves.length : paused ? 2 : isolation ? 3 : 4),
   )
 
   return (

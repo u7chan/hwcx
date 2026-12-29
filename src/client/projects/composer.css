@@ -677,6 +677,69 @@
   }
 }
 
+.model-info .model-summary > .model-hint {
+  display: flex;
+  min-width: 0;
+}
+
+.model-info .model-summary .model-panel {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0;
+  width: 300px;
+  max-height: min(360px, 50dvh);
+  padding: 0;
+  color: var(--color-text);
+  font-size: 13px;
+  font-weight: normal;
+  line-height: 20px;
+  white-space: normal;
+
+  & dl {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: baseline;
+    column-gap: 16px;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+    margin: 0;
+    padding: 4px 0 8px 14px;
+  }
+
+  & dt {
+    color: var(--color-text-muted);
+  }
+
+  & dd {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    min-height: 32px;
+    margin: 0;
+    padding-right: 14px;
+    overflow-wrap: anywhere;
+    white-space: pre-line;
+
+    &:has(> button) {
+      min-height: 44px;
+      padding-right: 0;
+    }
+  }
+
+  & .model-actions {
+    flex: none;
+    display: grid;
+    grid-auto-flow: column;
+    border-top: 1px solid var(--color-border);
+
+    & button:disabled {
+      opacity: 0.5;
+    }
+  }
+}
+
 .model-info .cache-timer:has(+ .schedule-indicator) {
   margin-right: 0;
 }

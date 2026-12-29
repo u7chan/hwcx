@@ -6,6 +6,7 @@ import { computed, signal } from 'hono/jsx/signal'
 import {
   agentHash,
   type Agent,
+  type AgentSettings,
   type AgentStatuses,
   type AgentWorktreeBranch,
   type UncommittedChanges,
@@ -339,20 +340,24 @@ export async function startAgent(id: string) {
   startingAgentIds.value = new Set([...startingAgentIds.value].filter((item) => item !== id))
 }
 
-async function showRestarting(id: string, restart: () => Promise<void>) {
+async function whileRestarting(id: string, restart: () => Promise<string>) {
   restartingAgentIds.value = new Set([...restartingAgentIds.value, id])
-  try {
-    await restart()
-  } catch {
-    showMessage('再起動の結果を確認できません。TUIで状態を確認してください')
-  }
+  const error = await restart().catch(
+    () => '再起動の結果を確認できません。TUIで状態を確認してください',
+  )
   restartingAgentIds.value = new Set([...restartingAgentIds.value].filter((item) => item !== id))
+  return error
+}
+
+async function showRestarting(id: string, restart: () => Promise<string>) {
+  const error = await whileRestarting(id, restart)
+  if (error) showMessage(error)
 }
 
 export function restartAgent(id: string) {
   return showRestarting(id, async () => {
     const response = await api.agents[':id'].restart.$post({ param: { id } })
-    if (!response.ok) showMessage((await response.json()).error)
+    return response.ok ? '' : (await response.json()).error
   })
 }
 
@@ -362,7 +367,16 @@ export function restartWithCompaction(id: string, postponed: boolean) {
       param: { id },
       json: { postponed },
     })
-    if (!response.ok) showMessage((await response.json()).error)
+    return response.ok ? '' : (await response.json()).error
+  })
+}
+
+export function restartWithSettings(id: string, settings: AgentSettings) {
+  return whileRestarting(id, async () => {
+    const response = await api.agents[':id'].settings.$put({ param: { id }, json: settings })
+    const error = response.ok ? '' : (await response.json()).error
+    await loadProjects()
+    return error
   })
 }
 

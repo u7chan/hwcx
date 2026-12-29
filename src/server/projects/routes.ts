@@ -23,7 +23,7 @@ import type { AuthBindings } from '../auth/auth'
 import { forgetProjectChoices } from '../app-settings/last-choices'
 import { forgetProjectVariables } from '../environment/variables'
 import { validator } from 'hono/validator'
-import { getCatalog, offersModel } from '../providers/models'
+import { offersModel, type getCatalog } from '../providers/models'
 import { providers } from '../providers/providers'
 import {
   agentStatuses,
@@ -41,8 +41,10 @@ import type { SelfRestart } from '../self-restart/self-restart'
 import {
   canDisableSkills,
   isPermissionMode,
+  type AgentSettings,
   type AgentStatuses,
   type NewAgent,
+  type Provider,
 } from '../../shared/project'
 import {
   updateAgent,
@@ -97,6 +99,9 @@ function isWorkspacePath(path: unknown): path is string {
   )
 }
 
+const modelError = 'モデルとエフォートを選び直してください'
+const remoteMcpChangedError = '選んだ MCP の登録が変わっています。開き直してからお試しください'
+
 export function agentSelector(dir: string, closing: Set<string>) {
   return validator('query', (query: { agentId?: string }, c) => {
     const id = query.agentId ?? ''
@@ -150,7 +155,9 @@ export function projectRoutes(
     messages,
     launch,
     reservations,
+    readCatalog,
   }: {
+    readCatalog: typeof getCatalog
     open: typeof openTerminal
     close: typeof closeTerminal
     restart: typeof restartTerminal
@@ -163,6 +170,19 @@ export function projectRoutes(
     reservations: Pick<DelegationReservations, 'reserve' | 'sendNow' | 'waitingTriggers'>
   },
 ) {
+  async function isOffered(provider: Provider, model?: string, effort?: string) {
+    return (
+      offersModel(await readCatalog({ allowExpired: true }), provider, model, effort) ||
+      offersModel(await readCatalog(), provider, model, effort)
+    )
+  }
+
+  function enabledRemoteMcp() {
+    return readRemoteMcp(dir)
+      .filter(({ enabled }) => enabled)
+      .map(({ name, url }) => ({ name, url }))
+  }
+
   async function restartAgent(agent: Target, updateSettings?: () => Target) {
     if (agent.paused) return { error: 'エージェントは停止中です', status: 409 } as const
     if (closing.has(agent.id)) return { error: '処理中です', status: 409 } as const
@@ -189,7 +209,7 @@ export function projectRoutes(
     }
   }
   return new Hono<{ Bindings: AuthBindings }>()
-    .get('/models', async (c) => c.json(await getCatalog()))
+    .get('/models', async (c) => c.json(await readCatalog()))
     .get(
       '/directories',
       validator('query', (query: { path?: string }) => query),
@@ -395,10 +415,7 @@ export function projectRoutes(
         if (compactionPostponed !== undefined && typeof compactionPostponed !== 'boolean')
           return c.json({ error: '自動圧縮の設定を選び直してください' }, 400)
         if (model !== undefined || effort !== undefined) {
-          const offered =
-            offersModel(await getCatalog({ allowExpired: true }), provider, model, effort) ||
-            offersModel(await getCatalog(), provider, model, effort)
-          if (!offered) return c.json({ error: 'モデルとエフォートを選び直してください' }, 400)
+          if (!(await isOffered(provider, model, effort))) return c.json({ error: modelError }, 400)
         }
         return {
           name,
@@ -420,14 +437,11 @@ export function projectRoutes(
         if (!project) return c.json({ error: 'プロジェクトが見つかりません' }, 404)
         const agents = savedAgents(dir).filter((agent) => agent.projectId === projectId)
         const { remoteMcpNames, delegation, sourceAgentId, ...input } = c.req.valid('json')
-        const remoteMcpServers = readRemoteMcp(dir)
-          .filter(({ name, enabled }) => enabled && remoteMcpNames.includes(name))
-          .map(({ name, url }) => ({ name, url }))
+        const remoteMcpServers = enabledRemoteMcp().filter(({ name }) =>
+          remoteMcpNames.includes(name),
+        )
         if (remoteMcpServers.length !== remoteMcpNames.length)
-          return c.json(
-            { error: '選んだ MCP の登録が変わっています。開き直してからお試しください' },
-            400,
-          )
+          return c.json({ error: remoteMcpChangedError }, 400)
         const prompt = delegation && findDelegationPrompt(dir, delegation.promptId)
         const message = normalizeDelegationMessage(delegation?.message)
         const sourceMessage = normalizeSourceMessage(delegation?.sourceMessage) ?? ''
@@ -696,6 +710,75 @@ export function projectRoutes(
         if (failure) {
           const error = saved
             ? '自動圧縮の設定は保存しましたが、起動に失敗しました。' + failure.error
+            : failure.error
+          return c.json({ error }, failure.status)
+        }
+        return c.json({ ok: true }, 200)
+      },
+    )
+    .put(
+      '/agents/:id/settings',
+      validator('json', (body: AgentSettings, c) => {
+        const { model, effort, remoteMcpNames, previous } = body ?? {}
+        if (
+          (model !== undefined && typeof model !== 'string') ||
+          (effort !== undefined && typeof effort !== 'string')
+        )
+          return c.json({ error: modelError }, 400)
+        if (
+          !Array.isArray(remoteMcpNames) ||
+          !remoteMcpNames.every((name) => typeof name === 'string')
+        )
+          return c.json({ error: 'MCP を選び直してください' }, 400)
+        if (!previous || typeof previous !== 'object')
+          return c.json({ error: '画面を開き直してからお試しください' }, 400)
+        return { model, effort, remoteMcpNames, previous }
+      }),
+      async (c) => {
+        const id = c.req.param('id')
+        const { model, effort, remoteMcpNames, previous } = c.req.valid('json')
+        const edited = findTarget(dir, id)
+        if (!edited) return c.json({ error: 'エージェントが見つかりません' }, 404)
+        if (edited.isolation)
+          return c.json({ error: '隔離エージェントの設定は変更できません' }, 400)
+        const modelChanged = model !== previous.model || effort !== previous.effort
+        if (modelChanged && !(await isOffered(edited.cli, model, effort)))
+          return c.json({ error: modelError }, 400)
+        const agent = findTarget(dir, id)
+        if (!agent) return c.json({ error: 'エージェントが見つかりません' }, 404)
+        if (
+          agent.model !== previous.model ||
+          agent.effort !== previous.effort ||
+          !Bun.deepEquals(agent.remoteMcpServers ?? [], previous.remoteMcpServers ?? [])
+        )
+          return c.json({ error: '設定が変わっています。開き直してからお試しください' }, 409)
+        const enabled = enabledRemoteMcp()
+        const current = agent.remoteMcpServers ?? []
+        const selectable = [
+          ...enabled,
+          ...current.filter(({ name }) => !enabled.some((server) => server.name === name)),
+        ]
+        const selected = selectable.filter(({ name }) => remoteMcpNames.includes(name))
+        if (selected.length !== remoteMcpNames.length)
+          return c.json({ error: remoteMcpChangedError }, 400)
+        const remoteMcpChanged =
+          selected.length !== current.length ||
+          !selected.every((server) => current.some((item) => Bun.deepEquals(item, server)))
+        if (!modelChanged && !remoteMcpChanged) return c.json({ ok: true }, 200)
+        let saved = false
+        const failure = await restartAgent(agent, () => {
+          const settings = {
+            model,
+            effort,
+            remoteMcpServers: selected.length ? selected : undefined,
+          }
+          saved = updateAgent(dir, id, settings)
+          if (!saved) throw new Error('Agent removed while restarting')
+          return { ...agent, ...settings }
+        })
+        if (failure) {
+          const error = saved
+            ? '設定は保存しましたが、起動に失敗しました。' + failure.error
             : failure.error
           return c.json({ error }, failure.status)
         }

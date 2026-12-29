@@ -1,0 +1,4 @@
+.agent-dialog.agent-settings footer button:last-child:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
