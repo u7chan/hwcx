@@ -29,6 +29,7 @@ import {
   type Selection,
 } from './folder-selection'
 import {
+  browserEnabled,
   changeEditedFolder,
   changeTask,
   chooseProvider,
@@ -42,6 +43,7 @@ import {
   requestProvider,
   requestTask,
   requestTools,
+  setBrowserEnabled,
   setFoldersShown,
   shownFolders,
   unavailableReason,
@@ -399,6 +401,7 @@ function RequestForm({
             createsFolder: !agentCreatesFolder && editedFolder.value.creating,
             shown,
             tools,
+            browserDisabled: !browserEnabled.value,
             task: task.trim(),
           })
           if (created) dialogRef.current?.close()
@@ -482,6 +485,12 @@ function RequestForm({
                 onOpen={() => openSubpage('tools')}
               />
             )}
+            <ToggleSwitch
+              label="ブラウザーで確認"
+              on={browserEnabled.value}
+              disabled={saving}
+              onChange={setBrowserEnabled}
+            />
             {(edited || agentCreatesFolder) && (
               <VisibleScope folder={edited} shown={shown} tools={tools} />
             )}

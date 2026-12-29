@@ -13,10 +13,12 @@ export function VisibleScope({
   folder,
   shown,
   tools = [],
+  browserDisabled,
 }: {
   folder: string
   shown: ShownFolder[]
   tools?: GivenTools[]
+  browserDisabled?: boolean
 }) {
   return (
     <div class="visible-scope">
@@ -35,6 +37,7 @@ export function VisibleScope({
         {shown.length > maxListed && <li>ほか {shown.length - maxListed} か所</li>}
       </ul>
       <small>ほかのフォルダーは、名前も内容も参照できません</small>
+      {browserDisabled && <small>ブラウザーは使えません</small>}
       {!!tools.length && (
         <>
           <span>利用可能なツール</span>

@@ -13,6 +13,7 @@ import {
   type CapabilityOrigin,
   type SkillFile,
 } from './capability-sources'
+import type { Isolation } from '../../shared/isolation'
 import { withCodexReader } from '../isolation/codex-program'
 import { readHomeFile, withHomeFile } from '../isolation/home-files'
 import { homeInside, isolatedHome, sharedInside } from '../isolation/paths'
@@ -30,12 +31,16 @@ export type CodexHome = {
 
 export const userCodexHome: CodexHome = { dir: codexHome, dirSeenByCli: codexHome }
 
-export function isolatedCodexHome({ isolation }: { isolation: { dir: string } }): CodexHome {
+export function isolatedCodexHome({
+  isolation,
+}: {
+  isolation: Pick<Isolation, 'browserDisabled'> & { dir: string }
+}): CodexHome {
   return {
     dir: isolatedHome(isolation.dir) + '/.codex',
     dirSeenByCli: homeInside + '/.codex',
     userDirSeenByCli: sharedInside,
-    withReader: (read) => withCodexReader(isolation.dir, read),
+    withReader: (read) => withCodexReader(isolation, read),
   }
 }
 

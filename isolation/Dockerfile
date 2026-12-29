@@ -17,6 +17,6 @@ RUN npm install -g @playwright/cli@0.1.27 \
     && apt-get purge -y fonts-wqy-zenhei \
     && npm cache clean --force \
     && rm -rf /var/lib/apt/lists/*
-COPY launch.ts home-folder.ts /opt/hwcx/
+COPY launch.ts home-folder.ts limit-programs.py /opt/hwcx/
 ENV HOME=/home/agent DISABLE_AUTOUPDATER=1
 ENTRYPOINT ["bun", "/opt/hwcx/launch.ts"]

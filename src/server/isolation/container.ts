@@ -13,6 +13,7 @@ import { providerLabels, type Provider } from '../../shared/project'
 import { authDir } from '../auth/credentials'
 import type { Target } from '../projects/agents'
 import { launchCommand } from '../providers/commands'
+import { browserLimits } from './browser'
 import { readerSuffix } from './codex-program'
 import { confinement, environment, forceRemoveContainers, mount } from './docker'
 import { findWithheld, requireRealFolder } from './folders'
@@ -35,7 +36,12 @@ function toolGuide(tools: GivenTools[]) {
 `
 }
 
-function isolationGuide({ folder, tools, agentCreatesFolder }: Isolation) {
+const browserGuide =
+  '成果物の表示と動作は `playwright-cli` で確認できます。成果物のフォルダーを `python3 -m http.server 8000 --bind 127.0.0.1` などで配信して開いてください。外部のページは開けません。スクリーンショットは、保存先を指定しなければ `/tmp/playwright-cli` に入ります。成果物のフォルダーには残さないでください'
+const browserDisabledGuide =
+  'ブラウザーは使えない設定です。`playwright-cli` などでの画面の確認は試さず、確認していないことを報告してください。書き込めるフォルダーに置いたプログラムは直接実行できません。スクリプトは `sh` や `node` などに渡して実行してください'
+
+function isolationGuide({ folder, tools, agentCreatesFolder, browserDisabled }: Isolation) {
   const writeGuide = agentCreatesFolder
     ? '最初に成果物のフォルダー名を自分で決め、curl -fsS --unix-socket /relay/relay.sock -X POST -H "X-Folder: NAME" http://localhost/folder の NAME を希望する名前に置き換えて実行してください。半角英数字と - _ . のみで64文字まで、先頭のドットとハイフンは禁止です。失敗したら別の名前にしてください。成功するとルート直下にその名前のフォルダーが1つ作られます。その中だけに書き込めます'
     : `書き込めるのは \`${folder}\` の中だけです。ほかに見えるフォルダーは読み取り専用です`
@@ -48,7 +54,7 @@ function isolationGuide({ folder, tools, agentCreatesFolder }: Isolation) {
 - 成果物は、ビルドせずにブラウザーでそのまま開ける HTML、CSS、JavaScript にしてください
 - コンテンツで使う画像などの素材は、コンテンツのフォルダーの中に置き、相対パスで参照してください
 - 開発サーバーを起動しても、利用者からは見えません
-- 成果物の表示と動作は \`playwright-cli\` で確認できます。成果物のフォルダーを \`python3 -m http.server 8000 --bind 127.0.0.1\` などで配信して開いてください。外部のページは開けません。スクリーンショットは、保存先を指定しなければ \`/tmp/playwright-cli\` に入ります。成果物のフォルダーには残さないでください
+- ${browserDisabled ? browserDisabledGuide : browserGuide}
 ${tools ? toolGuide(tools) : ''}`
 }
 
@@ -98,6 +104,7 @@ async function mounts(
     ...mount(isolatedHome(isolation.dir), homeInside, { writable: true }),
     ...mount(relayDir(dir, agent.id), '/relay'),
     ...mount(attachments, dir + '/attachments'),
+    ...browserLimits(isolation).mounts,
     ...(isolation.tools ? mount(makeGeneratedDir(isolation.dir), generatedInside) : []),
     ...mount(program.source, program.target),
     ...toolFolders.flatMap(({ source, target }) => mount(source, target)),
@@ -159,6 +166,7 @@ export async function prepareIsolatedCommand(
     ...environment(env),
     ...mountArgs,
     ...['-w', cwd, image],
+    ...browserLimits(isolation).launcher,
     ...isolatedLaunch(agent),
     ...options(target, { dir, resumedThread, task }),
   ]

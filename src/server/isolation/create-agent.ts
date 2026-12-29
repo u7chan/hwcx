@@ -73,6 +73,7 @@ export function parseNewIsolatedAgent(body: NewIsolatedAgent): NewIsolatedAgent 
     agentCreatesFolder,
     shown,
     tools = [],
+    browserDisabled,
     task,
   } = body ?? {}
   const valid =
@@ -89,6 +90,7 @@ export function parseNewIsolatedAgent(body: NewIsolatedAgent): NewIsolatedAgent 
     tools.length <= maxToolServers &&
     tools.every(isGivenTools) &&
     new Set(tools.map(({ server }) => server)).size === tools.length &&
+    (browserDisabled === undefined || typeof browserDisabled === 'boolean') &&
     typeof task === 'string' &&
     task.length <= maxTaskLength
   if (!valid) return
@@ -105,6 +107,7 @@ export function parseNewIsolatedAgent(body: NewIsolatedAgent): NewIsolatedAgent 
       ...(file ? { file } : {}),
     })),
     tools: tools.map(({ server, url, tools: names }) => ({ server, url, tools: names })),
+    ...(browserDisabled ? { browserDisabled } : {}),
     task: task.trim(),
   }
 }
@@ -181,6 +184,7 @@ async function prepareAgent(
         folder,
         shown,
         ...(tools.length ? { tools } : {}),
+        ...(request.browserDisabled ? { browserDisabled: true } : {}),
         ...(task ? { unsentTask: task } : {}),
       },
     },
