@@ -250,7 +250,7 @@ function TokenDetails({ registeredAt }: { registeredAt: number }) {
   return (
     <>
       {isolationError.value && <span role="alert">{isolationError.value}</span>}
-      <SettingsGroup note="期限は登録日から1年後の目安です。30日前から、この画面と依頼の画面で知らせます">
+      <SettingsGroup note="期限は登録日から1年後の目安です。30日前から、この画面と隔離エージェントの作成画面で知らせます">
         <Fact label="状態">
           <span class="settings-row-note" data-tone={notice.tone}>
             {notice.text}

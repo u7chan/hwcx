@@ -499,7 +499,7 @@ function RequestForm({
           </button>
           <button disabled={submitDisabled}>
             {saving && <Spinner />}
-            {task.trim() ? '作成して依頼' : '作成'}
+            {task.trim() ? '作成して委譲' : '作成'}
           </button>
         </footer>
       </form>
