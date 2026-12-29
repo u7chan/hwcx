@@ -83,6 +83,15 @@ async function waitForClosingAnimations() {
   while (closingAnimations.size) await Promise.allSettled(closingAnimations)
 }
 
+async function holdAgentSync(closing: Promise<void>) {
+  closingAnimations.add(closing)
+  try {
+    await closing
+  } finally {
+    closingAnimations.delete(closing)
+  }
+}
+
 export async function syncProjectAgents(statuses: AgentStatuses) {
   syncAgentSettings(statuses)
   const agentIds = Object.keys(statuses)
@@ -262,6 +271,14 @@ export function closeNextAgentDialog() {
   if (dialog) nextAgentDialog.value = { ...dialog, open: false }
 }
 
+function leaveClosedAgent(projectId: string, id: string) {
+  writeDraft(projectId, id, '')
+  writeDraftReferences(projectId, id, [])
+  const hash = agentHash(projectId, id)
+  void draftFiles(hash, []).catch(() => {})
+  if (chatHash.value === hash) navigate('', 'GUI')
+}
+
 export async function closeAgent(
   projectId: string,
   id: string,
@@ -288,21 +305,10 @@ export async function closeAgent(
     if ('warning' in data) return { warning: data.warning, error: '' }
     if ('error' in data) return { error: data.error }
     if (options.deleteWorktree !== undefined) fetchAfterWorktreeRemoval(projectId)
-    for (const closedId of [id, ...(options.sharingAgentIds ?? [])]) {
-      writeDraft(projectId, closedId, '')
-      writeDraftReferences(projectId, closedId, [])
-      const hash = agentHash(projectId, closedId)
-      void draftFiles(hash, []).catch(() => {})
-      if (chatHash.value === hash) navigate('', 'GUI')
-    }
+    for (const closedId of [id, ...(options.sharingAgentIds ?? [])])
+      leaveClosedAgent(projectId, closedId)
     const previous = projectsState.value
-    const closingAnimation = onClosed()
-    closingAnimations.add(closingAnimation)
-    try {
-      await closingAnimation
-    } finally {
-      closingAnimations.delete(closingAnimation)
-    }
+    await holdAgentSync(onClosed())
     if (projectsState.value === previous) {
       projectsState.value = { status: 'ready', projects: data.projects }
     } else {
@@ -314,6 +320,49 @@ export async function closeAgent(
   } catch {
     return { error: '通信に失敗しました。もう一度お試しください' }
   }
+}
+
+async function closeUnlessBusy(id: string) {
+  try {
+    const response = await api.agents[':id'].close.$post({ param: { id }, json: {} })
+    const data = await response.json()
+    if ('warning' in data) return { busy: true }
+    return 'error' in data ? { error: data.error } : { closed: true }
+  } catch {
+    return { error: '通信に失敗しました' }
+  }
+}
+
+export function closeDelegatedAgents(
+  projectId: string,
+  ids: string[],
+  onClosed: (closedIds: string[]) => Promise<void>,
+) {
+  async function closeInOrder() {
+    const closedIds: string[] = []
+    const errors: string[] = []
+    let busyCount = 0
+    for (const id of ids) {
+      const { closed, busy, error } = await closeUnlessBusy(id)
+      if (closed) closedIds.push(id)
+      if (busy) busyCount++
+      if (error) errors.push(error)
+    }
+    for (const id of closedIds) leaveClosedAgent(projectId, id)
+    await onClosed(closedIds)
+    updateProjects((projects) =>
+      projects.map((project) => ({
+        ...project,
+        agents: project.agents.filter(({ id }) => !closedIds.includes(id)),
+      })),
+    )
+    const notices = [
+      ...(busyCount ? [`作業中か入力待ちになった${busyCount}つは残しました`] : []),
+      ...(errors.length ? [`${errors.length}つを終了できませんでした。${errors[0]}`] : []),
+    ]
+    if (notices.length) showMessage(notices.join('。'))
+  }
+  return holdAgentSync(closeInOrder())
 }
 
 export const restartingAgentIds = signal<ReadonlySet<string>>(new Set())
@@ -492,6 +541,10 @@ export function agentFamiliesByWorktree(agents: Agent[]): AgentFamily[][] {
     ([root, members]) => ({ root, delegated: members.filter((agent) => agent !== root) }),
   )
   return [...Map.groupBy(families, ({ root }) => root.worktreeId).values()]
+}
+
+export function delegatedAgentsOf(id: string, agents: Agent[]) {
+  return agents.filter((agent) => agent.id !== id && delegationRoot(agent, agents).id === id)
 }
 
 export async function reorderAgents(projectId: string, listedIds: string[]) {
