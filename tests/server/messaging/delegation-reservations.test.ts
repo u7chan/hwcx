@@ -235,6 +235,7 @@ test('a reserved request is sent once when the work in progress completes', asyn
   expect(await reserve('completed')).toBe('exists')
   expect(opened).toHaveLength(1)
   expect(reservations.waitingTriggers().get(opened[0]!)).toBe('completed')
+  expect(reservations.delegatingAgentIds()).toEqual(new Set(['claude', opened[0]!]))
   expect(reservations.view('claude')[0]).toEqual({
     id: expect.any(String),
     recipientId: opened[0],
@@ -253,6 +254,7 @@ test('a reserved request is sent once when the work in progress completes', asyn
   await change({ status: 'done', completedTurns: 4 })
   expect(deliveries).toEqual(opened)
   expect(reservations.waitingTriggers().size).toBe(0)
+  expect(reservations.delegatingAgentIds().size).toBe(0)
   expect(reservations.view('claude')[0]).toBeUndefined()
   await change({ completedTurns: 5 })
   expect(deliveries).toHaveLength(1)

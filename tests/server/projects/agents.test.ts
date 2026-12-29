@@ -11,6 +11,7 @@ import {
   updateAgent,
   type Target,
 } from '../../../src/server/projects/agents'
+import { closeAgent } from '../../../src/server/projects/close-agent'
 import { parseModelInfo, parseScreenSettings } from '../../../src/server/providers/model-info'
 import { readAgentSession, saveAgentSession } from '../../../src/server/projects/sessions'
 import { AgentMessages } from '../../../src/server/messaging/messages'
@@ -401,6 +402,63 @@ test('closing needs confirmation for active work, removes the agent across resta
     ),
   ).not.toContain('codex')
   expect(calls).toEqual(['codex', 'agy', 'codex'])
+})
+
+test('closing with keepIfActive leaves active, unknown and delegating agents', async () => {
+  const closed: string[] = []
+  const delegating = new Set<string>()
+  let state: string | null | undefined
+  const close = () =>
+    closeAgent(
+      dir,
+      findTarget(dir, 'codex')!,
+      { keepIfActive: true },
+      {
+        closing: new Set(),
+        close: async ({ id }) => {
+          closed.push(id)
+          return {}
+        },
+        getAgentStatuses: async (): Promise<AgentStatuses> =>
+          state === undefined ? {} : { codex: { state } },
+        delegatingAgentIds: () => delegating,
+      },
+    )
+  for (state of ['starting', 'confirm', 'working', 'blocked', 'error', null, undefined])
+    expect(await close()).toEqual({ warning: 'active' })
+  state = 'done'
+  delegating.add('codex')
+  expect(await close()).toEqual({ warning: 'active' })
+  expect(closed).toEqual([])
+  expect(findTarget(dir, 'codex')).toBeDefined()
+  delegating.clear()
+  expect(await close()).toHaveProperty('projects')
+  expect(closed).toEqual(['codex'])
+  expect(findTarget(dir, 'codex')).toBeUndefined()
+})
+
+test('the close route keeps an agent waiting in the terminal and rejects worktree removal', async () => {
+  const closed: string[] = []
+  const app = createApi(dir, {
+    close: async ({ id }) => {
+      closed.push(id)
+      return {}
+    },
+    getAgentStatuses: async () => ({ codex: { state: 'confirm' } }),
+  })
+  const cookie = (await submit(app, 'register')).headers.get('set-cookie')!.split(';')[0]!
+  const close = (body: object) =>
+    app.request('/agents/codex/close', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', cookie },
+      body: JSON.stringify(body),
+    })
+  const kept = await close({ keepIfActive: true })
+  expect(kept.status).toBe(409)
+  expect(await kept.json()).toEqual({ warning: 'active' })
+  expect((await close({ keepIfActive: 'yes' })).status).toBe(400)
+  expect((await close({ keepIfActive: true, deleteWorktree: dir })).status).toBe(400)
+  expect(closed).toEqual([])
 })
 
 test('restarting keeps the agent and refuses while it is busy', async () => {

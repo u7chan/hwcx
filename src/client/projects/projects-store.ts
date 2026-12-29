@@ -322,11 +322,14 @@ export async function closeAgent(
   }
 }
 
-async function closeUnlessBusy(id: string) {
+async function closeIfInactive(id: string) {
   try {
-    const response = await api.agents[':id'].close.$post({ param: { id }, json: {} })
+    const response = await api.agents[':id'].close.$post({
+      param: { id },
+      json: { keepIfActive: true },
+    })
     const data = await response.json()
-    if ('warning' in data) return { busy: true }
+    if ('warning' in data) return { active: true }
     return 'error' in data ? { error: data.error } : { closed: true }
   } catch {
     return { error: '通信に失敗しました' }
@@ -341,11 +344,11 @@ export function closeDelegatedAgents(
   async function closeInOrder() {
     const closedIds: string[] = []
     const errors: string[] = []
-    let busyCount = 0
+    let activeCount = 0
     for (const id of ids) {
-      const { closed, busy, error } = await closeUnlessBusy(id)
+      const { closed, active, error } = await closeIfInactive(id)
       if (closed) closedIds.push(id)
-      if (busy) busyCount++
+      if (active) activeCount++
       if (error) errors.push(error)
     }
     for (const id of closedIds) leaveClosedAgent(projectId, id)
@@ -357,7 +360,7 @@ export function closeDelegatedAgents(
       })),
     )
     const notices = [
-      ...(busyCount ? [`作業中か入力待ちになった${busyCount}つは残しました`] : []),
+      ...(activeCount ? [`作業中や入力待ちなどになった${activeCount}つは残しました`] : []),
       ...(errors.length ? [`${errors.length}つを終了できませんでした。${errors[0]}`] : []),
     ]
     if (notices.length) showMessage(notices.join('。'))

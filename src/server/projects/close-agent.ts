@@ -1,3 +1,4 @@
+import { isInactive } from '../../shared/project'
 import type { agentStatuses, closeTerminal } from '../terminal/terminal'
 import { isRestarting } from '../terminal/terminal'
 import {
@@ -13,6 +14,7 @@ import { removeWorktree, uncommittedChanges } from './repositories'
 
 export type CloseRequest = {
   confirmed?: string
+  keepIfActive?: boolean
   deleteWorktree?: string
   deleteBranch?: string
   forceDeleteBranch?: boolean
@@ -55,10 +57,12 @@ export async function closeAgent(
     closing,
     close,
     getAgentStatuses,
+    delegatingAgentIds,
   }: {
     closing: Set<string>
     close: typeof closeTerminal
     getAgentStatuses: typeof agentStatuses
+    delegatingAgentIds: () => Set<string>
   },
 ) {
   const { confirmed, sharingAgentIds = [], deleteWorktree } = request
@@ -86,6 +90,11 @@ export async function closeAgent(
   if (targetIds.some((id) => closing.has(id) || isRestarting(id))) return { error: '処理中です' }
   for (const id of targetIds) closing.add(id)
   try {
+    if (request.keepIfActive) {
+      const saved = savedAgents(dir).filter(({ id }) => id === agent.id)
+      const status = (await getAgentStatuses(saved, dir))[agent.id]
+      if (!isInactive(status) || delegatingAgentIds().has(agent.id)) return { warning: 'active' }
+    }
     const statuses = sharingAgents.length
       ? await getAgentStatuses(
           savedAgents(dir).filter(({ id }) => targetIds.includes(id)),

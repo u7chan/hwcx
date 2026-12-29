@@ -1,5 +1,5 @@
 import { useState } from 'hono/jsx'
-import type { Agent } from '../../shared/project'
+import { isInactive, type Agent } from '../../shared/project'
 import { DialogFrame } from '../dialog'
 import { agentDisplayName, agentStatuses, keepStatusesWhileClosing } from './agent-status-store'
 import { formatFinishedTime } from './clock'
@@ -8,11 +8,9 @@ import { closeDelegatedAgents } from './projects-store'
 import { ProviderIcon } from './provider-icons'
 import { Spinner } from './status-icon'
 
-const closableStates = new Set(['idle', 'done', 'stopped'])
-
 export function isClosableTogether({ id }: Agent) {
   const status = agentStatuses.value[id]
-  return !!status?.state && closableStates.has(status.state) && !status.waitingTrigger
+  return isInactive(status) && !status?.delegating
 }
 
 export function CloseDelegatedAgents({

@@ -147,6 +147,15 @@ export class DelegationReservations {
     return triggers
   }
 
+  delegatingAgentIds() {
+    return new Set(
+      [...this.pending(), ...this.launching].flatMap(({ delegation, recipientId }) => [
+        delegation.sourceAgentId,
+        ...(recipientId ? [recipientId] : []),
+      ]),
+    )
+  }
+
   outcomeOfFinishedTurn(sourceAgentId: string) {
     const reservation = this.requestsFrom(sourceAgentId).find(
       (request) => request.trigger && (this.launching.has(request) || this.isPending(request)),
