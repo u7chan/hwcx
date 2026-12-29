@@ -127,6 +127,7 @@ type Props = {
 export function Composer(props: Props) {
   const delegationDialog = useRef<HTMLDialogElement>(null)
   const [delegating, setDelegating] = useState(false)
+  const [movedText, setMovedText] = useState<string | undefined>(undefined)
   const isolatedRequestDialog = useRef<HTMLDialogElement>(null)
   const [requestingIsolated, setRequestingIsolated] = useState(false)
   const projects = projectsState.value
@@ -172,7 +173,8 @@ export function Composer(props: Props) {
         hash={hash}
         files={draft.files}
         error={draft.error}
-        openDelegation={() => {
+        openDelegation={(text) => {
+          setMovedText(text)
           setDelegating(true)
           void loadRemoteMcpServers()
           void loadDelegationPrompts()
@@ -191,8 +193,18 @@ export function Composer(props: Props) {
           dialogRef={delegationDialog}
           project={project}
           delegationSource={props.agent}
+          initialMessage={movedText}
+          onMessageChange={
+            movedText === undefined
+              ? undefined
+              : (message) => writeDraft(props.agent.projectId, props.agent.id, message)
+          }
           open={delegating}
-          onClose={() => setDelegating(false)}
+          onClose={() => {
+            setDelegating(false)
+            const draft = readDraft(props.agent.projectId, props.agent.id)
+            if (movedText !== undefined && draft !== movedText) reloadDraft(hash)
+          }}
         />
       )}
       {!props.hidden && <ModelInfo key={hash} agent={props.agent} />}
@@ -217,7 +229,7 @@ function MessageForm({
   hash: string
   files: File[]
   error?: string
-  openDelegation: () => void
+  openDelegation: (text: string | undefined) => void
   openIsolatedRequest: () => void
 }) {
   const input = useRef<HTMLTextAreaElement>(null)
@@ -458,7 +470,7 @@ function MessageForm({
               type="button"
               onClick={() => {
                 attachMenu.current?.hidePopover()
-                openDelegation()
+                openDelegation(shellMode ? undefined : input.current?.value)
               }}
             >
               <StrokeIcon path={agentIconPath} size={20} />

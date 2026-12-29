@@ -145,12 +145,16 @@ export function AddAgentDialog({
   dialogRef,
   project,
   delegationSource,
+  initialMessage,
+  onMessageChange,
   open,
   onClose,
 }: {
   dialogRef: RefObject<HTMLDialogElement | null>
   project: Project
   delegationSource?: Agent
+  initialMessage?: string
+  onMessageChange?: (message: string) => void
   open: boolean
   onClose: () => void
 }) {
@@ -168,6 +172,8 @@ export function AddAgentDialog({
         <AddAgentForm
           project={project}
           delegationSource={delegationSource}
+          initialMessage={initialMessage}
+          onMessageChange={onMessageChange}
           saving={saving}
           setSaving={setSaving}
           dialogRef={dialogRef}
@@ -180,12 +186,16 @@ export function AddAgentDialog({
 function AddAgentForm({
   project,
   delegationSource,
+  initialMessage = '',
+  onMessageChange,
   saving,
   setSaving,
   dialogRef,
 }: {
   project: Project
   delegationSource?: Agent
+  initialMessage?: string
+  onMessageChange?: (message: string) => void
   saving: boolean
   setSaving: (saving: boolean) => void
   dialogRef: RefObject<HTMLDialogElement | null>
@@ -243,7 +253,8 @@ function AddAgentForm({
       ? undefined
       : (prompts.find(({ id }) => id === savedPromptId) ?? prompts[0])
   const waitingForPrompts = !!delegationSource && !registeredPrompts && !!prompt
-  const [message, setMessage] = useState('')
+  const [message, setMessage] = useState(initialMessage)
+  const messageTooLong = !!prompt?.acceptsMessage && message.length > maxDelegationMessageLength
   const onGitHub =
     project.repository.kind === 'remote' && !!githubRepositoryUrl(project.repository.url)
   const [reserving, setReserving] = useState(working.value)
@@ -276,7 +287,7 @@ function AddAgentForm({
         data-covered={String(!!subpage)}
         onSubmit={async (event) => {
           event.preventDefault()
-          if (waitingForModel || waitingForPrompts || saving || !available) return
+          if (waitingForModel || waitingForPrompts || messageTooLong || saving || !available) return
           setSaving(true)
           const failure = await createAgent(project.id, {
             name: name.trim() || providers[provider],
@@ -293,7 +304,9 @@ function AddAgentForm({
           })
           setSaving(false)
           setError(failure)
-          if (!failure) dialogRef.current?.close()
+          if (failure) return
+          if (delegation?.message) onMessageChange?.('')
+          dialogRef.current?.close()
         }}
       >
         <strong>{project.name} にエージェントを追加</strong>
@@ -322,8 +335,17 @@ function AddAgentForm({
                 maxLength={maxDelegationMessageLength}
                 disabled={saving}
                 placeholder="例: 互換性を重点的に見てほしい"
-                onInput={(event) => setMessage((event.target as HTMLTextAreaElement).value)}
+                onInput={(event) => {
+                  const { value } = event.target as HTMLTextAreaElement
+                  setMessage(value)
+                  onMessageChange?.(value)
+                }}
               />
+              {messageTooLong && (
+                <small role="alert">
+                  {maxDelegationMessageLength}文字以内にしてください（現在{message.length}文字）
+                </small>
+              )}
             </label>
           )}
           {delegation && (
@@ -537,7 +559,11 @@ function AddAgentForm({
           <button type="button" disabled={saving} onClick={() => dialogRef.current?.close()}>
             キャンセル
           </button>
-          <button disabled={saving || !available || waitingForModel || waitingForPrompts}>
+          <button
+            disabled={
+              saving || !available || waitingForModel || waitingForPrompts || messageTooLong
+            }
+          >
             {saving && <Spinner />}
             {delegation ? (reserving ? '依頼を予約' : '作成して依頼') : '作成'}
           </button>
