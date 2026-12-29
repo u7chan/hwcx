@@ -9,6 +9,12 @@
 - `docker rm -f` の成否だけでは、前のコンテナが消えたか分からない。残っていると、同じ中継から新しい認証を受け取れるため、一覧から消えたことを確かめてから渡す（`src/server/isolation/container.ts`）。
 - ソケットはファイルではなくフォルダーごとマウントする。開き直すとファイルが別物になり、ファイルのマウントでは古いほうを指したままになる（`src/server/isolation/container.ts`）。
 
+## ブラウザー（playwright-cli）
+
+- ブラウザーは設定ファイルの `browserName` で指定する。環境変数 `PLAYWRIGHT_MCP_BROWSER=chromium` では、入れていない Chrome for Testing を探して起動に失敗する（`isolation/Dockerfile`）。
+- 出力先は `/tmp` にする。既定では実行したフォルダーに書き込むが、作業先のルートは読み取り専用で、成果物のフォルダーではログが混ざる（`isolation/Dockerfile`）。
+- `--with-deps` が入れる `fonts-wqy-zenhei` は消す。残すと、日本語が中国語の字形で表示されることがある（`isolation/Dockerfile`）。
+
 ## 見せるフォルダーの複製
 
 - 見せるフォルダーは、直接マウントせずに複製を渡す。直接マウントすると、後から増えたコンテンツが見え、`.env` や `node_modules` も名前を隠せない（`src/server/isolation/folders.ts`）。
