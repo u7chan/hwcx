@@ -8,6 +8,7 @@ export type Delegation = {
   sourceAgentId: string
   promptId: string
   message?: string
+  sourceMessage?: string
   trigger?: DelegationTrigger
 }
 
@@ -58,6 +59,7 @@ export const maxDelegationNameLength = 40
 export const maxDelegationTextLength = 8000
 export const maxSourceInstructionLength = 2000
 export const maxDelegationMessageLength = 2000
+export const maxSourceMessageLength = 10_000
 
 export const reviewPrompt: DelegationPrompt = {
   id: 'review',

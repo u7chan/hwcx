@@ -262,6 +262,15 @@
   scrollbar-width: thin;
 }
 
+.create-agent .recipient-message {
+  color: var(--color-exchange-to);
+
+  & textarea {
+    border-color: color-mix(in srgb, var(--color-exchange-to) 50%, var(--color-border));
+    color: var(--color-text);
+  }
+}
+
 .fixed-worktree {
   display: flex;
   justify-content: space-between;

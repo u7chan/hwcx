@@ -7,6 +7,7 @@ import {
   maxDelegationNameLength,
   maxDelegationTextLength,
   maxSourceInstructionLength,
+  maxSourceMessageLength,
   builtInPrompts,
   type DelegationPrompt,
   type DelegationPromptInput,
@@ -45,6 +46,11 @@ export function normalizeText(value: string, maxLength: number) {
 export function normalizeDelegationMessage(value: unknown) {
   if (value === undefined) return ''
   if (typeof value === 'string') return normalizeText(value, maxDelegationMessageLength)
+}
+
+export function normalizeSourceMessage(value: unknown) {
+  if (value === undefined) return ''
+  if (typeof value === 'string') return normalizeText(value, maxSourceMessageLength)
 }
 
 function normalizePrompt(body: DelegationPromptInput) {

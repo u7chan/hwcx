@@ -381,15 +381,15 @@ export async function createAgent(
     delegation: Delegation | undefined
     sourceAgentId: string | undefined
   },
-) {
+): Promise<{ error?: string; awaitsSourceMessage?: boolean }> {
   try {
     const response = await api.projects[':projectId'].agents.$post({
       param: { projectId },
       json: input,
     })
     const agent = await response.json()
-    if ('error' in agent) return agent.error
-    if ('accepted' in agent) return ''
+    if ('error' in agent) return { error: agent.error }
+    if ('accepted' in agent) return { awaitsSourceMessage: agent.awaitsSourceMessage }
     if (agent.outdatedBase)
       showMessage(`Fetch できなかったため、手元の ${agent.outdatedBase} から作成しました`)
     if (input.worktreeId === 'new') await loadProjects()
@@ -405,11 +405,13 @@ export async function createAgent(
       }
     }
     navigate(agentHash(projectId, agent.id), 'GUI')
-    return ''
+    return {}
   } catch {
-    return input.delegation
-      ? '結果を確認できませんでした。エージェント一覧と会話を確認してください'
-      : 'エージェントを作成できませんでした'
+    return {
+      error: input.delegation
+        ? '結果を確認できませんでした。エージェント一覧と会話を確認してください'
+        : 'エージェントを作成できませんでした',
+    }
   }
 }
 

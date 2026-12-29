@@ -67,6 +67,16 @@ const retryableFailures = [
   launchFailures.failed,
 ]
 
+function withSourceMessage({ prompt, sourceMessage }: LaunchDelegation) {
+  if (!sourceMessage) return prompt
+  const { sourceInstruction } = prompt
+  if (!sourceInstruction) return { ...prompt, sourceInstruction: sourceMessage }
+  return {
+    ...prompt,
+    sourceInstruction: `${sourceInstruction}\n\n## ユーザーからの伝言（ここまでの内容と食い違うときは、こちらを優先）\n\n${sourceMessage}`,
+  }
+}
+
 function isRetryable(request: ImmediateRequest | StoredReservation) {
   if (request.failure) return retryableFailures.includes(request.failure)
   return !!request.trigger && request.waitingFor === 'newPullRequest'
@@ -165,8 +175,9 @@ export class DelegationReservations {
   request(sourceAgentId: string, id?: string) {
     const request = this.requestsFrom(sourceAgentId).find((item) => item.id === id)
     if (!request) return
-    const { prompt, message } = request.delegation
-    return { text: prompt.text, message, sourceInstruction: prompt.sourceInstruction }
+    const { prompt, message, sourceMessage = '' } = request.delegation
+    const { text, sourceInstruction } = prompt
+    return { text, message, sourceInstruction, sourceMessage }
   }
 
   sendNow(projectId: string, agent: NewAgentSettings, delegation: LaunchDelegation) {
@@ -208,15 +219,17 @@ export class DelegationReservations {
     }
     if (this.isActive(sourceAgentId)) return 'exists'
     const failedReservations = this.requestsFrom(sourceAgentId).filter(
-      (request) => request.trigger && !this.confirming.has(request),
+      (request) =>
+        request.trigger && !this.confirming.has(request) && !request.delegation.sourceMessage,
     )
+    const awaitsSourceMessage = !!delegation.sourceMessage && !isBusy(terminal.status)
     const recipientId = newAgentId(this.dir)
     const reservation: StoredReservation = {
       recipientId,
       id: crypto.randomUUID(),
       projectId,
       agent,
-      delegation,
+      delegation: awaitsSourceMessage ? { ...delegation, sourceMessage: '' } : delegation,
       trigger,
       threadPrefix: terminal.threadPrefix,
       address: terminal.address,
@@ -233,7 +246,13 @@ export class DelegationReservations {
       throw error
     }
     this.events.changed()
-    return 'reserved'
+    return awaitsSourceMessage ? 'awaitingSourceMessage' : 'reserved'
+  }
+
+  unsentSourceMessage(sourceAgentId: string, id?: string) {
+    const request = this.requestsFrom(sourceAgentId).find((item) => item.id === id)
+    if (!request || this.confirming.has(request)) return ''
+    return request.delegation.sourceMessage ?? ''
   }
 
   cancel(sourceAgentId: string, id?: string) {
@@ -479,7 +498,7 @@ export class DelegationReservations {
       delegated = await this.messages.delegate(
         delegation.sourceAgentId,
         recipientId,
-        delegation.prompt,
+        withSourceMessage(delegation),
         delegation.message,
         { sourceSession: delegation.sourceSession, onConfirming },
       )

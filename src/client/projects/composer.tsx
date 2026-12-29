@@ -15,7 +15,7 @@ import { useEffect, useId, useRef, useState } from 'hono/jsx'
 import { agentHash, type Agent } from '../../shared/project'
 import { isShellCommand } from '../../shared/shell-command'
 import { ContextMeter } from './context-meter'
-import { currentThread, scheduledMessage } from './history-store'
+import { currentThread, scheduledMessage, sendMessage } from './history-store'
 import { ModelInfo } from './model-info'
 import { now } from '../now-store'
 import { appendPrompt, requestPrompt, requestedPrompt } from './favorite-prompts-store'
@@ -36,7 +36,7 @@ import {
 import { AddAgentDialog } from './add-agent'
 import { IsolatedRequestDialog } from './isolated-request'
 import { openIsolatedRequest as prepareIsolatedRequest } from './isolated-request-store'
-import { agentIconPath, projectsState, startAgent } from './projects-store'
+import { agentIconPath, projectsState, selectedAgentId, startAgent } from './projects-store'
 import { showDialog } from '../dialog'
 import { loadDelegationPrompts } from '../settings/delegation-prompts-store'
 import { isolationEnabled, loadIsolation } from '../settings/isolation-store'
@@ -137,14 +137,22 @@ export function Composer(props: Props) {
   const draft = restoredFiles.value
   const hash = agentHash(props.agent.projectId, props.agent.id)
   if (draft?.hash !== hash) return null
-  function settleMovedText() {
+  async function settleMovedText() {
     const moved = movedText.current
     movedText.current = null
     if (moved && moved.edited !== moved.original)
-      void replaceDraftText(props.agent.projectId, props.agent.id, moved.original, moved.edited)
+      await replaceDraftText(props.agent.projectId, props.agent.id, moved.original, moved.edited)
   }
   function editMovedText(edited: string) {
     if (movedText.current) movedText.current.edited = edited
+  }
+  async function finishDelegation(sourceMessage: string, awaitsSourceMessage: boolean) {
+    const { id, projectId } = props.agent
+    editMovedText('')
+    await settleMovedText()
+    if (!awaitsSourceMessage) return
+    const sent = selectedAgentId.peek() === id && (await sendMessage(sourceMessage))
+    if (!sent) await replaceDraftText(projectId, id, '', sourceMessage)
   }
   function openIsolatedRequest() {
     const { id, projectId, worktreeId } = props.agent
@@ -203,16 +211,15 @@ export function Composer(props: Props) {
           dialogRef={delegationDialog}
           project={project}
           delegationSource={props.agent}
-          initialMessage={movedText.current?.original}
-          onMessageChange={editMovedText}
-          onMessageSent={() => {
-            editMovedText('')
-            settleMovedText()
-          }}
+          initialSourceMessage={movedText.current?.original}
+          onSourceMessageChange={editMovedText}
+          onDelegated={(sourceMessage, awaitsSourceMessage) =>
+            void finishDelegation(sourceMessage, awaitsSourceMessage)
+          }
           open={delegating}
           onClose={() => {
             setDelegating(false)
-            settleMovedText()
+            void settleMovedText()
           }}
         />
       )}

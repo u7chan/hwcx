@@ -319,7 +319,7 @@ test('a request from an active conversation is accepted before the new agent rec
   expect(savedAgents(dir)).toHaveLength(3)
   const accepted = await post({ ...review, message: ' 互換性を\r\n重点的に ' })
   expect(accepted.status).toBe(201)
-  expect(await accepted.json()).toEqual({ accepted: true })
+  expect(await accepted.json()).toEqual({ accepted: true, awaitsSourceMessage: false })
   await Bun.sleep(1)
   const reviewer = savedAgents(dir).at(-1)!
   expect(savedAgents(dir)).toHaveLength(4)

@@ -86,6 +86,7 @@ function setup() {
   const closed: string[] = []
   const deliveries: string[] = []
   const sessions: (string | undefined)[] = []
+  const instructions: string[] = []
   const outcome = {
     delegated: 'sent' as DelegationResult,
     send: async (_onConfirming?: () => void) => {},
@@ -114,8 +115,9 @@ function setup() {
         new HistoryEvents(),
       ),
       {
-        delegate: async (_, id, _prompt, _message, options) => {
+        delegate: async (_, id, prompt, _message, options) => {
           deliveries.push(id)
+          instructions.push(prompt.sourceInstruction)
           sessions.push(options?.sourceSession)
           await outcome.send(options?.onConfirming)
           return outcome.delegated
@@ -198,14 +200,15 @@ function setup() {
     closing,
     deliveries,
     sessions,
+    instructions,
     outcome,
     github,
     terminal,
     create,
     reservations,
     change,
-    reserve: (trigger: DelegationTrigger) =>
-      reservations.reserve('sandbox', settings, delegation, trigger),
+    reserve: (trigger: DelegationTrigger, sourceMessage?: string) =>
+      reservations.reserve('sandbox', settings, { ...delegation, sourceMessage }, trigger),
   }
 }
 
@@ -369,6 +372,67 @@ test('a request reserved while idle waits for the next work', async () => {
   expect(reservations.view('claude')[0]?.state).toBe('currentTurn')
   await change({ status: 'done', completedTurns: 4 })
   expect(deliveries).toHaveLength(1)
+})
+
+test('a message for a working source is held until the request is sent', async () => {
+  const { reservations, instructions, reserve, change } = setup()
+  expect(await reserve('completed', '軽微な指摘は見送って')).toBe('reserved')
+  const { id } = reservations.view('claude')[0]!
+  expect(reservations.request('claude', id)?.sourceMessage).toBe('軽微な指摘は見送って')
+  expect(instructions).toEqual([])
+  await change({ status: 'done', completedTurns: 4 })
+  expect(instructions).toEqual(['軽微な指摘は見送って'])
+})
+
+test('a message for a blocked source is held as well', async () => {
+  const { source, reserve } = setup()
+  source.status = 'blocked'
+  expect(await reserve('completed', '伝言')).toBe('reserved')
+})
+
+test('a message for an idle source is left to be sent before the request, only once', async () => {
+  const { source, reservations, instructions, reserve, change } = setup()
+  source.status = 'idle'
+  expect(await reserve('completed', 'PR を出して')).toBe('awaitingSourceMessage')
+  const { id } = reservations.view('claude')[0]!
+  expect(reservations.unsentSourceMessage('claude', id)).toBe('')
+  await change({ status: 'working' })
+  await change({ status: 'done', completedTurns: 4 })
+  expect(instructions).toEqual([''])
+})
+
+test('a held message follows the instruction of the request', async () => {
+  const { reservations, instructions } = setup()
+  const prompt = { ...delegation.prompt, sourceInstruction: '回答を待つ' }
+  reservations.sendNow('sandbox', settings, { ...delegation, prompt, sourceMessage: '伝言' })
+  await Bun.sleep(1)
+  expect(instructions[0]).toMatch(/^回答を待つ\n\n## ユーザーからの伝言.*\n\n伝言$/)
+})
+
+test('an unsent message is kept with its failed request until taken back', async () => {
+  const { reservations, reserve, change } = setup()
+  await reserve('completed', '伝言')
+  await change({ threadPrefix: 'other' })
+  await change({ threadPrefix, status: 'working' })
+  expect(await reserve('completed')).toBe('reserved')
+  const failed = reservations.view('claude').find(({ failure }) => failure)!
+  expect(reservations.unsentSourceMessage('claude', failed.id)).toBe('伝言')
+})
+
+test('a message about to be sent is not given back when its request is dismissed', async () => {
+  const { reservations, outcome } = setup()
+  const finish = Promise.withResolvers<void>()
+  outcome.send = async (onConfirming) => {
+    onConfirming?.()
+    await finish.promise
+  }
+  reservations.sendNow('sandbox', settings, { ...delegation, sourceMessage: '伝言' })
+  await Bun.sleep(1)
+  const { id, state } = reservations.view('claude')[0]!
+  expect(state).toBe('confirming')
+  expect(reservations.unsentSourceMessage('claude', id)).toBe('')
+  finish.resolve()
+  await Bun.sleep(1)
 })
 
 const leavingBackgroundTasks = (repliedAtMs: number) => ({
@@ -988,7 +1052,7 @@ test('the API reserves a request and starts an agent and takes it back', async (
   const app = createApi(dir, { reservations, messages, open: async () => 't1' })
   const cookie = (await submit(app, 'register')).headers.get('set-cookie')!.split(';')[0]!
   const headers = { cookie, origin: 'http://localhost', 'Content-Type': 'application/json' }
-  const reserve = (trigger?: string, worktreeId = 'main') =>
+  const reserve = (trigger?: string, worktreeId = 'main', sourceMessage = '伝言') =>
     app.request('/projects/sandbox/agents', {
       method: 'POST',
       headers,
@@ -996,7 +1060,13 @@ test('the API reserves a request and starts an agent and takes it back', async (
         provider: 'codex',
         name: 'Codex',
         worktreeId,
-        delegation: { sourceAgentId: 'claude', promptId: 'review', message: '補足', trigger },
+        delegation: {
+          sourceAgentId: 'claude',
+          promptId: 'review',
+          message: '補足',
+          sourceMessage,
+          trigger,
+        },
       }),
     })
   const requestsFile = dir + '/delegation-reservations.json'
@@ -1005,7 +1075,12 @@ test('the API reserves a request and starts an agent and takes it back', async (
   rmSync(requestsFile, { recursive: true })
   expect((await reserve('unknown')).status).toBe(400)
   expect((await reserve('completed', 'new')).status).toBe(400)
-  expect(await (await reserve('completed')).json()).toEqual({ accepted: true })
+  for (const command of ['/new', '!ls', 'a'.repeat(10_001)])
+    expect((await reserve('completed', 'main', command)).status).toBe(400)
+  expect(await (await reserve('completed')).json()).toEqual({
+    accepted: true,
+    awaitsSourceMessage: false,
+  })
   expect((await reserve('completed')).status).toBe(409)
   expect(await Bun.file(dir + '/agents.json').json()).toHaveLength(4)
   const { id } = reservations.view('claude')[0]!
@@ -1015,6 +1090,7 @@ test('the API reserves a request and starts an agent and takes it back', async (
     text: reviewPrompt.text,
     message: '補足',
     sourceInstruction: reviewPrompt.sourceInstruction,
+    sourceMessage: '伝言',
   })
   expect((await read('codex')).status).toBe(404)
   const cancel = () =>
@@ -1025,7 +1101,7 @@ test('the API reserves a request and starts an agent and takes it back', async (
   mkdirSync(requestsFile + '.tmp')
   expect((await cancel()).status).toBe(503)
   rmSync(requestsFile + '.tmp', { recursive: true })
-  expect((await cancel()).status).toBe(200)
+  expect(await (await cancel()).json()).toEqual({ sourceMessage: '伝言' })
   expect((await cancel()).status).toBe(404)
   expect(await Bun.file(dir + '/agents.json').json()).toHaveLength(3)
   const retry = (id: string) =>
