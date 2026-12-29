@@ -243,6 +243,11 @@
   }
 }
 
+.appearance-note {
+  display: flex;
+  gap: 12px;
+}
+
 .settings-choice-label {
   display: flex;
   align-items: center;

@@ -112,7 +112,7 @@ export function SettingsLink({
 }: {
   icon: string
   label: string
-  note?: string
+  note?: Child
   failed?: boolean
   onOpen: () => void
 }) {
