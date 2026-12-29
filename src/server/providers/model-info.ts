@@ -71,7 +71,11 @@ type ModelInfo = {
   model: string
   effort?: string
   permissionMode?: keyof typeof permissionLabels
-  onScreen?: { id: string; effort: string }
+}
+
+export type ScreenSettings = {
+  permissionMode?: keyof typeof permissionLabels
+  selection?: { id: string; effort: string }
 }
 
 function codexModelOnScreen(footer: string[]) {
@@ -81,8 +85,24 @@ function codexModelOnScreen(footer: string[]) {
     return { id: match[1]!.toLowerCase().replaceAll(' ', '-'), effort: match[2]!.toLowerCase() }
   })
   const [onScreen, ...others] = shown
-  if (!onScreen || others.some((other) => !Bun.deepEquals(other, onScreen))) return {}
-  return { onScreen }
+  return others.every((other) => Bun.deepEquals(other, onScreen)) ? onScreen : undefined
+}
+
+function footerLines(screen: string) {
+  return screen
+    .trimEnd()
+    .split('\n')
+    .slice(-3)
+    .map((line) => line.trim())
+    .reverse()
+}
+
+export function parseScreenSettings(cli: Provider, screen: string): ScreenSettings {
+  const footer = footerLines(screen)
+  return {
+    permissionMode: parsePermissionMode(cli, footer),
+    selection: cli === 'codex' ? codexModelOnScreen(footer) : undefined,
+  }
 }
 
 export function parseModelInfo(
@@ -90,12 +110,7 @@ export function parseModelInfo(
   screen: string,
   selection?: Selection,
 ): ModelInfo | null {
-  const footer = screen
-    .trimEnd()
-    .split('\n')
-    .slice(-3)
-    .map((line) => line.trim())
-    .reverse()
+  const footer = footerLines(screen)
   const permissionMode = parsePermissionMode(cli, footer)
   if (cli === 'agy' && selection?.displayName && selection.model)
     return {
@@ -117,7 +132,6 @@ export function parseModelInfo(
     return { id, model, effort: selection.effort, permissionMode }
   }
   const codex = cli === 'codex' ? selection : undefined
-  const onScreen = codex ? codexModelOnScreen(footer) : {}
   for (const line of footer) {
     const match = patterns[cli].exec(line)
     if (!match) continue
@@ -129,17 +143,10 @@ export function parseModelInfo(
       id,
       effort: codex?.effort ?? match[2].toLowerCase(),
       ...(permissionMode ? { permissionMode } : {}),
-      ...onScreen,
     }
   }
   if (codex?.model)
-    return {
-      id: codex.model,
-      model: codex.model,
-      effort: codex.effort,
-      permissionMode,
-      ...onScreen,
-    }
+    return { id: codex.model, model: codex.model, effort: codex.effort, permissionMode }
   return null
 }
 

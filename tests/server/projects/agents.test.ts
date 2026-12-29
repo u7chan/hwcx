@@ -11,7 +11,7 @@ import {
   updateAgent,
   type Target,
 } from '../../../src/server/projects/agents'
-import { parseModelInfo } from '../../../src/server/providers/model-info'
+import { parseModelInfo, parseScreenSettings } from '../../../src/server/providers/model-info'
 import { readAgentSession, saveAgentSession } from '../../../src/server/projects/sessions'
 import { AgentMessages } from '../../../src/server/messaging/messages'
 import { HistoryEvents } from '../../../src/server/conversation/events'
@@ -606,7 +606,8 @@ test('settings are not applied after the agent changed while the model was check
     },
     getHistory: async () => ({
       messages: [],
-      modelInfo: parseModelInfo('codex', codexStatusLine, { model: 'unlisted' }),
+      modelInfo: parseModelInfo('codex', codexStatusLine, {}),
+      screenSettings: parseScreenSettings('codex', codexStatusLine),
       threadPrefix: '',
       working: false,
       blocked: false,

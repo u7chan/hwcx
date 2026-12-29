@@ -192,8 +192,8 @@ export function projectRoutes(
       }),
       readCatalog({ allowExpired: true }),
     ])
-    const info = conversation && typeof conversation === 'object' ? conversation.modelInfo : null
-    return currentSettings(agent, info, catalog)
+    const live = conversation && typeof conversation === 'object' ? conversation : undefined
+    return currentSettings(agent, live?.modelInfo ?? null, live?.screenSettings, catalog)
   }
 
   function enabledRemoteMcp() {
