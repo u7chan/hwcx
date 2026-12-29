@@ -1,11 +1,13 @@
 import { computed } from 'hono/jsx/signal'
 import { permissionLabels, providerLabels, type Agent } from '../../shared/project'
 import { now } from '../now-store'
+import { openAgentSettings } from './agent-settings-store'
 import { agentStatuses } from './agent-status-store'
 import { CachePie, cacheRemaining } from './cache-pie'
 import { formatClock, formatScheduledDay } from './clock'
+import { CopyButton } from './copy-button'
 import { EffortBadge } from './effort-badge'
-import { cacheExpiresAt, modelInfo, scheduledMessage } from './history-store'
+import { cacheExpiresAt, conversationIdle, modelInfo, scheduledMessage } from './history-store'
 import { InfoHint } from './info-hint'
 import { claudeAliasName, startupModelName } from './models-store'
 import { ProviderIcon } from './provider-icons'
@@ -17,6 +19,7 @@ import {
   mergedPullRequestIconPath,
   pullRequestIconPath,
   remoteIconPath,
+  settingsIconPath,
   skillsOffIconPath,
   systemPromptOutdatedIconPath,
   unlockIconPath,
@@ -130,6 +133,57 @@ function modelMetaLines(provider: Agent['provider'], info: { id: string; effort?
   return fields.join('\n')
 }
 
+function ModelDetails({
+  agent,
+  info,
+  close,
+}: {
+  agent: Agent
+  info: { id: string; effort?: string }
+  close: () => void
+}) {
+  const remoteMcpNames = agent.remoteMcpServers?.map(({ name }) => name) ?? []
+  return (
+    <>
+      <dl>
+        <dt>モデル</dt>
+        <dd>
+          <code>{info.id}</code>
+          <CopyButton text={info.id} />
+        </dd>
+        {info.effort && (
+          <>
+            <dt>エフォート</dt>
+            <dd>{info.effort}</dd>
+          </>
+        )}
+        {!agent.isolation && (
+          <>
+            <dt>動的 MCP</dt>
+            <dd>{remoteMcpNames.join('、') || 'なし'}</dd>
+          </>
+        )}
+      </dl>
+      <div class="model-actions">
+        <CopyButton text={modelMetaLines(agent.provider, info)} label="すべてコピー" />
+        {!agent.isolation && (
+          <button
+            type="button"
+            disabled={!conversationIdle.value}
+            onClick={() => {
+              close()
+              openAgentSettings(agent)
+            }}
+          >
+            <StrokeIcon size={16} path={settingsIconPath} />
+            設定を変更
+          </button>
+        )}
+      </div>
+    </>
+  )
+}
+
 function SystemPromptOutdatedMark({ agent }: { agent: Agent }) {
   const outdated = computed(() => agentStatuses.value[agent.id]?.systemPromptOutdated).value
   if (!outdated) return null
@@ -159,15 +213,20 @@ export function ModelInfo({ agent }: { agent: Agent }) {
   return (
     <div class="model-info">
       {info ? (
-        <InfoHint key={info.id} copyValues={[modelMetaLines(agent.provider, info), info.id]}>
-          {() => (
-            <>
-              <ProviderIcon id={agent.provider} />
-              <span class="model-name">{claudeAliasName(agent, info.id) ?? info.model}</span>
-              {info.effort && <EffortBadge effort={info.effort} />}
-            </>
-          )}
-        </InfoHint>
+        <span class="model-summary">
+          <InfoHint
+            key={info.id}
+            details={(close) => <ModelDetails agent={agent} info={info} close={close} />}
+          >
+            {() => (
+              <>
+                <ProviderIcon id={agent.provider} />
+                <span class="model-name">{claudeAliasName(agent, info.id) ?? info.model}</span>
+                {info.effort && <EffortBadge effort={info.effort} />}
+              </>
+            )}
+          </InfoHint>
+        </span>
       ) : (
         <span>
           <ProviderIcon id={agent.provider} />

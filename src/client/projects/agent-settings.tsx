@@ -1,7 +1,8 @@
-import { useState } from 'hono/jsx'
+import { useEffect, useRef, useState } from 'hono/jsx'
 import type { Agent } from '../../shared/project'
-import { DialogFrame } from '../dialog'
+import { DialogFrame, showDialog } from '../dialog'
 import { remoteMcpError, remoteMcpServers } from '../settings/remote-mcp-store'
+import { agentSettingsDialog, closeAgentSettings } from './agent-settings-store'
 import { EffortSlider } from './effort-slider'
 import { ModelSelect, useAgentModelChoice } from './model-select'
 import { restartWithSettings } from './projects-store'
@@ -12,29 +13,27 @@ import './agent-settings.css'
 
 type DialogRef = { current: HTMLDialogElement | null }
 
-export function AgentSettingsDialog({
-  dialogRef,
-  agent,
-  open,
-  onClose,
-}: {
-  dialogRef: DialogRef
-  agent: Agent
-  open: boolean
-  onClose: () => void
-}) {
+export function AgentSettingsDialog() {
+  const dialog = useRef<HTMLDialogElement>(null)
   const [saving, setSaving] = useState(false)
+  const state = agentSettingsDialog.value
+  const open = !!state?.open
+
+  useEffect(() => {
+    if (open) showDialog(dialog.current)
+  }, [open])
+
   return (
     <DialogFrame
-      dialogRef={dialogRef}
+      dialogRef={dialog}
       className="create-agent agent-settings"
       preventCancel={saving}
-      onClose={onClose}
+      onClose={closeAgentSettings}
     >
-      {open && (
+      {state?.open && (
         <AgentSettingsForm
-          dialogRef={dialogRef}
-          agent={agent}
+          dialogRef={dialog}
+          agent={state.agent}
           saving={saving}
           setSaving={setSaving}
         />
@@ -45,7 +44,7 @@ export function AgentSettingsDialog({
 
 function AgentSettingsForm({
   dialogRef,
-  agent: latestAgent,
+  agent,
   saving,
   setSaving,
 }: {
@@ -54,7 +53,6 @@ function AgentSettingsForm({
   saving: boolean
   setSaving: (saving: boolean) => void
 }) {
-  const [agent] = useState(latestAgent)
   const choice = useAgentModelChoice(agent)
   const model = choice.model.id || undefined
   const { effort } = choice
@@ -119,6 +117,7 @@ function AgentSettingsForm({
           <small>
             再起動して同じ会話を続けます。バックグラウンドで動いているコマンドは止まることがあります
           </small>
+          <small>TUI で変えたモデルやエフォートは、ここに出ている内容に戻ります</small>
         </div>
         {error && <small role="alert">{error}</small>}
         <footer>

@@ -14,7 +14,7 @@ import {
   settingsIconPath,
   trashIconPath,
 } from './stroke-icon'
-import { AgentSettingsDialog } from './agent-settings'
+import { openAgentSettings } from './agent-settings-store'
 import { ProviderIcon } from './provider-icons'
 import { agentDisplayName, agentStatuses, keepStatusesWhileClosing } from './agent-status-store'
 import { notificationsOn } from '../settings/notifications-store'
@@ -139,8 +139,6 @@ export function AgentMenu({
   const worktreeRequest = useRef(0)
   const menu = useRef<HTMLDivElement>(null)
   const close = useRef<HTMLDialogElement>(null)
-  const settings = useRef<HTMLDialogElement>(null)
-  const [changingSettings, setChangingSettings] = useState(false)
 
   function open(dialog: HTMLDialogElement | null) {
     menu.current?.hidePopover()
@@ -205,7 +203,7 @@ export function AgentMenu({
               再起動
             </button>
           )}
-          {!paused && !isolation && (
+          {agent && !paused && !isolation && (
             <button
               type="button"
               disabled={
@@ -214,9 +212,8 @@ export function AgentMenu({
                 startingAgentIds.value.has(agentId)
               }
               onClick={() => {
-                setChangingSettings(true)
-                void loadRemoteMcpServers()
-                open(settings.current)
+                menu.current?.hidePopover()
+                openAgentSettings(agent)
               }}
             >
               <StrokeIcon path={settingsIconPath} />
@@ -339,14 +336,6 @@ export function AgentMenu({
           </>
         )}
       </OptionsMenu>
-      {agent && (
-        <AgentSettingsDialog
-          dialogRef={settings}
-          agent={agent}
-          open={changingSettings}
-          onClose={() => setChangingSettings(false)}
-        />
-      )}
       <dialog
         class="agent-dialog"
         ref={close}

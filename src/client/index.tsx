@@ -4,6 +4,7 @@ import { FavoritePathsDialog } from './projects/favorite-paths'
 import { FavoritePromptsDialog } from './projects/favorite-prompts'
 import { EnvironmentDialog } from './environment/environment-dialog'
 import { NextAgentDialog } from './projects/add-agent'
+import { AgentSettingsDialog } from './projects/agent-settings'
 import { watchApprovals } from './projects/messaging-store'
 import { Logo } from './logo'
 import { watchGit } from './projects/git-store'
@@ -79,6 +80,7 @@ function App() {
       <FavoritePromptsDialog />
       <EnvironmentDialog />
       <NextAgentDialog />
+      <AgentSettingsDialog />
       <aside class="sidebar">
         <header class="app-header">
           <Logo onClick={() => navigateToTop(leaveBrowsedWorktree)} />
