@@ -172,7 +172,7 @@ function ModelDetails({
             disabled={!conversationIdle.value}
             onClick={() => {
               close()
-              openAgentSettings(agent)
+              void openAgentSettings(agent)
             }}
           >
             <StrokeIcon size={16} path={settingsIconPath} />
@@ -274,7 +274,15 @@ export function ModelInfo({ agent }: { agent: Agent }) {
       )}
       {mode && (
         <span class="permission-mode" data-permission-mode={mode}>
-          <InfoHint details={() => <span>権限の変更は TUI で行います</span>}>
+          <InfoHint
+            details={() => (
+              <span>
+                {agent.isolation
+                  ? '権限の変更は TUI で行います'
+                  : '権限は TUI か、モデル名を押して開く「設定を変更」で変えられます'}
+              </span>
+            )}
+          >
             {() => (
               <>
                 {mode === 'bypass' && <StrokeIcon size={16} path={unlockIconPath} />}

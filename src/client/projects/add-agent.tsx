@@ -4,8 +4,6 @@ import { Spinner } from './status-icon'
 import { type RefObject, useEffect, useRef, useState } from 'hono/jsx'
 import {
   providerLabels as providers,
-  permissionLabels,
-  permissionModes,
   isPermissionMode,
   isProvider,
   canDisableSkills,
@@ -49,6 +47,7 @@ import {
 import { DelegationPickerRow, DelegationPickerSubpage } from './delegation-picker'
 import { DelegationTriggerIcon, triggerLabels } from './delegation-trigger'
 import { blocked, working } from './history-store'
+import { PermissionPicker } from './permission-picker'
 import { RemoteMcpPicker, RemoteMcpPickerSubpage } from './remote-mcp-picker'
 import { slideMenu } from './slide-menu'
 import { StrokeIcon } from './stroke-icon'
@@ -72,23 +71,6 @@ const permissionModesWithoutLastChoices: Record<Provider, PermissionMode> = {
   codex: 'ask',
   claude: 'auto',
   agy: 'edits',
-}
-
-const permissionHints: Record<Provider, Partial<Record<PermissionMode, string>>> = {
-  codex: {
-    'read-only': 'ファイルの変更には確認が必要です',
-    ask: '必要なときに確認しながら進めます',
-    bypass: 'サンドボックスと確認を無効にします',
-  },
-  claude: {
-    ask: '編集やコマンドの前に確認します',
-    auto: '確認を減らし、危険な操作は自動で止めます',
-    bypass: 'ツールの使用確認を省略します',
-  },
-  agy: {
-    edits: 'ファイルの編集は確認せずに進めます',
-    bypass: 'ツールの使用確認を省略します',
-  },
 }
 
 function worktreeLabel({ branch, path }: Worktree) {
@@ -493,24 +475,21 @@ function AddAgentForm({
           )}
           <ModelSelect choice={choice} saving={saving} />
           <EffortSlider choice={choice} saving={saving} />
-          <div class="permission-picker" data-permission-mode={permissionMode}>
-            権限モード
-            <ModeSwitch
-              value={permissionMode}
-              options={permissionModes[provider].map((mode) => [mode, permissionLabels[mode]])}
-              disabled={saving}
-              onChange={(mode) => {
-                save('permission:' + provider, mode)
-                setPermissionMode(mode)
-              }}
-            />
-            <small class="permission-hint">{permissionHints[provider][permissionMode]}</small>
+          <PermissionPicker
+            provider={provider}
+            value={permissionMode}
+            disabled={saving}
+            onChange={(mode) => {
+              save('permission:' + provider, mode)
+              setPermissionMode(mode)
+            }}
+          >
             {permissionUnsaved ? (
               <small>権限モードの選択を保存できませんでした</small>
             ) : (
               !lastChoicesLoaded.value && <small>前回の選択を読み込めませんでした</small>
             )}
-          </div>
+          </PermissionPicker>
           <details
             class="advanced-settings"
             onToggle={(event: Event) => {

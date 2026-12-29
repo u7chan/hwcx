@@ -6,7 +6,12 @@ import { readAgentSession, saveAgentSession } from '../projects/sessions'
 import type { LinkedFile } from './linked-files'
 import { requireCli } from '../terminal/installation'
 import { findTerminal, isStartingTerminal } from '../terminal/terminal'
-import { parseModelInfo, readModelSources } from '../providers/model-info'
+import {
+  parseModelInfo,
+  parseScreenSettings,
+  readModelSources,
+  type ScreenSettings,
+} from '../providers/model-info'
 import { asksRepositoryTrust, showsTrustPrompt } from '../terminal/trust'
 import { claudeHomeOf } from '../providers/claude'
 import { providerOf } from '../providers/providers'
@@ -51,6 +56,7 @@ function formatConversation(
   modelInfo: ReturnType<typeof parseModelInfo>,
   threadPrefix: string,
   state: {
+    screenSettings?: ScreenSettings
     statusSinceMs?: number
     working: boolean
     blocked: boolean
@@ -66,6 +72,7 @@ function formatConversation(
     ...(context ? { context } : {}),
     ...(history.cacheExpiresAt ? { cacheExpiresAt: history.cacheExpiresAt } : {}),
     modelInfo,
+    ...(state.screenSettings ? { screenSettings: state.screenSettings } : {}),
     threadPrefix,
     ...(state.statusSinceMs ? { statusSinceMs: state.statusSinceMs } : {}),
     working: state.working,
@@ -130,6 +137,7 @@ export async function readConversation(agent: Target, dir?: string) {
         )
       : undefined
   return formatConversation(history, modelInfo, threadPrefix, {
+    screenSettings: parseScreenSettings(cli, sources.screen),
     statusSinceMs: terminal.statusSinceMs,
     working: terminal.status === 'working',
     blocked,

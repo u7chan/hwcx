@@ -23,7 +23,10 @@ import type { AuthBindings } from '../auth/auth'
 import { forgetProjectChoices } from '../app-settings/last-choices'
 import { forgetProjectVariables } from '../environment/variables'
 import { validator } from 'hono/validator'
+import { isLaunchablePermissionMode } from '../providers/commands'
 import { offersModel, type getCatalog } from '../providers/models'
+import type { readConversation } from '../conversation/history'
+import { currentSettings } from './current-settings'
 import { providers } from '../providers/providers'
 import {
   agentStatuses,
@@ -99,6 +102,8 @@ function isWorkspacePath(path: unknown): path is string {
   )
 }
 
+const permissionModeError = '権限モードを選び直してください'
+const skillsError = 'スキルの設定を選び直してください'
 const modelError = 'モデルとエフォートを選び直してください'
 const remoteMcpChangedError = '選んだ MCP の登録が変わっています。開き直してからお試しください'
 
@@ -156,8 +161,10 @@ export function projectRoutes(
     launch,
     reservations,
     readCatalog,
+    getHistory,
   }: {
     readCatalog: typeof getCatalog
+    getHistory: typeof readConversation
     open: typeof openTerminal
     close: typeof closeTerminal
     restart: typeof restartTerminal
@@ -175,6 +182,18 @@ export function projectRoutes(
       offersModel(await readCatalog({ allowExpired: true }), provider, model, effort) ||
       offersModel(await readCatalog(), provider, model, effort)
     )
+  }
+
+  async function readCurrentSettings(agent: Target, path: string) {
+    const [conversation, catalog] = await Promise.all([
+      getHistory(agent).catch((error) => {
+        console.error(path, error)
+        return null
+      }),
+      readCatalog({ allowExpired: true }),
+    ])
+    const live = conversation && typeof conversation === 'object' ? conversation : undefined
+    return currentSettings(agent, live?.modelInfo ?? null, live?.screenSettings, catalog)
   }
 
   function enabledRemoteMcp() {
@@ -406,12 +425,12 @@ export function projectRoutes(
         if (sourceAgentId !== undefined && typeof sourceAgentId !== 'string')
           return c.json({ error: '追加元のエージェントを確認してください' }, 400)
         if (permissionMode !== undefined && !isPermissionMode(provider, permissionMode))
-          return c.json({ error: '権限モードを選び直してください' }, 400)
+          return c.json({ error: permissionModeError }, 400)
         if (
           skillsDisabled !== undefined &&
           (typeof skillsDisabled !== 'boolean' || (skillsDisabled && !canDisableSkills(provider)))
         )
-          return c.json({ error: 'スキルの設定を選び直してください' }, 400)
+          return c.json({ error: skillsError }, 400)
         if (compactionPostponed !== undefined && typeof compactionPostponed !== 'boolean')
           return c.json({ error: '自動圧縮の設定を選び直してください' }, 400)
         if (model !== undefined || effort !== undefined) {
@@ -716,60 +735,77 @@ export function projectRoutes(
         return c.json({ ok: true }, 200)
       },
     )
+    .get('/agents/:id/settings', async (c) => {
+      const agent = findTarget(dir, c.req.param('id'))
+      if (!agent) return c.json({ error: 'エージェントが見つかりません' }, 404)
+      return c.json(await readCurrentSettings(agent, c.req.path), 200)
+    })
     .put(
       '/agents/:id/settings',
       validator('json', (body: AgentSettings, c) => {
-        const { model, effort, remoteMcpNames, previous } = body ?? {}
+        const { model, effort, permissionMode, skillsDisabled, remoteMcpNames, previous, shown } =
+          body ?? {}
         if (
           (model !== undefined && typeof model !== 'string') ||
           (effort !== undefined && typeof effort !== 'string')
         )
           return c.json({ error: modelError }, 400)
+        if (typeof skillsDisabled !== 'boolean') return c.json({ error: skillsError }, 400)
         if (
           !Array.isArray(remoteMcpNames) ||
           !remoteMcpNames.every((name) => typeof name === 'string')
         )
           return c.json({ error: 'MCP を選び直してください' }, 400)
-        if (!previous || typeof previous !== 'object')
+        if (!previous || typeof previous !== 'object' || !shown || typeof shown !== 'object')
           return c.json({ error: '画面を開き直してからお試しください' }, 400)
-        return { model, effort, remoteMcpNames, previous }
+        return { model, effort, permissionMode, skillsDisabled, remoteMcpNames, previous, shown }
       }),
       async (c) => {
         const id = c.req.param('id')
-        const { model, effort, remoteMcpNames, previous } = c.req.valid('json')
+        const { model, effort, permissionMode, skillsDisabled, remoteMcpNames, previous, shown } =
+          c.req.valid('json')
         const edited = findTarget(dir, id)
         if (!edited) return c.json({ error: 'エージェントが見つかりません' }, 404)
         if (edited.isolation)
           return c.json({ error: '隔離エージェントの設定は変更できません' }, 400)
+        if (
+          permissionMode !== edited.permissionMode &&
+          !isLaunchablePermissionMode(edited.cli, permissionMode)
+        )
+          return c.json({ error: permissionModeError }, 400)
+        if (skillsDisabled && !canDisableSkills(edited.cli))
+          return c.json({ error: skillsError }, 400)
         const modelChanged = model !== previous.model || effort !== previous.effort
         if (modelChanged && !(await isOffered(edited.cli, model, effort)))
           return c.json({ error: modelError }, 400)
+        const current = await readCurrentSettings(edited, c.req.path)
         const agent = findTarget(dir, id)
         if (!agent) return c.json({ error: 'エージェントが見つかりません' }, 404)
         if (
+          !Bun.deepEquals(current, shown) ||
           agent.model !== previous.model ||
           agent.effort !== previous.effort ||
+          agent.permissionMode !== previous.permissionMode ||
+          !!agent.skillsDisabled !== !!previous.skillsDisabled ||
           !Bun.deepEquals(agent.remoteMcpServers ?? [], previous.remoteMcpServers ?? [])
         )
           return c.json({ error: '設定が変わっています。開き直してからお試しください' }, 409)
         const enabled = enabledRemoteMcp()
-        const current = agent.remoteMcpServers ?? []
+        const chosen = agent.remoteMcpServers ?? []
         const selectable = [
           ...enabled,
-          ...current.filter(({ name }) => !enabled.some((server) => server.name === name)),
+          ...chosen.filter(({ name }) => !enabled.some((server) => server.name === name)),
         ]
         const selected = selectable.filter(({ name }) => remoteMcpNames.includes(name))
         if (selected.length !== remoteMcpNames.length)
           return c.json({ error: remoteMcpChangedError }, 400)
-        const remoteMcpChanged =
-          selected.length !== current.length ||
-          !selected.every((server) => current.some((item) => Bun.deepEquals(item, server)))
-        if (!modelChanged && !remoteMcpChanged) return c.json({ ok: true }, 200)
         let saved = false
         const failure = await restartAgent(agent, () => {
           const settings = {
             model,
             effort,
+            permissionMode,
+            skillsDisabled,
             remoteMcpServers: selected.length ? selected : undefined,
           }
           saved = updateAgent(dir, id, settings)

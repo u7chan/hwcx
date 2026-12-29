@@ -1,12 +1,28 @@
 import { signal } from 'hono/jsx/signal'
-import type { Agent } from '../../shared/project'
+import type { Agent, CurrentSettings } from '../../shared/project'
+import { api } from '../api'
 import { loadRemoteMcpServers } from '../settings/remote-mcp-store'
 
-export const agentSettingsDialog = signal<{ agent: Agent; open: boolean } | null>(null)
+export const agentSettingsDialog = signal<{
+  agent: Agent
+  open: boolean
+  current?: CurrentSettings
+} | null>(null)
 
-export function openAgentSettings(agent: Agent) {
+async function readCurrentSettings({ id, model, effort, permissionMode }: Agent) {
+  try {
+    const response = await api.agents[':id'].settings.$get({ param: { id } })
+    if (response.ok) return await response.json()
+  } catch {}
+  return { model, effort, permissionMode, modelConfirmed: false, permissionRead: false }
+}
+
+export async function openAgentSettings(agent: Agent) {
   void loadRemoteMcpServers()
-  agentSettingsDialog.value = { agent, open: true }
+  const opened = { agent, open: true }
+  agentSettingsDialog.value = opened
+  const current = await readCurrentSettings(agent)
+  if (agentSettingsDialog.value === opened) agentSettingsDialog.value = { ...opened, current }
 }
 
 export function closeAgentSettings() {

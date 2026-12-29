@@ -182,6 +182,7 @@ export function createApi(dir: string, overrides: Partial<Dependencies> = {}) {
       '/',
       projectRoutes(dir, closing, {
         readCatalog,
+        getHistory,
         open,
         close,
         restart,

@@ -11,6 +11,7 @@ import {
   updateAgent,
   type Target,
 } from '../../../src/server/projects/agents'
+import { parseModelInfo, parseScreenSettings } from '../../../src/server/providers/model-info'
 import { readAgentSession, saveAgentSession } from '../../../src/server/projects/sessions'
 import { AgentMessages } from '../../../src/server/messaging/messages'
 import { HistoryEvents } from '../../../src/server/conversation/events'
@@ -493,6 +494,11 @@ test('switching compaction saves the setting only when the agent is restarted', 
   expect(findTarget(dir, 'claude')?.compactionPostponed).toBe(false)
 })
 
+function unread(id: string) {
+  const { model, effort, permissionMode } = findTarget(dir, id) ?? {}
+  return { model, effort, permissionMode, modelConfirmed: false, permissionRead: false }
+}
+
 test('changing settings saves them only when the agent is restarted', async () => {
   const demo = { name: 'demo', url: 'http://demo.local/mcp' }
   const unregistered = { name: 'unregistered', url: 'http://old.local/mcp' }
@@ -514,6 +520,7 @@ test('changing settings saves them only when the agent is restarted', async () =
   let restarts = 0
   const app = createApi(dir, {
     readCatalog: async () => ({ codex: [], claude: [], agy: [] }),
+    getHistory: async () => null,
     restart: async (_agent, _resume, _dir, updateSettings) => {
       restarts++
       if (outcome === 'busy') return 'busy'
@@ -532,7 +539,10 @@ test('changing settings saves them only when the agent is restarted', async () =
         body: JSON.stringify({
           model: 'saved-model',
           effort: 'low',
+          permissionMode: findTarget(dir, id)?.permissionMode,
+          skillsDisabled: false,
           previous: findTarget(dir, id) ?? {},
+          shown: unread(id),
           ...changes,
         }),
       })
@@ -553,7 +563,10 @@ test('changing settings saves them only when the agent is restarted', async () =
   ])
     expect(await change('claude', { remoteMcpNames })).toBe(400)
   expect(await change('codex', { remoteMcpNames: ['unregistered'] })).toBe(400)
-  expect(await change('claude', { remoteMcpNames: ['unregistered'] })).toBe(200)
+  const kept = { remoteMcpNames: ['unregistered'] }
+  for (const permissionMode of ['custom', 'read-only', 'toString', 1])
+    expect(await change('claude', { ...kept, permissionMode })).toBe(400)
+  expect(await change('claude', { ...kept, skillsDisabled: 'yes' })).toBe(400)
   expect(restarts).toBe(0)
 
   expect(await change('claude', { remoteMcpNames: ['demo', 'unregistered'] })).toBe(409)
@@ -563,6 +576,14 @@ test('changing settings saves them only when the agent is restarted', async () =
   expect(servers('claude')).toEqual([demo, unregistered])
   expect(launched).toMatchObject({ id: 'claude', remoteMcpServers: [demo, unregistered] })
   expect(servers('codex')).toBeUndefined()
+  expect(await change('claude', { ...kept, permissionMode: 'plan', skillsDisabled: true })).toBe(
+    200,
+  )
+  expect(launched).toMatchObject({ permissionMode: 'plan', skillsDisabled: true })
+  expect(findTarget(dir, 'claude')).toMatchObject({ permissionMode: 'plan', skillsDisabled: true })
+  const unchangedRestarts = restarts
+  expect(await change('claude', { ...kept, skillsDisabled: true })).toBe(200)
+  expect(restarts).toBe(unchangedRestarts + 1)
   expect(await change('claude', { remoteMcpNames: [] })).toBe(200)
   expect(servers('claude')).toBeUndefined()
   outcome = 'failed'
@@ -573,6 +594,7 @@ test('changing settings saves them only when the agent is restarted', async () =
 test('settings are not applied after the agent changed while the model was checked', async () => {
   const offered = { id: 'new', name: 'New', efforts: ['low'], isDefault: true }
   const catalog = { codex: [offered], claude: [offered], agy: [offered] }
+  let codexStatusLine = 'Full Access'
   let checking = Promise.withResolvers<void>()
   let resume = Promise.withResolvers<void>()
   let restarts = 0
@@ -582,6 +604,14 @@ test('settings are not applied after the agent changed while the model was check
       await resume.promise
       return catalog
     },
+    getHistory: async () => ({
+      messages: [],
+      modelInfo: parseModelInfo('codex', codexStatusLine, {}),
+      screenSettings: parseScreenSettings('codex', codexStatusLine),
+      threadPrefix: '',
+      working: false,
+      blocked: false,
+    }),
     close: async () => ({}),
     restart: async (_agent, _resume, _dir, updateSettings) => {
       restarts++
@@ -596,15 +626,18 @@ test('settings are not applied after the agent changed while the model was check
   const changeDuring = async (id: string, interruption: () => unknown) => {
     checking = Promise.withResolvers()
     resume = Promise.withResolvers()
-    const { model, effort, remoteMcpServers } = findTarget(dir, id)!
+    const { model, effort, permissionMode, skillsDisabled, remoteMcpServers } = findTarget(dir, id)!
     const response = app.request('/agents/' + id + '/settings', {
       method: 'PUT',
       headers,
       body: JSON.stringify({
         model: 'new',
         effort: 'low',
+        permissionMode,
+        skillsDisabled: !!skillsDisabled,
         remoteMcpNames: [],
-        previous: { model, effort, remoteMcpServers },
+        previous: { model, effort, permissionMode, skillsDisabled, remoteMcpServers },
+        shown: { ...unread(id), permissionMode: 'bypass', permissionRead: true },
       }),
     })
     await checking.promise
@@ -613,6 +646,8 @@ test('settings are not applied after the agent changed while the model was check
     return (await response).status
   }
 
+  expect(await changeDuring('codex', () => (codexStatusLine = 'Read Only'))).toBe(409)
+  codexStatusLine = 'Full Access'
   expect(await changeDuring('codex', () => post('/agents/codex/pause'))).toBe(409)
   expect(findTarget(dir, 'codex')).toMatchObject({ paused: true })
   expect(findTarget(dir, 'codex')?.model).not.toBe('new')
@@ -622,15 +657,23 @@ test('settings are not applied after the agent changed while the model was check
     409,
   )
   expect(findTarget(dir, 'claude')?.remoteMcpServers).toEqual(remoteMcpServers)
+  for (const changes of [{ permissionMode: 'ask' }, { skillsDisabled: true }] as const) {
+    expect(await changeDuring('claude', () => updateAgent(dir, 'claude', changes))).toBe(409)
+    expect(findTarget(dir, 'claude')).toMatchObject(changes)
+  }
+  expect(await changeDuring('claude', () => (codexStatusLine = 'Ask for approval'))).toBe(409)
+  codexStatusLine = 'Full Access'
   expect(restarts).toBe(0)
   expect(await changeDuring('claude', () => {})).toBe(200)
   expect(findTarget(dir, 'claude')).toMatchObject({ model: 'new', effort: 'low' })
 })
 
-test('a removed agent is not launched when its settings cannot be saved', async () => {
+test('settings that cannot be applied or saved do not launch the agent', async () => {
   writeRemoteMcp(dir, [{ name: 'demo', url: 'http://demo.local/mcp' }])
   let launched = false
   const app = createApi(dir, {
+    readCatalog: async () => ({ codex: [], claude: [], agy: [] }),
+    getHistory: async () => null,
     restart: async (agent, _resume, _dir, updateSettings) => {
       removeAgent(dir, agent.id)
       updateSettings?.()
@@ -640,10 +683,21 @@ test('a removed agent is not launched when its settings cannot be saved', async 
   })
   const headers = { 'Content-Type': 'application/json', cookie: '' }
   headers.cookie = (await submit(app, 'register')).headers.get('set-cookie')!.split(';')[0]!
+  const unsupported = await app.request('/agents/agy/settings', {
+    method: 'PUT',
+    headers,
+    body: JSON.stringify({ skillsDisabled: true, remoteMcpNames: [], previous: {}, shown: {} }),
+  })
+  expect(unsupported.status).toBe(400)
   const response = await app.request('/agents/claude/settings', {
     method: 'PUT',
     headers,
-    body: JSON.stringify({ remoteMcpNames: ['demo'], previous: {} }),
+    body: JSON.stringify({
+      skillsDisabled: false,
+      remoteMcpNames: ['demo'],
+      previous: {},
+      shown: unread('claude'),
+    }),
   })
   expect(response.status).toBe(503)
   expect(launched).toBe(false)

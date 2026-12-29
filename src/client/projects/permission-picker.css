@@ -1,0 +1,53 @@
+.agent-dialog .permission-picker {
+  & .mode-switch button {
+    padding-inline: 2px;
+    font-size: 14px;
+    white-space: nowrap;
+  }
+
+  & .mode-switch:has(> button:nth-child(3)) {
+    --switch-gap: 3px;
+    grid-template-columns: repeat(3, 1fr);
+    gap: var(--switch-gap);
+
+    &::before {
+      right: auto;
+      width: calc((100% - 12px) / 3);
+    }
+  }
+
+  & .mode-switch:has(> button:nth-child(4)) {
+    grid-template-columns: repeat(4, 1fr);
+
+    &::before {
+      width: calc((100% - 15px) / 4);
+    }
+
+    & button {
+      font-size: 12px;
+    }
+
+    &:has(> button:nth-child(4)[aria-pressed='true'])::before {
+      transform: translateX(calc(300% + var(--switch-gap) * 3));
+    }
+  }
+
+  &:not([data-permission-mode]) .mode-switch::before {
+    display: none;
+  }
+
+  & small {
+    color: var(--color-text-muted);
+    text-wrap: auto;
+  }
+
+  &[data-permission-mode='bypass'] {
+    & .mode-switch::before {
+      background: var(--color-danger);
+    }
+
+    & .permission-hint {
+      color: var(--color-danger);
+    }
+  }
+}

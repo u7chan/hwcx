@@ -53,6 +53,13 @@ const permissionArgs: {
   },
 }
 
+export function isLaunchablePermissionMode(
+  provider: Provider,
+  mode: unknown,
+): mode is PermissionMode {
+  return typeof mode === 'string' && Object.hasOwn(permissionArgs[provider], mode)
+}
+
 const skillsOffArgs = {
   claude: ['--disallowedTools', 'Skill'],
   codex: ['-c', 'skills.include_instructions=false'],

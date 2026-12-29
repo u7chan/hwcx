@@ -14,7 +14,7 @@ const patterns = {
 
 const permissionModePatterns = {
   claude: /^\W*(manual|accept edits|plan|auto|bypass permissions)(?: mode)? on\b/i,
-  codex: / · (ask for approval|approve for me|full access|read only|custom permissions)(?: ·|$)/i,
+  codex: /^(ask for approval|approve for me|full access|read only|custom permissions)$/i,
   agy: /(?:^|\s)(accept-edits|auto|plan) · /i,
 }
 
@@ -32,7 +32,21 @@ const permissionModeLabels: Record<string, keyof typeof permissionLabels> = {
   'custom permissions': 'custom',
 }
 
+function codexStatusItems(footer: string[]) {
+  const blank = footer.indexOf('')
+  const statusLines = blank === -1 ? footer : footer.slice(0, blank)
+  return statusLines.flatMap((line) => line.split(' · ')).map((item) => item.trim())
+}
+
+function parseCodexPermissionMode(footer: string[]) {
+  const modes = codexStatusItems(footer)
+    .filter((item) => permissionModePatterns.codex.test(item))
+    .map((item) => permissionModeLabels[item.toLowerCase()])
+  return new Set(modes).size === 1 ? modes[0] : undefined
+}
+
 function parsePermissionMode(cli: Provider, footer: string[]) {
+  if (cli === 'codex') return parseCodexPermissionMode(footer)
   for (const line of footer) {
     const phrase = permissionModePatterns[cli].exec(line)?.[1]
     if (phrase) return permissionModeLabels[phrase.toLowerCase()]
@@ -52,13 +66,51 @@ export function claudeSelection(
   }
 }
 
-export function parseModelInfo(cli: Provider, screen: string, selection?: Selection) {
-  const footer = screen
+type ModelInfo = {
+  id: string
+  model: string
+  effort?: string
+  permissionMode?: keyof typeof permissionLabels
+}
+
+export type ScreenSettings = {
+  permissionMode?: keyof typeof permissionLabels
+  selection?: { id: string; effort: string }
+}
+
+function codexModelOnScreen(footer: string[]) {
+  const shown = codexStatusItems(footer).flatMap((item) => {
+    const match = patterns.codex.exec(item)
+    if (!match) return []
+    return { id: match[1]!.toLowerCase().replaceAll(' ', '-'), effort: match[2]!.toLowerCase() }
+  })
+  const [onScreen, ...others] = shown
+  return others.every((other) => Bun.deepEquals(other, onScreen)) ? onScreen : undefined
+}
+
+function footerLines(screen: string) {
+  return screen
     .trimEnd()
     .split('\n')
     .slice(-3)
     .map((line) => line.trim())
     .reverse()
+}
+
+export function parseScreenSettings(cli: Provider, screen: string): ScreenSettings {
+  const footer = footerLines(screen)
+  return {
+    permissionMode: parsePermissionMode(cli, footer),
+    selection: cli === 'codex' ? codexModelOnScreen(footer) : undefined,
+  }
+}
+
+export function parseModelInfo(
+  cli: Provider,
+  screen: string,
+  selection?: Selection,
+): ModelInfo | null {
+  const footer = footerLines(screen)
   const permissionMode = parsePermissionMode(cli, footer)
   if (cli === 'agy' && selection?.displayName && selection.model)
     return {
