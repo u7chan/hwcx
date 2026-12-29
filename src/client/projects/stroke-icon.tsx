@@ -56,6 +56,8 @@ export const fetchIconPath =
 
 export const pullIconPath = 'M12 3v13m-5-5 5 5 5-5M5 21h14'
 
+export const settingsIconPath = 'M4 7h9m6 0h1M4 17h1m6 0h9M16 4.5v5M8 14.5v5'
+
 export const refreshIconPath = 'M21 12a9 9 0 1 1-9-9c2.5 0 4.9 1 6.7 2.7L21 8M21 3v5h-5'
 
 export const terminalIconPath =

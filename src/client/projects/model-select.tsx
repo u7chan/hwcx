@@ -1,5 +1,5 @@
 import { useState } from 'hono/jsx'
-import type { Model, Provider } from '../../shared/project'
+import type { Agent, Model, Provider } from '../../shared/project'
 import { SelectBox } from '../select-box'
 import { readLastChoice, saveLastChoice } from '../settings/last-choices-store'
 import { catalog, isClaudeInAgy, loadModels, offeredModels } from './models-store'
@@ -30,6 +30,34 @@ export function useModelChoice(projectId: string, provider: Provider) {
   }
 }
 
+export function useAgentModelChoice({ provider, model: savedId = '', effort: savedEffort }: Agent) {
+  const [modelId, setModelId] = useState(savedId)
+  const [level, setLevel] = useState(savedEffort)
+  const offered = offeredModels(provider)
+  const saved = offered.find(({ id }) => id === savedId) ??
+    catalog.value?.[provider].find(({ id }) => id === savedId) ?? {
+      id: savedId,
+      name: savedId || 'CLI の設定',
+      efforts: savedEffort ? [savedEffort] : [],
+      isDefault: false,
+    }
+  const models = offered.includes(saved) ? offered : [saved, ...offered]
+  const model = models.find(({ id }) => id === modelId) ?? saved
+  const { efforts } = model
+  const effort = level && efforts.includes(level) ? level : (model.defaultEffort ?? efforts[0])
+  return {
+    provider,
+    models,
+    model,
+    efforts,
+    effort,
+    selectModel: setModelId,
+    selectEffort: setLevel,
+  }
+}
+
+export type ModelChoice = ReturnType<typeof useModelChoice> | ReturnType<typeof useAgentModelChoice>
+
 function ModelOptions({ models }: { models: Model[] }) {
   return (
     <>
@@ -42,13 +70,7 @@ function ModelOptions({ models }: { models: Model[] }) {
   )
 }
 
-export function ModelSelect({
-  choice,
-  saving,
-}: {
-  choice: ReturnType<typeof useModelChoice>
-  saving: boolean
-}) {
+export function ModelSelect({ choice, saving }: { choice: ModelChoice; saving: boolean }) {
   const { provider, models, model, selectModel } = choice
   const claudeModels = models.filter(({ id }) => isClaudeInAgy(provider, id))
   if (model)

@@ -1,13 +1,7 @@
-import type { useModelChoice } from './model-select'
+import type { ModelChoice } from './model-select'
 import './effort-slider.css'
 
-export function EffortSlider({
-  choice,
-  saving,
-}: {
-  choice: ReturnType<typeof useModelChoice>
-  saving: boolean
-}) {
+export function EffortSlider({ choice, saving }: { choice: ModelChoice; saving: boolean }) {
   const { effort, efforts, selectEffort } = choice
   if (!effort) return null
   const index = efforts.indexOf(effort)

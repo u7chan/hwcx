@@ -7,7 +7,14 @@ import { branchMergeStatus } from './git-cleanup'
 import { OptionsMenu, SlidSubmenu, Submenu } from './options-menu'
 import { slideAgent } from './slide-items'
 import { slideMenu } from './slide-menu'
-import { StrokeIcon, bellIconPath, refreshIconPath, trashIconPath } from './stroke-icon'
+import {
+  StrokeIcon,
+  bellIconPath,
+  refreshIconPath,
+  settingsIconPath,
+  trashIconPath,
+} from './stroke-icon'
+import { AgentSettingsDialog } from './agent-settings'
 import { ProviderIcon } from './provider-icons'
 import { agentDisplayName, agentStatuses, keepStatusesWhileClosing } from './agent-status-store'
 import { notificationsOn } from '../settings/notifications-store'
@@ -132,6 +139,8 @@ export function AgentMenu({
   const worktreeRequest = useRef(0)
   const menu = useRef<HTMLDivElement>(null)
   const close = useRef<HTMLDialogElement>(null)
+  const settings = useRef<HTMLDialogElement>(null)
+  const [changingSettings, setChangingSettings] = useState(false)
 
   function open(dialog: HTMLDialogElement | null) {
     menu.current?.hidePopover()
@@ -196,6 +205,24 @@ export function AgentMenu({
               再起動
             </button>
           )}
+          {!paused && !isolation && (
+            <button
+              type="button"
+              disabled={
+                !restartable ||
+                restartingAgentIds.value.has(agentId) ||
+                startingAgentIds.value.has(agentId)
+              }
+              onClick={() => {
+                setChangingSettings(true)
+                void loadRemoteMcpServers()
+                open(settings.current)
+              }}
+            >
+              <StrokeIcon path={settingsIconPath} />
+              設定を変更
+            </button>
+          )}
           <button
             type="button"
             class="danger"
@@ -219,7 +246,7 @@ export function AgentMenu({
     slideMenu(menu.current!, 'submenu', () => setSubmenu(name))
   const rows = Math.max(
     1 + [primaryAction, movable, linked, notificationsOn.value].filter(Boolean).length,
-    1 + (movable ? moves.length : paused ? 2 : 3),
+    1 + (movable ? moves.length : paused ? 2 : isolation ? 3 : 4),
   )
 
   return (
@@ -312,6 +339,14 @@ export function AgentMenu({
           </>
         )}
       </OptionsMenu>
+      {agent && (
+        <AgentSettingsDialog
+          dialogRef={settings}
+          agent={agent}
+          open={changingSettings}
+          onClose={() => setChangingSettings(false)}
+        />
+      )}
       <dialog
         class="agent-dialog"
         ref={close}

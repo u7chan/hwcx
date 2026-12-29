@@ -491,6 +491,76 @@ test('switching compaction saves the setting only when the agent is restarted', 
   expect(findTarget(dir, 'claude')?.compactionPostponed).toBe(false)
 })
 
+test('changing settings saves them only when the agent is restarted', async () => {
+  const demo = { name: 'demo', url: 'http://demo.local/mcp' }
+  const unregistered = { name: 'unregistered', url: 'http://old.local/mcp' }
+  const disabled = { name: 'disabled', url: 'http://disabled.local/mcp' }
+  writeRemoteMcp(dir, [demo, { ...disabled, enabled: false }])
+  const isolation = { folder: 'work', files: [], returnsChanges: false }
+  writeSettings(
+    dir + '/agents.json',
+    savedAgents(dir).map((agent) => ({
+      ...agent,
+      model: 'saved-model',
+      effort: 'low',
+      ...(agent.id === 'claude' ? { remoteMcpServers: [unregistered] } : {}),
+      ...(agent.id === 'agy' ? { isolation } : {}),
+    })),
+  )
+  let outcome: 'busy' | 'restarted' | 'failed' = 'busy'
+  let launched: Target | undefined
+  let restarts = 0
+  const app = createApi(dir, {
+    restart: async (_agent, _resume, _dir, updateSettings) => {
+      restarts++
+      if (outcome === 'busy') return 'busy'
+      launched = updateSettings?.()
+      if (outcome === 'failed') throw new Error('failed')
+      return { address: 't1', resumed: true }
+    },
+  })
+  const headers = { 'Content-Type': 'application/json', cookie: '' }
+  headers.cookie = (await submit(app, 'register')).headers.get('set-cookie')!.split(';')[0]!
+  const change = async (id: string, changes: object) =>
+    (
+      await app.request('/agents/' + id + '/settings', {
+        method: 'PUT',
+        headers,
+        body: JSON.stringify({ model: 'saved-model', effort: 'low', ...changes }),
+      })
+    ).status
+  const servers = (id: string) => findTarget(dir, id)?.remoteMcpServers
+
+  expect(await change('unknown', { remoteMcpNames: ['demo'] })).toBe(404)
+  expect(await change('agy', { remoteMcpNames: ['demo'] })).toBe(400)
+  expect(await change('claude', { model: 'not-offered', remoteMcpNames: [] })).toBe(400)
+  for (const remoteMcpNames of [
+    undefined,
+    'demo',
+    [1],
+    ['disabled'],
+    ['missing'],
+    ['demo', 'demo'],
+  ])
+    expect(await change('claude', { remoteMcpNames })).toBe(400)
+  expect(await change('codex', { remoteMcpNames: ['unregistered'] })).toBe(400)
+  expect(await change('claude', { remoteMcpNames: ['unregistered'] })).toBe(200)
+  expect(restarts).toBe(0)
+
+  expect(await change('claude', { remoteMcpNames: ['demo', 'unregistered'] })).toBe(409)
+  expect(servers('claude')).toEqual([unregistered])
+  outcome = 'restarted'
+  expect(await change('claude', { remoteMcpNames: ['demo', 'unregistered'] })).toBe(200)
+  expect(servers('claude')).toEqual([demo, unregistered])
+  expect(launched).toMatchObject({ id: 'claude', remoteMcpServers: [demo, unregistered] })
+  expect(servers('codex')).toBeUndefined()
+  expect(await change('claude', { remoteMcpNames: [] })).toBe(200)
+  expect(servers('claude')).toBeUndefined()
+  outcome = 'failed'
+  expect(await change('claude', { remoteMcpNames: ['demo'] })).toBe(503)
+  expect(servers('claude')).toEqual([demo])
+})
+
 test('an open conversation stream follows a compaction change', async () => {
   const events = new HistoryEvents(() =>
     Bun.spawn(['cat'], { stdin: 'pipe', stdout: 'pipe', stderr: 'ignore' }),

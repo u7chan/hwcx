@@ -49,7 +49,7 @@ import {
 import { DelegationPickerRow, DelegationPickerSubpage } from './delegation-picker'
 import { DelegationTriggerIcon, triggerLabels } from './delegation-trigger'
 import { blocked, working } from './history-store'
-import { RemoteMcpPickerRow, RemoteMcpPickerSubpage } from './remote-mcp-picker'
+import { RemoteMcpPicker, RemoteMcpPickerSubpage } from './remote-mcp-picker'
 import { slideMenu } from './slide-menu'
 import { StrokeIcon } from './stroke-icon'
 import './add-agent.css'
@@ -551,23 +551,15 @@ function AddAgentForm({
                 <small>{remoteMcpError.value}</small>
               ) : (
                 !!enabledRemoteMcpServers.length && (
-                  <div class="remote-mcp-picker">
-                    <ToggleSwitch
-                      label="動的 MCP"
-                      on={remoteMcpOn}
-                      disabled={saving}
-                      onChange={setRemoteMcpOn}
-                    />
-                    {remoteMcpOn && (
-                      <RemoteMcpPickerRow
-                        selectedNames={remoteMcpNames}
-                        disabled={saving}
-                        onOpen={() =>
-                          slideMenu(dialogRef.current!, 'submenu', () => setSubpage('remote-mcp'))
-                        }
-                      />
-                    )}
-                  </div>
+                  <RemoteMcpPicker
+                    on={remoteMcpOn}
+                    selectedNames={remoteMcpNames}
+                    disabled={saving}
+                    onToggle={setRemoteMcpOn}
+                    onOpen={() =>
+                      slideMenu(dialogRef.current!, 'submenu', () => setSubpage('remote-mcp'))
+                    }
+                  />
                 )
               )}
 

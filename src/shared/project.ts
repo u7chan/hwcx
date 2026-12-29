@@ -83,6 +83,12 @@ export type NewAgent = Omit<
   sourceAgentId?: string
 }
 
+export type AgentSettings = {
+  model: string | undefined
+  effort: string | undefined
+  remoteMcpNames: string[]
+}
+
 export function agentHash(projectId: string, agentId: string) {
   return `#chat/${encodeURIComponent(projectId)}/${encodeURIComponent(agentId)}`
 }
