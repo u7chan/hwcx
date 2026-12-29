@@ -3,6 +3,7 @@ import {
   finishSubmittingDraft,
   isSubmittingDraft,
   reloadDraft,
+  replaceDraftText,
   restoredFiles,
   startSubmittingDraft,
 } from './drafts-store'
@@ -127,7 +128,7 @@ type Props = {
 export function Composer(props: Props) {
   const delegationDialog = useRef<HTMLDialogElement>(null)
   const [delegating, setDelegating] = useState(false)
-  const [movedText, setMovedText] = useState<string | undefined>(undefined)
+  const movedText = useRef<{ original: string; edited: string } | null>(null)
   const isolatedRequestDialog = useRef<HTMLDialogElement>(null)
   const [requestingIsolated, setRequestingIsolated] = useState(false)
   const projects = projectsState.value
@@ -136,6 +137,15 @@ export function Composer(props: Props) {
   const draft = restoredFiles.value
   const hash = agentHash(props.agent.projectId, props.agent.id)
   if (draft?.hash !== hash) return null
+  function settleMovedText() {
+    const moved = movedText.current
+    movedText.current = null
+    if (moved && moved.edited !== moved.original)
+      void replaceDraftText(props.agent.projectId, props.agent.id, moved.original, moved.edited)
+  }
+  function editMovedText(edited: string) {
+    if (movedText.current) movedText.current.edited = edited
+  }
   function openIsolatedRequest() {
     const { id, projectId, worktreeId } = props.agent
     setRequestingIsolated(true)
@@ -174,7 +184,7 @@ export function Composer(props: Props) {
         files={draft.files}
         error={draft.error}
         openDelegation={(text) => {
-          setMovedText(text)
+          movedText.current = text === undefined ? null : { original: text, edited: text }
           setDelegating(true)
           void loadRemoteMcpServers()
           void loadDelegationPrompts()
@@ -193,17 +203,16 @@ export function Composer(props: Props) {
           dialogRef={delegationDialog}
           project={project}
           delegationSource={props.agent}
-          initialMessage={movedText}
-          onMessageChange={
-            movedText === undefined
-              ? undefined
-              : (message) => writeDraft(props.agent.projectId, props.agent.id, message)
-          }
+          initialMessage={movedText.current?.original}
+          onMessageChange={editMovedText}
+          onMessageSent={() => {
+            editMovedText('')
+            settleMovedText()
+          }}
           open={delegating}
           onClose={() => {
             setDelegating(false)
-            const draft = readDraft(props.agent.projectId, props.agent.id)
-            if (movedText !== undefined && draft !== movedText) reloadDraft(hash)
+            settleMovedText()
           }}
         />
       )}

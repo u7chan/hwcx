@@ -147,6 +147,7 @@ export function AddAgentDialog({
   delegationSource,
   initialMessage,
   onMessageChange,
+  onMessageSent,
   open,
   onClose,
 }: {
@@ -155,6 +156,7 @@ export function AddAgentDialog({
   delegationSource?: Agent
   initialMessage?: string
   onMessageChange?: (message: string) => void
+  onMessageSent?: () => void
   open: boolean
   onClose: () => void
 }) {
@@ -174,6 +176,7 @@ export function AddAgentDialog({
           delegationSource={delegationSource}
           initialMessage={initialMessage}
           onMessageChange={onMessageChange}
+          onMessageSent={onMessageSent}
           saving={saving}
           setSaving={setSaving}
           dialogRef={dialogRef}
@@ -188,6 +191,7 @@ function AddAgentForm({
   delegationSource,
   initialMessage = '',
   onMessageChange,
+  onMessageSent,
   saving,
   setSaving,
   dialogRef,
@@ -196,6 +200,7 @@ function AddAgentForm({
   delegationSource?: Agent
   initialMessage?: string
   onMessageChange?: (message: string) => void
+  onMessageSent?: () => void
   saving: boolean
   setSaving: (saving: boolean) => void
   dialogRef: RefObject<HTMLDialogElement | null>
@@ -305,7 +310,7 @@ function AddAgentForm({
           setSaving(false)
           setError(failure)
           if (failure) return
-          if (delegation?.message) onMessageChange?.('')
+          if (delegation?.message) onMessageSent?.()
           dialogRef.current?.close()
         }}
       >

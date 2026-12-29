@@ -57,6 +57,25 @@ export function reloadDraft(hash: string) {
   if (chatHash.value === hash) draftRestorations.value++
 }
 
+export async function replaceDraftText(
+  projectId: string,
+  agentId: string,
+  previous: string,
+  next: string,
+) {
+  const hash = agentHash(projectId, agentId)
+  await submissions.get(hash)?.promise
+  const draft = readDraft(projectId, agentId)
+  const kept =
+    draft === previous
+      ? ''
+      : previous && draft.endsWith('\n' + previous)
+        ? draft.slice(0, -previous.length - 1)
+        : draft
+  writeDraft(projectId, agentId, [kept, next].filter(Boolean).join('\n'))
+  reloadDraft(hash)
+}
+
 export async function restoreDraft(
   projectId: string,
   agentId: string,
