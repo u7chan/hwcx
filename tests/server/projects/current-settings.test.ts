@@ -96,9 +96,20 @@ test('a Codex model switched on screen wins over its older history', () => {
     permissionRead: true,
   })
   expect(read('Read Only · GPT-6-Luna medium')).toMatchObject({
-    effort: 'low',
+    effort: 'medium',
     permissionMode: 'read-only',
+    modelConfirmed: true,
+  })
+  expect(read('Title · GPT-6-Luna medium · GPT-6-Luna high')).toMatchObject({
+    effort: 'low',
     modelConfirmed: false,
+  })
+  expect(read('› Full Access\n\n  Read Only\n  ? for shortcuts')).toMatchObject({
+    permissionMode: 'read-only',
+    permissionRead: true,
+  })
+  expect(read('› Draft\n  Full Access\n\n  GPT-6-Luna medium')).toMatchObject({
+    permissionRead: false,
   })
   expect(read('GPT-6-Luna medium · Full Access · Read Only')).toMatchObject({
     permissionRead: false,

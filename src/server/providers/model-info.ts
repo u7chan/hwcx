@@ -32,12 +32,16 @@ const permissionModeLabels: Record<string, keyof typeof permissionLabels> = {
   'custom permissions': 'custom',
 }
 
+function codexStatusItems(footer: string[]) {
+  const blank = footer.indexOf('')
+  const statusLines = blank === -1 ? footer : footer.slice(0, blank)
+  return statusLines.flatMap((line) => line.split(' · ')).map((item) => item.trim())
+}
+
 function parseCodexPermissionMode(footer: string[]) {
-  const modes = footer
-    .filter((line) => line.includes(' · '))
-    .flatMap((line) => line.split(' · '))
-    .filter((item) => permissionModePatterns.codex.test(item.trim()))
-    .map((item) => permissionModeLabels[item.trim().toLowerCase()])
+  const modes = codexStatusItems(footer)
+    .filter((item) => permissionModePatterns.codex.test(item))
+    .map((item) => permissionModeLabels[item.toLowerCase()])
   return new Set(modes).size === 1 ? modes[0] : undefined
 }
 
@@ -71,10 +75,14 @@ type ModelInfo = {
 }
 
 function codexModelOnScreen(footer: string[]) {
-  const match = footer.map((line) => patterns.codex.exec(line)).find((found) => found)
-  if (!match) return {}
-  const id = match[1]!.toLowerCase().replaceAll(' ', '-')
-  return { onScreen: { id, effort: match[2]!.toLowerCase() } }
+  const shown = codexStatusItems(footer).flatMap((item) => {
+    const match = patterns.codex.exec(item)
+    if (!match) return []
+    return { id: match[1]!.toLowerCase().replaceAll(' ', '-'), effort: match[2]!.toLowerCase() }
+  })
+  const [onScreen, ...others] = shown
+  if (!onScreen || others.some((other) => !Bun.deepEquals(other, onScreen))) return {}
+  return { onScreen }
 }
 
 export function parseModelInfo(

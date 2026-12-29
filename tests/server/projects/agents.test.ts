@@ -11,6 +11,7 @@ import {
   updateAgent,
   type Target,
 } from '../../../src/server/projects/agents'
+import { parseModelInfo } from '../../../src/server/providers/model-info'
 import { readAgentSession, saveAgentSession } from '../../../src/server/projects/sessions'
 import { AgentMessages } from '../../../src/server/messaging/messages'
 import { HistoryEvents } from '../../../src/server/conversation/events'
@@ -593,7 +594,7 @@ test('changing settings saves them only when the agent is restarted', async () =
 test('settings are not applied after the agent changed while the model was checked', async () => {
   const offered = { id: 'new', name: 'New', efforts: ['low'], isDefault: true }
   const catalog = { codex: [offered], claude: [offered], agy: [offered] }
-  let livePermission: 'ask' | 'bypass' = 'bypass'
+  let codexStatusLine = 'Full Access'
   let checking = Promise.withResolvers<void>()
   let resume = Promise.withResolvers<void>()
   let restarts = 0
@@ -605,7 +606,7 @@ test('settings are not applied after the agent changed while the model was check
     },
     getHistory: async () => ({
       messages: [],
-      modelInfo: { id: '', model: '', permissionMode: livePermission },
+      modelInfo: parseModelInfo('codex', codexStatusLine, { model: 'unlisted' }),
       threadPrefix: '',
       working: false,
       blocked: false,
@@ -644,6 +645,8 @@ test('settings are not applied after the agent changed while the model was check
     return (await response).status
   }
 
+  expect(await changeDuring('codex', () => (codexStatusLine = 'Read Only'))).toBe(409)
+  codexStatusLine = 'Full Access'
   expect(await changeDuring('codex', () => post('/agents/codex/pause'))).toBe(409)
   expect(findTarget(dir, 'codex')).toMatchObject({ paused: true })
   expect(findTarget(dir, 'codex')?.model).not.toBe('new')
@@ -657,8 +660,8 @@ test('settings are not applied after the agent changed while the model was check
     expect(await changeDuring('claude', () => updateAgent(dir, 'claude', changes))).toBe(409)
     expect(findTarget(dir, 'claude')).toMatchObject(changes)
   }
-  expect(await changeDuring('claude', () => (livePermission = 'ask'))).toBe(409)
-  livePermission = 'bypass'
+  expect(await changeDuring('claude', () => (codexStatusLine = 'Ask for approval'))).toBe(409)
+  codexStatusLine = 'Full Access'
   expect(restarts).toBe(0)
   expect(await changeDuring('claude', () => {})).toBe(200)
   expect(findTarget(dir, 'claude')).toMatchObject({ model: 'new', effort: 'low' })

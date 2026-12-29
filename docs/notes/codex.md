@@ -14,7 +14,7 @@
 
 ## 権限・ツール・画像
 
-- ステータス行の項目は設定で並べ替えられる。権限モードは位置ではなく、`Ask for approval`・`Approve for me`・`Full Access`・`Read Only` などの表示名との一致で読み取る。会話の題名も同じ名前になりうるため、異なる候補が並ぶときは読み取れない扱いにする（`src/server/providers/model-info.ts`）。
+- ステータス行の項目は設定で並べ替えられ、1つだけのこともある。入力欄との間には空行が入るため、最後の空行より下だけを読む。権限モードは位置ではなく、`Ask for approval`・`Approve for me`・`Full Access`・`Read Only` などの表示名との一致で読み取る。会話の題名も同じ名前になりうるため、異なる候補が並ぶときは読み取れない扱いにする（`src/server/providers/model-info.ts`）。
 - 「自動」（`--approve-for-me`）は、AppArmor が非特権ユーザー名前空間を制限する環境ではサンドボックスを起動できない。通常のコマンドまで審査に回って止まりやすいため、エージェント追加時の選択肢に出さない（`src/shared/project.ts`）。
 - 同じ環境では、「手動」（`workspace-write`）と「読み取り専用」（`read-only`）もサンドボックスを起動できない。選択肢には残しているが、コマンドの実行も作業フォルダー内の編集も承認なしではできない（codex-cli 0.179.0 の `codex exec` で確認、#25）。
 - 実行中の MCP ツールは、終わるまで app-server の履歴に出ない。記録ファイルには開始時に行が残るが、ツールを呼ぶ JavaScript の文字列でサーバー名や引数を確実に取り出せないため、開始は表示しない（`src/server/providers/codex.ts`）。
