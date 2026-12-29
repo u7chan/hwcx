@@ -142,6 +142,12 @@ test('usage keeps its refresh intervals, joins running reads and keeps the last 
   expect(reads).toBe(1)
   expect(await usage.refresh(true)).toEqual([{ ...first![0]!, failed: true }])
   expect(reads).toBe(2)
+  time = 60_000 + 10 * 60_000 - 1
+  await usage.refresh(false)
+  expect(reads).toBe(2)
+  time++
+  await usage.refresh(false)
+  expect(reads).toBe(3)
 })
 
 test('usage caches CLI versions independently of version command failures', async () => {

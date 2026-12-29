@@ -1,5 +1,7 @@
 import type { Provider } from './project'
 
+export const autoRefreshIntervalMs = 10 * 60_000
+
 export type UsageWindow = { percent: number; resetsAt: number | null } | 'unlimited'
 
 export type UsageWindows = {
