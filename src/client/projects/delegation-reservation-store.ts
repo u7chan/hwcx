@@ -33,9 +33,8 @@ async function requestReservation<Result extends object>(
   sendError.value = ''
   try {
     const data = await (await request(agentId)).json()
-    if (selectedAgentId.peek() !== agentId) return
     if (!('error' in data)) return data
-    sendError.value = data.error
+    if (selectedAgentId.peek() === agentId) sendError.value = data.error
   } catch {
     if (selectedAgentId.peek() === agentId) sendError.value = failureMessage
   } finally {
@@ -44,12 +43,13 @@ async function requestReservation<Result extends object>(
 }
 
 export async function loadDelegationRequest(reservation: DelegationReservation) {
+  const agentId = selectedAgentId.peek()
   const request = await requestReservation<DelegationRequest>(
     (agentId) =>
       api.conversation['delegation-reservation'].$get({ query: { agentId, id: reservation.id } }),
     '依頼の内容を取得できませんでした。もう一度お試しください',
   )
-  if (!request) return false
+  if (!request || selectedAgentId.peek() !== agentId) return false
   openedRequestSide.value = 'recipient'
   openedDelegationRequest.value = { ...reservation, ...request }
   return true
@@ -70,9 +70,10 @@ export async function cancelDelegationReservation(id: string) {
 export async function retryDelegationReservation(id: string) {
   const reservation = delegationReservations.peek().find((item) => item.id === id)
   if (!reservation?.retryable) return
+  const agentId = selectedAgentId.peek()
   const accepted = await requestReservation(
     (agentId) => api.conversation['delegation-reservation'].retry.$post({ query: { agentId, id } }),
     '依頼を送り直せませんでした。もう一度お試しください',
   )
-  if (accepted) markReservationSending(reservation)
+  if (accepted && selectedAgentId.peek() === agentId) markReservationSending(reservation)
 }

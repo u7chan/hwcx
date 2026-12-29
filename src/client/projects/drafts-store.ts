@@ -118,6 +118,6 @@ export async function restoreDraft(
     ])
   const draft = readDraft(projectId, agentId)
   writeDraft(projectId, agentId, [unsent, draft].filter(Boolean).join('\n'))
-  draftRestorations.value++
+  reloadDraft(hash)
   return error
 }

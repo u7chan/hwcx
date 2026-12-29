@@ -509,7 +509,7 @@ export function projectRoutes(
           try {
             if (!delegation.trigger) {
               reservations.sendNow(projectId, settings, request)
-              return c.json({ accepted: true as const, awaitsSourceMessage: false }, 201)
+              return c.json({ accepted: true as const }, 201)
             }
             const result = await reservations.reserve(
               projectId,
@@ -517,14 +517,7 @@ export function projectRoutes(
               request,
               delegation.trigger,
             )
-            if (result === 'reserved' || result === 'awaitingSourceMessage')
-              return c.json(
-                {
-                  accepted: true as const,
-                  awaitsSourceMessage: result === 'awaitingSourceMessage',
-                },
-                201,
-              )
+            if (result === 'reserved') return c.json({ accepted: true as const }, 201)
             return c.json({ error: reservationErrors[result] }, 409)
           } catch (error) {
             console.error(c.req.path, error)

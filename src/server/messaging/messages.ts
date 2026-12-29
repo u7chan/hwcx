@@ -126,6 +126,18 @@ export class AgentMessages {
   ) {
     const name = destinations(this.dir).find(({ id }) => id === recipient)?.name
     const text = `「${name}」（${publicAgentId(recipient)}）に「${prompt.name}」を送りました。回答はこの会話に届きます。\n\n${prompt.sourceInstruction}`
+    return this.sendAsUser(source, session, text, { startupMs, retryMs })
+  }
+
+  async sendAsUser(
+    source: Target,
+    session: string,
+    text: string,
+    {
+      startupMs,
+      retryMs,
+    }: Pick<typeof delegationTimings, 'startupMs' | 'retryMs'> = delegationTimings,
+  ) {
     const deadlineMs = Date.now() + startupMs
     for (;;) {
       const terminal = await this.find(source)
@@ -147,7 +159,11 @@ export class AgentMessages {
     recipient: string,
     prompt: DelegationPrompt,
     message = '',
-    { sourceSession, onConfirming }: { sourceSession?: string; onConfirming?: () => void } = {},
+    {
+      sourceSession,
+      onConfirming,
+      onInstructing,
+    }: { sourceSession?: string; onConfirming?: () => void; onInstructing?: () => void } = {},
     { startupMs, retryMs, waitMs, checkMs } = delegationTimings,
   ): Promise<DelegationResult> {
     const source = findTarget(this.dir, sender)
@@ -173,11 +189,21 @@ export class AgentMessages {
         )
         if (result === 'sent' || result === 'queued') {
           if (!prompt.sourceInstruction) return 'sent'
-          const instructed = await this.instructSource(source, session, recipient, prompt, {
-            startupMs,
-            retryMs,
-          }).catch(() => false)
-          return instructed ? 'sent' : 'sentWithoutSourceInstruction'
+          try {
+            onInstructing?.()
+          } catch (error) {
+            console.error('source instruction', sender, error)
+            return 'sentWithoutSourceInstruction'
+          }
+          try {
+            const instructed = await this.instructSource(source, session, recipient, prompt, {
+              startupMs,
+              retryMs,
+            })
+            return instructed ? 'sent' : 'sentWithoutSourceInstruction'
+          } catch {
+            return 'sourceInstructionUnconfirmed'
+          }
         }
         if (result === 'blocked') return 'confirming'
         if (!retryableResults.includes(result)) return 'failed'

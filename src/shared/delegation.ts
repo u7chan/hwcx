@@ -28,7 +28,12 @@ export type DelegationReservation = {
 }
 
 export type DelegationResult =
-  'sent' | 'sentWithoutSourceInstruction' | 'sourceSwitched' | 'expired' | 'failed'
+  | 'sent'
+  | 'sentWithoutSourceInstruction'
+  | 'sourceInstructionUnconfirmed'
+  | 'sourceSwitched'
+  | 'expired'
+  | 'failed'
 
 export const delegationWaitMinutes = 10
 

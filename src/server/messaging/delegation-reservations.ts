@@ -52,9 +52,18 @@ const interruptedLaunch =
 
 const switchedConversation = '会話が切り替わったため、依頼を送りませんでした'
 
+const interruptedReservation = '伝言を送る前に hwcx が再起動したため、伝言と依頼を送りませんでした'
+
+const rejectedSourceMessage = 'この会話に伝言を送れなかったため、依頼を送りませんでした'
+
+const unconfirmedSourceMessage =
+  '伝言が届いたか確認できなかったため、依頼を送りませんでした。会話を確認してください'
+
 const launchFailures: Record<Exclude<DelegationResult, 'sent'>, string> = {
   sentWithoutSourceInstruction:
     '依頼は送りましたが、この会話への指示を送れませんでした。回答が届いたら、進め方を伝えてください',
+  sourceInstructionUnconfirmed:
+    '依頼は送りましたが、この会話への指示が届いたか確認できませんでした。会話を確認してください',
   sourceSwitched: 'エージェントを追加しましたが、会話が切り替わったため、依頼を送りませんでした',
   expired: `エージェントを追加しましたが、フォルダーの信頼確認などが${delegationWaitMinutes}分以内に済まなかったため、依頼を送りませんでした`,
   failed: 'エージェントを追加しましたが、依頼の送信を確認できませんでした',
@@ -76,6 +85,8 @@ function withSourceMessage({ prompt, sourceMessage }: LaunchDelegation) {
     sourceInstruction: `${sourceInstruction}\n\n## ユーザーからの伝言（ここまでの内容と食い違うときは、こちらを優先）\n\n${sourceMessage}`,
   }
 }
+
+const unconfirmedFailures = [unconfirmedSourceMessage, launchFailures.sourceInstructionUnconfirmed]
 
 function isRetryable(request: ImmediateRequest | StoredReservation) {
   if (request.failure) return retryableFailures.includes(request.failure)
@@ -109,7 +120,7 @@ export class DelegationReservations {
     private dir: string,
     private events: Pick<HistoryEvents, 'watchInBackground' | 'changed'>,
     private launch: Launch,
-    private messages: Pick<AgentMessages, 'delegate'>,
+    private messages: Pick<AgentMessages, 'delegate' | 'sendAsUser'>,
     private pullRequests: Pick<PullRequests, 'find'>,
     private scheduled: Pick<ScheduledMessages, 'view'>,
     private closing: Set<string>,
@@ -199,6 +210,7 @@ export class DelegationReservations {
     const source = findTarget(this.dir, sourceAgentId)
     const terminal = await (source && this.find(source))
     if (!source || !terminal?.threadPrefix) return 'noConversation'
+    let latest = terminal
     let knownPullRequest
     if (trigger === 'pullRequest') {
       if (!githubRepositoryUrl(originUrl(source.cwd) ?? '')) return 'notGitHub'
@@ -216,42 +228,52 @@ export class DelegationReservations {
         (current.onlyBackgroundTasks && current.repliedAtMs !== uncountedReplyAtMs(terminal))
       )
         return 'changed'
+      latest = current
     }
     if (this.isActive(sourceAgentId)) return 'exists'
     const failedReservations = this.requestsFrom(sourceAgentId).filter(
       (request) =>
         request.trigger && !this.confirming.has(request) && !request.delegation.sourceMessage,
     )
-    const awaitsSourceMessage = !!delegation.sourceMessage && !isBusy(terminal.status)
+    const sendsMessageFirst = !!delegation.sourceMessage && !isBusy(latest.status)
     const recipientId = newAgentId(this.dir)
     const reservation: StoredReservation = {
       recipientId,
       id: crypto.randomUUID(),
       projectId,
       agent,
-      delegation: awaitsSourceMessage ? { ...delegation, sourceMessage: '' } : delegation,
+      delegation,
       trigger,
       threadPrefix: terminal.threadPrefix,
       address: terminal.address,
-      completedTurns: terminal.completedTurns ?? 0,
-      uncountedReplyAtMs: uncountedReplyAtMs(terminal),
-      waitingFor: isBusy(terminal.status) ? 'currentTurn' : 'nextTurn',
+      completedTurns: latest.completedTurns ?? 0,
+      uncountedReplyAtMs: uncountedReplyAtMs(latest),
+      waitingFor: isBusy(latest.status) ? 'currentTurn' : 'nextTurn',
       knownPullRequest,
+      failure: sendsMessageFirst ? interruptedReservation : undefined,
     }
+    if (sendsMessageFirst) this.launching.add(reservation)
     this.add(reservation, failedReservations)
     try {
       await this.launch(projectId, agent, recipientId)
     } catch (error) {
+      this.launching.delete(reservation)
       this.remove(reservation)
       throw error
     }
+    if (sendsMessageFirst)
+      runInBackground(
+        'source message ' + sourceAgentId,
+        this.sendSourceMessage(reservation, source),
+      )
     this.events.changed()
-    return awaitsSourceMessage ? 'awaitingSourceMessage' : 'reserved'
+    return 'reserved'
   }
 
   unsentSourceMessage(sourceAgentId: string, id?: string) {
     const request = this.requestsFrom(sourceAgentId).find((item) => item.id === id)
     if (!request || this.confirming.has(request)) return ''
+    if (request.failure && unconfirmedFailures.includes(request.failure)) return ''
     return request.delegation.sourceMessage ?? ''
   }
 
@@ -463,6 +485,42 @@ export class DelegationReservations {
     return isNewOrUpdated(current, knownPullRequest) ? 'ready' : 'newPullRequest'
   }
 
+  private async sendSourceMessage(reservation: StoredReservation, source: Target) {
+    const { delegation, threadPrefix } = reservation
+    const { sourceMessage = '', sourceSession = threadPrefix } = delegation
+    reservation.failure = rejectedSourceMessage
+    try {
+      const terminal = await this.find(source)
+      if (this.recipientClosed(reservation)) return
+      if (terminal?.threadPrefix !== threadPrefix) {
+        reservation.failure = switchedConversation
+        return
+      }
+      const activate = (waitingFor: 'currentTurn' | 'nextTurn') => {
+        reservation.failure = undefined
+        reservation.address = terminal.address
+        reservation.completedTurns = terminal.completedTurns ?? 0
+        reservation.uncountedReplyAtMs = uncountedReplyAtMs(terminal)
+        reservation.waitingFor = waitingFor
+      }
+      if (isBusy(terminal.status)) return activate('currentTurn')
+      reservation.failure = unconfirmedSourceMessage
+      this.saveOrRevert(() => (reservation.failure = rejectedSourceMessage))
+      const text = sourceMessage.startsWith('/') ? ' ' + sourceMessage : sourceMessage
+      if (!(await this.messages.sendAsUser(source, sourceSession, text))) {
+        reservation.failure = rejectedSourceMessage
+        return
+      }
+      reservation.delegation = { ...delegation, sourceMessage: '' }
+      activate('nextTurn')
+    } finally {
+      this.launching.delete(reservation)
+      if (reservation.failure) this.report(reservation, { undeliveredTo: reservation.recipientId })
+      this.events.changed()
+      this.save()
+    }
+  }
+
   private async send(reservation: StoredReservation) {
     this.startLaunching(reservation)
     await this.finishLaunching(reservation)
@@ -487,6 +545,10 @@ export class DelegationReservations {
       this.report(request, { undeliveredTo: request.recipientId })
       this.events.changed()
     }
+    const onInstructing = () => {
+      request.failure = launchFailures.sourceInstructionUnconfirmed
+      this.save()
+    }
     try {
       const { projectId, agent, delegation } = request
       let recipientId = request.recipientId
@@ -500,12 +562,15 @@ export class DelegationReservations {
         recipientId,
         withSourceMessage(delegation),
         delegation.message,
-        { sourceSession: delegation.sourceSession, onConfirming },
+        { sourceSession: delegation.sourceSession, onConfirming, onInstructing },
       )
     } finally {
       this.launching.delete(request)
       this.confirming.delete(request)
-      const reachedRecipient = delegated === 'sent' || delegated === 'sentWithoutSourceInstruction'
+      const reachedRecipient =
+        delegated === 'sent' ||
+        delegated === 'sentWithoutSourceInstruction' ||
+        delegated === 'sourceInstructionUnconfirmed'
       this.report(request, reachedRecipient ? 'sent' : { undeliveredTo: request.recipientId })
       if (delegated === 'sent') this.requests.delete(request.id)
       else request.failure = launchFailures[delegated]

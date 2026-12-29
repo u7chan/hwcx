@@ -573,10 +573,12 @@ async function setupDelegation() {
   const sent: string[] = []
   const started: string[] = []
   const instructed: string[] = []
+  const instructionsBeforeStart: number[] = []
   const source = {
     thread: 'source',
     accepts: true,
     rejections: [] as ('unavailable' | 'working' | 'changed')[],
+    fails: false,
   }
   const recipient: { status?: string; thread?: string } = {}
   const messages = new AgentMessages(
@@ -592,6 +594,7 @@ async function setupDelegation() {
     }),
     async (text, _events, expected, { id }) => {
       if (id === 'claude') {
+        if (source.fails) throw new Error('unknown')
         const rejection = source.rejections.shift()
         if (rejection) return rejection
         if (!source.accepts || expected !== source.thread) return 'blocked'
@@ -617,13 +620,19 @@ async function setupDelegation() {
   } as const
   const timings = { startupMs: 40, retryMs: 5, waitMs: 400, checkMs: 5 }
   const confirming = Promise.withResolvers<void>()
-  const conversation = { sourceSession: 'source', onConfirming: confirming.resolve }
+  const conversation = {
+    sourceSession: 'source',
+    onConfirming: confirming.resolve,
+    onInstructing: () => void instructionsBeforeStart.push(instructed.length),
+  }
   return {
     dir,
     messages,
     sent,
     started,
     instructed,
+    instructionsBeforeStart,
+    conversation,
     source,
     recipient,
     confirming: confirming.promise,
@@ -665,6 +674,27 @@ test('a delegated prompt reports when the source could not be instructed', async
   Object.assign(recipient, { status: 'idle', thread: 'recipient' })
   expect(await delegate()).toBe('sentWithoutSourceInstruction')
   expect(sent).toHaveLength(1)
+  expect(instructed).toEqual([])
+})
+
+test('an instruction is announced before it is sent and its unknown result is reported', async () => {
+  const { instructed, instructionsBeforeStart, source, recipient, delegate } =
+    await setupDelegation()
+  Object.assign(recipient, { status: 'idle', thread: 'recipient' })
+  expect(await delegate()).toBe('sent')
+  expect(instructionsBeforeStart).toEqual([0])
+  expect(instructed).toHaveLength(1)
+  source.fails = true
+  expect(await delegate()).toBe('sourceInstructionUnconfirmed')
+})
+
+test('an instruction that could not be announced is not sent', async () => {
+  const { instructed, conversation, recipient, delegate } = await setupDelegation()
+  Object.assign(recipient, { status: 'idle', thread: 'recipient' })
+  conversation.onInstructing = () => {
+    throw new Error('disk')
+  }
+  expect(await delegate()).toBe('sentWithoutSourceInstruction')
   expect(instructed).toEqual([])
 })
 

@@ -38,7 +38,7 @@ function reservationStatus({ state, trigger, failure }: Reservation) {
   if (failure) return failure
   if (state === 'confirming')
     return `フォルダーの信頼確認などを待っています。追加したエージェントの会話で${delegationWaitMinutes}分以内に済ませると、自動で送ります`
-  if (state === 'sending' || !trigger) return '依頼を送信中…'
+  if (state === 'sending' || !trigger) return '送信中…'
   if (state === 'newPullRequest') return '新しい PR がなかったため、次の作業の完了を待っています'
   return (state === 'nextTurn' ? nextWorkLabels : triggerLabels)[trigger] + '送信'
 }

@@ -157,7 +157,7 @@ export function AddAgentDialog({
   delegationSource?: Agent
   initialSourceMessage?: string
   onSourceMessageChange?: (message: string) => void
-  onDelegated?: (sourceMessage: string, awaitsSourceMessage: boolean) => void
+  onDelegated?: () => void
   open: boolean
   onClose: () => void
 }) {
@@ -201,7 +201,7 @@ function AddAgentForm({
   delegationSource?: Agent
   initialSourceMessage?: string
   onSourceMessageChange?: (message: string) => void
-  onDelegated?: (sourceMessage: string, awaitsSourceMessage: boolean) => void
+  onDelegated?: () => void
   saving: boolean
   setSaving: (saving: boolean) => void
   dialogRef: RefObject<HTMLDialogElement | null>
@@ -300,26 +300,23 @@ function AddAgentForm({
           if (waitingForModel || waitingForPrompts || sourceMessageTooLong || saving || !available)
             return
           setSaving(true)
-          const { error: failure = '', awaitsSourceMessage = false } = await createAgent(
-            project.id,
-            {
-              name: name.trim() || providers[provider],
-              provider,
-              permissionMode,
-              skillsDisabled: canDisableSkills(provider) && !skillsOn,
-              compactionPostponed,
-              model: model?.id,
-              effort,
-              remoteMcpNames: remoteMcpOn ? remoteMcpNames : [],
-              worktreeId: newTree ? 'new' : (tree.current?.value ?? available.id),
-              delegation,
-              sourceAgentId: delegation ? undefined : delegationSource?.id,
-            },
-          )
+          const failure = await createAgent(project.id, {
+            name: name.trim() || providers[provider],
+            provider,
+            permissionMode,
+            skillsDisabled: canDisableSkills(provider) && !skillsOn,
+            compactionPostponed,
+            model: model?.id,
+            effort,
+            remoteMcpNames: remoteMcpOn ? remoteMcpNames : [],
+            worktreeId: newTree ? 'new' : (tree.current?.value ?? available.id),
+            delegation,
+            sourceAgentId: delegation ? undefined : delegationSource?.id,
+          })
           setSaving(false)
           setError(failure)
           if (failure) return
-          if (delegation) onDelegated?.(delegation.sourceMessage, awaitsSourceMessage)
+          if (delegation) onDelegated?.()
           dialogRef.current?.close()
         }}
       >
