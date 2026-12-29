@@ -21,6 +21,7 @@ import { createLauncher } from './projects/launch'
 import { agentSelector, projectRoutes, workspaceSelector } from './projects/routes'
 import { appSettingsRoutes } from './app-settings/routes'
 import { saveClaudeCompactionWindow } from './providers/claude-settings'
+import { getCatalog } from './providers/models'
 import { sendQueuedNow, sendMessage, stopMessage, trustFolder } from './terminal/messages'
 import { NotInstalledError, requireHc } from './terminal/installation'
 import {
@@ -74,6 +75,7 @@ type Dependencies = {
   getAgentTerminals: typeof agentTerminals
   dockerCache: ReturnType<typeof createDockerCache>
   saveStandardCompaction: typeof saveClaudeCompactionWindow
+  readCatalog: typeof getCatalog
 }
 
 export function createApi(dir: string, overrides: Partial<Dependencies> = {}) {
@@ -98,6 +100,7 @@ export function createApi(dir: string, overrides: Partial<Dependencies> = {}) {
     getAgentTerminals = agentTerminals,
     dockerCache = createDockerCache(),
     saveStandardCompaction = saveClaudeCompactionWindow,
+    readCatalog = getCatalog,
   } = overrides
   const messages = overrides.messages ?? new AgentMessages(dir, events)
   const scheduled = overrides.scheduled ?? new ScheduledMessages(dir, events, messages.queues, send)
@@ -178,6 +181,7 @@ export function createApi(dir: string, overrides: Partial<Dependencies> = {}) {
     .route(
       '/',
       projectRoutes(dir, closing, {
+        readCatalog,
         open,
         close,
         restart,

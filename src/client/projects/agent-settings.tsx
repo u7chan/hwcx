@@ -45,7 +45,7 @@ export function AgentSettingsDialog({
 
 function AgentSettingsForm({
   dialogRef,
-  agent,
+  agent: latestAgent,
   saving,
   setSaving,
 }: {
@@ -54,6 +54,7 @@ function AgentSettingsForm({
   saving: boolean
   setSaving: (saving: boolean) => void
 }) {
+  const [agent] = useState(latestAgent)
   const choice = useAgentModelChoice(agent)
   const model = choice.model.id || undefined
   const { effort } = choice
@@ -86,7 +87,16 @@ function AgentSettingsForm({
           event.preventDefault()
           if (saving || !changed) return
           setSaving(true)
-          const failure = await restartWithSettings(agent.id, { model, effort, remoteMcpNames })
+          const failure = await restartWithSettings(agent.id, {
+            model,
+            effort,
+            remoteMcpNames,
+            previous: {
+              model: agent.model,
+              effort: agent.effort,
+              remoteMcpServers: agent.remoteMcpServers,
+            },
+          })
           setSaving(false)
           setError(failure)
           if (!failure) dialogRef.current?.close()

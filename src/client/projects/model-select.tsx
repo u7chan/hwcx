@@ -44,7 +44,9 @@ export function useAgentModelChoice({ provider, model: savedId = '', effort: sav
   const models = offered.includes(saved) ? offered : [saved, ...offered]
   const model = models.find(({ id }) => id === modelId) ?? saved
   const { efforts } = model
-  const effort = level && efforts.includes(level) ? level : (model.defaultEffort ?? efforts[0])
+  const unchanged = modelId === savedId && level === savedEffort
+  const effort =
+    unchanged || (level && efforts.includes(level)) ? level : (model.defaultEffort ?? efforts[0])
   return {
     provider,
     models,

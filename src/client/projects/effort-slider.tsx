@@ -3,12 +3,12 @@ import './effort-slider.css'
 
 export function EffortSlider({ choice, saving }: { choice: ModelChoice; saving: boolean }) {
   const { effort, efforts, selectEffort } = choice
-  if (!effort) return null
-  const index = efforts.indexOf(effort)
+  if (!effort && !efforts.length) return null
+  const index = Math.max(efforts.indexOf(effort ?? ''), 0)
   return (
     <div class="effort-control">
       <div>
-        エフォート <strong key={effort}>{effort}</strong>
+        エフォート <strong key={effort}>{effort ?? '未指定'}</strong>
       </div>
       {efforts.length > 1 && (
         <div class="effort-slider">
@@ -17,7 +17,7 @@ export function EffortSlider({ choice, saving }: { choice: ModelChoice; saving: 
               data-max={index === efforts.length - 1 ? 'true' : 'false'}
               style={{ width: (index * 100) / (efforts.length - 1) + '%' }}
             >
-              {effort !== 'none' && effort !== 'minimal' && effort !== 'low' && (
+              {effort && effort !== 'none' && effort !== 'minimal' && effort !== 'low' && (
                 <span class="effort-stars" data-effort={effort} />
               )}
             </div>
