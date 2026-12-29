@@ -66,12 +66,7 @@ export async function replaceDraftText(
   const hash = agentHash(projectId, agentId)
   await submissions.get(hash)?.promise
   const draft = readDraft(projectId, agentId)
-  const kept =
-    draft === previous
-      ? ''
-      : previous && draft.endsWith('\n' + previous)
-        ? draft.slice(0, -previous.length - 1)
-        : draft
+  const kept = draft === previous ? '' : draft
   writeDraft(projectId, agentId, [kept, next].filter(Boolean).join('\n'))
   reloadDraft(hash)
 }
