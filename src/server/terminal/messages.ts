@@ -193,11 +193,12 @@ export async function sendMessage(
   expected: string | undefined,
   agent: Target,
   terminal: Terminal = hcTerminal,
+  canSendTo: (target: Delivery['target']) => boolean = () => true,
 ): Promise<SendResult> {
   if (delivering.has(agent.id)) return 'working'
   delivering.add(agent.id)
   try {
-    return await deliver(text, events, expected, agent, terminal)
+    return await deliver(text, events, expected, agent, terminal, canSendTo)
   } finally {
     delivering.delete(agent.id)
   }
@@ -216,6 +217,7 @@ async function deliver(
   expected: string | undefined,
   agent: Target,
   terminal: Terminal,
+  canSendTo: (target: Delivery['target']) => boolean,
 ): Promise<SendResult> {
   const { startsConversationFromGui, sendsToUnknownConversation } = providers[agent.cli]
   const target = await terminal.find(agent)
@@ -227,6 +229,7 @@ async function deliver(
   const startsFirstConversation = startsConversationFromGui && switching && !target.threadPrefix
   if (!expected && !sendsToUnknownConversation && !startsFirstConversation) return 'changed'
   if (expected && target.threadPrefix !== expected) return 'changed'
+  if (!canSendTo(target)) return 'working'
   const delivery = { text, agent, target, terminal }
   return switching ? switchConversation(delivery, events) : sendText(delivery)
 }

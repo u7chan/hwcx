@@ -126,18 +126,6 @@ export class AgentMessages {
   ) {
     const name = destinations(this.dir).find(({ id }) => id === recipient)?.name
     const text = `「${name}」（${publicAgentId(recipient)}）に「${prompt.name}」を送りました。回答はこの会話に届きます。\n\n${prompt.sourceInstruction}`
-    return this.sendAsUser(source, session, text, { startupMs, retryMs })
-  }
-
-  async sendAsUser(
-    source: Target,
-    session: string,
-    text: string,
-    {
-      startupMs,
-      retryMs,
-    }: Pick<typeof delegationTimings, 'startupMs' | 'retryMs'> = delegationTimings,
-  ) {
     const deadlineMs = Date.now() + startupMs
     for (;;) {
       const terminal = await this.find(source)
@@ -150,6 +138,44 @@ export class AgentMessages {
         return true
       }
       if (!retryableResults.includes(result) || Date.now() >= deadlineMs) return false
+      await Bun.sleep(retryMs)
+    }
+  }
+
+  async sendWhenStopped(
+    source: Target,
+    session: string,
+    text: string,
+    {
+      startupMs,
+      retryMs,
+    }: Pick<typeof delegationTimings, 'startupMs' | 'retryMs'> = delegationTimings,
+  ) {
+    const deadlineMs = Date.now() + startupMs
+    for (;;) {
+      const terminal = await this.find(source)
+      if (!terminal || (await this.fullSessionId(source, terminal.threadPrefix)) !== session)
+        return 'switched' as const
+      if (terminal.status === 'working' || terminal.status === 'blocked')
+        return { state: 'busy' as const, terminal }
+      let beforeSending = terminal
+      const result = await this.send(
+        text,
+        this.events,
+        terminal.threadPrefix,
+        source,
+        undefined,
+        (target) => {
+          beforeSending = target
+          return target.status !== 'working'
+        },
+      )
+      if (result === 'sent') {
+        this.events.changed()
+        return { state: 'sent' as const, terminal: beforeSending }
+      }
+      const retryable = result === 'blocked' || retryableResults.includes(result)
+      if (!retryable || Date.now() >= deadlineMs) return 'rejected' as const
       await Bun.sleep(retryMs)
     }
   }

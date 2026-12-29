@@ -6,6 +6,7 @@ import { AgentMessages, destinations } from '../../../src/server/messaging/messa
 import { handleMcp } from '../../../src/server/messaging/mcp'
 import { messagingOptions, validCaller } from '../../../src/server/messaging/config'
 import { findTarget, removeAgent, savedAgents } from '../../../src/server/projects/agents'
+import { sendMessage } from '../../../src/server/terminal/messages'
 import { writeSettings } from '../../../src/server/settings'
 import { publicAgentId } from '../../../src/shared/messaging'
 
@@ -745,4 +746,78 @@ test('a waiting prompt is dropped when either conversation is gone or the wait e
   Object.assign(expired.recipient, confirm)
   await Bun.sleep(50)
   expect(all.flatMap(({ sent, instructed }) => [...sent, ...instructed])).toEqual([])
+})
+
+async function setupMessageToSource() {
+  const dir = await createSandbox()
+  const typed: string[] = []
+  const terminal = {
+    address: 't1',
+    threadPrefix: 'source',
+    status: 'done' as string,
+    completedTurns: 3,
+    starting: false,
+    context: null,
+    selection: undefined,
+  }
+  const competing = {
+    beforeRetry: () => {},
+    beforeTyping: () => {},
+    attempts: 0,
+  }
+  const events = new HistoryEvents()
+  const find = async () => ({ ...terminal })
+  const typing = {
+    find,
+    submitText: (_address: string, text: string) => {
+      typed.push(text)
+      return { reply: Promise.resolve('sent' as const), close: () => {} }
+    },
+  } as unknown as Parameters<typeof sendMessage>[4]
+  const messages = new AgentMessages(
+    dir,
+    events,
+    find,
+    async (text, _events, expected, agent, _terminal, canSendTo) => {
+      if (competing.attempts++ === 0) {
+        competing.beforeRetry()
+        return 'working'
+      }
+      competing.beforeTyping()
+      return sendMessage(text, events, expected, agent, typing, canSendTo)
+    },
+  )
+  const source = findTarget(dir, 'claude')!
+  return {
+    terminal,
+    competing,
+    typed,
+    send: () => messages.sendWhenStopped(source, 'source', '伝言', { startupMs: 40, retryMs: 5 }),
+  }
+}
+
+test('a message for a stopped source is not queued behind work that started meanwhile', async () => {
+  for (const moment of ['beforeRetry', 'beforeTyping'] as const)
+    for (const status of ['working', 'blocked']) {
+      const { terminal, competing, typed, send } = await setupMessageToSource()
+      competing[moment] = () => void (terminal.status = status)
+      expect(await send()).toMatchObject({ state: 'busy', terminal: { status } })
+      expect(typed).toEqual([])
+    }
+})
+
+test('a message for a stopped source reports the turns completed right before it was typed', async () => {
+  for (const moment of ['beforeRetry', 'beforeTyping'] as const) {
+    const { terminal, competing, typed, send } = await setupMessageToSource()
+    competing[moment] = () => void (terminal.completedTurns = 4)
+    expect(await send()).toMatchObject({ state: 'sent', terminal: { completedTurns: 4 } })
+    expect(typed).toEqual(['伝言'])
+  }
+})
+
+test('a message for a stopped source is not typed into another conversation', async () => {
+  const { terminal, competing, typed, send } = await setupMessageToSource()
+  competing.beforeRetry = () => void (terminal.threadPrefix = 'other')
+  expect(await send()).toBe('switched')
+  expect(typed).toEqual([])
 })

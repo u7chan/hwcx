@@ -123,9 +123,20 @@ function setup() {
           await outcome.send(options?.onConfirming, options?.onInstructing)
           return outcome.delegated
         },
-        sendAsUser: async (_source, _session, text) => {
+        sendWhenStopped: async (_source, _session, text) => {
+          if (source.threadPrefix !== threadPrefix) return 'switched'
+          const terminal = {
+            address: source.address!,
+            threadPrefix,
+            status: source.status,
+            completedTurns: source.completedTurns,
+            starting: false,
+            selection: undefined,
+            context: null,
+          }
+          if (source.status === 'working') return { state: 'busy', terminal }
           messageToSource.sent.push(text)
-          return messageToSource.send()
+          return (await messageToSource.send()) ? { state: 'sent', terminal } : 'rejected'
         },
       },
       {

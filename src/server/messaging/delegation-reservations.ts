@@ -120,7 +120,7 @@ export class DelegationReservations {
     private dir: string,
     private events: Pick<HistoryEvents, 'watchInBackground' | 'changed'>,
     private launch: Launch,
-    private messages: Pick<AgentMessages, 'delegate' | 'sendAsUser'>,
+    private messages: Pick<AgentMessages, 'delegate' | 'sendWhenStopped'>,
     private pullRequests: Pick<PullRequests, 'find'>,
     private scheduled: Pick<ScheduledMessages, 'view'>,
     private closing: Set<string>,
@@ -488,31 +488,23 @@ export class DelegationReservations {
   private async sendSourceMessage(reservation: StoredReservation, source: Target) {
     const { delegation, threadPrefix } = reservation
     const { sourceMessage = '', sourceSession = threadPrefix } = delegation
-    reservation.failure = rejectedSourceMessage
+    const text = sourceMessage.startsWith('/') ? ' ' + sourceMessage : sourceMessage
     try {
-      const terminal = await this.find(source)
       if (this.recipientClosed(reservation)) return
-      if (terminal?.threadPrefix !== threadPrefix) {
-        reservation.failure = switchedConversation
-        return
-      }
-      const activate = (waitingFor: 'currentTurn' | 'nextTurn') => {
-        reservation.failure = undefined
-        reservation.address = terminal.address
-        reservation.completedTurns = terminal.completedTurns ?? 0
-        reservation.uncountedReplyAtMs = uncountedReplyAtMs(terminal)
-        reservation.waitingFor = waitingFor
-      }
-      if (isBusy(terminal.status)) return activate('currentTurn')
       reservation.failure = unconfirmedSourceMessage
       this.saveOrRevert(() => (reservation.failure = rejectedSourceMessage))
-      const text = sourceMessage.startsWith('/') ? ' ' + sourceMessage : sourceMessage
-      if (!(await this.messages.sendAsUser(source, sourceSession, text))) {
-        reservation.failure = rejectedSourceMessage
+      const result = await this.messages.sendWhenStopped(source, sourceSession, text)
+      if (result === 'switched' || result === 'rejected') {
+        reservation.failure = result === 'switched' ? switchedConversation : rejectedSourceMessage
         return
       }
-      reservation.delegation = { ...delegation, sourceMessage: '' }
-      activate('nextTurn')
+      const { state, terminal } = result
+      if (state === 'sent') reservation.delegation = { ...delegation, sourceMessage: '' }
+      reservation.failure = undefined
+      reservation.address = terminal.address
+      reservation.completedTurns = terminal.completedTurns ?? 0
+      reservation.uncountedReplyAtMs = uncountedReplyAtMs(terminal)
+      reservation.waitingFor = state === 'busy' ? 'currentTurn' : 'nextTurn'
     } finally {
       this.launching.delete(reservation)
       if (reservation.failure) this.report(reservation, { undeliveredTo: reservation.recipientId })
