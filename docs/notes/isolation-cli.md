@@ -16,7 +16,7 @@
 - agy は、最初の発言を送る前に `www.googleapis.com` で利用資格を確かめる。つながらないと、発言を送らないまま待機中になる（`src/server/isolation/agy-cli.ts`）。
 - `agy` コマンドは、環境変数を設定して本体を呼び出すシェルスクリプトの場合がある。スクリプトだけをマウントしても本体が見つからないため、`exec` の行から本体を探す（`src/server/isolation/container.ts`）。
 - agy は、`~/.gemini/config/rules/` のファイルを、`trigger: always_on` がないと読み込まない（`src/server/isolation/agy-cli.ts`）。
-- agy はルールのファイルを約 24,000 バイトで切り捨てる。使えるツールと隔離環境の案内は、長くなりうるシステムプロンプトの本文より前に置く（`src/server/isolation/agy-cli.ts`）。
+- agy はルールのファイルを約 24,000 バイトで切り捨てる。使えるツールと隔離環境の案内は、長くなりうるシステムプロンプトの本文より前に置き、ツールの一覧にも上限を設ける（`src/server/isolation/capability-prompt.ts`）。
 - agy の `--prompt-interactive` で送った発言は `history.jsonl` に残らない。作成時の指示だけで始めた会話も一覧に出すため、隔離エージェントでは `conversation_summaries.db` から読む（`src/server/providers/agy.ts`）。
 - 作成時の指示をまだ送っていないときは、起動後に `/new` を送らない。その指示で始まる会話と入れ替わるおそれがある（`src/server/projects/launch.ts`）。
 

@@ -3,6 +3,7 @@ import { readSystemPromptSettings } from '../system-prompt/system-prompt'
 
 const maxLineLength = 200
 const maxDescriptionsLength = 2000
+const maxNameBytes = 6000
 
 const browserPrompt =
   '- ブラウザー: 成果物を作ったら、完成を報告する前に、必ず `playwright-cli` で表示と動作を確認し、問題があれば直してください'
@@ -21,16 +22,27 @@ export function shortLine(text: string) {
 }
 
 function toolLines(tools: GivenTools[]) {
-  let remaining = maxDescriptionsLength
-  return tools.flatMap(({ server, tools: names, descriptions = {} }) =>
-    names.map((name) => {
+  let descriptionsLeft = maxDescriptionsLength
+  let nameBytesLeft = maxNameBytes
+  let omitted = 0
+  const lines = tools.flatMap(({ server, tools: names, descriptions = {} }) =>
+    names.flatMap((name) => {
       const line = `  - \`${shortLine(name)}\`（${shortLine(server)}）`
+      const bytes = Buffer.byteLength(line)
+      if (bytes > nameBytesLeft) {
+        omitted += 1
+        return []
+      }
+      nameBytesLeft -= bytes
       const description = Object.hasOwn(descriptions, name) ? descriptions[name]! : ''
-      if (!description || description.length > remaining) return line
-      remaining -= description.length
+      if (!description || description.length > descriptionsLeft) return line
+      descriptionsLeft -= description.length
       return `${line}: ${description}`
     }),
   )
+  return omitted
+    ? [...lines, `  - ほか ${omitted} 件（MCP のツール一覧で確認してください）`]
+    : lines
 }
 
 export function capabilityPrompt({

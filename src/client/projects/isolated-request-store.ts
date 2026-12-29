@@ -96,12 +96,16 @@ export function setToolsUsable(
   const others = requestTools.value.filter((item) => item.server !== server)
   const kept = (current?.tools ?? []).filter((name) => !names.includes(name))
   const next = usable ? [...kept, ...names] : kept
-  const descriptions = {
+  const known = {
     ...current?.descriptions,
-    ...Object.fromEntries(
-      tools.flatMap(({ name, description }) => (description ? [[name, description]] : [])),
-    ),
+    ...Object.fromEntries(tools.map(({ name, description }) => [name, description])),
   }
+  const descriptions = Object.fromEntries(
+    next.flatMap((name) => {
+      const description = Object.hasOwn(known, name) ? known[name] : undefined
+      return description ? [[name, description]] : []
+    }),
+  )
   chosenTools.value = next.length ? [...others, { server, url, tools: next, descriptions }] : others
 }
 
