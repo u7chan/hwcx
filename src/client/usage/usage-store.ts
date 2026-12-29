@@ -1,7 +1,8 @@
 import { effect, signal } from 'hono/jsx/signal'
 import { providerLabels } from '../../shared/project'
-import type { ProviderUsage } from '../../shared/usage'
+import { autoRefreshIntervalMs, type ProviderUsage } from '../../shared/usage'
 import { api } from '../api'
+import { hasWorkingAgent } from '../projects/agent-status-store'
 import { showUsage } from '../settings/app-settings-store'
 import { updateNow } from '../now-store'
 import { readStorage, writeStorage } from '../storage'
@@ -19,6 +20,7 @@ export function toggleResetTime() {
 }
 
 const oneSpinnerTurnMs = 800
+const refreshCheckIntervalMs = 60_000
 
 function storeUsages(next: ProviderUsage[]) {
   usages.value = next
@@ -43,6 +45,12 @@ export async function refreshUsage(manual: boolean) {
   }
 }
 
+function refreshUsageWhileWorking() {
+  if (document.hidden || !showUsage.value || !hasWorkingAgent.value || refreshingUsage.value) return
+  const dueAt = Date.now() - autoRefreshIntervalMs
+  if (usages.value.some(({ fetchedAt }) => (fetchedAt ?? 0) <= dueAt)) void refreshUsage(false)
+}
+
 export function watchUsage() {
   effect(() => {
     if (showUsage.value) void refreshUsage(false)
@@ -50,4 +58,5 @@ export function watchUsage() {
   document.addEventListener('visibilitychange', () => {
     if (!document.hidden && showUsage.value) void refreshUsage(false)
   })
+  setInterval(refreshUsageWhileWorking, refreshCheckIntervalMs)
 }

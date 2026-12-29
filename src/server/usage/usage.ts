@@ -1,5 +1,5 @@
 import type { Provider } from '../../shared/project'
-import type { ProviderUsage, UsageWindows } from '../../shared/usage'
+import { autoRefreshIntervalMs, type ProviderUsage, type UsageWindows } from '../../shared/usage'
 import { isCommandMissing } from '../terminal/installation'
 import { readAgyUsage } from './agy'
 import { readClaudeUsage } from './claude'
@@ -16,7 +16,6 @@ const cliReaders: Readers = {
 }
 
 const displayOrder: Provider[] = ['claude', 'codex', 'agy']
-const autoIntervalMs = 15 * 60_000
 const manualIntervalMs = 60_000
 
 async function readVersion(provider: Provider, run: RunCli) {
@@ -72,7 +71,7 @@ export function createUsage(
   }
 
   async function refresh(manual: boolean) {
-    const interval = manual ? manualIntervalMs : autoIntervalMs
+    const interval = manual ? manualIntervalMs : autoRefreshIntervalMs
     await Promise.all(
       displayOrder.map((provider) => {
         const last = attempts.get(provider)
