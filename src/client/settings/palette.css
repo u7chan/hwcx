@@ -1,21 +1,3 @@
-@property --palette-ring {
-  syntax: '<color>';
-  inherits: true;
-  initial-value: transparent;
-}
-
-.palette-brightness > .mode-switch {
-  flex: 1;
-}
-
-[data-preview-brightness='light'] .palette-preview {
-  color-scheme: light;
-}
-
-[data-preview-brightness='dark'] .palette-preview {
-  color-scheme: dark;
-}
-
 .palette-choices {
   --palette-ring: var(--color-primary);
   display: grid;

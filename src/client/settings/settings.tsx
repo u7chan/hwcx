@@ -22,6 +22,7 @@ import { pageRevision } from '../core/revision-store'
 import { maxTitleLength, type UsageDisplay } from '../../shared/app-settings'
 import { AccessLogPage, AccessLogsPage, ToolCallPage } from './access-log'
 import { appSettings, changeAppSettings, defaultTitle } from './app-settings-store'
+import { AppearancePage } from './appearance'
 import { DelegationPromptPage, DelegationPromptsPage } from './delegation-prompts'
 import { DockerCacheRow } from './docker-cache'
 import { EnvironmentPage } from './environment'
@@ -36,7 +37,6 @@ import {
   savingNotifications,
   setNotifications,
 } from './notifications-store'
-import { PalettePage } from './palette'
 import { ProvidersPage, ProvidersRow } from './providers'
 import { RegisteredMcpDetailPage, RegisteredMcpPage } from './remote-mcp'
 import { RuntimePage } from './runtime'
@@ -60,16 +60,12 @@ import {
 } from './settings-page-store'
 import { SystemPromptPage } from './system-prompt'
 import { systemPrompt } from './system-prompt-store'
-import { palette, palettes, setTheme, theme, themes } from './theme-store'
+import { palette, palettes, theme, themes } from './theme-store'
 import { ThreeChoices } from './three-choices'
 import './settings.css'
-import './palette.css'
 
 const gearIconPath =
   'M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z M15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0'
-
-const themeIconPath =
-  'M12 8a2.83 2.83 0 0 0 4 4 4 4 0 1 1-4-4M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41'
 
 const paletteIconPath =
   'M12 22a10 10 0 1 1 10-10c0 2.2-1.8 3.5-4 3.5h-2.2a1.8 1.8 0 0 0-1.4 2.9 2 2 0 0 1-2.4 3.6M7.5 12.5h.01M9.5 8h.01M14.5 7.5h.01M17.5 11h.01'
@@ -175,14 +171,16 @@ function TopPage() {
     <SettingsLayout page="top" title="設定">
       <SettingsGroup title="表示">
         <TitleRow />
-        <ChoiceRow icon={themeIconPath} label="テーマ">
-          <ThreeChoices value={theme.value} options={themes} onChange={setTheme} />
-        </ChoiceRow>
         <SettingsLink
           icon={paletteIconPath}
-          label="配色"
-          note={palettes.find(([value]) => value === palette.value)?.[1]}
-          onOpen={() => openSettingsPage('palette')}
+          label="外観"
+          note={
+            <span class="appearance-note">
+              <span>{themes.find(([value]) => value === theme.value)?.[1]}</span>
+              <span>{palettes.find(([value]) => value === palette.value)?.[1]}</span>
+            </span>
+          }
+          onOpen={() => openSettingsPage('appearance')}
         />
         <ChoiceRow icon={usageIconPath} label="利用枠">
           <ThreeChoices
@@ -368,7 +366,7 @@ const pages: Record<SettingsPage, () => Child> = {
   'cli-mcp/tools': McpToolsPage,
   'registered-mcp': RegisteredMcpPage,
   'registered-mcp/detail': RegisteredMcpDetailPage,
-  palette: PalettePage,
+  appearance: AppearancePage,
   notifications: NotificationKindsPage,
   restart: SelfRestartPage,
   runtime: RuntimePage,

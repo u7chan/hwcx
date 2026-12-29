@@ -1,9 +1,12 @@
-import { useState } from 'hono/jsx'
-import { ModeSwitch } from '../mode-switch'
 import { Spinner } from '../projects/status-icon'
 import { StrokeIcon } from '../projects/stroke-icon'
-import { SettingsGroup, SettingsLayout } from './settings-layout'
-import { palette, palettes, setPalette, shownBrightness, type Palette } from './theme-store'
+import { ChoiceRow, SettingsGroup, SettingsLayout } from './settings-layout'
+import { palette, palettes, setPalette, setTheme, theme, themes, type Palette } from './theme-store'
+import { ThreeChoices } from './three-choices'
+import './palette.css'
+
+const themeIconPath =
+  'M12 8a2.83 2.83 0 0 0 4 4 4 4 0 1 1-4-4M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41'
 
 function PalettePreview({ of }: { of: Palette }) {
   return (
@@ -32,25 +35,17 @@ function PalettePreview({ of }: { of: Palette }) {
   )
 }
 
-export function PalettePage() {
-  const [previewBrightness, setPreviewBrightness] = useState(shownBrightness)
+export function AppearancePage() {
   return (
-    <SettingsLayout page="palette" title="配色">
-      <SettingsGroup title="プレビュー">
-        <div class="settings-row palette-brightness">
-          <ModeSwitch
-            value={previewBrightness}
-            options={[
-              ['light', 'ライト'],
-              ['dark', 'ダーク'],
-            ]}
-            onChange={setPreviewBrightness}
-          />
-        </div>
+    <SettingsLayout page="appearance" title="外観">
+      <SettingsGroup>
+        <ChoiceRow icon={themeIconPath} label="テーマ">
+          <ThreeChoices value={theme.value} options={themes} onChange={setTheme} />
+        </ChoiceRow>
       </SettingsGroup>
       <section class="settings-group">
         <h3>配色</h3>
-        <div class="palette-choices" data-preview-brightness={previewBrightness}>
+        <div class="palette-choices">
           {palettes.map(([option, label]) => (
             <button
               type="button"
