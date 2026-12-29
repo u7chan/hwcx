@@ -44,7 +44,7 @@ export function DelegationPromptsPage() {
   return (
     <SettingsLayout page="delegation-prompts" title="依頼テンプレート">
       {error && <McpError>{error}</McpError>}
-      <SettingsGroup note="会話画面の「＋」にある「エージェントに依頼」で選べます">
+      <SettingsGroup note="会話画面の「＋」にある「エージェントに委譲」で選べます">
         {delegationPrompts.value && (
           <ul class="sortable-list">
             {delegationPrompts.value.map((prompt) => (

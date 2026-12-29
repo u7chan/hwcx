@@ -598,7 +598,7 @@ function AddAgentForm({
             }
           >
             {saving && <Spinner />}
-            {delegation ? (reserving ? '依頼を予約' : '作成して依頼') : '作成'}
+            {delegation ? (reserving ? '依頼を予約' : '作成して委譲') : '作成'}
           </button>
         </footer>
       </form>

@@ -483,7 +483,7 @@ function MessageForm({
               }}
             >
               <StrokeIcon path={agentIconPath} size={20} />
-              エージェントに依頼
+              エージェントに委譲
             </button>
             {isolationEnabled.value && (
               <button
