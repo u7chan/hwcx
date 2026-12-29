@@ -83,7 +83,7 @@ export function IsolatedAgents() {
 export function IsolatedScope() {
   const agent = getSelectedAgent()
   if (!agent?.isolation) return null
-  const { folder, shown, tools } = agent.isolation
+  const { folder, shown, tools, browserDisabled } = agent.isolation
   const log = conversationLog.value
   return (
     <div class="isolated-scope">
@@ -91,6 +91,7 @@ export function IsolatedScope() {
         folder={agent.isolation.agentCreatesFolder ? '' : folder}
         shown={shown}
         tools={tools}
+        browserDisabled={browserDisabled}
       />
       <button type="button" onClick={() => openAccessLog(agent.id)}>
         <StrokeIcon path={listIconPath} size={18} />

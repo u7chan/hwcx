@@ -11,6 +11,7 @@ export type Isolation = {
   folder: string
   shown: ShownFolder[]
   tools?: GivenTools[]
+  browserDisabled?: boolean
   unsentTask?: string
 }
 
@@ -23,6 +24,7 @@ export type NewIsolatedAgent = {
   createsFolder: boolean
   shown: ShownFolder[]
   tools: GivenTools[]
+  browserDisabled?: boolean
   task: string
 }
 

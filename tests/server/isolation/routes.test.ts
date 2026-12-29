@@ -166,6 +166,17 @@ test('An isolated agent gets its own folder, a copy of the shown ones, and the t
   expect(existsSync(root + '/apps/drum-pad')).toBe(true)
 })
 
+test('The choice to turn the browser off is saved with the agent', async () => {
+  enable()
+  const post = (changes: object) =>
+    send('POST', '/agents/claude/isolated-agents', { ...request, ...changes })
+  expect((await post({ browserDisabled: 'yes' })).status).toBe(400)
+  const { body } = await post({ browserDisabled: true })
+  expect(findTarget(dir, body.id)?.isolation?.browserDisabled).toBe(true)
+  const usual = await post({ folder: 'apps/usual', browserDisabled: false })
+  expect(findTarget(dir, usual.body.id)?.isolation?.browserDisabled).toBeUndefined()
+})
+
 test('Nothing is created while the mode is off or without a token', async () => {
   expect((await send('POST', '/agents/claude/isolated-agents', request)).status).toBe(409)
   setIsolationEnabled(dir, 'claude', true)

@@ -60,7 +60,7 @@ esac`,
   symlinkSync(bin + '/vendor/bin/codex', bin + '/codex')
   writeFileSync(state, '0123456789ab')
   let name = ''
-  const reading = withCodexReader('/state/isolated/' + agent.id, async (command) => {
+  const reading = withCodexReader({ dir: bin + '/isolated/' + agent.id }, async (command) => {
     name = command[command.indexOf('--name') + 1]!
     throw new Error('timed out')
   })
@@ -69,6 +69,31 @@ esac`,
   while (existsSync(state)) await Bun.sleep(5)
   expect(readFileSync(bin + '/removed', 'utf8')).toBe('0123456789ab\n')
   expect(readFileSync(bin + '/filters', 'utf8')).toContain(`name=^/${name}$`)
+})
+
+test('Reading the history of an agent without a browser does not give it one', async () => {
+  fakeDocker('exit 0')
+  mkdirSync(bin + '/vendor/bin', { recursive: true })
+  writeFileSync(bin + '/vendor/bin/codex', '')
+  chmodSync(bin + '/vendor/bin/codex', 0o755)
+  symlinkSync(bin + '/vendor/bin/codex', bin + '/codex')
+  const commandFor = (browserDisabled: boolean) =>
+    withCodexReader({ dir: bin + '/isolated', browserDisabled }, async (command) => command)
+  const limited = await commandFor(true)
+  expect(limited.join(' ')).toContain('"target=/opt/ms-playwright","readonly"')
+  expect(limited.slice(-8)).toEqual([
+    'python3',
+    '-I',
+    '-S',
+    '/opt/hwcx/limit-programs.py',
+    '/usr:/opt/hwcx',
+    'codex',
+    'app-server',
+    '--stdio',
+  ])
+  const usual = await commandFor(false)
+  expect(usual.join(' ')).not.toContain('/opt/ms-playwright')
+  expect(usual).not.toContain('python3')
 })
 
 test('The program behind a wrapper script is mounted instead of the script', () => {

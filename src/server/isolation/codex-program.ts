@@ -1,5 +1,7 @@
 import { existsSync, realpathSync } from 'node:fs'
 import { basename, dirname } from 'node:path'
+import type { Isolation } from '../../shared/isolation'
+import { browserLimits } from './browser'
 import { confinement, environment, forceRemoveContainers, mount } from './docker'
 import { prepareImage } from './image'
 import { IsolationError } from './isolation-error'
@@ -35,17 +37,20 @@ export function findCodexProgram(path = process.env.PATH) {
 }
 
 export async function withCodexReader<T>(
-  agentDir: string,
+  isolation: Pick<Isolation, 'browserDisabled'> & { dir: string },
   read: (command: string[]) => Promise<T>,
 ) {
   const { source, target } = findCodexProgram()
-  const name = 'hwcx-' + basename(agentDir) + readerSuffix + crypto.randomUUID()
+  const name = 'hwcx-' + basename(isolation.dir) + readerSuffix + crypto.randomUUID()
+  const { mounts, launcher } = browserLimits(isolation)
   const command = [
     ...['docker', 'run', '-i', '--rm', '--init', '--name', name, ...confinement],
     ...environment(codexEnvironment),
-    ...mount(isolatedHome(agentDir), homeInside, { writable: true }),
+    ...mount(isolatedHome(isolation.dir), homeInside, { writable: true }),
     ...mount(source, target),
-    ...['-w', '/', '--entrypoint', 'codex', await prepareImage(), 'app-server', '--stdio'],
+    ...mounts,
+    ...['-w', '/', '--entrypoint', 'env', await prepareImage()],
+    ...[...launcher, 'codex', 'app-server', '--stdio'],
   ]
   try {
     return await read(command)

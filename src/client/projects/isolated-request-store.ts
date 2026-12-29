@@ -32,6 +32,7 @@ export const creatingIsolatedAgent = signal(false)
 export const requestTask = signal('')
 export const editedFolder = signal(newFolder)
 export const shownFolders = signal<ReadonlySet<string>>(new Set())
+export const browserEnabled = signal(true)
 const chosenTools = signal<GivenTools[]>([])
 export const requestTools = computed(() =>
   chosenTools.value.filter((item) =>
@@ -70,6 +71,10 @@ export function changeTask(task: string) {
 
 export function changeEditedFolder(changes: Partial<EditedFolder>) {
   editedFolder.value = { ...editedFolder.value, ...changes }
+}
+
+export function setBrowserEnabled(enabled: boolean) {
+  browserEnabled.value = enabled
 }
 
 export function setFoldersShown(paths: string[], shown: boolean) {
@@ -112,6 +117,7 @@ export async function openIsolatedRequest(agentId: string, workspaceKey: string)
     editedFolder.value = newFolder
     shownFolders.value = new Set()
     chosenTools.value = []
+    browserEnabled.value = true
   }
   void loadRemoteMcp()
   try {

@@ -4,6 +4,7 @@ import {
   existsSync,
   mkdirSync,
   readFileSync,
+  readdirSync,
   realpathSync,
   renameSync,
   rmSync,
@@ -12,7 +13,11 @@ import {
   writeFileSync,
 } from 'node:fs'
 import type { Isolation } from '../../../src/shared/isolation'
-import { prepareIsolatedCommand, removeContainer } from '../../../src/server/isolation/container'
+import {
+  matchesIsolatedCommand,
+  prepareIsolatedCommand,
+  removeContainer,
+} from '../../../src/server/isolation/container'
 import { relayDir, startRelay } from '../../../src/server/isolation/relays'
 import { saveClaudeToken, setIsolationEnabled } from '../../../src/server/isolation/settings'
 import type { Target } from '../../../src/server/projects/agents'
@@ -176,6 +181,27 @@ test('Files made by tools are shown only to an agent that has tools', async () =
     target: '/generated',
     writable: false,
   })
+})
+
+test('Turning the browser off covers it and limits every program the agent starts', async () => {
+  const usual = await launch()
+  expect(mountsIn(usual).map(({ target }) => target)).not.toContain('/opt/ms-playwright')
+  expect(usual).not.toContain('/opt/hwcx/limit-programs.py')
+  agent.isolation.browserDisabled = true
+  for (const command of [await launch(), await launch('thread-1')]) {
+    const cover = mountsIn(command).find(({ target }) => target === '/opt/ms-playwright')!
+    expect(cover.writable).toBe(false)
+    expect(readdirSync(cover.source)).toEqual([])
+    const program = command.indexOf('claude')
+    expect(command.slice(program - 5, program)).toEqual([
+      'python3',
+      '-I',
+      '-S',
+      '/opt/hwcx/limit-programs.py',
+      '/usr:/opt/hwcx',
+    ])
+    expect(matchesIsolatedCommand(agent, command)).toBe(true)
+  }
 })
 
 test('The first task is not sent again when a conversation is resumed', async () => {
