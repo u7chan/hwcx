@@ -89,13 +89,7 @@ function ToolServer({ server }: { server: RemoteMcpServer }) {
             type="button"
             class="scope-toggle"
             aria-pressed={selection === 'all' ? 'true' : 'false'}
-            onClick={() =>
-              setToolsUsable(
-                server,
-                tools.map(({ name }) => name),
-                selection !== 'all',
-              )
-            }
+            onClick={() => setToolsUsable(server, tools, selection !== 'all')}
           >
             <CheckMark selection={selection} />
           </button>
@@ -107,7 +101,7 @@ function ToolServer({ server }: { server: RemoteMcpServer }) {
             key={tool.name}
             tool={tool}
             chosen={chosen.includes(tool.name)}
-            onToggle={() => setToolsUsable(server, [tool.name], !chosen.includes(tool.name))}
+            onToggle={() => setToolsUsable(server, [tool], !chosen.includes(tool.name))}
           />
         ))}
     </div>

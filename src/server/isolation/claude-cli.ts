@@ -3,7 +3,8 @@ import { homedir } from 'node:os'
 import { resolve } from 'node:path'
 import { claudeHome } from '../providers/cli-homes'
 import { readSettings } from '../settings'
-import { readSystemPromptSettings, systemPromptArgs } from '../system-prompt/system-prompt'
+import { systemPromptArgs } from '../system-prompt/system-prompt'
+import { isolatedSystemPrompt } from './capability-prompt'
 import { givenMcpUrls, type IsolatedCli } from './isolated-cli'
 import { IsolationError } from './isolation-error'
 import { homeInside, optInside } from './paths'
@@ -57,7 +58,7 @@ export const claudeCli: IsolatedCli = {
       '--settings',
       JSON.stringify({ env: { HWCX_CONTEXT_DIR: claudeHomeInside + '/hwcx-context' } }),
       ...['--plugin-dir', pluginInside],
-      ...systemPromptArgs('claude', readSystemPromptSettings(dir).text),
+      ...systemPromptArgs('claude', isolatedSystemPrompt(dir, agent.isolation)),
       ...(resumedThread ? ['--resume', resumedThread] : []),
       ...(task ? ['--', task] : []),
     ]

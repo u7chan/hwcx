@@ -36,7 +36,8 @@ test('Antigravity starts in a trusted folder with the guide and the system promp
     mcpServers: { media: { serverUrl: 'http://127.0.0.1:3128/mcp/media' } },
   })
   const rules = replaced['.gemini/config/rules/hwcx.md']!
-  expect(rules).toStartWith('---\ntrigger: always_on\n---\nGUIDE')
+  expect(rules).toStartWith('---\ntrigger: always_on\n---\n隔離環境で使えるもの:')
+  expect(rules.indexOf('`draw`')).toBeLessThan(rules.indexOf('GUIDE'))
   expect(rules).toContain('Be brief.')
   expect(Object.keys(replaced).some((path) => path.includes('oauth'))).toBe(false)
   expect(agyCli.options(agent, { dir, task: 'Build' }).slice(-2)).toEqual([

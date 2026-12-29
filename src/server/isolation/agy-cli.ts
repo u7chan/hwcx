@@ -5,6 +5,7 @@ import { agyConfigFolder, agyFolder, agyHome } from '../providers/cli-homes'
 import { readSettings } from '../settings'
 import { readSystemPromptSettings, taggedSystemPrompt } from '../system-prompt/system-prompt'
 import { readAgyLogin } from './agy-login'
+import { capabilityPrompt } from './capability-prompt'
 import { givenMcpUrls, type IsolatedCli } from './isolated-cli'
 import { IsolationError } from './isolation-error'
 
@@ -54,7 +55,14 @@ export const agyCli: IsolatedCli = {
             Object.entries(givenMcpUrls(agent)).map(([name, serverUrl]) => [name, { serverUrl }]),
           ),
         }),
-        [agyConfigFolder + '/rules/hwcx.md']: [alwaysOn, guide, systemPrompt].join('\n'),
+        [agyConfigFolder + '/rules/hwcx.md']: [
+          alwaysOn,
+          capabilityPrompt(agent.isolation),
+          guide,
+          systemPrompt,
+        ]
+          .filter(Boolean)
+          .join('\n'),
         ...Object.fromEntries(
           inheritedRules.map((name) => [
             '.gemini/' + name,

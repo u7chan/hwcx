@@ -14,6 +14,7 @@ import type { Agent } from '../../shared/project'
 import { readRemoteMcp } from '../mcp/remote-registry'
 import { newAgentId, savedAgents } from '../projects/agents'
 import type { Launch, NewAgentSettings } from '../projects/launch'
+import { shortLine } from './capability-prompt'
 import { copyShownFolders, isWithheld, requireRealFolder } from './folders'
 import { IsolationError } from './isolation-error'
 import { isolatedDir } from './paths'
@@ -52,15 +53,31 @@ function isShownFolder(value: unknown): value is ShownFolder {
 }
 
 function isGivenTools(value: unknown): value is GivenTools {
-  const { server, url, tools } = (value ?? {}) as Partial<GivenTools>
+  const { server, url, tools, descriptions = {} } = (value ?? {}) as Partial<GivenTools>
   return (
     typeof server === 'string' &&
     typeof url === 'string' &&
     Array.isArray(tools) &&
     tools.length > 0 &&
     tools.length <= maxTools &&
-    tools.every((tool) => typeof tool === 'string' && tool)
+    tools.every((tool) => typeof tool === 'string' && tool) &&
+    typeof descriptions === 'object' &&
+    descriptions !== null &&
+    Object.values(descriptions).every((description) => typeof description === 'string')
   )
+}
+
+function toSavedTools({ server, url, tools, descriptions = {} }: GivenTools): GivenTools {
+  const chosen = Object.entries(descriptions).flatMap(([name, description]) => {
+    const line = shortLine(description)
+    return tools.includes(name) && line ? [[name, line]] : []
+  })
+  return {
+    server,
+    url,
+    tools,
+    ...(chosen.length ? { descriptions: Object.fromEntries(chosen) } : {}),
+  }
 }
 
 export function parseNewIsolatedAgent(body: NewIsolatedAgent): NewIsolatedAgent | undefined {
@@ -106,7 +123,7 @@ export function parseNewIsolatedAgent(body: NewIsolatedAgent): NewIsolatedAgent 
       directOnly,
       ...(file ? { file } : {}),
     })),
-    tools: tools.map(({ server, url, tools: names }) => ({ server, url, tools: names })),
+    tools: tools.map(toSavedTools),
     ...(browserDisabled ? { browserDisabled } : {}),
     task: task.trim(),
   }
