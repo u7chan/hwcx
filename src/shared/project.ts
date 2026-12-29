@@ -86,8 +86,18 @@ export type NewAgent = Omit<
 export type AgentSettings = {
   model: string | undefined
   effort: string | undefined
+  permissionMode: PermissionMode | undefined
+  skillsDisabled: boolean
   remoteMcpNames: string[]
-  previous: Pick<Agent, 'model' | 'effort' | 'remoteMcpServers'>
+  previous: Pick<
+    Agent,
+    'model' | 'effort' | 'permissionMode' | 'skillsDisabled' | 'remoteMcpServers'
+  >
+}
+
+export type CurrentSettings = Pick<Agent, 'model' | 'effort' | 'permissionMode'> & {
+  modelRead: boolean
+  permissionRead: boolean
 }
 
 export function agentHash(projectId: string, agentId: string) {
@@ -123,6 +133,7 @@ export type Project = {
 
 export type Model = {
   id: string
+  resolvedId?: string
   name: string
   efforts: string[]
   defaultEffort?: string

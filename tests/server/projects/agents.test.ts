@@ -532,6 +532,8 @@ test('changing settings saves them only when the agent is restarted', async () =
         body: JSON.stringify({
           model: 'saved-model',
           effort: 'low',
+          permissionMode: findTarget(dir, id)?.permissionMode,
+          skillsDisabled: false,
           previous: findTarget(dir, id) ?? {},
           ...changes,
         }),
@@ -553,7 +555,10 @@ test('changing settings saves them only when the agent is restarted', async () =
   ])
     expect(await change('claude', { remoteMcpNames })).toBe(400)
   expect(await change('codex', { remoteMcpNames: ['unregistered'] })).toBe(400)
-  expect(await change('claude', { remoteMcpNames: ['unregistered'] })).toBe(200)
+  const kept = { remoteMcpNames: ['unregistered'] }
+  for (const permissionMode of ['custom', 'read-only', 'toString', 1])
+    expect(await change('claude', { ...kept, permissionMode })).toBe(400)
+  expect(await change('claude', { ...kept, skillsDisabled: 'yes' })).toBe(400)
   expect(restarts).toBe(0)
 
   expect(await change('claude', { remoteMcpNames: ['demo', 'unregistered'] })).toBe(409)
@@ -563,6 +568,14 @@ test('changing settings saves them only when the agent is restarted', async () =
   expect(servers('claude')).toEqual([demo, unregistered])
   expect(launched).toMatchObject({ id: 'claude', remoteMcpServers: [demo, unregistered] })
   expect(servers('codex')).toBeUndefined()
+  expect(await change('claude', { ...kept, permissionMode: 'plan', skillsDisabled: true })).toBe(
+    200,
+  )
+  expect(launched).toMatchObject({ permissionMode: 'plan', skillsDisabled: true })
+  expect(findTarget(dir, 'claude')).toMatchObject({ permissionMode: 'plan', skillsDisabled: true })
+  const unchangedRestarts = restarts
+  expect(await change('claude', { ...kept, skillsDisabled: true })).toBe(200)
+  expect(restarts).toBe(unchangedRestarts + 1)
   expect(await change('claude', { remoteMcpNames: [] })).toBe(200)
   expect(servers('claude')).toBeUndefined()
   outcome = 'failed'
@@ -596,15 +609,17 @@ test('settings are not applied after the agent changed while the model was check
   const changeDuring = async (id: string, interruption: () => unknown) => {
     checking = Promise.withResolvers()
     resume = Promise.withResolvers()
-    const { model, effort, remoteMcpServers } = findTarget(dir, id)!
+    const { model, effort, permissionMode, skillsDisabled, remoteMcpServers } = findTarget(dir, id)!
     const response = app.request('/agents/' + id + '/settings', {
       method: 'PUT',
       headers,
       body: JSON.stringify({
         model: 'new',
         effort: 'low',
+        permissionMode,
+        skillsDisabled: !!skillsDisabled,
         remoteMcpNames: [],
-        previous: { model, effort, remoteMcpServers },
+        previous: { model, effort, permissionMode, skillsDisabled, remoteMcpServers },
       }),
     })
     await checking.promise
@@ -622,12 +637,16 @@ test('settings are not applied after the agent changed while the model was check
     409,
   )
   expect(findTarget(dir, 'claude')?.remoteMcpServers).toEqual(remoteMcpServers)
+  for (const changes of [{ permissionMode: 'ask' }, { skillsDisabled: true }] as const) {
+    expect(await changeDuring('claude', () => updateAgent(dir, 'claude', changes))).toBe(409)
+    expect(findTarget(dir, 'claude')).toMatchObject(changes)
+  }
   expect(restarts).toBe(0)
   expect(await changeDuring('claude', () => {})).toBe(200)
   expect(findTarget(dir, 'claude')).toMatchObject({ model: 'new', effort: 'low' })
 })
 
-test('a removed agent is not launched when its settings cannot be saved', async () => {
+test('settings that cannot be applied or saved do not launch the agent', async () => {
   writeRemoteMcp(dir, [{ name: 'demo', url: 'http://demo.local/mcp' }])
   let launched = false
   const app = createApi(dir, {
@@ -640,10 +659,16 @@ test('a removed agent is not launched when its settings cannot be saved', async 
   })
   const headers = { 'Content-Type': 'application/json', cookie: '' }
   headers.cookie = (await submit(app, 'register')).headers.get('set-cookie')!.split(';')[0]!
+  const unsupported = await app.request('/agents/agy/settings', {
+    method: 'PUT',
+    headers,
+    body: JSON.stringify({ skillsDisabled: true, remoteMcpNames: [], previous: {} }),
+  })
+  expect(unsupported.status).toBe(400)
   const response = await app.request('/agents/claude/settings', {
     method: 'PUT',
     headers,
-    body: JSON.stringify({ remoteMcpNames: ['demo'], previous: {} }),
+    body: JSON.stringify({ skillsDisabled: false, remoteMcpNames: ['demo'], previous: {} }),
   })
   expect(response.status).toBe(503)
   expect(launched).toBe(false)

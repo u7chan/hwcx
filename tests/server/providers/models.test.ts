@@ -180,7 +180,7 @@ test('Claude initialization keeps only the latest aliases in grade order without
         response: {
           models: [
             { value: 'default' },
-            { value: 'haiku', displayName: 'Haiku' },
+            { value: 'haiku', displayName: 'Haiku', resolvedModel: 'claude-haiku-5-5' },
             { value: 'fable', displayName: 'Fable 5.2', supportedEffortLevels: ['high', 'max'] },
             { value: 'claude-fable-5-1', displayName: 'Fable 5.1' },
             { value: 'claude-opus-4-8', displayName: 'Opus 4.8' },
@@ -195,7 +195,7 @@ test('Claude initialization keeps only the latest aliases in grade order without
     efforts: ['high', 'max'],
     defaultEffort: 'high',
   })
-  expect(models[1]?.efforts).toEqual([])
+  expect(models[1]).toMatchObject({ resolvedId: 'claude-haiku-5-5', efforts: [] })
 })
 
 test('Claude reconnects to terminals using the bundled plugin path from src/server', () => {

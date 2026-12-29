@@ -4,6 +4,7 @@
 
 - プラグインディレクトリの引数は、既存の端末と照合するため `src/server` から見た相対表記のまま渡す。表記を変えると、起動済みの端末を同じエージェントの端末と判定できなくなる（`src/server/providers/commands.ts`）。
 - Claude Code のモデルは `session.start` で取得し、メインの `turn.step` ごとにリクエストのモデルとエフォートで更新する。初回送信までは GUI の起動設定で補い、送信後にエフォートが省略された場合は表示しない。コンテキスト使用量とは更新のタイミングが異なるため、同じディレクトリの `<sessionId>.model.json` に保存する。
+- Haiku のままプランモードにすると、計画の処理だけ Sonnet のリクエストになり、`<sessionId>.model.json` にも Sonnet が残る。「設定を変更」では、Haiku で起動したエージェントから Sonnet を読み取っても、モデルの切り替えとはみなさない（`src/server/projects/current-settings.ts`）。
 - `/clear`・`/resume`・`/branch` で会話が新しいセッション ID に切り替わっても `session.start` は発火しない。そのため `session.load` の `next` が新しい ID を返した後に、モデルとコンテキスト使用量を保存し直す（`claude-mod/hooks/register.mjs`）。
 - ステータスラインの `used_percentage`（v2.1.336 以降）はモデル上限ではなく自動圧縮ウィンドウに対する割合のため、モデル上限基準の hwcx の割合とは一致しない（`claude-mod/hooks/register.mjs`）。
 - 実際に圧縮が始まる目安は、`$.session.usage` に `breakdown` を渡したときだけ `autoCompactThreshold` で得られる（自動圧縮オフ時は値なし）（`claude-mod/hooks/register.mjs`）。

@@ -90,6 +90,7 @@ export function claudeModels(output: string, configuredModel?: string): Model[] 
         const efforts = m.supportedEffortLevels ?? []
         return {
           id: m.value,
+          ...(m.resolvedModel ? { resolvedId: m.resolvedModel } : {}),
           name: m.displayName,
           efforts,
           defaultEffort: efforts.includes('high') ? 'high' : efforts[0],

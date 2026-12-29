@@ -213,7 +213,7 @@ export function AgentMenu({
               }
               onClick={() => {
                 menu.current?.hidePopover()
-                openAgentSettings(agent)
+                void openAgentSettings(agent)
               }}
             >
               <StrokeIcon path={settingsIconPath} />
