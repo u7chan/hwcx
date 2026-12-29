@@ -5,7 +5,17 @@ import { readLastChoice, saveLastChoice } from '../settings/last-choices-store'
 import { catalog, isClaudeInAgy, loadModels, offeredModels } from './models-store'
 import { Spinner } from './status-icon'
 
-export function useModelChoice(projectId: string, provider: Provider) {
+export type ModelChoice = {
+  provider: Provider
+  models: Model[]
+  model: Model | undefined
+  efforts: (string | undefined)[]
+  effort: string | undefined
+  selectModel: (id: string) => void
+  selectEffort: (effort: string | undefined) => void
+}
+
+export function useModelChoice(projectId: string, provider: Provider): ModelChoice {
   const [choices, setChoices] = useState<Record<string, string>>({})
   function save(key: string, value: string) {
     saveLastChoice(key, value)
@@ -26,7 +36,7 @@ export function useModelChoice(projectId: string, provider: Provider) {
     efforts,
     effort,
     selectModel: (value: string) => save(modelKey, value),
-    selectEffort: (value: string) => save(effortKey, value),
+    selectEffort: (value) => value && save(effortKey, value),
   }
 }
 
@@ -43,10 +53,12 @@ export function useAgentModelChoice({ provider, model: savedId = '', effort: sav
     }
   const models = offered.includes(saved) ? offered : [saved, ...offered]
   const model = models.find(({ id }) => id === modelId) ?? saved
-  const { efforts } = model
+  const savedEffortMissing =
+    model === saved && model.efforts.length > 0 && !model.efforts.some((e) => e === savedEffort)
+  const efforts = savedEffortMissing ? [savedEffort, ...model.efforts] : model.efforts
   const unchanged = modelId === savedId && level === savedEffort
   const effort =
-    unchanged || (level && efforts.includes(level)) ? level : (model.defaultEffort ?? efforts[0])
+    unchanged || efforts.some((e) => e === level) ? level : (model.defaultEffort ?? efforts[0])
   return {
     provider,
     models,
@@ -57,8 +69,6 @@ export function useAgentModelChoice({ provider, model: savedId = '', effort: sav
     selectEffort: setLevel,
   }
 }
-
-export type ModelChoice = ReturnType<typeof useModelChoice> | ReturnType<typeof useAgentModelChoice>
 
 function ModelOptions({ models }: { models: Model[] }) {
   return (
