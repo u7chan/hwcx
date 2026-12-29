@@ -160,12 +160,12 @@ function ModelDetails({
         {!agent.isolation && (
           <>
             <dt>動的 MCP</dt>
-            <dd>{remoteMcpNames.join('、') || 'なし'}</dd>
+            <dd>{remoteMcpNames.join('\n') || 'なし'}</dd>
           </>
         )}
       </dl>
       <div class="model-actions">
-        <CopyButton text={modelMetaLines(agent.provider, info)} label="すべてコピー" />
+        <CopyButton text={modelMetaLines(agent.provider, info)} label="モデル情報をコピー" />
         {!agent.isolation && (
           <button
             type="button"
