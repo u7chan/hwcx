@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, expect, test } from 'bun:test'
-import { chmodSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
+import { chmodSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
+import { browserLimits } from '../../../src/server/isolation/browser'
 
 const limiter = import.meta.dir + '/../../../isolation/limit-programs.py'
 let folder: string
@@ -15,7 +16,11 @@ beforeEach(() => {
 afterEach(() => rmSync(folder, { recursive: true, force: true }))
 
 function run(allowed: string, ...command: string[]) {
-  const { stdout, exitCode } = Bun.spawnSync(['python3', limiter, allowed, ...command])
+  const { launcher } = browserLimits({ dir: folder, browserDisabled: true })
+  const python = launcher.slice(0, launcher.indexOf('/opt/hwcx/limit-programs.py'))
+  const { stdout, exitCode } = Bun.spawnSync([...python, limiter, allowed, ...command], {
+    env: { ...process.env, HOME: folder },
+  })
   return { output: stdout.toString().trim(), exitCode }
 }
 
@@ -31,4 +36,17 @@ test('Only programs in the allowed folders run, also from a child process', () =
 
 test('Nothing starts when the limit cannot be applied', () => {
   expect(run('/usr:' + folder + '/missing', 'echo', 'ran').output).toBe('')
+})
+
+test('Code left in the home by an earlier run does not start before the limit', () => {
+  const env = { ...process.env, HOME: folder }
+  const userSite = Bun.spawnSync(['python3', '-m', 'site', '--user-site'], { env })
+    .stdout.toString()
+    .trim()
+  expect(userSite).toStartWith(folder)
+  mkdirSync(userSite, { recursive: true })
+  writeFileSync(userSite + '/usercustomize.py', 'print("planted", flush=True)')
+  writeFileSync(userSite + '/planted.pth', 'import sys; print("planted", flush=True)\n')
+  expect(Bun.spawnSync(['python3', '-c', ''], { env }).stdout.toString()).toContain('planted')
+  expect(run('/usr', 'echo', 'ran').output).toBe('ran')
 })

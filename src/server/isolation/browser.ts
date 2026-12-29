@@ -4,7 +4,13 @@ import { mount } from './docker'
 import { optInside } from './paths'
 
 const browserInside = '/opt/ms-playwright'
-const programLimiter = ['python3', optInside + '/limit-programs.py', '/usr:' + optInside]
+const programLimiter = [
+  'python3',
+  '-I',
+  '-S',
+  optInside + '/limit-programs.py',
+  '/usr:' + optInside,
+]
 
 export function browserLimits({
   dir,

@@ -81,8 +81,10 @@ test('Reading the history of an agent without a browser does not give it one', a
     withCodexReader({ dir: bin + '/isolated', browserDisabled }, async (command) => command)
   const limited = await commandFor(true)
   expect(limited.join(' ')).toContain('"target=/opt/ms-playwright","readonly"')
-  expect(limited.slice(-6)).toEqual([
+  expect(limited.slice(-8)).toEqual([
     'python3',
+    '-I',
+    '-S',
     '/opt/hwcx/limit-programs.py',
     '/usr:/opt/hwcx',
     'codex',

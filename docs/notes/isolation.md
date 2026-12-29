@@ -16,6 +16,8 @@
 - `--with-deps` が入れる `fonts-wqy-zenhei` は消す。残すと、日本語が中国語の字形で表示されることがある（`isolation/Dockerfile`）。
 - ブラウザーをオフにするときは、フォルダーを覆うだけでは足りない。Antigravity に許可している `www.googleapis.com` は公開ストレージも配信しているため、Chrome の本体を取得して HOME から実行できる（`isolation/limit-programs.py`）。
 - 実行の制限には Landlock を使う。Docker の `local` ボリュームに `o=bind,noexec` を指定しても、`noexec` は付かない（`isolation/limit-programs.py`）。
+- Landlock が見るのは直接の実行だけで、動的リンカーや memfd から読み込んだコードは拒否しない（`isolation/limit-programs.py`）。
+- 制限をかける Python は `-I -S` で起動する。ないと、前回の実行で HOME に置かれた `usercustomize.py` や `.pth` が制限より先に動き、制限の及ばないプロセスを残せる（`src/server/isolation/browser.ts`）。
 - Codex の履歴を読むコンテナにも、同じ制限をかける。隔離エージェントが書き換えた設定のフックや MCP から、ブラウザーを起動できる（`src/server/isolation/codex-program.ts`）。
 
 ## 見せるフォルダーの複製

@@ -193,8 +193,10 @@ test('Turning the browser off covers it and limits every program the agent start
     expect(cover.writable).toBe(false)
     expect(readdirSync(cover.source)).toEqual([])
     const program = command.indexOf('claude')
-    expect(command.slice(program - 3, program)).toEqual([
+    expect(command.slice(program - 5, program)).toEqual([
       'python3',
+      '-I',
+      '-S',
       '/opt/hwcx/limit-programs.py',
       '/usr:/opt/hwcx',
     ])
