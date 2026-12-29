@@ -142,12 +142,54 @@ export class AgentMessages {
     }
   }
 
+  async sendWhenStopped(
+    source: Target,
+    session: string,
+    text: string,
+    {
+      startupMs,
+      retryMs,
+    }: Pick<typeof delegationTimings, 'startupMs' | 'retryMs'> = delegationTimings,
+  ) {
+    const deadlineMs = Date.now() + startupMs
+    for (;;) {
+      const terminal = await this.find(source)
+      if (!terminal || (await this.fullSessionId(source, terminal.threadPrefix)) !== session)
+        return 'switched' as const
+      if (terminal.status === 'working' || terminal.status === 'blocked')
+        return { state: 'busy' as const, terminal }
+      let beforeSending = terminal
+      const result = await this.send(
+        text,
+        this.events,
+        terminal.threadPrefix,
+        source,
+        undefined,
+        (target) => {
+          beforeSending = target
+          return target.status !== 'working'
+        },
+      )
+      if (result === 'sent') {
+        this.events.changed()
+        return { state: 'sent' as const, terminal: beforeSending }
+      }
+      const retryable = result === 'blocked' || retryableResults.includes(result)
+      if (!retryable || Date.now() >= deadlineMs) return 'rejected' as const
+      await Bun.sleep(retryMs)
+    }
+  }
+
   async delegate(
     sender: string,
     recipient: string,
     prompt: DelegationPrompt,
     message = '',
-    { sourceSession, onConfirming }: { sourceSession?: string; onConfirming?: () => void } = {},
+    {
+      sourceSession,
+      onConfirming,
+      onInstructing,
+    }: { sourceSession?: string; onConfirming?: () => void; onInstructing?: () => void } = {},
     { startupMs, retryMs, waitMs, checkMs } = delegationTimings,
   ): Promise<DelegationResult> {
     const source = findTarget(this.dir, sender)
@@ -173,11 +215,21 @@ export class AgentMessages {
         )
         if (result === 'sent' || result === 'queued') {
           if (!prompt.sourceInstruction) return 'sent'
-          const instructed = await this.instructSource(source, session, recipient, prompt, {
-            startupMs,
-            retryMs,
-          }).catch(() => false)
-          return instructed ? 'sent' : 'sentWithoutSourceInstruction'
+          try {
+            onInstructing?.()
+          } catch (error) {
+            console.error('source instruction', sender, error)
+            return 'sentWithoutSourceInstruction'
+          }
+          try {
+            const instructed = await this.instructSource(source, session, recipient, prompt, {
+              startupMs,
+              retryMs,
+            })
+            return instructed ? 'sent' : 'sentWithoutSourceInstruction'
+          } catch {
+            return 'sourceInstructionUnconfirmed'
+          }
         }
         if (result === 'blocked') return 'confirming'
         if (!retryableResults.includes(result)) return 'failed'

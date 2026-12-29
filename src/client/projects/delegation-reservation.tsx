@@ -38,7 +38,7 @@ function reservationStatus({ state, trigger, failure }: Reservation) {
   if (failure) return failure
   if (state === 'confirming')
     return `フォルダーの信頼確認などを待っています。追加したエージェントの会話で${delegationWaitMinutes}分以内に済ませると、自動で送ります`
-  if (state === 'sending' || !trigger) return '依頼を送信中…'
+  if (state === 'sending' || !trigger) return '送信中…'
   if (state === 'newPullRequest') return '新しい PR がなかったため、次の作業の完了を待っています'
   return (state === 'nextTurn' ? nextWorkLabels : triggerLabels)[trigger] + '送信'
 }
@@ -71,6 +71,7 @@ function DelegationRequestDialog({
 }) {
   const request = openedDelegationRequest.value
   const side = openedRequestSide.value
+  const reachesSource = !!request && !!(request.sourceInstruction || request.sourceMessage)
   return (
     <DialogFrame dialogRef={dialogRef} className="delegation-request" closesOnOutsideTap>
       {request && (
@@ -88,9 +89,9 @@ function DelegationRequestDialog({
                     'source',
                     <>
                       <strong>依頼元</strong>
-                      <small>{request.sourceInstruction ? '今の会話' : '指示なし'}</small>
+                      <small>{reachesSource ? '今の会話' : '指示なし'}</small>
                     </>,
-                    !request.sourceInstruction,
+                    !reachesSource,
                   ],
                   [
                     'recipient',
@@ -114,6 +115,12 @@ function DelegationRequestDialog({
                     <p>{request.sourceInstruction}</p>
                   </div>
                 )}
+                {request.sourceMessage && (
+                  <div class="request-message">
+                    <small>この会話への伝言</small>
+                    <p>{request.sourceMessage}</p>
+                  </div>
+                )}
               </section>
               <section inert={side !== 'recipient'}>
                 <div class="request-scroll">
@@ -122,7 +129,7 @@ function DelegationRequestDialog({
                 </div>
                 {request.message && (
                   <div class="request-message">
-                    <small>追加メッセージ</small>
+                    <small>依頼先への追加メッセージ</small>
                     <p>{request.message}</p>
                   </div>
                 )}

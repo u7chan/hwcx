@@ -6,6 +6,7 @@ import { AgentMessages, destinations } from '../../../src/server/messaging/messa
 import { handleMcp } from '../../../src/server/messaging/mcp'
 import { messagingOptions, validCaller } from '../../../src/server/messaging/config'
 import { findTarget, removeAgent, savedAgents } from '../../../src/server/projects/agents'
+import { sendMessage } from '../../../src/server/terminal/messages'
 import { writeSettings } from '../../../src/server/settings'
 import { publicAgentId } from '../../../src/shared/messaging'
 
@@ -573,10 +574,12 @@ async function setupDelegation() {
   const sent: string[] = []
   const started: string[] = []
   const instructed: string[] = []
+  const instructionsBeforeStart: number[] = []
   const source = {
     thread: 'source',
     accepts: true,
     rejections: [] as ('unavailable' | 'working' | 'changed')[],
+    fails: false,
   }
   const recipient: { status?: string; thread?: string } = {}
   const messages = new AgentMessages(
@@ -592,6 +595,7 @@ async function setupDelegation() {
     }),
     async (text, _events, expected, { id }) => {
       if (id === 'claude') {
+        if (source.fails) throw new Error('unknown')
         const rejection = source.rejections.shift()
         if (rejection) return rejection
         if (!source.accepts || expected !== source.thread) return 'blocked'
@@ -617,13 +621,19 @@ async function setupDelegation() {
   } as const
   const timings = { startupMs: 40, retryMs: 5, waitMs: 400, checkMs: 5 }
   const confirming = Promise.withResolvers<void>()
-  const conversation = { sourceSession: 'source', onConfirming: confirming.resolve }
+  const conversation = {
+    sourceSession: 'source',
+    onConfirming: confirming.resolve,
+    onInstructing: () => void instructionsBeforeStart.push(instructed.length),
+  }
   return {
     dir,
     messages,
     sent,
     started,
     instructed,
+    instructionsBeforeStart,
+    conversation,
     source,
     recipient,
     confirming: confirming.promise,
@@ -665,6 +675,27 @@ test('a delegated prompt reports when the source could not be instructed', async
   Object.assign(recipient, { status: 'idle', thread: 'recipient' })
   expect(await delegate()).toBe('sentWithoutSourceInstruction')
   expect(sent).toHaveLength(1)
+  expect(instructed).toEqual([])
+})
+
+test('an instruction is announced before it is sent and its unknown result is reported', async () => {
+  const { instructed, instructionsBeforeStart, source, recipient, delegate } =
+    await setupDelegation()
+  Object.assign(recipient, { status: 'idle', thread: 'recipient' })
+  expect(await delegate()).toBe('sent')
+  expect(instructionsBeforeStart).toEqual([0])
+  expect(instructed).toHaveLength(1)
+  source.fails = true
+  expect(await delegate()).toBe('sourceInstructionUnconfirmed')
+})
+
+test('an instruction that could not be announced is not sent', async () => {
+  const { instructed, conversation, recipient, delegate } = await setupDelegation()
+  Object.assign(recipient, { status: 'idle', thread: 'recipient' })
+  conversation.onInstructing = () => {
+    throw new Error('disk')
+  }
+  expect(await delegate()).toBe('sentWithoutSourceInstruction')
   expect(instructed).toEqual([])
 })
 
@@ -715,4 +746,78 @@ test('a waiting prompt is dropped when either conversation is gone or the wait e
   Object.assign(expired.recipient, confirm)
   await Bun.sleep(50)
   expect(all.flatMap(({ sent, instructed }) => [...sent, ...instructed])).toEqual([])
+})
+
+async function setupMessageToSource() {
+  const dir = await createSandbox()
+  const typed: string[] = []
+  const terminal = {
+    address: 't1',
+    threadPrefix: 'source',
+    status: 'done' as string,
+    completedTurns: 3,
+    starting: false,
+    context: null,
+    selection: undefined,
+  }
+  const competing = {
+    beforeRetry: () => {},
+    beforeTyping: () => {},
+    attempts: 0,
+  }
+  const events = new HistoryEvents()
+  const find = async () => ({ ...terminal })
+  const typing = {
+    find,
+    submitText: (_address: string, text: string) => {
+      typed.push(text)
+      return { reply: Promise.resolve('sent' as const), close: () => {} }
+    },
+  } as unknown as Parameters<typeof sendMessage>[4]
+  const messages = new AgentMessages(
+    dir,
+    events,
+    find,
+    async (text, _events, expected, agent, _terminal, canSendTo) => {
+      if (competing.attempts++ === 0) {
+        competing.beforeRetry()
+        return 'working'
+      }
+      competing.beforeTyping()
+      return sendMessage(text, events, expected, agent, typing, canSendTo)
+    },
+  )
+  const source = findTarget(dir, 'claude')!
+  return {
+    terminal,
+    competing,
+    typed,
+    send: () => messages.sendWhenStopped(source, 'source', '伝言', { startupMs: 40, retryMs: 5 }),
+  }
+}
+
+test('a message for a stopped source is not queued behind work that started meanwhile', async () => {
+  for (const moment of ['beforeRetry', 'beforeTyping'] as const)
+    for (const status of ['working', 'blocked']) {
+      const { terminal, competing, typed, send } = await setupMessageToSource()
+      competing[moment] = () => void (terminal.status = status)
+      expect(await send()).toMatchObject({ state: 'busy', terminal: { status } })
+      expect(typed).toEqual([])
+    }
+})
+
+test('a message for a stopped source reports the turns completed right before it was typed', async () => {
+  for (const moment of ['beforeRetry', 'beforeTyping'] as const) {
+    const { terminal, competing, typed, send } = await setupMessageToSource()
+    competing[moment] = () => void (terminal.completedTurns = 4)
+    expect(await send()).toMatchObject({ state: 'sent', terminal: { completedTurns: 4 } })
+    expect(typed).toEqual(['伝言'])
+  }
+})
+
+test('a message for a stopped source is not typed into another conversation', async () => {
+  const { terminal, competing, typed, send } = await setupMessageToSource()
+  competing.beforeRetry = () => void (terminal.threadPrefix = 'other')
+  expect(await send()).toBe('switched')
+  expect(typed).toEqual([])
 })

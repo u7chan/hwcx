@@ -430,10 +430,12 @@ export function conversationRoutes(
       validator('query', ({ id }: { id?: string }) => ({ id })),
       (c) => {
         try {
-          const result = reservations.cancel(c.env.target!.id, c.req.valid('query').id)
+          const { id } = c.req.valid('query')
+          const sourceMessage = reservations.unsentSourceMessage(c.env.target!.id, id)
+          const result = reservations.cancel(c.env.target!.id, id)
           if (result === 'missing') return c.json({ error: '依頼の予約が見つかりません' }, 404)
           if (result === 'sending') return c.json({ error: '送信中のため取り消せません' }, 409)
-          return c.json({ ok: true as const }, 200)
+          return c.json({ sourceMessage }, 200)
         } catch (error) {
           console.error(c.req.path, error)
           return c.json({ error: '依頼の予約を取り消せませんでした。もう一度お試しください' }, 503)

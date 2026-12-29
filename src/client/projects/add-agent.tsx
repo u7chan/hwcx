@@ -20,6 +20,7 @@ import {
   connectionCheckPrompt,
   delegationTriggers,
   maxDelegationMessageLength,
+  maxSourceMessageLength,
   type DelegationTrigger,
 } from '../../shared/delegation'
 import { githubRepositoryUrl } from '../../shared/remote'
@@ -145,12 +146,18 @@ export function AddAgentDialog({
   dialogRef,
   project,
   delegationSource,
+  initialSourceMessage,
+  onSourceMessageChange,
+  onDelegated,
   open,
   onClose,
 }: {
   dialogRef: RefObject<HTMLDialogElement | null>
   project: Project
   delegationSource?: Agent
+  initialSourceMessage?: string
+  onSourceMessageChange?: (message: string) => void
+  onDelegated?: () => void
   open: boolean
   onClose: () => void
 }) {
@@ -168,6 +175,9 @@ export function AddAgentDialog({
         <AddAgentForm
           project={project}
           delegationSource={delegationSource}
+          initialSourceMessage={initialSourceMessage}
+          onSourceMessageChange={onSourceMessageChange}
+          onDelegated={onDelegated}
           saving={saving}
           setSaving={setSaving}
           dialogRef={dialogRef}
@@ -180,12 +190,18 @@ export function AddAgentDialog({
 function AddAgentForm({
   project,
   delegationSource,
+  initialSourceMessage = '',
+  onSourceMessageChange,
+  onDelegated,
   saving,
   setSaving,
   dialogRef,
 }: {
   project: Project
   delegationSource?: Agent
+  initialSourceMessage?: string
+  onSourceMessageChange?: (message: string) => void
+  onDelegated?: () => void
   saving: boolean
   setSaving: (saving: boolean) => void
   dialogRef: RefObject<HTMLDialogElement | null>
@@ -244,9 +260,13 @@ function AddAgentForm({
       : (prompts.find(({ id }) => id === savedPromptId) ?? prompts[0])
   const waitingForPrompts = !!delegationSource && !registeredPrompts && !!prompt
   const [message, setMessage] = useState('')
+  const [sourceMessage, setSourceMessage] = useState(initialSourceMessage)
+  const sourceMessageTooLong =
+    !!delegationSource && !!prompt && sourceMessage.length > maxSourceMessageLength
+  const sourceBusy = working.value || blocked.value
   const onGitHub =
     project.repository.kind === 'remote' && !!githubRepositoryUrl(project.repository.url)
-  const [reserving, setReserving] = useState(working.value)
+  const [reserving, setReserving] = useState(() => working.value || !!initialSourceMessage.trim())
   const [preferredTrigger, setPreferredTrigger] = useState(() =>
     readLastChoice('delegation-trigger'),
   )
@@ -258,6 +278,7 @@ function AddAgentForm({
           sourceAgentId: delegationSource.id,
           promptId: prompt.id,
           message: prompt.acceptsMessage ? message : undefined,
+          sourceMessage: sourceMessage.trim(),
           trigger: reserving ? trigger : undefined,
         }
       : undefined
@@ -276,7 +297,8 @@ function AddAgentForm({
         data-covered={String(!!subpage)}
         onSubmit={async (event) => {
           event.preventDefault()
-          if (waitingForModel || waitingForPrompts || saving || !available) return
+          if (waitingForModel || waitingForPrompts || sourceMessageTooLong || saving || !available)
+            return
           setSaving(true)
           const failure = await createAgent(project.id, {
             name: name.trim() || providers[provider],
@@ -293,7 +315,9 @@ function AddAgentForm({
           })
           setSaving(false)
           setError(failure)
-          if (!failure) dialogRef.current?.close()
+          if (failure) return
+          if (delegation) onDelegated?.()
+          dialogRef.current?.close()
         }}
       >
         <strong>{project.name} にエージェントを追加</strong>
@@ -313,17 +337,35 @@ function AddAgentForm({
           {delegationSource && prompt?.sourceInstruction && (
             <small>この会話にも、あなたの発言で指示を送ります</small>
           )}
-          {delegationSource && prompt?.acceptsMessage && (
+          {delegation && (
             <label>
-              追加メッセージ（任意）
+              この会話への伝言（任意）
               <textarea
-                value={message}
+                value={sourceMessage}
                 rows={1}
-                maxLength={maxDelegationMessageLength}
+                maxLength={maxSourceMessageLength}
                 disabled={saving}
-                placeholder="例: 互換性を重点的に見てほしい"
-                onInput={(event) => setMessage((event.target as HTMLTextAreaElement).value)}
+                placeholder="例: ここまでの変更で PR を出して"
+                onInput={(event) => {
+                  const { value } = event.target as HTMLTextAreaElement
+                  setSourceMessage(value)
+                  onSourceMessageChange?.(value)
+                  setError('')
+                }}
               />
+              {sourceMessageTooLong ? (
+                <small role="alert">
+                  {maxSourceMessageLength}文字以内にしてください（現在{sourceMessage.length}文字）
+                </small>
+              ) : (
+                sourceMessage.trim() && (
+                  <small>
+                    {reserving && !sourceBusy
+                      ? 'すぐにこの会話へ送り、その作業が終わってから依頼します'
+                      : '依頼するときに、この会話へ送ります'}
+                  </small>
+                )
+              )}
             </label>
           )}
           {delegation && (
@@ -361,13 +403,26 @@ function AddAgentForm({
                     }}
                   />
                   <small>エージェントは今すぐ起動します。{triggerHints[trigger]}</small>
-                  {!working.value && !blocked.value && (
+                  {!sourceBusy && !sourceMessage.trim() && (
                     <small>今は作業していないため、次に頼む作業の完了を待ちます</small>
                   )}
                   {!onGitHub && <small>PR を待てるのは GitHub のリポジトリだけです</small>}
                 </>
               )}
             </div>
+          )}
+          {delegation && prompt?.acceptsMessage && (
+            <label class="recipient-message">
+              依頼先への追加メッセージ（任意）
+              <textarea
+                value={message}
+                rows={1}
+                maxLength={maxDelegationMessageLength}
+                disabled={saving}
+                placeholder="例: 互換性を重点的に見てほしい"
+                onInput={(event) => setMessage((event.target as HTMLTextAreaElement).value)}
+              />
+            </label>
           )}
           <div class="provider-options" role="group">
             {(Object.keys(providers) as Provider[]).map((id) => (
@@ -537,7 +592,11 @@ function AddAgentForm({
           <button type="button" disabled={saving} onClick={() => dialogRef.current?.close()}>
             キャンセル
           </button>
-          <button disabled={saving || !available || waitingForModel || waitingForPrompts}>
+          <button
+            disabled={
+              saving || !available || waitingForModel || waitingForPrompts || sourceMessageTooLong
+            }
+          >
             {saving && <Spinner />}
             {delegation ? (reserving ? '依頼を予約' : '作成して依頼') : '作成'}
           </button>

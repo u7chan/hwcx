@@ -15,6 +15,7 @@ export type LaunchDelegation = {
   sourceSession?: string
   prompt: DelegationPrompt
   message: string
+  sourceMessage?: string
 }
 
 export function startFirstAgyConversation(

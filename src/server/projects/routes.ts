@@ -59,7 +59,13 @@ import {
 import { startFirstAgyConversation, type Launch } from './launch'
 import { removeAgentSession } from './sessions'
 import type { AgentMessages } from '../messaging/messages'
-import { findDelegationPrompt, normalizeDelegationMessage } from '../messaging/delegation-prompts'
+import {
+  findDelegationPrompt,
+  normalizeDelegationMessage,
+  normalizeSourceMessage,
+} from '../messaging/delegation-prompts'
+import { isShellCommand } from '../../shared/shell-command'
+import { isSlashCommand } from '../../shared/slash-command'
 import type { DelegationReservations } from '../messaging/delegation-reservations'
 import { delegationTriggers } from '../../shared/delegation'
 
@@ -372,6 +378,7 @@ export function projectRoutes(
           (typeof delegation?.sourceAgentId !== 'string' ||
             typeof delegation.promptId !== 'string' ||
             normalizeDelegationMessage(delegation.message) === undefined ||
+            normalizeSourceMessage(delegation.sourceMessage) === undefined ||
             worktreeId === 'new' ||
             (delegation.trigger !== undefined && !delegationTriggers.includes(delegation.trigger)))
         )
@@ -423,6 +430,7 @@ export function projectRoutes(
           )
         const prompt = delegation && findDelegationPrompt(dir, delegation.promptId)
         const message = normalizeDelegationMessage(delegation?.message)
+        const sourceMessage = normalizeSourceMessage(delegation?.sourceMessage) ?? ''
         const sourceId = delegation?.sourceAgentId ?? sourceAgentId
         if (sourceId && agents.some((agent) => agent.id === sourceId && agent.paused))
           return c.json({ error: '依頼元のエージェントは停止中です' }, 409)
@@ -434,8 +442,10 @@ export function projectRoutes(
               { error: '選んだ依頼が見つかりません。開き直してからお試しください' },
               400,
             )
-          if (!agents.some(({ id, isolation }) => id === sourceAgentId && !isolation))
-            return c.json({ error: '依頼元のエージェントが見つかりません' }, 400)
+          const source = agents.find(({ id, isolation }) => id === sourceAgentId && !isolation)
+          if (!source) return c.json({ error: '依頼元のエージェントが見つかりません' }, 400)
+          if (isShellCommand(source.provider, sourceMessage) || isSlashCommand(sourceMessage))
+            return c.json({ error: 'コマンドは伝言にできません' }, 400)
           if (message && !prompt.acceptsMessage)
             return c.json(
               { error: 'この依頼には追加メッセージを付けられません。開き直してからお試しください' },
@@ -493,6 +503,7 @@ export function projectRoutes(
             sourceSession,
             prompt,
             message: message ?? '',
+            sourceMessage,
           }
         if (request) {
           try {
