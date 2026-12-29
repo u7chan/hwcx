@@ -38,6 +38,7 @@ test('Codex starts in a trusted folder and reaches the model only through HWCX',
   expect(codexCli.hosts).toEqual([])
   const instructions = codexCli.options(agent, { dir, task: '--help' })
   expect(instructions[1]).toContain('Be brief.')
+  expect(instructions[1]).toContain('`draw`（media）')
   expect(instructions.slice(-2)).toEqual(['--', '--help'])
   expect(codexCli.options(agent, { dir, resumedThread: 'x' }).slice(-2)).toEqual(['resume', 'x'])
 })

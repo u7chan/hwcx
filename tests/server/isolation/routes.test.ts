@@ -305,6 +305,8 @@ test('Only tools of registered and enabled servers can be given to an isolated a
     [{ ...media, tools: [] }],
     [{ ...media, tools: [1] }],
     [{ ...media, url: undefined }],
+    [{ ...media, descriptions: { draw: 1 } }],
+    [{ ...media, descriptions: null }],
     [media, media],
   ])
     expect((await create(tools, 'apps/refused')).status).toBe(400)
@@ -312,14 +314,16 @@ test('Only tools of registered and enabled servers can be given to an isolated a
   for (const difference of [{ server: 'off' }, { server: 'other' }, changed])
     expect((await create([{ ...media, ...difference }], 'apps/refused')).status).toBe(409)
   expect(existsSync(root + '/apps/refused')).toBe(false)
-  const { body } = await create([media], 'apps/with-tools')
-  expect(body.isolation.tools).toEqual([media])
+  const descriptions = { draw: 'Draws\n an image', erase: 'Not chosen' }
+  const { body } = await create([{ ...media, descriptions }], 'apps/with-tools')
+  expect(body.isolation.tools).toEqual([{ ...media, descriptions: { draw: 'Draws an image' } }])
   const target = findTarget(dir, body.id)!
   const isolated = { ...target, isolation: target.isolation! }
   const options = claudeCli.options(isolated, { dir })
   expect(JSON.parse(options[options.indexOf('--mcp-config') + 1]!)).toEqual({
     mcpServers: { media: { type: 'http', url: 'http://127.0.0.1:3128/mcp/media' } },
   })
+  expect(options.join('\n')).toContain('`draw`（media）: Draws an image')
   const plain = (await create([], 'apps/plain')).body
   expect(plain.isolation.tools).toBeUndefined()
 })

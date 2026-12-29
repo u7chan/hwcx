@@ -3,7 +3,12 @@ import { providerLabels, type Provider } from './project'
 
 export type ShownFolder = { path: string; directOnly: boolean; file?: boolean }
 
-export type GivenTools = { server: string; url: string; tools: string[] }
+export type GivenTools = {
+  server: string
+  url: string
+  tools: string[]
+  descriptions?: Record<string, string>
+}
 
 export type Isolation = {
   sourceAgentId: string

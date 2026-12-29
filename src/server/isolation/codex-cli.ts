@@ -1,7 +1,8 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { codexHome } from '../providers/cli-homes'
-import { readSystemPromptSettings, systemPromptArgs } from '../system-prompt/system-prompt'
+import { systemPromptArgs } from '../system-prompt/system-prompt'
+import { isolatedSystemPrompt } from './capability-prompt'
 import { openAiHost, openAiPath, openChatGptRelay } from './chatgpt-relay'
 import { codexEnvironment, findCodexProgram } from './codex-program'
 import { givenMcpUrls, relayUrl, type IsolatedCli } from './isolated-cli'
@@ -84,9 +85,9 @@ export const codexCli: IsolatedCli = {
     }
   },
   sharedFolders: [{ source: homedir() + '/.agents', path: '.agents' }],
-  options(_agent, { dir, resumedThread, task }) {
+  options(agent, { dir, resumedThread, task }) {
     return [
-      ...systemPromptArgs('codex', readSystemPromptSettings(dir).text),
+      ...systemPromptArgs('codex', isolatedSystemPrompt(dir, agent.isolation)),
       ...(resumedThread ? ['resume', resumedThread] : []),
       ...(task ? ['--', task] : []),
     ]

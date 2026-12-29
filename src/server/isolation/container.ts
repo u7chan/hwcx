@@ -8,7 +8,7 @@ import {
   writeFileSync,
 } from 'node:fs'
 import { dirname } from 'node:path'
-import { isolationUnavailableReason, type GivenTools, type Isolation } from '../../shared/isolation'
+import { isolationUnavailableReason, type Isolation } from '../../shared/isolation'
 import { providerLabels, type Provider } from '../../shared/project'
 import { authDir } from '../auth/credentials'
 import type { Target } from '../projects/agents'
@@ -29,15 +29,12 @@ import { readIsolationSettings } from './settings'
 const configInside = optInside + '/config'
 const maxWrapperBytes = 16 * 1024
 
-function toolGuide(tools: GivenTools[]) {
-  const names = tools.flatMap((item) => item.tools.map((tool) => `\`${tool}\`（${item.server}）`))
-  return `- 使える MCP のツールは ${names.join('、')} です。呼び出した内容は記録されます
+const toolGuide = `- MCP のツールを呼び出した内容は記録されます
 - ツールが作った画像や音声は、読み取り専用の \`${generatedInside}\` に保存されます。コンテンツで使うものは、コンテンツのフォルダーにコピーしてください
 `
-}
 
 const browserGuide =
-  '成果物の表示と動作は `playwright-cli` で確認できます。成果物のフォルダーを `python3 -m http.server 8000 --bind 127.0.0.1` などで配信して開いてください。外部のページは開けません。スクリーンショットは、保存先を指定しなければ `/tmp/playwright-cli` に入ります。成果物のフォルダーには残さないでください'
+  '`playwright-cli` で確認するときは、成果物のフォルダーを `python3 -m http.server 8000 --bind 127.0.0.1` などで配信して開いてください。外部のページは開けません。スクリーンショットは、保存先を指定しなければ `/tmp/playwright-cli` に入ります。成果物のフォルダーには残さないでください'
 const browserDisabledGuide =
   'ブラウザーは使えない設定です。`playwright-cli` などでの画面の確認は試さず、確認していないことを報告してください。書き込めるフォルダーに置いたプログラムは直接実行できません。スクリプトは `sh` や `node` などに渡して実行してください'
 
@@ -55,7 +52,7 @@ function isolationGuide({ folder, tools, agentCreatesFolder, browserDisabled }: 
 - コンテンツで使う画像などの素材は、コンテンツのフォルダーの中に置き、相対パスで参照してください
 - 開発サーバーを起動しても、利用者からは見えません
 - ${browserDisabled ? browserDisabledGuide : browserGuide}
-${tools ? toolGuide(tools) : ''}`
+${tools ? toolGuide : ''}`
 }
 
 function prepareConfig(agent: IsolatedTarget, dir: string) {

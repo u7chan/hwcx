@@ -7,7 +7,7 @@ import {
   type GivenTools,
   type NewIsolatedAgent,
 } from '../../shared/isolation'
-import type { RemoteMcpServer } from '../../shared/mcp'
+import type { McpTool, RemoteMcpServer } from '../../shared/mcp'
 import { agentHash, type Provider } from '../../shared/project'
 import { api } from '../api'
 import { isolationSettings } from '../settings/isolation-store'
@@ -88,14 +88,21 @@ export function setFoldersShown(paths: string[], shown: boolean) {
 
 export function setToolsUsable(
   { name: server, url }: RemoteMcpServer,
-  tools: string[],
+  tools: McpTool[],
   usable: boolean,
 ) {
-  const chosen = requestTools.value.find((item) => item.server === server)?.tools ?? []
+  const current = requestTools.value.find((item) => item.server === server)
+  const names = tools.map(({ name }) => name)
   const others = requestTools.value.filter((item) => item.server !== server)
-  const kept = chosen.filter((name) => !tools.includes(name))
-  const next = usable ? [...kept, ...tools] : kept
-  chosenTools.value = next.length ? [...others, { server, url, tools: next }] : others
+  const kept = (current?.tools ?? []).filter((name) => !names.includes(name))
+  const next = usable ? [...kept, ...names] : kept
+  const descriptions = {
+    ...current?.descriptions,
+    ...Object.fromEntries(
+      tools.flatMap(({ name, description }) => (description ? [[name, description]] : [])),
+    ),
+  }
+  chosenTools.value = next.length ? [...others, { server, url, tools: next, descriptions }] : others
 }
 
 export function chooseShownFolders(root: Folder, choice: RootChoice) {
