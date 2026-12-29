@@ -42,11 +42,12 @@ export function VisibleScope({
         <>
           <span>利用可能なツール</span>
           <ul>
-            {tools.flatMap(({ server, tools: names }) =>
+            {tools.flatMap(({ server, tools: names, descriptions = {} }) =>
               names.map((name) => (
-                <li key={server + ' ' + name}>
+                <li key={server + ' ' + name} class="scope-tool">
                   <span>{name}</span>
                   <small>{server}</small>
+                  {Object.hasOwn(descriptions, name) && <p>{descriptions[name]}</p>}
                 </li>
               )),
             )}
