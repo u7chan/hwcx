@@ -249,7 +249,7 @@ function DelegationReservation({
                 disabled={updatingReservation.value}
                 onClick={() => void retryDelegationReservation(id)}
               >
-                {failure ? 'もう一度依頼' : '今すぐ送る'}
+                {failure ? 'もう一度委譲' : '今すぐ送る'}
               </button>
             )}
           </div>

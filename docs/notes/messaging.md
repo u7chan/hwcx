@@ -16,6 +16,6 @@
 - 依頼を送る前に、送信の失敗として保存しておく。送信中に hwcx が再起動すると、保存し直していない予約がもう一度送られ、エージェントが二重に追加される（`src/server/messaging/delegation-reservations.ts`）。
 - 停止中の会話への伝言は、送り終えるまで予約を有効にしない。先に有効にすると、依頼先の起動中に終わった別の作業を伝言の作業と取り違え、依頼が先に送られる（`src/server/messaging/delegation-reservations.ts`）。
 - 伝言や依頼元への指示は、送る直前に「届いたか確認できない」失敗として保存する。送信中に hwcx が再起動すると届いたか分からないため、送り直しと入力欄への復元をどちらも止める（`src/server/messaging/delegation-reservations.ts`）。
-- 「もう一度依頼」を出すかは、保存した失敗理由の文言で決まる。文言を変えると、以前に保存した依頼にはボタンが出なくなる（`src/server/messaging/delegation-reservations.ts`）。
+- 「もう一度委譲」を出すかは、保存した失敗理由の文言で決まる。文言を変えると、以前に保存した依頼にはボタンが出なくなる（`src/server/messaging/delegation-reservations.ts`）。
 - 予約の送信開始、中止、取り消しは、保存できなければ変更を元に戻す。画面では終わった予約がファイルに有効なまま残ると、再起動後に送られる（`src/server/messaging/delegation-reservations.ts`）。
 - 依頼を裏で送っている間も、ユーザーは依頼元の会話に送信できる。同時に送ると依頼元への指示が `working` か `changed` で、依頼元の起動直後は `unavailable` で拒否されるため、会話が切り替わっていなければ送り直す（`src/server/messaging/messages.ts`）。
