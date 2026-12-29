@@ -14,6 +14,8 @@ import {
   settingsIconPath,
   trashIconPath,
 } from './stroke-icon'
+import { CloseDelegatedAgents, isClosableTogether } from './close-delegated-agents'
+import { dissolveAgents } from './dissolve-agents'
 import { openAgentSettings } from './agent-settings-store'
 import { ProviderIcon } from './provider-icons'
 import { agentDisplayName, agentStatuses, keepStatusesWhileClosing } from './agent-status-store'
@@ -23,6 +25,7 @@ import { loadRemoteMcpServers } from '../settings/remote-mcp-store'
 import {
   agentIconPath,
   closeAgent,
+  delegatedAgentsOf,
   loadAgentWorktreeBranch,
   loadUncommittedChanges,
   moveAgent,
@@ -37,36 +40,6 @@ import {
 import type { MoveDestination } from './projects-store'
 
 const nextAgentChoiceKey = 'add-agent-after-removal'
-
-async function dissolveAgents(ids: string[]) {
-  if (!matchMedia('(prefers-reduced-motion: no-preference)').matches) return
-  const rows = ids.flatMap(
-    (id) =>
-      document.querySelector<HTMLElement>(`.agents li[data-drag-id="${CSS.escape(id)}"]`) ?? [],
-  )
-  const band = rows[0]?.closest<HTMLElement>('.active-band')
-  if (band?.querySelectorAll('.agents li').length === rows.length) return dissolve(band)
-  const removed = rows.map((row) => {
-    const delegated = [...row.querySelectorAll<HTMLElement>('li')]
-    return delegated.every((item) => rows.includes(item))
-      ? row
-      : row.querySelector<HTMLElement>('.agent-row')!
-  })
-  const outermost = removed.filter(
-    (item) => !removed.some((other) => other !== item && other.contains(item)),
-  )
-  await Promise.all(outermost.map(dissolve))
-}
-
-async function dissolve(target: HTMLElement) {
-  target.inert = true
-  target.style.setProperty('--dissolve-height', `${target.offsetHeight}px`)
-  target.classList.add('dissolving')
-  const animation = target
-    .getAnimations()
-    .find((item) => item instanceof CSSAnimation && item.animationName === 'agent-collapse')
-  await animation?.finished.catch(() => {})
-}
 
 const moves: { destination: MoveDestination; label: string; icon: string }[] = [
   { destination: 'top', label: '一番上', icon: 'M5 4h14M12 20V9m-5 5 5-5 5 5' },
@@ -121,6 +94,7 @@ export function AgentMenu({
   const agent = project?.agents.find((agent) => agent.id === agentId)
   const isolation = agent?.isolation
   const paused = agent?.paused
+  const delegatedAgents = delegatedAgentsOf(agentId, project?.agents ?? [])
   const worktreeAgents = project?.agents.filter((agent) => agent.worktreeId === worktreeId) ?? []
   const sharingAgentIds = worktreeAgents.map((agent) => agent.id).filter((id) => id !== agentId)
   const closingShared = deleting && sharingAgentIds.length > 0
@@ -139,6 +113,8 @@ export function AgentMenu({
   const worktreeRequest = useRef(0)
   const menu = useRef<HTMLDivElement>(null)
   const close = useRef<HTMLDialogElement>(null)
+  const closeDelegated = useRef<HTMLDialogElement>(null)
+  const [closingDelegatedIds, setClosingDelegatedIds] = useState<string[]>([])
 
   function open(dialog: HTMLDialogElement | null) {
     menu.current?.hidePopover()
@@ -220,6 +196,22 @@ export function AgentMenu({
               設定を変更
             </button>
           )}
+          {delegatedAgents.length > 0 && (
+            <button
+              type="button"
+              class="danger"
+              disabled={!delegatedAgents.some(isClosableTogether)}
+              onClick={() => {
+                setClosingDelegatedIds(
+                  delegatedAgents.filter(isClosableTogether).map(({ id }) => id),
+                )
+                open(closeDelegated.current)
+              }}
+            >
+              <StrokeIcon path="M4 5h16M4 12h8M4 19h8M16 13l5 5M21 13l-5 5" />
+              委譲先をまとめて終了
+            </button>
+          )}
           <button
             type="button"
             class="danger"
@@ -243,7 +235,11 @@ export function AgentMenu({
     slideMenu(menu.current!, 'submenu', () => setSubmenu(name))
   const rows = Math.max(
     1 + [primaryAction, movable, linked, notificationsOn.value].filter(Boolean).length,
-    1 + (movable ? moves.length : paused ? 2 : isolation ? 3 : 4),
+    1 +
+      Math.max(
+        movable ? moves.length : 0,
+        (paused ? 2 : isolation ? 3 : 4) + (delegatedAgents.length ? 1 : 0),
+      ),
   )
 
   return (
@@ -336,6 +332,14 @@ export function AgentMenu({
           </>
         )}
       </OptionsMenu>
+      {delegatedAgents.length > 0 && (
+        <CloseDelegatedAgents
+          dialogRef={closeDelegated}
+          projectId={projectId}
+          delegatedAgents={delegatedAgents}
+          closingIds={closingDelegatedIds}
+        />
+      )}
       <dialog
         class="agent-dialog"
         ref={close}

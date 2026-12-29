@@ -174,7 +174,10 @@ export function projectRoutes(
     selfRestart: SelfRestart
     messages: Pick<AgentMessages, 'currentSession'>
     launch: Launch
-    reservations: Pick<DelegationReservations, 'reserve' | 'sendNow' | 'waitingTriggers'>
+    reservations: Pick<
+      DelegationReservations,
+      'reserve' | 'sendNow' | 'waitingTriggers' | 'delegatingAgentIds'
+    >
   },
 ) {
   async function isOffered(provider: Provider, model?: string, effort?: string) {
@@ -622,6 +625,11 @@ export function projectRoutes(
         if (!body || typeof body !== 'object')
           return c.json({ error: '操作を確認してください' }, 400)
         if (
+          body.keepIfActive !== undefined &&
+          (typeof body.keepIfActive !== 'boolean' || body.deleteWorktree !== undefined)
+        )
+          return c.json({ error: '操作を確認してください' }, 400)
+        if (
           body.deleteBranch !== undefined &&
           (typeof body.deleteBranch !== 'string' ||
             !body.deleteBranch ||
@@ -650,6 +658,7 @@ export function projectRoutes(
             closing,
             close,
             getAgentStatuses,
+            delegatingAgentIds: () => reservations.delegatingAgentIds(),
           })
           if ('error' in result || 'warning' in result) return c.json(result, 409)
           return c.json(result, 200)
@@ -829,6 +838,9 @@ export function projectRoutes(
           next = { ...(await readStatusUpdate()) }
           for (const [id, waitingTrigger] of reservations.waitingTriggers()) {
             if (next[id]) next[id] = { ...next[id], waitingTrigger }
+          }
+          for (const id of reservations.delegatingAgentIds()) {
+            if (next[id]) next[id] = { ...next[id], delegating: true }
           }
           for (const { id, compactionPostponed, isolation, paused } of savedAgents(dir)) {
             if (paused)

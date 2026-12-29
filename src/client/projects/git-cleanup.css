@@ -420,6 +420,13 @@
   & span {
     min-width: 0;
   }
+
+  & small {
+    flex: none;
+    margin-left: auto;
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+  }
 }
 
 .uncommitted-heading {

@@ -235,6 +235,7 @@ test('a reserved request is sent once when the work in progress completes', asyn
   expect(await reserve('completed')).toBe('exists')
   expect(opened).toHaveLength(1)
   expect(reservations.waitingTriggers().get(opened[0]!)).toBe('completed')
+  expect(reservations.delegatingAgentIds()).toEqual(new Set(['claude', opened[0]!]))
   expect(reservations.view('claude')[0]).toEqual({
     id: expect.any(String),
     recipientId: opened[0],
@@ -253,6 +254,7 @@ test('a reserved request is sent once when the work in progress completes', asyn
   await change({ status: 'done', completedTurns: 4 })
   expect(deliveries).toEqual(opened)
   expect(reservations.waitingTriggers().size).toBe(0)
+  expect(reservations.delegatingAgentIds().size).toBe(0)
   expect(reservations.view('claude')[0]).toBeUndefined()
   await change({ completedTurns: 5 })
   expect(deliveries).toHaveLength(1)
@@ -864,6 +866,39 @@ test('a request waiting for a confirmation shows it until the final result is kn
     )
     expect(create().view('claude')).toHaveLength(reason ? 1 : 0)
     rmSync(dir + '/delegation-reservations.json')
+  }
+})
+
+test('both agents count as delegating until an immediate or reserved request is finished', async () => {
+  for (const delegated of ['sent', 'expired'] as const) {
+    for (const sendRequest of ['now', 'reserved'] as const) {
+      const { outcome, reservations, opened, reserve, change } = setup()
+      const confirming = Promise.withResolvers<void>()
+      const finished = Promise.withResolvers<void>()
+      outcome.delegated = delegated
+      outcome.send = async (onConfirming) => {
+        await confirming.promise
+        onConfirming!()
+        await finished.promise
+      }
+      if (sendRequest === 'now') reservations.sendNow('sandbox', settings, delegation)
+      else {
+        await reserve('completed')
+        await change({ status: 'done', completedTurns: 4 })
+      }
+      await Bun.sleep(1)
+      const bothAgents = new Set(['claude', opened[0]!])
+      expect(reservations.view('claude')).toMatchObject([{ state: 'sending' }])
+      expect(reservations.delegatingAgentIds()).toEqual(bothAgents)
+      confirming.resolve()
+      await Bun.sleep(1)
+      expect(reservations.view('claude')).toMatchObject([{ state: 'confirming' }])
+      expect(reservations.delegatingAgentIds()).toEqual(bothAgents)
+      finished.resolve()
+      await Bun.sleep(1)
+      expect(reservations.delegatingAgentIds().size).toBe(0)
+      rmSync(dir + '/delegation-reservations.json')
+    }
   }
 })
 

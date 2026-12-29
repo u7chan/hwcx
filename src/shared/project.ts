@@ -108,6 +108,7 @@ export function agentHash(projectId: string, agentId: string) {
 export type AgentStatus = {
   paused?: true
   waitingTrigger?: DelegationTrigger
+  delegating?: true
   state: string | null
   sinceMs?: number
   cacheExpiresAt?: number
@@ -118,6 +119,12 @@ export type AgentStatus = {
   prompted?: true
 }
 export type AgentStatuses = Record<string, AgentStatus>
+
+const inactiveStates = new Set(['idle', 'done', 'stopped'])
+
+export function isInactive(status: AgentStatus | undefined) {
+  return !!status?.state && inactiveStates.has(status.state)
+}
 
 export type FavoritePath = { path: string; worktreeIds: Worktree['id'][] }
 

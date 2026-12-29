@@ -110,6 +110,7 @@ export class DelegationReservations {
   private requests: Map<string, ImmediateRequest | StoredReservation>
   private launching = new Set<StoredRequest>()
   private confirming = new Set<StoredRequest>()
+  private launchedRecipientIds = new Map<StoredRequest, string>()
   private settling = new Map<StoredRequest, Timer>()
   private reportOutcome = new Map<StoredRequest, (outcome: FinishedTurnOutcome) => void>()
   private stopWatching?: () => void
@@ -145,6 +146,17 @@ export class DelegationReservations {
     for (const { recipientId, trigger } of this.pending())
       if (recipientId) triggers.set(recipientId, trigger)
     return triggers
+  }
+
+  delegatingAgentIds() {
+    const unfinished = [...this.pending(), ...this.launching, ...this.confirming]
+    return new Set(
+      unfinished.flatMap((request) => {
+        const { sourceAgentId } = request.delegation
+        const recipientId = request.recipientId ?? this.launchedRecipientIds.get(request)
+        return recipientId ? [sourceAgentId, recipientId] : [sourceAgentId]
+      }),
+    )
   }
 
   outcomeOfFinishedTurn(sourceAgentId: string) {
@@ -545,9 +557,10 @@ export class DelegationReservations {
       const { projectId, agent, delegation } = request
       let recipientId = request.recipientId
       if (!recipientId) {
-        const launched = await this.launch(projectId, agent)
+        recipientId = newAgentId(this.dir)
+        this.launchedRecipientIds.set(request, recipientId)
+        const launched = await this.launch(projectId, agent, recipientId)
         if (!launched.started) return
-        recipientId = launched.agent.id
       }
       delegated = await this.messages.delegate(
         delegation.sourceAgentId,
@@ -559,6 +572,7 @@ export class DelegationReservations {
     } finally {
       this.launching.delete(request)
       this.confirming.delete(request)
+      this.launchedRecipientIds.delete(request)
       const reachedRecipient =
         delegated === 'sent' ||
         delegated === 'sentWithoutSourceInstruction' ||
