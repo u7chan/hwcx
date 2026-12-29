@@ -184,6 +184,18 @@ export function projectRoutes(
     )
   }
 
+  async function readCurrentSettings(agent: Target, path: string) {
+    const [conversation, catalog] = await Promise.all([
+      getHistory(agent).catch((error) => {
+        console.error(path, error)
+        return null
+      }),
+      readCatalog({ allowExpired: true }),
+    ])
+    const info = conversation && typeof conversation === 'object' ? conversation.modelInfo : null
+    return currentSettings(agent, info, catalog)
+  }
+
   function enabledRemoteMcp() {
     return readRemoteMcp(dir)
       .filter(({ enabled }) => enabled)
@@ -726,20 +738,12 @@ export function projectRoutes(
     .get('/agents/:id/settings', async (c) => {
       const agent = findTarget(dir, c.req.param('id'))
       if (!agent) return c.json({ error: 'エージェントが見つかりません' }, 404)
-      const [conversation, catalog] = await Promise.all([
-        getHistory(agent).catch((error) => {
-          console.error(c.req.path, error)
-          return null
-        }),
-        readCatalog({ allowExpired: true }),
-      ])
-      const info = conversation && typeof conversation === 'object' ? conversation.modelInfo : null
-      return c.json(currentSettings(agent, info, catalog), 200)
+      return c.json(await readCurrentSettings(agent, c.req.path), 200)
     })
     .put(
       '/agents/:id/settings',
       validator('json', (body: AgentSettings, c) => {
-        const { model, effort, permissionMode, skillsDisabled, remoteMcpNames, previous } =
+        const { model, effort, permissionMode, skillsDisabled, remoteMcpNames, previous, shown } =
           body ?? {}
         if (
           (model !== undefined && typeof model !== 'string') ||
@@ -752,13 +756,13 @@ export function projectRoutes(
           !remoteMcpNames.every((name) => typeof name === 'string')
         )
           return c.json({ error: 'MCP を選び直してください' }, 400)
-        if (!previous || typeof previous !== 'object')
+        if (!previous || typeof previous !== 'object' || !shown || typeof shown !== 'object')
           return c.json({ error: '画面を開き直してからお試しください' }, 400)
-        return { model, effort, permissionMode, skillsDisabled, remoteMcpNames, previous }
+        return { model, effort, permissionMode, skillsDisabled, remoteMcpNames, previous, shown }
       }),
       async (c) => {
         const id = c.req.param('id')
-        const { model, effort, permissionMode, skillsDisabled, remoteMcpNames, previous } =
+        const { model, effort, permissionMode, skillsDisabled, remoteMcpNames, previous, shown } =
           c.req.valid('json')
         const edited = findTarget(dir, id)
         if (!edited) return c.json({ error: 'エージェントが見つかりません' }, 404)
@@ -774,9 +778,11 @@ export function projectRoutes(
         const modelChanged = model !== previous.model || effort !== previous.effort
         if (modelChanged && !(await isOffered(edited.cli, model, effort)))
           return c.json({ error: modelError }, 400)
+        const current = await readCurrentSettings(edited, c.req.path)
         const agent = findTarget(dir, id)
         if (!agent) return c.json({ error: 'エージェントが見つかりません' }, 404)
         if (
+          !Bun.deepEquals(current, shown) ||
           agent.model !== previous.model ||
           agent.effort !== previous.effort ||
           agent.permissionMode !== previous.permissionMode ||
@@ -785,10 +791,10 @@ export function projectRoutes(
         )
           return c.json({ error: '設定が変わっています。開き直してからお試しください' }, 409)
         const enabled = enabledRemoteMcp()
-        const current = agent.remoteMcpServers ?? []
+        const chosen = agent.remoteMcpServers ?? []
         const selectable = [
           ...enabled,
-          ...current.filter(({ name }) => !enabled.some((server) => server.name === name)),
+          ...chosen.filter(({ name }) => !enabled.some((server) => server.name === name)),
         ]
         const selected = selectable.filter(({ name }) => remoteMcpNames.includes(name))
         if (selected.length !== remoteMcpNames.length)

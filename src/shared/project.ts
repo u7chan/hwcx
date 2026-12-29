@@ -93,10 +93,11 @@ export type AgentSettings = {
     Agent,
     'model' | 'effort' | 'permissionMode' | 'skillsDisabled' | 'remoteMcpServers'
   >
+  shown: CurrentSettings
 }
 
 export type CurrentSettings = Pick<Agent, 'model' | 'effort' | 'permissionMode'> & {
-  modelRead: boolean
+  modelConfirmed: boolean
   permissionRead: boolean
 }
 

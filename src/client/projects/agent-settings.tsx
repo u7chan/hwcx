@@ -123,6 +123,7 @@ function AgentSettingsForm({
               skillsDisabled: agent.skillsDisabled,
               remoteMcpServers: agent.remoteMcpServers,
             },
+            shown,
           })
           setSaving(false)
           setError(failure)
@@ -165,7 +166,7 @@ function AgentSettingsForm({
           <small>
             再起動して同じ会話を続けます。バックグラウンドで動いているコマンドは止まることがあります
           </small>
-          {!shown.modelRead && (
+          {!shown.modelConfirmed && (
             <small>TUI で変えたモデルやエフォートは、ここに出ている内容に戻ります</small>
           )}
         </div>

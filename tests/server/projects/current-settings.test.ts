@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test'
 import { currentSettings } from '../../../src/server/projects/current-settings'
+import { parseModelInfo } from '../../../src/server/providers/model-info'
 import type { Catalog } from '../../../src/shared/project'
 
 const efforts = ['low', 'medium']
@@ -20,7 +21,7 @@ test('settings start from what was switched in the terminal', () => {
     model: 'haiku',
     effort: 'medium',
     permissionMode: 'ask',
-    modelRead: true,
+    modelConfirmed: false,
     permissionRead: true,
   })
   expect(currentSettings(claude, { ...info, permissionMode: 'plan' }, catalog)).toMatchObject({
@@ -31,7 +32,7 @@ test('settings start from what was switched in the terminal', () => {
 
 test('unreadable settings fall back to the saved ones and say so', () => {
   const saved = { model: 'opus', effort: 'low', permissionMode: 'bypass' } as const
-  const unread = { ...saved, modelRead: false, permissionRead: false }
+  const unread = { ...saved, modelConfirmed: false, permissionRead: false }
   expect(currentSettings(claude, null, catalog)).toEqual(unread)
   expect(currentSettings(claude, { ...info, id: 'claude-opus-4-8' }, catalog)).toEqual(unread)
   expect(currentSettings(claude, { ...info, effort: '' }, catalog)).toEqual(unread)
@@ -46,7 +47,7 @@ test('unreadable settings fall back to the saved ones and say so', () => {
     model: undefined,
     effort: undefined,
     permissionMode: 'ask',
-    modelRead: false,
+    modelConfirmed: false,
     permissionRead: false,
   })
 })
@@ -64,7 +65,7 @@ test('an Antigravity model is found by its display name when the version is left
   expect(currentSettings(agy, hydrogen, catalog)).toMatchObject({
     model: 'gemini-4-hydrogen',
     effort: 'medium',
-    modelRead: true,
+    modelConfirmed: true,
   })
 })
 
@@ -73,7 +74,33 @@ test('the model Claude Code borrows for planning does not replace Haiku', () => 
   expect(currentSettings({ ...claude, model: 'haiku' }, sonnet, catalog)).toMatchObject({
     model: 'haiku',
     effort: 'low',
-    modelRead: false,
+    modelConfirmed: false,
   })
   expect(currentSettings(claude, sonnet, catalog)).toMatchObject({ model: 'sonnet' })
+})
+
+test('a Codex model switched on screen wins over its older history', () => {
+  const codex = {
+    cli: 'codex',
+    model: 'gpt-6-luna',
+    effort: 'low',
+    permissionMode: 'bypass',
+  } as const
+  const read = (screen: string) =>
+    currentSettings(codex, parseModelInfo('codex', screen, codex), catalog)
+  expect(read('GPT-6 Luna medium · Read Only')).toEqual({
+    model: 'gpt-6-luna',
+    effort: 'medium',
+    permissionMode: 'read-only',
+    modelConfirmed: true,
+    permissionRead: true,
+  })
+  expect(read('Read Only · GPT-6-Luna medium')).toMatchObject({
+    effort: 'low',
+    permissionMode: 'read-only',
+    modelConfirmed: false,
+  })
+  expect(read('GPT-6-Luna medium · Full Access · Read Only')).toMatchObject({
+    permissionRead: false,
+  })
 })

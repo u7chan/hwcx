@@ -14,7 +14,7 @@ async function readCurrentSettings({ id, model, effort, permissionMode }: Agent)
     const response = await api.agents[':id'].settings.$get({ param: { id } })
     if (response.ok) return await response.json()
   } catch {}
-  return { model, effort, permissionMode, modelRead: false, permissionRead: false }
+  return { model, effort, permissionMode, modelConfirmed: false, permissionRead: false }
 }
 
 export async function openAgentSettings(agent: Agent) {

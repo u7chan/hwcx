@@ -14,7 +14,7 @@ const patterns = {
 
 const permissionModePatterns = {
   claude: /^\W*(manual|accept edits|plan|auto|bypass permissions)(?: mode)? on\b/i,
-  codex: / · (ask for approval|approve for me|full access|read only|custom permissions)(?: ·|$)/i,
+  codex: /^(ask for approval|approve for me|full access|read only|custom permissions)$/i,
   agy: /(?:^|\s)(accept-edits|auto|plan) · /i,
 }
 
@@ -32,7 +32,17 @@ const permissionModeLabels: Record<string, keyof typeof permissionLabels> = {
   'custom permissions': 'custom',
 }
 
+function parseCodexPermissionMode(footer: string[]) {
+  const modes = footer
+    .filter((line) => line.includes(' · '))
+    .flatMap((line) => line.split(' · '))
+    .filter((item) => permissionModePatterns.codex.test(item.trim()))
+    .map((item) => permissionModeLabels[item.trim().toLowerCase()])
+  return new Set(modes).size === 1 ? modes[0] : undefined
+}
+
 function parsePermissionMode(cli: Provider, footer: string[]) {
+  if (cli === 'codex') return parseCodexPermissionMode(footer)
   for (const line of footer) {
     const phrase = permissionModePatterns[cli].exec(line)?.[1]
     if (phrase) return permissionModeLabels[phrase.toLowerCase()]
@@ -52,7 +62,26 @@ export function claudeSelection(
   }
 }
 
-export function parseModelInfo(cli: Provider, screen: string, selection?: Selection) {
+type ModelInfo = {
+  id: string
+  model: string
+  effort?: string
+  permissionMode?: keyof typeof permissionLabels
+  onScreen?: { id: string; effort: string }
+}
+
+function codexModelOnScreen(footer: string[]) {
+  const match = footer.map((line) => patterns.codex.exec(line)).find((found) => found)
+  if (!match) return {}
+  const id = match[1]!.toLowerCase().replaceAll(' ', '-')
+  return { onScreen: { id, effort: match[2]!.toLowerCase() } }
+}
+
+export function parseModelInfo(
+  cli: Provider,
+  screen: string,
+  selection?: Selection,
+): ModelInfo | null {
   const footer = screen
     .trimEnd()
     .split('\n')
@@ -80,6 +109,7 @@ export function parseModelInfo(cli: Provider, screen: string, selection?: Select
     return { id, model, effort: selection.effort, permissionMode }
   }
   const codex = cli === 'codex' ? selection : undefined
+  const onScreen = codex ? codexModelOnScreen(footer) : {}
   for (const line of footer) {
     const match = patterns[cli].exec(line)
     if (!match) continue
@@ -91,10 +121,17 @@ export function parseModelInfo(cli: Provider, screen: string, selection?: Select
       id,
       effort: codex?.effort ?? match[2].toLowerCase(),
       ...(permissionMode ? { permissionMode } : {}),
+      ...onScreen,
     }
   }
   if (codex?.model)
-    return { id: codex.model, model: codex.model, effort: codex.effort, permissionMode }
+    return {
+      id: codex.model,
+      model: codex.model,
+      effort: codex.effort,
+      permissionMode,
+      ...onScreen,
+    }
   return null
 }
 
