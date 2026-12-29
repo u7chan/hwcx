@@ -869,6 +869,39 @@ test('a request waiting for a confirmation shows it until the final result is kn
   }
 })
 
+test('both agents count as delegating until an immediate or reserved request is finished', async () => {
+  for (const delegated of ['sent', 'expired'] as const) {
+    for (const sendRequest of ['now', 'reserved'] as const) {
+      const { outcome, reservations, opened, reserve, change } = setup()
+      const confirming = Promise.withResolvers<void>()
+      const finished = Promise.withResolvers<void>()
+      outcome.delegated = delegated
+      outcome.send = async (onConfirming) => {
+        await confirming.promise
+        onConfirming!()
+        await finished.promise
+      }
+      if (sendRequest === 'now') reservations.sendNow('sandbox', settings, delegation)
+      else {
+        await reserve('completed')
+        await change({ status: 'done', completedTurns: 4 })
+      }
+      await Bun.sleep(1)
+      const bothAgents = new Set(['claude', opened[0]!])
+      expect(reservations.view('claude')).toMatchObject([{ state: 'sending' }])
+      expect(reservations.delegatingAgentIds()).toEqual(bothAgents)
+      confirming.resolve()
+      await Bun.sleep(1)
+      expect(reservations.view('claude')).toMatchObject([{ state: 'confirming' }])
+      expect(reservations.delegatingAgentIds()).toEqual(bothAgents)
+      finished.resolve()
+      await Bun.sleep(1)
+      expect(reservations.delegatingAgentIds().size).toBe(0)
+      rmSync(dir + '/delegation-reservations.json')
+    }
+  }
+})
+
 test('an undelivered request is sent again only on demand, from the current conversation', async () => {
   const { create, deliveries, sessions, outcome, reservations } = setup()
   outcome.send = () => new Promise(() => {})
