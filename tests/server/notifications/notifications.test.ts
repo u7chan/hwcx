@@ -184,7 +184,7 @@ test('a delegated agent without a name is announced by the request it was starte
     JSON.stringify(
       agents.map((agent) => ({
         ...agent,
-        delegatedFrom: { agentId: 'agy', promptName: 'レビュー依頼' },
+        delegatedFrom: { agentId: 'agy', promptName: 'コードレビュー依頼' },
       })),
     ),
   )
@@ -192,7 +192,10 @@ test('a delegated agent without a name is announced by the request it was starte
   start({ codex: { state: 'working', title: '題名' }, claude: { state: 'working' } })
   await login('phone', 'register')
   const sent = await change({ codex: { state: 'done', title: '題名' }, claude: { state: 'done' } })
-  expect(sent.map(({ message }) => message.title).toSorted()).toEqual(['claude', 'レビュー依頼'])
+  expect(sent.map(({ message }) => message.title).toSorted()).toEqual([
+    'claude',
+    'コードレビュー依頼',
+  ])
 })
 
 function recordExchange(

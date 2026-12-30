@@ -68,7 +68,7 @@ export const maxSourceMessageLength = 10_000
 
 export const reviewPrompt: DelegationPrompt = {
   id: 'review',
-  name: 'レビュー依頼',
+  name: 'コードレビュー依頼',
   icon: 'search',
   acceptsMessage: true,
   text: `この作業先の変更をレビューしてください。
@@ -96,6 +96,24 @@ export const reviewPrompt: DelegationPrompt = {
 繰り返しは最大3往復です。3往復しても LGTM が出ないとき、意見が割れたとき、仕様変更や課金が必要なときは、止めて相談してください。LGTM が出たら、結果を報告してください。`,
 }
 
+export const designReviewPrompt: DelegationPrompt = {
+  id: 'design-review',
+  name: '設計レビュー依頼',
+  icon: 'bulb',
+  acceptsMessage: true,
+  text: `依頼元が検討中の設計を、Issue にする前にレビューしてください。
+
+- まず hwcx の request ツールで依頼元に、解決したい課題、設計案、決定済みのこと、制約、迷っている点を引き継ぐよう頼んでください。
+- 設計案を鵜呑みにせず、関連するコードとドキュメントを読んで、前提が正しいか確かめてください。
+- 課題を解決できるか、考慮の抜け、既存の仕組みとの矛盾、もっと単純な方法、作りすぎ、Issue の分け方を確認し、好みの問題は指摘しないでください。
+- ファイルの変更、コミット、プッシュ、Issue の作成はしないでください。
+
+元の依頼への respond は、レビューを終えてから1回だけ使ってください。結論（このまま進めてよい / 直してから進める / 考え直す）、重要な順の指摘と根拠・代案、ユーザーが決めるべきことを書いてください。指摘がなければ「LGTM 👍」と書いてください。`,
+  sourceInstruction: `依頼先から引き継ぎの依頼が届いたら、hwcx の respond ツールで、これまでの会話で決まったことと未決定のことを区別して伝えてください。設計案が決まっていなければ、先にユーザーに確認してください。
+
+レビューの回答が届いたら、指摘が妥当かを確かめ、採用するもの、見送るものと理由、修正後の設計案をユーザーに報告してください。ユーザーの了承を得るまで、実装と Issue の作成はしないでください。`,
+}
+
 export const implementationPrompt: DelegationPrompt = {
   id: 'implementation',
   name: '実装依頼',
@@ -111,7 +129,7 @@ export const implementationPrompt: DelegationPrompt = {
 引き継ぎ後は同じ作業先を編集せず、依頼先からの質問に答えながら結果を待ってください。回答が届いたら、差分と検証結果を確認し、ユーザーに報告してください。`,
 }
 
-export const builtInPrompts = [reviewPrompt, implementationPrompt]
+export const builtInPrompts = [reviewPrompt, designReviewPrompt, implementationPrompt]
 
 export const connectionCheckPrompt: DelegationPrompt = {
   id: 'connection-check',
