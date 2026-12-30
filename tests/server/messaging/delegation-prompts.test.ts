@@ -122,3 +122,20 @@ test('missing built-in prompts are restored alongside saved prompts', () => {
   expect(findDelegationPrompt(dir, reviewPrompt.id)).toEqual(reviewPrompt)
   expect(findDelegationPrompt(dir, custom.id)).toEqual(custom)
 })
+
+test('a saved prompt sharing a name with a built-in prompt can be edited without renaming', async () => {
+  const app = createApi(dir)
+  const cookie = (await submit(app, 'register')).headers.get('set-cookie')!.split(';')[0]!
+  const custom = { ...designReviewPrompt, id: 'custom', text: '自作' }
+  writeFileSync(dir + '/delegation-prompts.json', JSON.stringify([custom]))
+  const save = (id: string, body: object) =>
+    app.request('/delegation-prompts/' + id, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json', cookie },
+      body: JSON.stringify(body),
+    })
+  expect((await save('custom', { ...custom, text: '更新' })).status).toBe(200)
+  expect(findDelegationPrompt(dir, 'custom')?.text).toBe('更新')
+  expect(findDelegationPrompt(dir, designReviewPrompt.id)).toEqual(designReviewPrompt)
+  expect((await save('custom', { ...custom, name: reviewPrompt.name })).status).toBe(409)
+})
