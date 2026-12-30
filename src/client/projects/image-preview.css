@@ -22,6 +22,8 @@
   background: transparent;
   max-width: none;
   max-height: none;
+  -webkit-user-select: none;
+  user-select: none;
 
   @media (prefers-reduced-motion: no-preference) {
     &:not([open]),
