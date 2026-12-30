@@ -75,10 +75,8 @@ const promptValidator = validator(
 const duplicateNameError = '同じ名前の依頼があります'
 
 export function delegationPromptRoutes(dir: string) {
-  function isNameTaken(name: string, ownId?: string) {
-    return [...readPrompts(dir), connectionCheckPrompt].some(
-      (prompt) => prompt.name === name && prompt.id !== ownId,
-    )
+  function isNameTaken(name: string) {
+    return [...readPrompts(dir), connectionCheckPrompt].some((prompt) => prompt.name === name)
   }
 
   function save(prompts: DelegationPrompt[]) {
@@ -106,9 +104,10 @@ export function delegationPromptRoutes(dir: string) {
       const id = c.req.param('id')
       const input = c.req.valid('json')
       const prompts = readPrompts(dir)
-      if (!prompts.some((prompt) => prompt.id === id))
-        return c.json({ error: 'この依頼は削除されています' }, 404)
-      if (isNameTaken(input.name, id)) return c.json({ error: duplicateNameError }, 409)
+      const current = prompts.find((prompt) => prompt.id === id)
+      if (!current) return c.json({ error: 'この依頼は削除されています' }, 404)
+      const renamed = input.name !== current.name
+      if (renamed && isNameTaken(input.name)) return c.json({ error: duplicateNameError }, 409)
       return c.json(
         save(prompts.map((prompt) => (prompt.id === id ? { id, ...input } : prompt))),
         200,
