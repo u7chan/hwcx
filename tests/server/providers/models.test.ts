@@ -2,7 +2,7 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { resolve } from 'node:path'
 import { defaultAppSettings } from '../../../src/shared/app-settings'
-import type { Provider } from '../../../src/shared/project'
+import { permissionModes, type Provider } from '../../../src/shared/project'
 import { messagingOptions } from '../../../src/server/messaging/config'
 import { agyTitleOptions } from '../../../src/server/providers/agy'
 import { contextDir } from '../../../src/server/providers/claude'
@@ -394,6 +394,14 @@ test('Antigravity always trusts its workspace and still matches terminals launch
   expect(matchesCommand(agent, resumed)).toBe(true)
   expect(matchesCommand(agent, ['agy', ...agyTitleOptions()])).toBe(true)
   expect(matchesCommand({ ...agent, cwd: '/tmp/other' }, command)).toBe(false)
+})
+
+test('Codex and Claude Code decide folder trust themselves in every permission mode', async () => {
+  for (const cli of ['codex', 'claude'] as const)
+    for (const permissionMode of permissionModes[cli]) {
+      const command = await prepareCommand({ ...target, cli, permissionMode })
+      expect(command.join(' ')).not.toMatch(/trust/i)
+    }
 })
 
 test('a model list that failed to load is retried before the usual expiry', async () => {

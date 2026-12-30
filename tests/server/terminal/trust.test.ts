@@ -38,6 +38,11 @@ const codexAsking = [
   '  enter continue · esc back · ^c quit',
 ].join('\n')
 
+const codexAskingRepository = codexAsking.replace(
+  '/workspace/repo\n',
+  '/workspace/repo-worktree\n\n  Note: You’re in a subdirectory of a Git project. Trusting will apply to\n  the repository root:\n  /home/user/workspace/repo\n',
+)
+
 const agyAsking = [
   'Accessing workspace:',
   '',
@@ -72,6 +77,12 @@ test('Claude Code asks to trust the whole repository when it starts in a worktre
   expect(asksRepositoryTrust('claude', claudeAsking('no'))).toBe(false)
   expect(asksRepositoryTrust('codex', codexAsking)).toBe(false)
   expect(asksRepositoryTrust('agy', agyAsking)).toBe(false)
+})
+
+test('Codex names the whole repository as the trust target when it starts in a worktree', () => {
+  expect(showsTrustPrompt('codex', codexAskingRepository)).toBe(true)
+  expect(selectsTrust('codex', codexAskingRepository)).toBe(true)
+  expect(asksRepositoryTrust('codex', codexAskingRepository)).toBe(true)
 })
 
 test('a trust prompt left in the history above the screen is not taken as asking', () => {

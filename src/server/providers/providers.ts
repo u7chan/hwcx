@@ -182,7 +182,11 @@ function agyDefinition(
 const codexDefinition: Definition = {
   statusApp: 'codex',
   tuiNotice: `TUIで${providerLabels.codex}を開き、確認を済ませてください`,
-  trustPrompt: { question: /^ *Folder access *$/m, accept: /^ *› 1\. Trust and continue *$/m },
+  trustPrompt: {
+    question:
+      /^ *Folder access *$(?:[^]*?(?<repository>Trusting\s+will\s+apply\s+to\s+the\s+repository\s+root))?/m,
+    accept: /^ *› 1\. Trust and continue *$/m,
+  },
   newConversationCommand: '/clear',
   allowsSlashCommandsFromGui: true,
   startsConversationFromGui: false,

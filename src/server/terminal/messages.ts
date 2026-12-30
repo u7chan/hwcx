@@ -28,7 +28,7 @@ const trustRedrawMs = 200
 const maxTrustMoves = 3
 const delivering = new Set<string>()
 
-function readScreen(address: string) {
+export function readScreen(address: string) {
   return Bun.$`hc read ${address}`.quiet().text()
 }
 
