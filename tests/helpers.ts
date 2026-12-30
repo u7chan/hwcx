@@ -1,6 +1,8 @@
 import { existsSync, mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import type { createApi } from '../src/server/api'
+import { HistoryEvents } from '../src/server/conversation/events'
+import { AgentMessages } from '../src/server/messaging/messages'
 
 type App = ReturnType<typeof createApi>
 
@@ -81,4 +83,16 @@ exit 1
 
 export function withoutIds<T extends { id?: string }>(messages: T[]) {
   return messages.map(({ id: _id, ...message }) => message)
+}
+
+export function messagesInConversation(dir: string, threadPrefix: () => string | undefined) {
+  const terminal = async () => ({
+    address: '1',
+    threadPrefix: threadPrefix(),
+    starting: false,
+    selection: undefined,
+    context: null,
+    status: undefined,
+  })
+  return new AgentMessages(dir, new HistoryEvents(), terminal)
 }

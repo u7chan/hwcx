@@ -4,15 +4,15 @@ const reconnectDelayMs = 1000
 const refusedCode = 1008
 
 export function openUpdateStream<Update>(
-  path: string,
+  currentPath: () => string,
   onUpdate: (update: Update) => void,
   onRefused: () => void,
 ) {
-  const url = new URL(path, location.href)
-  url.protocol = location.protocol === 'https:' ? 'wss:' : 'ws:'
   let socket: WebSocket
   let reconnectTimer: number | undefined
   function connect() {
+    const url = new URL(currentPath(), location.href)
+    url.protocol = location.protocol === 'https:' ? 'wss:' : 'ws:'
     socket = new WebSocket(url)
     socket.onopen = () => void reloadIfRevisionChanged()
     socket.onmessage = ({ data }) => onUpdate(JSON.parse(data))

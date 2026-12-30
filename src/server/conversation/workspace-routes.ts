@@ -11,6 +11,7 @@ import { deleteEnvFile, EnvFileError, readEnvFile, readEnvValue, writeEnvFile } 
 import { linkedFileResponse, zippedFolder } from './linked-files'
 import { workspacePage, type PagePreviews } from './page-previews'
 import { imageResponse, privateHeaders } from './private-response'
+import type { TemporaryFiles } from './temporary-files'
 import { workspaceFile } from './workspace-files'
 import {
   workspaceDiff,
@@ -18,8 +19,6 @@ import {
   workspaceFolderFiles,
   type WorkspaceFile,
 } from './workspace-tree'
-
-export type TemporaryFiles = Map<string, Set<string>>
 
 const filePathValidator = validator('query', ({ path }, c) =>
   typeof path === 'string' && path
@@ -56,7 +55,7 @@ export function workspaceRoutes(
         c.env.workspace!.cwd,
         path,
         imageExtensionPattern,
-        temporaryFiles.get(c.env.workspace!.agentId ?? ''),
+        await temporaryFiles.allowedPaths(c.env.workspace!.agentId, path),
       )
       return (await imageResponse(image && Bun.file(image.file))) ?? c.notFound()
     })
@@ -142,12 +141,12 @@ export function workspaceRoutes(
       '/conversation/workspace-files',
       selectWorkspace,
       validator('query', ({ path }: { path?: string }) => ({ path: path ?? '' })),
-      async (c) =>
-        (await linkedFileResponse(
-          c.env.workspace!.cwd,
-          c.req.valid('query').path,
-          temporaryFiles.get(c.env.workspace!.agentId ?? ''),
-        )) ?? c.notFound(),
+      async (c) => {
+        const { cwd, agentId } = c.env.workspace!
+        const { path } = c.req.valid('query')
+        const temporaryPaths = await temporaryFiles.allowedPaths(agentId, path)
+        return (await linkedFileResponse(cwd, path, temporaryPaths)) ?? c.notFound()
+      },
     )
     .get('/conversation/env-file', selectWorkspace, filePathValidator, async (c) => {
       try {
@@ -236,11 +235,9 @@ export function workspaceRoutes(
       ),
       async (c) => {
         const { session, workspace } = c.env
-        const page = await workspacePage(
-          workspace!.cwd,
-          c.req.valid('json').path,
-          temporaryFiles.get(workspace!.agentId ?? ''),
-        )
+        const { path } = c.req.valid('json')
+        const temporaryPaths = await temporaryFiles.allowedPaths(workspace!.agentId, path)
+        const page = await workspacePage(workspace!.cwd, path, temporaryPaths)
         if (!page) return c.json({ error: 'ファイルが見つかりません' }, 404)
         return c.json({ url: previews.open(session!, workspace!, page.path) }, 200)
       },

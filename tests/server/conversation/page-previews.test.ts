@@ -3,7 +3,7 @@ import { afterEach, beforeEach, expect, jest, test } from 'bun:test'
 import { createServer } from '../../../src/server/app'
 import { createApi } from '../../../src/server/api'
 import { PagePreviews, previewRoutes } from '../../../src/server/conversation/page-previews'
-import { authorized, createSandbox, submit } from '../../helpers'
+import { messagesInConversation, authorized, createSandbox, submit } from '../../helpers'
 
 let dir: string
 let cwd: string
@@ -165,6 +165,7 @@ test('a temporary HTML preview grants access only to the named page', async () =
   await Bun.write(cwd + '/style.css', 'body{}')
   const app = createApi(dir, {
     previews,
+    messages: messagesInConversation(dir, () => 'thread'),
     getHistory: async () => ({
       messages: [{ role: 'assistant', text: path, timestampMs: null }],
       modelInfo: null,

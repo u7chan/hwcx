@@ -32,8 +32,13 @@ import {
 } from './projects-store'
 import {
   type HistoryMessage,
-  currentThread,
+  currentConversation,
   historyState,
+  loadOlderHistory,
+  lostRanges,
+  olderHistoryState,
+  olderMessages,
+  startsLoadedPage,
   historyStatus,
   queuedMessages,
   scheduledMessage,
@@ -59,6 +64,8 @@ import {
   trustFolder,
   trustingFolder,
 } from './history-store'
+import { conversationView, rememberScrollPosition } from './conversation-views'
+import { firstVisibleItem, scrollToItem, watchItemMovement } from './visible-item'
 import { agentDisplayName } from './agent-status-store'
 import './conversation.css'
 
@@ -74,28 +81,21 @@ const modeIconPaths = {
 
 const operatedByMouse = matchMedia('(hover: hover) and (pointer: fine)').matches
 
-type ScrollPosition = { top: number; atBottom: boolean }
-
-const scrollPositions = new Map<string, ScrollPosition>()
 const bottomThreshold = 48
-
-function scrollPositionKey(agentId: string, thread: string) {
-  return `${agentId}:${thread}`
-}
+const loadOlderWithinPx = 300
 
 function HistoryEnd({
   last,
   agentId,
-  thread,
+  conversationId,
 }: {
   last: HistoryMessage
   agentId: string
-  thread?: string
+  conversationId: string
 }) {
   const lastMessageEnd = useRef<HTMLDivElement>(null)
   const end = useRef<HTMLDivElement>(null)
   const [showJump, setShowJump] = useState(false)
-  const scrollKey = thread ? scrollPositionKey(agentId, thread) : ''
   useEffect(() => {
     const target = end.current!
     let timer: number | undefined
@@ -116,18 +116,43 @@ function HistoryEnd({
       observer.disconnect()
     }
   }, [])
-  useEffect(() => {
+  const rememberPosition = () => {
     const scroller = end.current?.parentElement
-    if (!scroller || !scrollKey) return
-    const rememberPosition = () => {
-      const atBottom =
-        scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight <= bottomThreshold
-      scrollPositions.set(scrollKey, { top: scroller.scrollTop, atBottom })
-    }
+    if (!scroller?.clientHeight) return
+    const { scrollHeight, scrollTop, clientHeight } = scroller
+    rememberScrollPosition(agentId, conversationId, {
+      atBottom: scrollHeight - scrollTop - clientHeight <= bottomThreshold,
+      topItem: firstVisibleItem(scroller),
+    })
+    if (scrollTop <= loadOlderWithinPx && olderHistoryState.peek() === 'idle')
+      void loadOlderHistory()
+  }
+  const scrollTo = (target: Element | null | undefined, block: ScrollLogicalPosition) => {
+    target?.scrollIntoView({ block })
+    rememberPosition()
+  }
+  useEffect(() => {
+    const scroller = end.current!.parentElement!
+    const saved = conversationView(agentId, conversationId)
+    const restored = saved?.topItem && !saved.atBottom && scrollToItem(scroller, saved.topItem)
+    if (!restored) scroller.scrollTop = scroller.scrollHeight
+    rememberPosition()
+    const stopWatching = watchItemMovement(scroller, () => {
+      const topItem = conversationView(agentId, conversationId)?.topItem
+      if (topItem) scrollToItem(scroller, topItem)
+      rememberPosition()
+    })
     scroller.addEventListener('scroll', rememberPosition, { passive: true })
-    return () => scroller.removeEventListener('scroll', rememberPosition)
-  }, [scrollKey])
-  const firstScroll = useRef(true)
+    return () => {
+      stopWatching()
+      scroller.removeEventListener('scroll', rememberPosition)
+    }
+  }, [])
+  const olderState = olderHistoryState.value
+  useEffect(() => {
+    if (olderState === 'idle') rememberPosition()
+  }, [olderState])
+  const positioned = useRef(false)
   const text = last.content.value
   const queued = queuedMessages.value
   const scheduledAtMs = scheduledMessage.value?.dueAtMs
@@ -135,25 +160,22 @@ function HistoryEnd({
   const delegationCount =
     delegationReservations.value.length + (selected ? isolatedAgentsOf(selected).length : 0)
   useEffect(() => {
-    const scroller = end.current?.parentElement
-    if (!scroller) return
-    const savedPosition = scrollPositions.get(scrollKey)
-    if (firstScroll.current) {
-      firstScroll.current = false
-      if (savedPosition) {
-        scroller.scrollTop = savedPosition.atBottom ? scroller.scrollHeight : savedPosition.top
-        return
-      }
+    if (!positioned.current) {
+      positioned.current = true
+      return
     }
-    const readingAbove = savedPosition && !savedPosition.atBottom
+    const readingAbove = conversationView(agentId, conversationId)?.atBottom === false
     if (working.value && readingAbove && !last.sending) return
     const lastMessage = lastMessageEnd.current?.previousElementSibling
-    const target = last.reveal ? lastMessage : end.current
-    target?.scrollIntoView({ block: 'nearest' })
+    scrollTo(last.reveal ? lastMessage : end.current, 'nearest')
   }, [last, text])
+  const footerPositioned = useRef(false)
   useEffect(() => {
-    if (queued.length || scheduledAtMs || delegationCount)
-      end.current?.scrollIntoView({ block: 'nearest' })
+    if (!footerPositioned.current) {
+      footerPositioned.current = true
+      return
+    }
+    if (queued.length || scheduledAtMs || delegationCount) scrollTo(end.current, 'nearest')
   }, [queued.length, scheduledAtMs, delegationCount])
   return (
     <>
@@ -185,12 +207,33 @@ function HistoryEnd({
           type="button"
           disabled={!showJump}
           onMouseDown={(event) => event.preventDefault()}
-          onClick={() => end.current?.scrollIntoView({ block: 'end' })}
+          onClick={() => scrollTo(end.current, 'end')}
         >
           <StrokeIcon path="M12 4v16m-7-7 7 7 7-7" size={18} />
         </button>
       </div>
     </>
+  )
+}
+
+function OlderHistory() {
+  const state = olderHistoryState.value
+  return (
+    <div class="older-history" role="status" hidden={state === 'none'}>
+      {state === 'failed' ? (
+        <>
+          過去の会話を取得できませんでした
+          <button type="button" onClick={() => void loadOlderHistory()}>
+            再試行
+          </button>
+        </>
+      ) : (
+        <>
+          <Spinner size={14} />
+          過去の会話を読み込み中…
+        </>
+      )}
+    </div>
   )
 }
 
@@ -209,9 +252,12 @@ function NewConversation() {
 const History = memo(function History({ agentId }: { agentId: string }) {
   const outgoing = sendingMessage.value
   const received = historyState.value
-  const history = Array.isArray(received) && outgoing ? [...received, outgoing] : received
+  const history = Array.isArray(received)
+    ? [...olderMessages.value, ...received, ...(outgoing ? [outgoing] : [])]
+    : received
   const showTools = appSettings.value.showToolCalls
-  const thread = currentThread.value
+  const conversationId = currentConversation.value ?? ''
+  const lostRangeCount = lostRanges.value
   if (history === null) return null
   if (typeof history === 'string') return <p>{history}</p>
   if (!Array.isArray(history))
@@ -272,7 +318,8 @@ const History = memo(function History({ agentId }: { agentId: string }) {
   history.forEach((message, index) => {
     const previous = rows.at(-1)
     if (!showTools || !isGroupableToolCall(message)) rows.push(message)
-    else if (previous && 'tools' in previous) previous.tools.push(message)
+    else if (previous && 'tools' in previous && !startsLoadedPage(message.id))
+      previous.tools.push(message)
     else
       rows.push({
         key: 'tools-' + message.id,
@@ -284,6 +331,7 @@ const History = memo(function History({ agentId }: { agentId: string }) {
   return (
     <>
       <IsolatedScope />
+      <OlderHistory />
       {rows.map((row) => {
         if ('tools' in row)
           return <ToolGroup key={row.key} tools={row.tools} inProgress={row.inProgress} />
@@ -292,10 +340,10 @@ const History = memo(function History({ agentId }: { agentId: string }) {
         return <MessageItem key={row.id} message={row} />
       })}
       <HistoryEnd
-        key={thread}
+        key={`${conversationId}-${lostRangeCount}`}
         last={history[history.length - 1]}
         agentId={agentId}
-        thread={thread}
+        conversationId={conversationId}
       />
     </>
   )

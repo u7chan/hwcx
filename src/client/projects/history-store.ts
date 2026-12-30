@@ -8,6 +8,13 @@ import { appSettings } from '../settings/app-settings-store'
 import { api } from '../api'
 import { updateNow } from '../now-store'
 import { openUpdateStream } from '../update-stream'
+import {
+  conversationView,
+  forgetConversationView,
+  lastConversationRange,
+  rememberLastConversation,
+  rememberOldestItem,
+} from './conversation-views'
 import { imageTypes } from '../../shared/attachments'
 import { isShellCommand } from '../../shared/shell-command'
 import { isSlashCommand, plainTextHint } from '../../shared/slash-command'
@@ -58,6 +65,21 @@ export const historyState = signal<
     }
   | null
 >(null)
+
+export const currentConversation = signal<string | undefined>(undefined)
+export const olderMessages = signal<HistoryMessage[]>([])
+export const olderHistoryState = signal<'none' | 'idle' | 'syncing' | 'loading' | 'failed'>('none')
+export const lostRanges = signal(0)
+const pageHeadIds = new Set<string>()
+let older = { before: null as string | null, version: '' }
+let olderRequest: AbortController | undefined
+let rejectedOlderVersion: string | undefined
+let connectionStarted = false
+let requestedFrom: string | undefined
+
+export function startsLoadedPage(id: string) {
+  return pageHeadIds.has(id)
+}
 
 export const historyStatus = computed(() => {
   const history = historyState.value
@@ -132,8 +154,18 @@ export function updateClockAtCacheExpiry() {
   return () => clearTimeout(timer)
 }
 
+function clearRange() {
+  olderRequest?.abort()
+  olderMessages.value = []
+  olderHistoryState.value = 'none'
+  older = { before: null, version: '' }
+}
+
 function clearConversation() {
   resetOutputs()
+  clearRange()
+  pageHeadIds.clear()
+  currentConversation.value = undefined
   currentThread.value = undefined
   working.value = false
   blocked.value = false
@@ -167,11 +199,10 @@ export function watchHistory() {
   historyState.value = null
   retryAtMs.value = null
   sendError.value = ''
-  const path = '/api' + api.conversation.events.$path({ query: query() })
   let disconnect: () => void
   let controller: AbortController | undefined
   function connect() {
-    disconnect = openUpdateStream<HistoryUpdate>(path, applyHistory, () => {
+    disconnect = openUpdateStream<HistoryUpdate>(startConnection, applyHistory, () => {
       working.value = false
       compactingSinceMs.value = undefined
       blocked.value = false
@@ -189,7 +220,18 @@ export function watchHistory() {
         sendError.value = data.error
         return
       }
-      if ('messages' in data && matches(data.threadPrefix)) {
+      if ('threadPrefix' in data && matches(data.threadPrefix)) {
+        const { agentId } = query()
+        const conversation = data.sessionId ?? data.threadPrefix
+        const view = conversationView(agentId, conversation)
+        rememberLastConversation(agentId, conversation)
+        if (view && view.oldestId !== data.messages[0]?.id) {
+          clearConversation()
+          historyState.value = null
+          return
+        }
+        connectionStarted = true
+        requestedFrom = undefined
         applyHistory({ ...data, keep: 0, append: '' })
         return
       }
@@ -226,6 +268,92 @@ export function watchHistory() {
 }
 
 let localMessageCount = 0
+
+function firstReceivedId(messages: HistoryMessage[]) {
+  return messages.find((message) => !message.pending)?.id
+}
+
+function displayedRange() {
+  const conversation = currentConversation.peek()
+  const history = historyState.peek()
+  if (!conversation || !Array.isArray(history)) return
+  const from = firstReceivedId([...olderMessages.peek(), ...history])
+  return from ? { conversation, from } : undefined
+}
+
+function startConnection() {
+  olderRequest?.abort()
+  if (['idle', 'loading'].includes(olderHistoryState.peek())) olderHistoryState.value = 'syncing'
+  const range = displayedRange() ?? lastConversationRange(query().agentId)
+  connectionStarted = true
+  requestedFrom = range?.from
+  return '/api' + api.conversation.events.$path({ query: { ...query(), ...range } })
+}
+
+export async function loadOlderHistory() {
+  const conversation = currentConversation.peek()
+  const history = historyState.peek()
+  const { before, version } = older
+  const head = Array.isArray(history) ? firstReceivedId(history) : undefined
+  if (olderHistoryState.peek() === 'loading' || !conversation || !head || !before) return
+  if (connectionStarted) {
+    olderHistoryState.value = 'syncing'
+    return
+  }
+  olderHistoryState.value = 'loading'
+  olderRequest = new AbortController()
+  const { signal } = olderRequest
+  try {
+    const response = await api.conversation.history.$get(
+      { query: { ...query(), before, conversation, head, version } },
+      { init: { signal } },
+    )
+    const data = await response.json()
+    if (signal.aborted) return
+    if (Number(response.status) === 409) {
+      rejectedOlderVersion = version
+      olderHistoryState.value = 'failed'
+      void refreshHistory?.()
+      return
+    }
+    if (!('messages' in data)) {
+      olderHistoryState.value = 'failed'
+      return
+    }
+    const [first] = data.messages
+    const advanced = !!first && data.before !== before
+    if (advanced) {
+      pageHeadIds.add(first.id)
+      rememberOldestItem(query().agentId, conversation, first.id)
+      olderMessages.value = [
+        ...data.messages.map((message) => toMessage(message)),
+        ...olderMessages.peek(),
+      ]
+    }
+    older = { before: advanced ? data.before : null, version }
+    olderHistoryState.value = older.before ? 'idle' : 'none'
+  } catch {
+    if (!signal.aborted) olderHistoryState.value = 'failed'
+  }
+}
+
+function followOlderHistory(before: string | null, version: string, rangeReplaced: boolean) {
+  if (!rangeReplaced && version === older.version) return
+  olderRequest?.abort()
+  if (!rangeReplaced && olderMessages.peek().length) {
+    void refreshHistory?.()
+    return
+  }
+  olderMessages.value = []
+  older = { before, version }
+  const rejected = version === rejectedOlderVersion
+  olderHistoryState.value = before ? (rejected ? 'failed' : 'idle') : 'none'
+}
+
+function isUnchanged(item: HistoryMessage, { text, ...message }: DisplayedMessage) {
+  const { content, output: _output, reveal: _reveal, queued: _queued, ...known } = item
+  return content.peek() === text && JSON.stringify(known) === JSON.stringify(message)
+}
 
 function toMessage({ text, ...message }: DisplayedMessage, reveal = false, queued = false) {
   return { ...message, content: signal(text), output: outputStateOf(message), reveal, queued }
@@ -268,7 +396,10 @@ function applyHistory(data: HistoryUpdate) {
   terminalWorkingSinceMs.value = 'messages' in data && data.working ? data.statusSinceMs : undefined
   compactingSinceMs.value = 'messages' in data ? data.compactingSinceMs : undefined
   starting.value = 'starting' in data
-  if (!('messages' in data)) resetOutputs()
+  if (!('messages' in data)) {
+    resetOutputs()
+    clearRange()
+  }
   if ('starting' in data) {
     stopped.value = false
     historyState.value = null
@@ -287,9 +418,31 @@ function applyHistory(data: HistoryUpdate) {
     return
   }
   const { threadPrefix, modelInfo: info, context, keep, append, messages } = data
+  const { agentId } = query()
+  const conversation = data.sessionId ?? threadPrefix
+  const sameConversation = conversation === currentConversation.peek()
+  const live = Array.isArray(historyState.value) ? historyState.value : []
+  const firstId = messages[0]?.id
+  const expectedFirstId = connectionStarted ? requestedFrom : firstReceivedId(live)
+  const rangeReplaced =
+    keep === 0 && (connectionStarted || !sameConversation || firstId !== expectedFirstId)
+  const rangeLost = rangeReplaced && !!expectedFirstId && firstId !== expectedFirstId
+  const before = connectionStarted ? [...olderMessages.peek(), ...live] : live
+  connectionStarted = false
+  if (rangeLost) {
+    if (sameConversation) forgetConversationView(agentId, conversation)
+    lostRanges.value++
+  }
+  if (rangeReplaced && firstId) {
+    if (!sameConversation || rangeLost) pageHeadIds.clear()
+    pageHeadIds.add(firstId)
+    rememberOldestItem(agentId, conversation, firstId)
+  }
+  rememberLastConversation(agentId, conversation)
+  currentConversation.value = conversation
   showOutputsOf({
-    agentId: selectedAgentId.peek()!,
-    id: data.sessionId ?? threadPrefix,
+    agentId,
+    id: conversation,
     resync: () => void refreshHistory?.(),
   })
   cacheExpiresAt.value = data.cacheExpiresAt ?? null
@@ -309,18 +462,20 @@ function applyHistory(data: HistoryUpdate) {
   if (queued.length || queuedMessages.value.length)
     queuedMessages.value = queued.map((message) => toMessage(message, false, true))
   const history = historyState.value
-  const before = Array.isArray(history) ? history : []
+  followOlderHistory(data.before, data.olderVersion, rangeReplaced)
   if (append) before[keep - 1].content.value += append
   const last = before.at(-1)
   const pending = sameThread && last?.pending && keep + messages.length === before.length - 1
   if (pending && !messages.length) return
   if (!Array.isArray(history) || before.length !== keep || messages.length) {
-    const arrivedWhileViewing = Array.isArray(history) && sameThread
-    const revealedBefore = new Map(before.map(({ id, reveal }) => [id, reveal]))
+    const arrivedWhileViewing = Array.isArray(history) && sameThread && !rangeLost
+    const known = new Map(before.map((message) => [message.id, message]))
     historyState.value = [
       ...before.slice(0, keep),
       ...messages.map((message) => {
-        const reveal = revealedBefore.get(message.id) ?? message.role === 'assistant'
+        const item = known.get(message.id)
+        if (item && isUnchanged(item, message)) return item
+        const reveal = item ? item.reveal : message.role === 'assistant'
         return toMessage(message, arrivedWhileViewing && reveal)
       }),
       ...(pending ? [last] : []),

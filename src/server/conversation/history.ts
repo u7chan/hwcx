@@ -38,6 +38,7 @@ export type Message = {
   output?: string
   outputUnrecorded?: boolean
   sentMidTurn?: boolean
+  continuesMessage?: true
   timestampMs: number | null
   durationMs?: number
   failureReason?: string

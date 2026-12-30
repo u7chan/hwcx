@@ -4,7 +4,7 @@ import { createApi } from '../../../src/server/api'
 import { linkedFile, linkedFileResponse } from '../../../src/server/conversation/linked-files'
 import { withMentionedFiles } from '../../../src/server/conversation/mentioned-files'
 import { workspacePage } from '../../../src/server/conversation/page-previews'
-import { createSandbox, submit } from '../../helpers'
+import { messagesInConversation, createSandbox, submit } from '../../helpers'
 
 let dir: string
 let cwd: string
@@ -152,6 +152,7 @@ test('temporary files are available only when named in the selected agent reply'
   symlinkSync(dir + '/other.txt', dir + '/alias.txt')
   let text = `![画像](${dir}/shot.png) [メモ](file://${dir}/note.md) ${dir}/report.pdf ${dir}/data.zip ${dir}/page.html ${dir}/.hidden.txt ${dir}/alias.txt ${dir}/sandbox/../other.txt`
   const app = createApi(dir, {
+    messages: messagesInConversation(dir, () => 'thread'),
     getHistory: async () => ({
       messages: [
         { role: 'user', text: dir + '/user.txt', timestampMs: null },

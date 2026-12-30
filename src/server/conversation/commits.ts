@@ -14,7 +14,7 @@ const quotedCommitHash = /`([0-9a-f]{7,40})`/g
 
 export type CommitFile = { path: string; change: FileChange }
 
-export async function mentionedCommits(cwd: string, messages: Message[]) {
+export async function mentionedCommits(cwd: string, messages: Pick<Message, 'role' | 'text'>[]) {
   const mentions = messages.map(({ role, text }) =>
     role === 'assistant'
       ? [...new Set(Array.from(text.matchAll(quotedCommitHash), ([, hash]) => hash!))]

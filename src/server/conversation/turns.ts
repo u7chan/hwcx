@@ -4,7 +4,8 @@ export function startsTurn({
   role,
   ranBy,
   sentMidTurn,
-}: Pick<Message, 'role' | 'ranBy' | 'sentMidTurn'>) {
-  if (sentMidTurn) return false
+  continuesMessage,
+}: Pick<Message, 'role' | 'ranBy' | 'sentMidTurn' | 'continuesMessage'>) {
+  if (sentMidTurn || continuesMessage) return false
   return role === 'user' || role === 'notification' || (role === 'command' && ranBy === 'user')
 }

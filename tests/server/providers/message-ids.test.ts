@@ -110,3 +110,18 @@ test('Antigravity IDs survive appended rows but not a replaced log', () => {
   const replaced = parseAgyHistory(transcript('2026-01-02T00:00:00Z')).messages
   expect(idsOf(replaced).filter((id) => idsOf(before).includes(id))).toEqual([])
 })
+
+test('Antigravity rows without a step index stay distinct within the same millisecond', () => {
+  const rows = ['first', 'second', 'third'].map((text) =>
+    JSON.stringify({
+      type: 'USER_INPUT',
+      source: 'USER_EXPLICIT',
+      content: `<USER_REQUEST>\n${text}\n</USER_REQUEST>`,
+      created_at: '2026-01-01T00:00:00Z',
+    }),
+  )
+  const before = idsOf(parseAgyHistory(rows.slice(0, 2).join('\n')).messages)
+  const after = idsOf(parseAgyHistory(rows.join('\n')).messages)
+  expect(before).toHaveLength(2)
+  expect(after.slice(0, 2)).toEqual(before)
+})

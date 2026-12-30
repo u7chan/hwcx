@@ -268,9 +268,9 @@ export function parseAgyHistory(content: string, id = '', imageSource = userAgyH
     })
     unansweredImages = []
   }
-  for (const row of completeRecords(content)) {
+  for (const [position, row] of [...completeRecords(content)].entries()) {
     const timestampMs = Date.parse(row?.created_at) || null
-    const rowId = `${row?.type}-${row?.step_index}-${timestampMs}`
+    const rowId = `${row?.type}-${position}-${timestampMs}`
     if (row?.type === 'CHECKPOINT') {
       if (row.status === 'DONE' && row.source === 'SYSTEM') {
         contextTokens = null

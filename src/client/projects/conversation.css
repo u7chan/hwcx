@@ -222,7 +222,30 @@
   padding-inline: var(--message-gutter);
   overflow-y: auto;
   scrollbar-gutter: stable;
+  overflow-anchor: none;
   overscroll-behavior: contain;
+
+  & > .older-history:not([hidden]) {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--space-sm);
+    min-height: 44px;
+    color: var(--color-text-subtle);
+    font-size: 12px;
+
+    & button {
+      min-width: 44px;
+      min-height: 44px;
+      padding: 0 var(--space-md);
+      border: 0;
+      background: none;
+      color: var(--color-link);
+      font: inherit;
+      font-weight: 600;
+      cursor: pointer;
+    }
+  }
 
   &:has(> .empty-history) {
     display: grid;

@@ -77,7 +77,7 @@ export function watchAgentStatuses() {
   })
 
   openUpdateStream<AgentStatuses>(
-    '/api' + api.agents.statuses.$path(),
+    () => '/api' + api.agents.statuses.$path(),
     (statuses) => {
       fetchedAgentStatuses.value = statuses
       void syncProjectAgents(statuses)
