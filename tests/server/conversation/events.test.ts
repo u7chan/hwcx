@@ -240,7 +240,9 @@ test('agent events stream a snapshot, text deltas, replacements and thread reset
     events.changed()
     const revised = await read()
     expect(revised.keep).toBe(1)
-    expect(revised.messages).toEqual([{ role: 'assistant', text, timestampMs: null }])
+    expect(revised.messages).toEqual([
+      { id: 'assistant-1', role: 'assistant', text, timestampMs: null },
+    ])
     threadPrefix = 'b'
     events.changed()
     const reset = await read()

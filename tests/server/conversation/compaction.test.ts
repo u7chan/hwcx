@@ -3,6 +3,7 @@ import { Compactions } from '../../../src/server/conversation/compaction'
 import type { Message } from '../../../src/server/conversation/history'
 
 const request: Message = { role: 'user', text: '/compact', timestampMs: 1000 }
+const temporaryRequest: Message = { ...request, id: 'compact-1000' }
 const boundary: Message = { role: 'compaction', text: '', timestampMs: 3000 }
 const idle = { threadPrefix: 'active', working: false, blocked: false, messages: [] as Message[] }
 const running = { ...idle, working: true, statusSinceMs: 1250 }
@@ -14,7 +15,7 @@ test('delayed start survives idle reads and resubscription only for the same con
   state.accept('a', idle, 1100)
   expect(state.apply('a', idle, 5000)).toEqual({
     compactingSinceMs: 1100,
-    messages: [{ ...request, timestampMs: 1100 }],
+    messages: [{ ...request, id: 'compact-1100', timestampMs: 1100 }],
   })
   expect(state.apply('b', idle, 5000).messages).toEqual([])
   expect(state.apply('a', { ...idle, threadPrefix: 'other' }, 5000).messages).toEqual([])
@@ -41,13 +42,13 @@ test('an interrupted operation without a CLI record stays before the next succes
   state.accept('a', idle, 1000)
   state.apply('a', running)
   expect(state.apply('a', idle, 1200)).toEqual({
-    messages: [request],
+    messages: [temporaryRequest],
     compactingSinceMs: undefined,
   })
   state.accept('a', idle, 1400)
   expect(state.apply('a', running).messages).toHaveLength(2)
   for (let i = 0; i < 2; i++)
-    expect(state.apply('a', completed).messages).toEqual([request, request, boundary])
+    expect(state.apply('a', completed).messages).toEqual([temporaryRequest, request, boundary])
   state.accept('a', completed, 4000)
   expect(state.apply('a', completed, 4100).compactingSinceMs).toBe(4000)
   expect(state.apply('a', completed, 4100).messages).toHaveLength(4)
@@ -58,7 +59,7 @@ test('no start or a terminal returning to idle does not create a completion', ()
     const state = tracker()
     state.accept('a', idle, 1000)
     const result = state.apply('a', snapshot, snapshot === idle ? 12000 : 1400)
-    expect(result).toEqual({ messages: [request], compactingSinceMs: undefined })
+    expect(result).toEqual({ messages: [temporaryRequest], compactingSinceMs: undefined })
   }
 })
 
@@ -77,7 +78,7 @@ test('confirmed stop keeps an interrupted request across reads and later turns',
   state.accept('a', idle, 1000)
   state.apply('a', running)
   state.stop('a', 'active')
-  const stopped: Message = { ...request, turnEndStatus: 'interrupted' }
+  const stopped: Message = { ...temporaryRequest, turnEndStatus: 'interrupted' }
   expect(state.apply('a', idle)).toEqual({ messages: [stopped], compactingSinceMs: undefined })
   expect(state.apply('a', completed).messages).toEqual([stopped, request, boundary])
 })

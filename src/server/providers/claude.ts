@@ -173,7 +173,6 @@ function readUserShell(body: string, timestampMs: number | null, messages: Messa
       role: 'command',
       text: shellInput[1]!,
       ranBy: 'user',
-      output: '',
       timestampMs,
     })
     return true
@@ -214,7 +213,6 @@ function readUserSlashCommand(body: string, timestampMs: number | null, state: H
         text,
         ranBy: 'user',
         slashCommand: true,
-        output: '',
         timestampMs,
       })
     return true
@@ -262,6 +260,7 @@ function readToolParts(body: unknown[], timestampMs: number | null, state: Histo
     if (part.type === 'tool_use') {
       const call = readToolCall(part, timestampMs, state.givenMcpServers)
       if (call) {
+        call.id = part.id
         state.agentCommands.set(part.id, call)
         state.messages.push(call)
       }
@@ -309,6 +308,11 @@ function readMessageRow(row: TranscriptRow, state: HistoryState) {
   if (Array.isArray(body)) readToolParts(body, timestampMs, state)
 }
 
+function identifyMessagesAddedByRow(messages: Message[], countBefore: number, rowId: string) {
+  const insertedBeforeBoundary = Math.max(0, countBefore - 1)
+  for (const message of messages.slice(insertedBeforeBoundary)) message.id ??= rowId
+}
+
 export function parseClaudeHistory(
   content: string,
   id: string,
@@ -325,14 +329,18 @@ export function parseClaudeHistory(
   }
   const promptCache = promptCacheTracker(id)
   let startedCwd: string | undefined
+  let position = 0
   for (const row of completeRecords(content)) {
+    position++
     promptCache.read(row)
     if (row.sessionId !== id || row.isSidechain) continue
     startedCwd ??= row.cwd
     if (startedCwd && startedCwd !== cwd) continue
+    const countBefore = state.messages.length
     if (row.type === 'system') readSystemRow(row, state)
     else if (row.type === 'attachment') readAttachmentRow(row, state.messages)
     else if (row.type === 'user' || row.type === 'assistant') readMessageRow(row, state)
+    identifyMessagesAddedByRow(state.messages, countBefore, row.uuid ?? `${row.type}-${position}`)
   }
   return {
     messages: state.messages,

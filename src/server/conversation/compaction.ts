@@ -93,6 +93,7 @@ export class Compactions {
     const result = [...messages]
     for (const [offset, { index, startedAtMs, interrupted }] of additions.entries())
       result.splice(index + offset, 0, {
+        id: `compact-${startedAtMs}`,
         role: 'user',
         text: '/compact',
         timestampMs: startedAtMs,

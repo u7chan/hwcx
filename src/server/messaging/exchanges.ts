@@ -116,7 +116,7 @@ export class Exchanges {
       let offset = 0
       const addText = (end: number) => {
         const body = text.slice(offset, end).replace(/^\n|\n$/g, '')
-        if (body.trim()) parts.push({ ...message, text: body })
+        if (body.trim()) parts.push({ ...message, id: `${message.id}-${offset}`, text: body })
       }
       for (const match of text.matchAll(
         /^\[hwcx agent (hwcx_[a-f0-9]{6}) (request|response|notify) ([a-f0-9-]{36})\]\n/gm,
@@ -147,7 +147,14 @@ export class Exchanges {
           id,
         }
         received.set(id, { exchange, index: index + parts.length })
-        parts.push({ role: 'user', timestampMs: message.timestampMs, text: record.text, exchange })
+        parts.push({
+          id: `from-${record.kind}-${id}`,
+          role: 'user',
+          timestampMs: message.timestampMs,
+          text: record.text,
+          exchange,
+          ...(message.sentMidTurn ? { sentMidTurn: true } : {}),
+        })
         offset = end
       }
       if (!offset) return [message]
@@ -183,7 +190,7 @@ export class Exchanges {
       }
       while (index < limit && (items[index].timestampMs ?? 0) <= timestampMs)
         combined.push(items[index++])
-      combined.push({ role: 'exchange', text, timestampMs, exchange })
+      combined.push({ id: `to-${kind}-${id}`, role: 'exchange', text, timestampMs, exchange })
     }
     return {
       messages: combined.concat(items.slice(index)),

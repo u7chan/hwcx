@@ -4,8 +4,7 @@ import { MessageItem } from './message-item'
 import { StrokeIcon } from './stroke-icon'
 import './tool-group.css'
 
-export type KeyedMessage = { key: string | number; message: HistoryMessage }
-export type ToolRun = { key: string; tools: KeyedMessage[]; inProgress: boolean }
+export type ToolRun = { key: string; tools: HistoryMessage[]; inProgress: boolean }
 
 const minimumCollapsedToolCalls = 3
 
@@ -21,7 +20,7 @@ export function isGroupableToolCall(message: HistoryMessage) {
 export function ToolGroup({ tools, inProgress }: Omit<ToolRun, 'key'>) {
   const collapsible = tools.length >= minimumCollapsedToolCalls && !inProgress
   const failures = tools.filter(
-    ({ message }) => message.commandFailed || message.taskStatus === 'failed',
+    (message) => message.commandFailed || message.taskStatus === 'failed',
   ).length
   return (
     <details class="tool-group" open={!collapsible}>
@@ -30,8 +29,8 @@ export function ToolGroup({ tools, inProgress }: Omit<ToolRun, 'key'>) {
         ツール {tools.length}件
         {!!failures && <span class="tool-group-failures">失敗 {failures}件</span>}
       </summary>
-      {tools.map(({ key, message }) => (
-        <MessageItem key={key} message={message} inProgress={inProgress} />
+      {tools.map((message) => (
+        <MessageItem key={message.id} message={message} />
       ))}
     </details>
   )

@@ -260,6 +260,7 @@ export function parseAgyHistory(content: string, id = '', imageSource = userAgyH
   const showUnansweredImages = () => {
     if (!unansweredImages.length) return
     messages.push({
+      id: `images-${unansweredImages[0]}`,
       role: 'assistant',
       text: '',
       images: unansweredImages,
@@ -269,12 +270,13 @@ export function parseAgyHistory(content: string, id = '', imageSource = userAgyH
   }
   for (const row of completeRecords(content)) {
     const timestampMs = Date.parse(row?.created_at) || null
+    const rowId = `${row?.type}-${row?.step_index}-${timestampMs}`
     if (row?.type === 'CHECKPOINT') {
       if (row.status === 'DONE' && row.source === 'SYSTEM') {
         contextTokens = null
         contextPending = true
         showUnansweredImages()
-        messages.push({ role: 'compaction', text: '', timestampMs })
+        messages.push({ id: rowId, role: 'compaction', text: '', timestampMs })
       }
       continue
     }
@@ -307,10 +309,11 @@ export function parseAgyHistory(content: string, id = '', imageSource = userAgyH
         typeof row.content === 'string' &&
         /^<USER_REQUEST>\n([\s\S]*?)\n<\/USER_REQUEST>/.exec(row.content)?.[1]
       showUnansweredImages()
-      if (text) messages.push({ role: 'user', text, timestampMs })
+      if (text) messages.push({ id: rowId, role: 'user', text, timestampMs })
     } else if (row?.type === 'PLANNER_RESPONSE' && row.source === 'MODEL') {
       if (typeof row.content === 'string' && row.content) {
         messages.push({
+          id: rowId,
           role: 'assistant',
           text: row.content,
           ...(unansweredImages.length ? { images: unansweredImages } : {}),
@@ -319,9 +322,12 @@ export function parseAgyHistory(content: string, id = '', imageSource = userAgyH
         unansweredImages = []
       }
       awaitingResults = (Array.isArray(row.tool_calls) ? row.tool_calls : []).map(
-        (call: ToolCall) => {
+        (call: ToolCall, callIndex: number) => {
           const message = readToolCall(call, timestampMs)
-          if (message) messages.push(message)
+          if (message) {
+            message.id = `${rowId}-call-${callIndex}`
+            messages.push(message)
+          }
           return message
         },
       )
@@ -341,6 +347,7 @@ export function parseAgyUserShellCommands(content: string, id: string) {
       Number.isFinite(row.timestamp)
     )
       commands.push({
+        id: `shell-${row.timestamp}`,
         role: 'command',
         text: row.display,
         ranBy: 'user',

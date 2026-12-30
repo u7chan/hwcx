@@ -13,8 +13,14 @@ afterEach(() => rmSync(dir, { recursive: true, force: true }))
 
 test('conversation history requires a session and returns ordered messages', async () => {
   const messages = [
-    { role: 'user', text: 'first', timestampMs: 1700000000000 },
-    { role: 'assistant', text: 'second', timestampMs: 1700000003000, durationMs: 3000 },
+    { id: 'first', role: 'user', text: 'first', timestampMs: 1700000000000 },
+    {
+      id: 'second',
+      role: 'assistant',
+      text: 'second',
+      timestampMs: 1700000003000,
+      durationMs: 3000,
+    },
   ] as const
   const app = createApi(dir, {
     getHistory: async () => ({
@@ -282,8 +288,8 @@ test('stopped conversation history preserves saved messages and omits queued dra
     messages,
     getHistory: async () => ({
       messages: [
-        { role: 'user', text: 'before reboot', timestampMs: 1000 },
-        { role: 'assistant', text: 'saved reply', timestampMs: 1500 },
+        { id: 'sent', role: 'user', text: 'before reboot', timestampMs: 1000 },
+        { id: 'reply', role: 'assistant', text: 'saved reply', timestampMs: 1500 },
       ],
       modelInfo: { model: 'Haiku 5.5', id: 'claude-haiku-5-5', effort: 'medium' },
       threadPrefix: session,
@@ -296,8 +302,8 @@ test('stopped conversation history preserves saved messages and omits queued dra
   const history = await response.json()
   expect(history).toEqual({
     messages: [
-      { role: 'user', text: 'before reboot', timestampMs: 1000 },
-      { role: 'assistant', text: 'saved reply', timestampMs: 1500 },
+      { id: 'sent', role: 'user', text: 'before reboot', timestampMs: 1000 },
+      { id: 'reply', role: 'assistant', text: 'saved reply', timestampMs: 1500 },
     ],
     modelInfo: { model: 'Haiku 5.5', id: 'claude-haiku-5-5', effort: 'medium' },
     threadPrefix: session,

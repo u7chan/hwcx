@@ -1,6 +1,7 @@
 import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { expect, test } from 'bun:test'
+import { withoutIds } from '../../helpers'
 import { contextUsage } from '../../../src/server/conversation/context'
 import {
   codexCommandText,
@@ -14,17 +15,28 @@ import {
 } from '../../../src/server/providers/codex'
 
 const turn = {
+  id: 'turn',
   startedAt: 1,
   completedAt: 3,
   durationMs: 2000,
   items: [
-    { type: 'userMessage' as const, content: [{ type: 'text', text: 'question' }] },
-    { type: 'agentMessage' as const, phase: 'commentary', text: 'partial', completedAtMs: 1500 },
+    {
+      id: 'userMessage',
+      type: 'userMessage' as const,
+      content: [{ type: 'text', text: 'question' }],
+    },
+    {
+      id: 'agentMessage',
+      type: 'agentMessage' as const,
+      phase: 'commentary',
+      text: 'partial',
+      completedAtMs: 1500,
+    },
   ],
 }
 
 test('interrupted Codex turns keep partial responses and mark only their last message', () => {
-  expect(codexMessages({ ...turn, status: 'interrupted' })).toEqual([
+  expect(withoutIds(codexMessages({ ...turn, status: 'interrupted' }))).toEqual([
     { role: 'user', text: 'question', timestampMs: 1000 },
     {
       role: 'assistant',
@@ -64,6 +76,7 @@ test('a live Codex turn does not show a stop while earlier interruptions remain 
 
 test('Codex shows user and agent shell commands without the login shell wrapper', () => {
   const command = (raw: string, source: string) => ({
+    id: 'commandExecution',
     type: 'commandExecution' as const,
     command: raw,
     source,
@@ -105,6 +118,7 @@ test('Codex shows user and agent shell commands without the login shell wrapper'
 
 test('Codex shows MCP tool calls with arguments and results, except the built-in server', () => {
   const call = (changes: object) => ({
+    id: 'mcpToolCall',
     type: 'mcpToolCall' as const,
     server: 'demo-calc',
     tool: 'divide',
@@ -126,6 +140,7 @@ test('Codex shows MCP tool calls with arguments and results, except the built-in
     ],
   })
   expect(messages[0]).toEqual({
+    id: 'turn/mcpToolCall',
     role: 'command',
     text: '{"a":1,"b":2}',
     mcpTool: { server: 'demo-calc', name: 'divide' },
@@ -142,7 +157,11 @@ test('Codex shows MCP tool calls with arguments and results, except the built-in
 })
 
 test('Codex marks only the messages added after the one that started the turn', () => {
-  const added = { type: 'userMessage' as const, content: [{ type: 'text', text: 'added' }] }
+  const added = {
+    id: 'userMessage',
+    type: 'userMessage' as const,
+    content: [{ type: 'text', text: 'added' }],
+  }
   const messages = codexMessages({
     ...turn,
     status: 'completed',
@@ -155,7 +174,7 @@ test('Codex marks only the messages added after the one that started the turn', 
 })
 
 test('Codex keeps standalone and mid-turn compaction boundaries in order', () => {
-  const boundary = { type: 'contextCompaction' as const }
+  const boundary = { id: 'contextCompaction', type: 'contextCompaction' as const }
   const messages = codexHistoryMessages(
     [
       { ...turn, status: 'completed', items: [boundary] },
@@ -165,13 +184,18 @@ test('Codex keeps standalone and mid-turn compaction boundaries in order', () =>
         items: [
           ...turn.items,
           boundary,
-          { type: 'agentMessage', phase: 'final_answer', text: 'done' },
+          { id: 'agentMessage', type: 'agentMessage', phase: 'final_answer', text: 'done' },
         ],
       },
     ],
     false,
   )
-  expect(messages[0]).toEqual({ role: 'user', text: '/compact', timestampMs: 1000 })
+  expect(messages[0]).toEqual({
+    id: 'turn/contextCompaction/command',
+    role: 'user',
+    text: '/compact',
+    timestampMs: 1000,
+  })
   expect(messages.map((message) => message.role)).toEqual([
     'user',
     'compaction',
@@ -184,6 +208,7 @@ test('Codex keeps standalone and mid-turn compaction boundaries in order', () =>
 test('Codex attaches generated images to the next reply or shows them alone until it arrives', () => {
   const threadId = crypto.randomUUID()
   const image = (path: string | null) => ({
+    id: 'imageGeneration',
     type: 'imageGeneration' as const,
     completedAtMs: 1800,
     savedPath: path,
@@ -199,6 +224,7 @@ test('Codex attaches generated images to the next reply or shows them alone unti
     { role: 'assistant', text: '', images, timestampMs: 1800 },
   ])
   const answer = (text: string) => ({
+    id: 'agentMessage',
     type: 'agentMessage' as const,
     phase: 'final_answer',
     text,
@@ -312,7 +338,11 @@ test('recognizes the Codex lock screen only at the terminal footer', () => {
 
 test('standalone Codex compaction requires success before displaying a divider', () => {
   for (const status of ['failed', 'interrupted', 'inProgress'] as const) {
-    const messages = codexMessages({ ...turn, status, items: [{ type: 'contextCompaction' }] })
+    const messages = codexMessages({
+      ...turn,
+      status,
+      items: [{ id: 'contextCompaction', type: 'contextCompaction' }],
+    })
     expect(messages.map((m) => m.role)).toEqual(['user'])
   }
 })
