@@ -1212,6 +1212,70 @@ test('a reservation is dropped with its source agent', async () => {
   expect(reservations.view('claude')[0]).toBeUndefined()
 })
 
+test('a closing or closed source can neither send, reserve nor retry a request', async () => {
+  const { reservations, closing, opened, deliveries, outcome, github, reserve } = setup()
+  outcome.delegated = 'failed'
+  reservations.sendNow('sandbox', settings, delegation)
+  await Bun.sleep(1)
+  const failed = reservations.view('claude')
+  const expectRefused = () => {
+    expect(reservations.sendNow('sandbox', settings, delegation)).toBe('sourceClosed')
+    expect(reservations.retry('claude', failed[0]!.id, threadPrefix)).toBe('sourceClosed')
+    expect(reservations.view('claude')).toEqual(failed)
+    expect(opened).toHaveLength(1)
+    expect(deliveries).toHaveLength(1)
+  }
+  github.respond = async () => void closing.add('claude')
+  expect(await reserve('pullRequest')).toBe('sourceClosed')
+  expectRefused()
+  closing.clear()
+  github.respond = async () => removeAgent(dir, 'claude')
+  expect(await reserve('pullRequest')).toBe('sourceClosed')
+  expectRefused()
+})
+
+test('the API refuses to delegate from an agent while it is being closed', async () => {
+  const messages = new AgentMessages(dir, new HistoryEvents())
+  messages.currentSession = async () => threadPrefix
+  const closeStarted = Promise.withResolvers<void>()
+  const terminalClosed = Promise.withResolvers<void>()
+  const opened: string[] = []
+  const app = createApi(dir, {
+    messages,
+    open: async ({ id }) => {
+      opened.push(id)
+      return 't1'
+    },
+    close: async () => {
+      closeStarted.resolve()
+      await terminalClosed.promise
+      return {}
+    },
+    getAgentStatuses: async () => ({ claude: { state: 'done' } }),
+  })
+  const cookie = (await submit(app, 'register')).headers.get('set-cookie')!.split(';')[0]!
+  const post = (path: string, body: object) =>
+    app.request(path, {
+      method: 'POST',
+      headers: { cookie, origin: 'http://localhost', 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    })
+  const closing = post('/agents/claude/close', { keepIfActive: true })
+  await closeStarted.promise
+  const delegated = await post('/projects/sandbox/agents', {
+    provider: 'codex',
+    name: 'Codex',
+    worktreeId: 'main',
+    delegation: { sourceAgentId: 'claude', promptId: 'review', message: '', sourceMessage: '' },
+  })
+  expect(delegated.status).toBe(409)
+  terminalClosed.resolve()
+  expect((await closing).status).toBe(200)
+  expect(opened).toEqual([])
+  expect(await Bun.file(dir + '/delegation-reservations.json').exists()).toBe(false)
+  expect(savedAgents(dir).map(({ id }) => id)).not.toContain('claude')
+})
+
 test('the API reserves a request and starts an agent and takes it back', async () => {
   const { reservations, outcome, sessions } = setup()
   const messages = new AgentMessages(dir, new HistoryEvents())

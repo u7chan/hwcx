@@ -204,11 +204,13 @@ export class DelegationReservations {
   }
 
   sendNow(projectId: string, agent: NewAgentSettings, delegation: LaunchDelegation) {
+    if (this.sourceClosed(delegation.sourceAgentId)) return 'sourceClosed'
     const id = crypto.randomUUID()
     const request = { id, projectId, agent, delegation, failure: interruptedLaunch }
     this.launching.add(request)
     this.add(request)
     runInBackground('delegation ' + delegation.sourceAgentId, this.finishLaunching(request))
+    return 'accepted'
   }
 
   async reserve(
@@ -242,6 +244,7 @@ export class DelegationReservations {
         return 'changed'
       latest = current
     }
+    if (this.sourceClosed(sourceAgentId)) return 'sourceClosed'
     if (this.isActive(sourceAgentId)) return 'exists'
     const failedReservations = this.requestsFrom(sourceAgentId).filter(
       (request) =>
@@ -302,6 +305,7 @@ export class DelegationReservations {
     if (!request) return 'missing'
     if (this.launching.has(request) || this.confirming.has(request)) return 'sending'
     if (!isRetryable(request) || this.recipientClosed(request)) return 'notRetryable'
+    if (this.sourceClosed(sourceAgentId)) return 'sourceClosed'
     const { delegation } = request
     if (!request.failure && delegation.sourceSession !== sourceSession) {
       this.fail(request, switchedConversation)
@@ -333,6 +337,13 @@ export class DelegationReservations {
   private requestsFrom(sourceAgentId: string) {
     return [...this.requests.values()].filter(
       ({ delegation }) => delegation.sourceAgentId === sourceAgentId,
+    )
+  }
+
+  private sourceClosed(sourceAgentId: string) {
+    return (
+      this.closing.has(sourceAgentId) ||
+      !savedAgents(this.dir).some(({ id }) => id === sourceAgentId)
     )
   }
 

@@ -75,6 +75,7 @@ import type { DelegationReservations } from '../messaging/delegation-reservation
 import { delegationTriggers } from '../../shared/delegation'
 
 const reservationErrors = {
+  sourceClosed: '依頼元のエージェントが終了したか、処理中です。一覧を確認してください',
   exists: 'この会話にはすでに依頼の予約があります。取り消してからお試しください',
   noConversation: '依頼元の会話が始まっていません。メッセージを送ってからお試しください',
   changed: '予約の途中で作業が進みました。もう一度お試しください',
@@ -544,7 +545,9 @@ export function projectRoutes(
         if (request) {
           try {
             if (!delegation.trigger) {
-              reservations.sendNow(projectId, settings, request)
+              const result = reservations.sendNow(projectId, settings, request)
+              if (result === 'sourceClosed')
+                return c.json({ error: reservationErrors[result] }, 409)
               return c.json({ accepted: true as const }, 201)
             }
             const result = await reservations.reserve(
