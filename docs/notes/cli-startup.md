@@ -12,6 +12,7 @@
 - Codex と Claude Code は信頼済みリポジトリから作ったワークツリーでは確認を出さないが、Antigravity はパス完全一致でワークツリーごとに確認を出すため、起動時は常に `--settings` の `trustedWorkspaces` に作業先を渡す（設定ファイルには保存されない）。更新前に起動済みの端末を見失わないよう、照合では `trustedWorkspaces` なしの引数も受け入れる（`src/server/providers/commands.ts`）。
 - 未信頼フォルダーでは3つの CLI とも会話 ID なしで信頼確認を出し、確認文言は信頼後も履歴に残るため画面の末尾20行だけで判定する（`src/server/terminal/trust.ts`）。
 - Claude Code は初期選択が `No, exit` のため承認項目が選ばれたことを確かめてから Enter を送り、文言が `repository` のときはワークツリー起動でも元リポジトリ全体が信頼されるため元リポジトリのパスを GUI に出す（`src/server/terminal/trust.ts`、`src/server/terminal/messages.ts`）。
+- Codex（0.180.0）もワークツリーでは元リポジトリ全体を信頼するが、見出しは変わらず、注記の `Trusting will apply to the repository root` でしか見分けられない。注記は端末の幅で折り返すため、改行をまたいで照合する（`src/server/providers/providers.ts`）。
 - Antigravity は信頼後も会話 ID がないままのため、idle になってから `/new` を送る（`src/server/terminal/messages.ts`）。
 - モデル一覧の取得は3つの CLI を起動するため4秒ほどかかる。画面は開いたときの一覧を使い続けるので、エージェント追加時の検証では期限切れの一覧も使い、選んだモデルがないときだけ取り直す（`src/server/projects/routes.ts`）。
 - 権限モードの起動引数には、エージェント追加時に選べないモードも残す。そのモードで保存済みのエージェントが、起動も起動済みの端末との照合もできなくなるため（`src/server/providers/commands.ts`）。

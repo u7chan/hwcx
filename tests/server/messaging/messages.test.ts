@@ -700,6 +700,103 @@ test('an instruction that could not be announced is not sent', async () => {
   expect(instructed).toEqual([])
 })
 
+test('a message to an agent awaiting folder trust is not sent and names only the folder to trust', async () => {
+  const dir = await createSandbox()
+  try {
+    const root = dir + '/sandbox'
+    const linked = dir + '/linked'
+    await Bun.$`git -C ${root} -c user.name=test -c user.email=test@example.com commit -q --allow-empty -m init`
+    await Bun.$`git -C ${root} worktree add -q -b feat/test ${linked}`.quiet()
+    const sender = 'a'.repeat(24)
+    writeSettings(
+      dir + '/agents.json',
+      savedAgents(dir).map((agent) =>
+        agent.id === 'claude'
+          ? { ...agent, id: sender }
+          : agent.id === 'codex'
+            ? { ...agent, worktreeId: linked }
+            : agent,
+      ),
+    )
+    const recipient: { status?: string; thread?: string } = {}
+    const sent: string[] = []
+    let screen = ''
+    const messages = new AgentMessages(
+      dir,
+      new HistoryEvents(),
+      async ({ id }) => ({
+        threadPrefix: id === sender ? 'source' : recipient.thread,
+        address: id,
+        status: id === sender ? 'idle' : recipient.status,
+        starting: false,
+        context: null,
+        selection: undefined,
+      }),
+      async (text) => {
+        sent.push(text)
+        return 'sent'
+      },
+      undefined,
+      undefined,
+      async () => screen,
+    )
+    const config = messagingOptions(findTarget(dir, sender)!, true, dir)[1]!
+    const { url } = JSON.parse(config).mcpServers.hwcx
+    const call = async (name: string, id: string) => {
+      const response = await handleMcp(
+        new Request(url, {
+          method: 'POST',
+          body: JSON.stringify({
+            jsonrpc: '2.0',
+            id: 1,
+            method: 'tools/call',
+            params: { name, arguments: { id, text: 'hello' } },
+          }),
+        }),
+        dir,
+        messages,
+      )
+      const { content, isError } = (await response.json()).result
+      return { text: content[0].text as string, isError }
+    }
+    const codexAsking = '  Folder access\n  ' + linked + '\n\n› 1. Trust and continue'
+    const repositoryNote = '\n  Trusting will apply to the repository root:\n  ' + root + '\n'
+    for (const [asking, folder] of [
+      [codexAsking, linked],
+      [codexAsking.replace('\n\n', '\n' + repositoryNote + '\n'), root],
+    ] as const) {
+      screen = asking
+      for (const [name, status] of [
+        ['request', undefined],
+        ['notify', undefined],
+        ['request', 'blocked'],
+      ] as const) {
+        recipient.status = status
+        const { text, isError } = await call(name, 'codex')
+        expect(isError).toBe(true)
+        expect(JSON.parse(text)).toMatchObject({
+          status: 'awaiting_trust',
+          agentId: 'codex',
+          folder,
+        })
+      }
+    }
+    recipient.thread = 'recipient'
+    recipient.status = 'blocked'
+    expect((await call('request', 'codex')).text).toBe('blocked')
+    recipient.thread = undefined
+    screen = 'Do you want to proceed?'
+    expect((await call('request', 'codex')).text).toBe('blocked')
+    expect(sent).toEqual([])
+    recipient.thread = 'recipient'
+    recipient.status = 'idle'
+    expect(JSON.parse((await call('request', 'codex')).text).status).toBe('sent')
+    expect(sent).toHaveLength(1)
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
 test('a delegated prompt is not sent once the source has switched since it was accepted', async () => {
   const beforeStart = await setupDelegation()
   beforeStart.source.thread = 'another'

@@ -33,6 +33,16 @@ export const tools = [
   }),
 ]
 
+function awaitingTrust(agentId: string, folder: string) {
+  return JSON.stringify({
+    status: 'awaiting_trust',
+    agentId,
+    folder,
+    message:
+      'Not delivered. The agent is waiting for the user to decide whether to trust this folder. Tell the user to open that agent in hwcx and decide there, then send this message again after they confirm. Never answer the trust prompt or change trust settings yourself.',
+  })
+}
+
 export async function handleMcp(
   req: Request,
   dir: string,
@@ -98,6 +108,10 @@ export async function handleMcp(
           })
     if (name === 'request' && (status === 'sent' || status === 'queued'))
       return result(JSON.stringify({ status, requestId: id }))
+    if (name !== 'respond' && (status === 'blocked' || status === 'unavailable')) {
+      const folder = await messages.folderAwaitingTrust(destination)
+      if (folder) return result(awaitingTrust(destination, folder), true)
+    }
     return result(status, status !== 'sent' && status !== 'queued')
   } catch {
     return result('Delivery unavailable', true)

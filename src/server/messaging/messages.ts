@@ -10,7 +10,8 @@ import { agentDirectory, findTarget } from '../projects/agents'
 import type { HistoryEvents } from '../conversation/events'
 import { readAgentSession } from '../projects/sessions'
 import { findTerminal, isStartingTerminal } from '../terminal/terminal'
-import { sendMessage, startAgyConversation } from '../terminal/messages'
+import { readScreen, sendMessage, startAgyConversation } from '../terminal/messages'
+import { folderAwaitingTrust } from '../terminal/trust'
 import {
   delegationWaitMinutes,
   type DelegationPrompt,
@@ -60,6 +61,7 @@ export class AgentMessages {
     private send = sendMessage,
     private resolveCodex = resumableCodexThread,
     private startConversation = startAgyConversation,
+    private read = readScreen,
   ) {
     this.exchanges = new Exchanges(dir)
   }
@@ -276,6 +278,23 @@ export class AgentMessages {
     }
   }
 
+  private matchingDestinations(destination: string) {
+    const shortId = /^(?:hwcx_)?([a-f0-9]{6})$/.exec(destination)?.[1]
+    return destinations(this.dir).filter(
+      (a) => a.id === destination || (shortId && a.id.startsWith(shortId)),
+    )
+  }
+
+  async folderAwaitingTrust(destination: string) {
+    const [match, ...others] = this.matchingDestinations(destination)
+    const target = match && !others.length && findTarget(this.dir, match.id)
+    if (!target) return
+    const terminal = await this.find(target)
+    if (!terminal || terminal.threadPrefix) return
+    const screen = await this.read(terminal.address).catch(() => '')
+    return folderAwaitingTrust(target, screen)
+  }
+
   async deliver(
     sender: string,
     destination: string,
@@ -296,12 +315,8 @@ export class AgentMessages {
       /[\p{Cc}]/u.test(text.replaceAll(/[\r\n\t]/g, ''))
     )
       return 'invalid'
-    const agents = destinations(this.dir)
-    const from = agents.find((a) => a.id === sender)
-    const shortId = /^(?:hwcx_)?([a-f0-9]{6})$/.exec(destination)?.[1]
-    const matches = agents.filter(
-      (a) => a.id === destination || (shortId && a.id.startsWith(shortId)),
-    )
+    const from = destinations(this.dir).find((a) => a.id === sender)
+    const matches = this.matchingDestinations(destination)
     if (matches.length > 1) return 'ambiguous'
     const to = matches[0]
     if (!from || !to) return 'unavailable'
