@@ -718,6 +718,7 @@ test('a message to an agent awaiting folder trust is not sent and names only the
             : agent,
       ),
     )
+    const source: { thread?: string } = { thread: 'source' }
     const recipient: { status?: string; thread?: string } = {}
     const sent: string[] = []
     let screen = ''
@@ -725,7 +726,7 @@ test('a message to an agent awaiting folder trust is not sent and names only the
       dir,
       new HistoryEvents(),
       async ({ id }) => ({
-        threadPrefix: id === sender ? 'source' : recipient.thread,
+        threadPrefix: id === sender ? source.thread : recipient.thread,
         address: id,
         status: id === sender ? 'idle' : recipient.status,
         starting: false,
@@ -736,7 +737,7 @@ test('a message to an agent awaiting folder trust is not sent and names only the
         sent.push(text)
         return 'sent'
       },
-      undefined,
+      async (threadPrefix) => threadPrefix,
       undefined,
       async () => screen,
     )
@@ -781,6 +782,16 @@ test('a message to an agent awaiting folder trust is not sent and names only the
         })
       }
     }
+    source.thread = undefined
+    expect((await call('request', 'codex')).text).toBe('unavailable')
+    source.thread = 'source'
+    const running = savedAgents(dir)
+    writeSettings(
+      dir + '/agents.json',
+      running.map((agent) => (agent.id === sender ? { ...agent, paused: true } : agent)),
+    )
+    expect((await call('request', 'codex')).text).toBe('unavailable')
+    writeSettings(dir + '/agents.json', running)
     recipient.thread = 'recipient'
     recipient.status = 'blocked'
     expect((await call('request', 'codex')).text).toBe('blocked')

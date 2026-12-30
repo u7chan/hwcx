@@ -109,7 +109,7 @@ export async function handleMcp(
     if (name === 'request' && (status === 'sent' || status === 'queued'))
       return result(JSON.stringify({ status, requestId: id }))
     if (name !== 'respond' && (status === 'blocked' || status === 'unavailable')) {
-      const folder = await messages.folderAwaitingTrust(destination)
+      const folder = await messages.folderAwaitingTrust(sender, destination)
       if (folder) return result(awaitingTrust(destination, folder), true)
     }
     return result(status, status !== 'sent' && status !== 'queued')

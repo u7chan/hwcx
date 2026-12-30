@@ -285,7 +285,9 @@ export class AgentMessages {
     )
   }
 
-  async folderAwaitingTrust(destination: string) {
+  async folderAwaitingTrust(sender: string, destination: string) {
+    const source = findTarget(this.dir, sender)
+    if (!source || source.paused || !(await this.sessionId(source))) return
     const [match, ...others] = this.matchingDestinations(destination)
     const target = match && !others.length && findTarget(this.dir, match.id)
     if (!target) return
