@@ -2,7 +2,8 @@ import type { permissionLabels } from '../../shared/project'
 import type { HistoryUpdate } from '../../server/conversation/delta'
 import type { ContextUsage } from '../../server/conversation/context'
 import { computed, signal } from 'hono/jsx/signal'
-import type { Message, listThreads } from '../../server/conversation/history'
+import type { DisplayedMessage } from '../../server/conversation/command-output'
+import type { listThreads } from '../../server/conversation/history'
 import { appSettings } from '../settings/app-settings-store'
 import { api } from '../api'
 import { updateNow } from '../now-store'
@@ -17,6 +18,12 @@ import {
   selectedAgentId,
   startingAgentIds,
 } from './projects-store'
+import {
+  loadOutputsOfOpenCommands,
+  outputStateOf,
+  resetOutputs,
+  showOutputsOf,
+} from './output-store'
 import { copyToMemory } from './drafts'
 import { restoreDraft } from './drafts-store'
 import { showMessage } from '../dialog-store'
@@ -126,6 +133,7 @@ export function updateClockAtCacheExpiry() {
 }
 
 function clearConversation() {
+  resetOutputs()
   currentThread.value = undefined
   working.value = false
   blocked.value = false
@@ -217,8 +225,10 @@ export function watchHistory() {
   }
 }
 
-function toMessage({ text, ...message }: Message, reveal = false, queued = false) {
-  return { ...message, content: signal(text), reveal, queued }
+let localMessageCount = 0
+
+function toMessage({ text, ...message }: DisplayedMessage, reveal = false, queued = false) {
+  return { ...message, content: signal(text), output: outputStateOf(message), reveal, queued }
 }
 export type HistoryMessage = ReturnType<typeof toMessage> & { pending?: boolean; sending?: boolean }
 type Send = {
@@ -238,7 +248,7 @@ function setSend(agentId: string, send?: Send) {
 export const waitingForTuiDraft = signal(false)
 const tuiDraftSuspectedMs = 3000
 
-function hideArrivedSendingMessage(messages: Message[]) {
+function hideArrivedSendingMessage(messages: DisplayedMessage[]) {
   const text = sendingMessage.value?.content.value.trim()
   if (
     sending.value &&
@@ -258,6 +268,7 @@ function applyHistory(data: HistoryUpdate) {
   terminalWorkingSinceMs.value = 'messages' in data && data.working ? data.statusSinceMs : undefined
   compactingSinceMs.value = 'messages' in data ? data.compactingSinceMs : undefined
   starting.value = 'starting' in data
+  if (!('messages' in data)) resetOutputs()
   if ('starting' in data) {
     stopped.value = false
     historyState.value = null
@@ -276,6 +287,11 @@ function applyHistory(data: HistoryUpdate) {
     return
   }
   const { threadPrefix, modelInfo: info, context, keep, append, messages } = data
+  showOutputsOf({
+    agentId: selectedAgentId.peek()!,
+    id: data.sessionId ?? threadPrefix,
+    resync: () => void refreshHistory?.(),
+  })
   cacheExpiresAt.value = data.cacheExpiresAt ?? null
   hideArrivedSendingMessage(messages)
   const sameThread = threadPrefix === currentThread.value
@@ -300,18 +316,16 @@ function applyHistory(data: HistoryUpdate) {
   if (pending && !messages.length) return
   if (!Array.isArray(history) || before.length !== keep || messages.length) {
     const arrivedWhileViewing = Array.isArray(history) && sameThread
-    const replacedMessages = before.slice(keep).filter((item) => !item.exchange?.id)
-    let position = 0
+    const revealedBefore = new Map(before.map(({ id, reveal }) => [id, reveal]))
     historyState.value = [
       ...before.slice(0, keep),
       ...messages.map((message) => {
-        if (message.exchange?.id) return toMessage(message)
-        const replaced = replacedMessages[position++]
-        const reveal = replaced ? replaced.reveal : message.role === 'assistant'
+        const reveal = revealedBefore.get(message.id) ?? message.role === 'assistant'
         return toMessage(message, arrivedWhileViewing && reveal)
       }),
       ...(pending ? [last] : []),
     ]
+    loadOutputsOfOpenCommands(messages)
   }
 }
 
@@ -525,9 +539,11 @@ export async function sendMessage(text: string, files: File[] = [], references: 
     if (view !== refreshHistory) return false
     const agent = getSelectedAgent()
     const shellCommand = !!agent && isShellCommand(agent.provider, text)
+    const localId = `local-${++localMessageCount}`
     const outgoing = (queuedAtMs?: number) =>
       toMessage(
         {
+          id: queuedAtMs ? `queued-${queuedAtMs}` : localId,
           ...(shellCommand && !queuedAtMs
             ? { role: 'command', ranBy: 'user', text: text.slice(1) }
             : { role: 'user', text }),

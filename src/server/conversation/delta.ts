@@ -1,12 +1,17 @@
-import type { Message, readConversation } from './history'
+import type { DisplayedMessage } from './command-output'
+import type { readConversation } from './history'
 import type { ScheduledMessage } from '../../shared/scheduled'
 import type { DelegationReservation } from '../../shared/delegation'
 
-export type History = Exclude<
-  Awaited<ReturnType<typeof readConversation>>,
-  'stopped' | 'starting' | 'trust' | 'trustRepository' | null
+export type History = Omit<
+  Exclude<
+    Awaited<ReturnType<typeof readConversation>>,
+    'stopped' | 'starting' | 'trust' | 'trustRepository' | null
+  >,
+  'messages'
 > & {
-  queued?: Message[]
+  messages: DisplayedMessage[]
+  queued?: DisplayedMessage[]
   compactingSinceMs?: number
   scheduled?: ScheduledMessage
   delegationReservations?: DelegationReservation[]

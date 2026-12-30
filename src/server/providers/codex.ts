@@ -56,11 +56,12 @@ type Thread = {
   updatedAt: number
 }
 type Turn = {
+  id: string
   status: 'completed' | 'interrupted' | 'failed' | 'inProgress'
   startedAt: number | null
   completedAt: number | null
   durationMs: number | null
-  items: (
+  items: ({ id: string } & (
     | {
         type: 'userMessage'
         startedAtMs?: number | null
@@ -90,7 +91,7 @@ type Turn = {
         durationMs?: number | null
         startedAtMs?: number | null
       }
-  )[]
+  ))[]
 }
 
 function unixMs(seconds: number | null) {
@@ -135,7 +136,9 @@ export function codexMessages(turn: Turn) {
   const result: Message[] = []
   let unansweredImages: string[] = []
   let imagesCompletedAtMs: number | null = null
+  let imagesId = ''
   for (const item of turn.items) {
+    const id = `${turn.id}/${item.id}`
     if (item.type === 'userMessage') {
       const text = item.content
         .filter((part) => part.type === 'text')
@@ -144,6 +147,7 @@ export function codexMessages(turn: Turn) {
       const sentMidTurn = result.some((message) => message.role === 'user')
       if (text)
         result.push({
+          id,
           role: 'user',
           text,
           ...(sentMidTurn ? { sentMidTurn } : {}),
@@ -151,23 +155,31 @@ export function codexMessages(turn: Turn) {
         })
     } else if (item.type === 'contextCompaction') {
       if (turn.items.length === 1)
-        result.push({ role: 'user', text: '/compact', timestampMs: unixMs(turn.startedAt) })
+        result.push({
+          id: id + '/command',
+          role: 'user',
+          text: '/compact',
+          timestampMs: unixMs(turn.startedAt),
+        })
       if (turn.items.length !== 1 || turn.status === 'completed')
-        result.push({ role: 'compaction', text: '', timestampMs: null })
+        result.push({ id, role: 'compaction', text: '', timestampMs: null })
     } else if (item.type === 'imageGeneration') {
       const url = item.savedPath && savedImageUrl(item.savedPath)
       if (!url) continue
+      if (!unansweredImages.length) imagesId = id
       unansweredImages.push(url)
       imagesCompletedAtMs = item.completedAtMs ?? null
     } else if (item.type === 'commandExecution') {
+      const running = item.status === 'inProgress' && turn.status === 'inProgress'
       result.push({
+        id,
         role: 'command',
         text: codexCommandText(item.command),
         ranBy: item.source === 'userShell' ? 'user' : 'agent',
         ...(item.status === 'failed' || item.status === 'declined' || item.exitCode
           ? { commandFailed: true }
           : {}),
-        output: item.aggregatedOutput ?? '',
+        ...(running ? {} : { output: item.aggregatedOutput ?? '' }),
         ...(item.exitCode != null ? { exitCode: item.exitCode } : {}),
         ...(item.durationMs != null ? { durationMs: item.durationMs } : {}),
         timestampMs: item.startedAtMs ?? unixMs(turn.startedAt),
@@ -180,9 +192,11 @@ export function codexMessages(turn: Turn) {
         item.startedAtMs ?? unixMs(turn.startedAt),
       )
       if (!call) continue
-      call.output =
-        item.error?.message ??
-        (item.result?.content ?? []).flatMap((part) => part.text ?? []).join('\n')
+      call.id = id
+      if (item.status !== 'inProgress' || turn.status !== 'inProgress')
+        call.output =
+          item.error?.message ??
+          (item.result?.content ?? []).flatMap((part) => part.text ?? []).join('\n')
       if (item.status === 'failed') call.commandFailed = true
       if (item.durationMs != null) call.durationMs = item.durationMs
       result.push(call)
@@ -191,6 +205,7 @@ export function codexMessages(turn: Turn) {
       (item.phase === 'final_answer' || turn.status === 'interrupted')
     ) {
       result.push({
+        id,
         role: 'assistant',
         text: item.text,
         ...(unansweredImages.length ? { images: unansweredImages } : {}),
@@ -201,6 +216,7 @@ export function codexMessages(turn: Turn) {
   }
   if (unansweredImages.length)
     result.push({
+      id: imagesId,
       role: 'assistant',
       text: '',
       images: unansweredImages,

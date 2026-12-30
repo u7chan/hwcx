@@ -29,7 +29,8 @@ import type { AgentMessages } from '../messaging/messages'
 import { maxScheduleAheadMs } from '../../shared/scheduled'
 import { isShellCommand } from '../../shared/shell-command'
 import { isSlashCommand, plainTextHint } from '../../shared/slash-command'
-import { messagesIn, type listThreads, type readConversation } from './history'
+import { outputVersion, withoutOutputs } from './command-output'
+import { conversationId, messagesIn, type listThreads, type readConversation } from './history'
 import type { sendQueuedNow, sendMessage, stopMessage, trustFolder } from '../terminal/messages'
 import { NotInstalledError } from '../terminal/installation'
 import { repositoryRoot } from '../projects/repositories'
@@ -177,17 +178,19 @@ export function conversationRoutes(
     }
     if (temporaryPaths.size) temporaryFiles.set(agent.id, temporaryPaths)
     else temporaryFiles.delete(agent.id)
+    const exchanged = exchanges.history(
+      agent.id,
+      conversationId(history),
+      messages,
+      queued.map((message) => messageAttachments(dir, message)),
+    )
     return {
       ...history,
       compactingSinceMs: display.compactingSinceMs,
       scheduled: scheduled.view(agent.id),
       delegationReservations: reservations.view(agent.id),
-      ...exchanges.history(
-        agent.id,
-        history.sessionId ?? history.threadPrefix,
-        messages,
-        queued.map((message) => messageAttachments(dir, message)),
-      ),
+      messages: withoutOutputs(exchanged.messages, history),
+      ...(exchanged.queued ? { queued: withoutOutputs(exchanged.queued, history) } : {}),
     }
   }
 
@@ -597,6 +600,34 @@ export function conversationRoutes(
       const image = await readGeneratedImage(source, threadId, name, dir)
       return image ? new Response(image, { headers: privateHeaders }) : c.notFound()
     })
+    .get(
+      '/conversation/output',
+      selectAgent,
+      validator('query', ({ conversation, id, version }: Record<string, unknown>, c) =>
+        typeof conversation === 'string' && typeof id === 'string' && typeof version === 'string'
+          ? { conversation, id, version }
+          : c.json({ error: '出力を指定してください' }, 400),
+      ),
+      async (c) => {
+        const requested = c.req.valid('query')
+        try {
+          const history = await getHistory(c.env.target!, dir)
+          const isCurrent =
+            history &&
+            typeof history === 'object' &&
+            conversationId(history) === requested.conversation
+          const output = isCurrent
+            ? history.messages.find(({ id }) => id === requested.id)?.output
+            : undefined
+          if (output === undefined || outputVersion(output) !== requested.version)
+            return c.json({ error: '会話が更新されました' }, 409, privateHeaders)
+          return c.json({ output }, 200, privateHeaders)
+        } catch (error) {
+          console.error(c.req.path, error)
+          return c.json({ error: '出力を取得できません' }, 503, privateHeaders)
+        }
+      },
+    )
     .get('/conversation/history', selectAgent, async (c) => {
       try {
         const agent = c.env.target!

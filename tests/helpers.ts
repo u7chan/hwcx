@@ -78,3 +78,7 @@ exit 1
     release: () => Bun.write(released, ''),
   }
 }
+
+export function withoutIds<T extends { id?: string }>(messages: T[]) {
+  return messages.map(({ id: _id, ...message }) => message)
+}

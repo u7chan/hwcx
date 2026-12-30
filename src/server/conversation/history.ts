@@ -18,6 +18,7 @@ import { providerOf } from '../providers/providers'
 import { uuidPattern } from '../uuid'
 
 export type Message = {
+  id?: string
   exchange?: Exchange
   images?: string[]
   inlineImages?: Record<string, string>
@@ -45,6 +46,16 @@ export type Message = {
 
 export function messagesIn(history: Awaited<ReturnType<typeof readConversation>>): Message[] {
   return history && typeof history === 'object' ? history.messages : []
+}
+
+export function conversationId({
+  sessionId,
+  threadPrefix,
+}: {
+  sessionId?: string
+  threadPrefix: string
+}) {
+  return sessionId ?? threadPrefix
 }
 
 export function listThreads(agent: Target) {

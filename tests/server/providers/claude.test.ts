@@ -1,4 +1,5 @@
 import { expect, test } from 'bun:test'
+import { withoutIds } from '../../helpers'
 import { appendFile, mkdtemp, rm, utimes } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { maxThreads } from '../../../src/server/conversation/threads'
@@ -101,7 +102,7 @@ test('Claude history only includes visible text from the selected sandbox sessio
   const timestampMs = Date.parse(row.timestamp)
   const history = parseClaudeHistory(content + '\n{', 'active', sandbox)
   expect(history.modelId).toBe('claude-haiku-5-5')
-  expect(history.messages).toEqual([
+  expect(withoutIds(history.messages)).toEqual([
     { role: 'user', text: 'hello', timestampMs },
     { role: 'assistant', text: 'hi', timestampMs },
   ])
@@ -120,9 +121,9 @@ test('Claude /clear leaves the new conversation empty until the first message', 
   )
   expect(parseClaudeHistory(clear, 'new', sandbox).messages).toEqual([])
   const text = '/clear の使い方を教えて'
-  expect(parseClaudeHistory(clear + '\n' + user(text), 'new', sandbox).messages).toEqual([
-    { role: 'user', text, timestampMs: null },
-  ])
+  expect(
+    withoutIds(parseClaudeHistory(clear + '\n' + user(text), 'new', sandbox).messages),
+  ).toEqual([{ role: 'user', text, timestampMs: null }])
 })
 
 test('Claude interruption markers belong to the previous turn and are not user prompts', () => {
@@ -180,7 +181,7 @@ test('Claude shows user shell commands and Bash tool calls with their output', (
     exitCode: 2,
     commandFailed: true,
   })
-  expect(parseClaudeHistory(history.join('\n'), 'active', sandbox).messages).toEqual([
+  expect(withoutIds(parseClaudeHistory(history.join('\n'), 'active', sandbox).messages)).toEqual([
     { role: 'command', text: 'ls -la', ranBy: 'user', output: 'a.txt\nwarn', timestampMs: null },
     { role: 'user', text: 'run it', timestampMs: null },
     {
@@ -207,7 +208,7 @@ test('Claude shows MCP tool calls with arguments and results, except the built-i
     row('user', [{ type: 'tool_result', tool_use_id: 'one', is_error: true, content: 'zero' }]),
     row('user', [{ type: 'tool_result', tool_use_id: 'two', content: 'sent' }]),
   ]
-  expect(parseClaudeHistory(history.join('\n'), 'active', sandbox).messages).toEqual([
+  expect(withoutIds(parseClaudeHistory(history.join('\n'), 'active', sandbox).messages)).toEqual([
     {
       role: 'command',
       text: '{"a":1,"b":0}',
@@ -275,7 +276,7 @@ test('Claude shows slash commands with their output instead of the raw tags', ()
     ),
     row('user', 'hello'),
   ]
-  expect(parseClaudeHistory(history.join('\n'), 'active', sandbox).messages).toEqual([
+  expect(withoutIds(parseClaudeHistory(history.join('\n'), 'active', sandbox).messages)).toEqual([
     {
       role: 'command',
       text: '/login',
@@ -320,8 +321,10 @@ test('Claude shows messages typed by the user that it read in the middle of a tu
   ]
   const timestampMs = Date.parse(row.timestamp)
   expect(
-    parseClaudeHistory(history.map((item) => JSON.stringify(item)).join('\n'), 'active', sandbox)
-      .messages,
+    withoutIds(
+      parseClaudeHistory(history.map((item) => JSON.stringify(item)).join('\n'), 'active', sandbox)
+        .messages,
+    ),
   ).toEqual([
     { role: 'user', text: 'first', timestampMs },
     { role: 'user', text: 'added', sentMidTurn: true, timestampMs },
@@ -351,7 +354,7 @@ test('Claude shows background task notifications instead of treating them as use
     ),
   ].join('\n')
   const timestampMs = Date.parse('2026-01-01T00:00:00Z')
-  expect(parseClaudeHistory(content, 'active', sandbox).messages).toEqual([
+  expect(withoutIds(parseClaudeHistory(content, 'active', sandbox).messages)).toEqual([
     {
       role: 'notification',
       text: 'echo "a"\nexit 1',
@@ -399,7 +402,7 @@ test('Claude places the manual compact request before its boundary despite log o
   const content = rows
     .map((row) => JSON.stringify({ ...row, sessionId: 'active', cwd: sandbox }))
     .join('\n')
-  expect(parseClaudeHistory(content, 'active', sandbox).messages).toEqual([
+  expect(withoutIds(parseClaudeHistory(content, 'active', sandbox).messages)).toEqual([
     { role: 'user', text: '/compact', timestampMs: Date.parse(started) },
     { role: 'compaction', text: '', timestampMs: Date.parse(timestamp) },
   ])
@@ -425,7 +428,7 @@ test('Claude keeps the compaction time of the main conversation only', () => {
     'active',
     '/test/repo',
   )
-  expect(history.messages).toEqual([
+  expect(withoutIds(history.messages)).toEqual([
     { role: 'compaction', text: '', timestampMs: Date.parse(boundary.timestamp) },
   ])
 })
@@ -583,7 +586,7 @@ test('Claude records a rejected repeat compaction without a success divider', ()
   const content = rows
     .map((row) => JSON.stringify({ ...row, cwd: sandbox, sessionId: 'active' }))
     .join('\n')
-  expect(parseClaudeHistory(content, 'active', sandbox).messages).toEqual([
+  expect(withoutIds(parseClaudeHistory(content, 'active', sandbox).messages)).toEqual([
     {
       role: 'user',
       text: '/compact',

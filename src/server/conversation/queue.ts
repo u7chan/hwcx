@@ -23,7 +23,10 @@ export class MessageQueues {
   private queues = new Map<string, QueuedMessage[]>()
 
   add(agentId: string, text: string, timestampMs: number) {
-    this.queues.set(agentId, [...this.get(agentId), { role: 'user', text, timestampMs }])
+    this.queues.set(agentId, [
+      ...this.get(agentId),
+      { id: `queued-${timestampMs}`, role: 'user', text, timestampMs },
+    ])
   }
 
   waiting(agentId: string, history: { messages: Message[]; working: boolean; blocked: boolean }) {

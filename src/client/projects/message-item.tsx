@@ -11,6 +11,7 @@ import { formatElapsed } from './elapsed'
 import { FileLinks, messageFileLink } from './file-links'
 import { openCommitPreview } from './file-preview-store'
 import type { HistoryMessage } from './history-store'
+import { loadOutput, setCommandOpen, type LoadState } from './output-store'
 import { ImagePreview } from './image-preview'
 import { splitLeadingDirectory } from './leading-directory'
 import { previewPorts } from '../ports/ports-store'
@@ -111,7 +112,7 @@ const taskStatusLabels: Record<string, string | undefined> = {
 
 const longCommandMs = 1000
 
-type MessageProps = { message: HistoryMessage; inProgress?: boolean }
+type MessageProps = { message: HistoryMessage }
 
 function shellCommandParts(message: HistoryMessage) {
   const command = message.content.value
@@ -120,14 +121,37 @@ function shellCommandParts(message: HistoryMessage) {
   return splitLeadingDirectory(command, agent ? worktreePath(agent) : '')
 }
 
-function CommandBody({ message, inProgress }: MessageProps) {
-  const awaitingResult = inProgress && message.ranBy === 'agent' && message.output === undefined
+function CommandOutput({ message, output }: MessageProps & { output: LoadState }) {
+  if (output.status === 'loaded') return <pre>{output.text}</pre>
+  if (output.status === 'failed')
+    return (
+      <div class="output-notice" role="alert">
+        出力を取得できませんでした
+        <button type="button" onClick={() => void loadOutput(message)}>
+          再試行
+        </button>
+      </div>
+    )
+  return (
+    <div class="output-notice" role="status">
+      {output.status === 'loading' && <Spinner size={14} />}
+      出力を読み込み中…
+    </div>
+  )
+}
+
+function CommandBody({ message }: MessageProps) {
   const isShellCommand = message.role === 'command' && !message.slashCommand && !message.mcpTool
   const { command, directory } = isShellCommand
     ? shellCommandParts(message)
     : { command: message.content.value }
   return (
-    <details data-failed={message.commandFailed || message.taskStatus === 'failed' || undefined}>
+    <details
+      data-failed={message.commandFailed || message.taskStatus === 'failed' || undefined}
+      onToggle={(event: Event) =>
+        setCommandOpen(message, (event.currentTarget as HTMLDetailsElement).open)
+      }
+    >
       <summary
         onClick={(event) => {
           const selection = window.getSelection()
@@ -145,7 +169,7 @@ function CommandBody({ message, inProgress }: MessageProps) {
         }}
       >
         <span class="command-text">
-          {awaitingResult ? (
+          {message.outputStatus === 'running' ? (
             <Spinner size={14} />
           ) : (
             <StrokeIcon path="m9 6 6 6-6 6" size={14} strokeWidth={2.2} />
@@ -185,8 +209,8 @@ function CommandBody({ message, inProgress }: MessageProps) {
           <span>{directory}</span>
         </div>
       )}
-      {message.output && <pre>{message.output}</pre>}
-      {message.outputUnrecorded && (
+      {message.output && <CommandOutput message={message} output={message.output.value} />}
+      {message.outputStatus === 'unrecorded' && (
         <p class="unrecorded-output">Antigravity は出力を記録しないため、TUI で確認してください</p>
       )}
     </details>
@@ -261,22 +285,15 @@ function ExchangeCard({ message, exchange }: { message: HistoryMessage; exchange
   )
 }
 
-export const MessageItem = memo(({ message, inProgress }: MessageProps) => {
-  if (message.exchange)
-    return (
-      <ExchangeCard
-        key={message.exchange.id ?? message.content.value}
-        message={message}
-        exchange={message.exchange}
-      />
-    )
+export const MessageItem = memo(({ message }: MessageProps) => {
+  if (message.exchange) return <ExchangeCard message={message} exchange={message.exchange} />
   const text = message.content.value
   return (
     <article class={messageClass(message)}>
       {message.role === 'compaction' ? (
         <div class="turn-notice history-divider">圧縮しました</div>
       ) : message.role === 'command' || message.role === 'notification' ? (
-        <CommandBody message={message} inProgress={inProgress} />
+        <CommandBody message={message} />
       ) : message.role === 'user' ? (
         <>
           {!!message.images?.length && (

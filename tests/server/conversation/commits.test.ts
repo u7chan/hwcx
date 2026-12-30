@@ -2,7 +2,7 @@ import { rmSync } from 'node:fs'
 import { afterEach, beforeEach, expect, test } from 'bun:test'
 import { createApi } from '../../../src/server/api'
 import { mentionedCommits } from '../../../src/server/conversation/commits'
-import { authorized, createSandbox, submit } from '../../helpers'
+import { authorized, createSandbox, submit, withoutIds } from '../../helpers'
 
 let dir: string
 let cwd: string
@@ -52,7 +52,7 @@ test('replies link only quoted hashes of commits in the workspace', async () => 
     }),
   })
   const response = await authorized(app, '/conversation/history?agentId=codex')
-  expect((await response.json()).messages).toEqual([
+  expect(withoutIds((await response.json()).messages)).toEqual([
     { ...messages[0], commits: [first] },
     messages[1],
     { ...messages[2], commits: [second, first] },

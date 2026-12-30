@@ -1,7 +1,7 @@
 import { rmSync } from 'node:fs'
 import { afterEach, beforeEach, expect, test } from 'bun:test'
 import { createApi } from '../../../src/server/api'
-import { createSandbox, messageForm, submit } from '../../helpers'
+import { createSandbox, messageForm, submit, withoutIds } from '../../helpers'
 
 let dir: string
 beforeEach(async () => {
@@ -265,7 +265,7 @@ test('confirmed Antigravity stops survive reload and stay with the interrupted t
   const history = await reopened.request('/conversation/history?agentId=agy', {
     headers: { cookie: session },
   })
-  expect((await history.json()).messages).toEqual([
+  expect(withoutIds((await history.json()).messages)).toEqual([
     { role: 'user', text: 'first', timestampMs: start },
     { role: 'assistant', text: 'partial', timestampMs: start + 100, turnEndStatus: 'interrupted' },
     { role: 'user', text: 'next', timestampMs: expect.any(Number) },

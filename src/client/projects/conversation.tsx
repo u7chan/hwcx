@@ -13,7 +13,7 @@ import { ScheduledMessage } from './scheduled-message'
 import { DelegationReservations } from './delegation-reservation'
 import { IsolatedAgents, IsolatedBadge, IsolatedScope } from './isolated-agents'
 import { PermissionRequestDetail } from './permission-request'
-import { ToolGroup, isGroupableToolCall, type KeyedMessage, type ToolRun } from './tool-group'
+import { ToolGroup, isGroupableToolCall, type ToolRun } from './tool-group'
 import { useEffect, useRef, useState } from 'hono/jsx'
 import { TerminalView } from './terminal'
 import { StrokeIcon, trustIconPath, warningIconPath } from './stroke-icon'
@@ -81,11 +81,6 @@ const bottomThreshold = 48
 
 function scrollPositionKey(agentId: string, thread: string) {
   return `${agentId}:${thread}`
-}
-
-function exchangeKey(message: HistoryMessage) {
-  const exchange = message.exchange
-  return exchange?.id ? exchange.kind + '-' + exchange.id : undefined
 }
 
 function HistoryEnd({
@@ -163,8 +158,8 @@ function HistoryEnd({
   return (
     <>
       <div ref={lastMessageEnd} />
-      {queued.map((message, i) => (
-        <MessageItem key={exchangeKey(message) ?? i} message={message} />
+      {queued.map((message) => (
+        <MessageItem key={message.id} message={message} />
       ))}
       {canSendNow.value && (
         <button
@@ -273,17 +268,15 @@ const History = memo(function History({ agentId }: { agentId: string }) {
     )
   const currentTurnStart = history.findLastIndex((message) => message.role === 'user')
   const turnInProgress = working.value
-  const rows: (KeyedMessage | ToolRun)[] = []
-  let position = 0
+  const rows: (HistoryMessage | ToolRun)[] = []
   history.forEach((message, index) => {
-    const row = { key: exchangeKey(message) ?? position++, message }
     const previous = rows.at(-1)
-    if (!showTools || !isGroupableToolCall(message)) rows.push(row)
-    else if (previous && 'tools' in previous) previous.tools.push(row)
+    if (!showTools || !isGroupableToolCall(message)) rows.push(message)
+    else if (previous && 'tools' in previous) previous.tools.push(message)
     else
       rows.push({
-        key: 'tools-' + row.key,
-        tools: [row],
+        key: 'tools-' + message.id,
+        tools: [message],
         inProgress: turnInProgress && index > currentTurnStart,
       })
   })
@@ -294,10 +287,9 @@ const History = memo(function History({ agentId }: { agentId: string }) {
       {rows.map((row) => {
         if ('tools' in row)
           return <ToolGroup key={row.key} tools={row.tools} inProgress={row.inProgress} />
-        const { key, message } = row
-        if (!showTools && (message.ranBy === 'agent' || message.role === 'notification'))
-          return <TurnNotice key={key} message={message} />
-        return <MessageItem key={key} message={message} />
+        if (!showTools && (row.ranBy === 'agent' || row.role === 'notification'))
+          return <TurnNotice key={row.id} message={row} />
+        return <MessageItem key={row.id} message={row} />
       })}
       <HistoryEnd
         key={thread}

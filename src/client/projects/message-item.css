@@ -281,6 +281,29 @@
     font-size: 12px;
   }
 
+  & .output-notice {
+    display: flex;
+    align-items: center;
+    gap: var(--space-sm);
+    min-height: 44px;
+    padding: 0 var(--space-lg);
+    border-top: 1px solid var(--color-divider);
+    color: var(--color-text-subtle);
+    font-size: 12px;
+
+    & button {
+      min-width: 44px;
+      min-height: 44px;
+      padding: 0 var(--space-md);
+      border: 0;
+      background: none;
+      color: var(--color-link);
+      font: inherit;
+      font-weight: 600;
+      cursor: pointer;
+    }
+  }
+
   & pre {
     max-height: 50vh;
     margin: 0;

@@ -3,6 +3,7 @@ import { mkdir, mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { parseModelInfo } from '../../../src/server/providers/model-info'
 import { expect, test } from 'bun:test'
+import { withoutIds } from '../../helpers'
 import {
   agyContext,
   agyModel,
@@ -53,7 +54,7 @@ test('Antigravity displays user requests and Markdown without metadata or tool o
     { type: 'TOOL_RESULT', source: 'MODEL', content: 'tool output' },
     { type: 'PLANNER_RESPONSE', source: 'MODEL', content: '**answer**' },
   ].map((row) => JSON.stringify({ ...row, created_at }))
-  expect(parseAgyMessages([...transcript, '{"partial"'].join('\n'))).toEqual([
+  expect(withoutIds(parseAgyMessages([...transcript, '{"partial"'].join('\n')))).toEqual([
     { role: 'user', text: 'first\nsecond', timestampMs },
     { role: 'assistant', text: '**answer**', timestampMs },
   ])
@@ -76,7 +77,7 @@ test('Antigravity shows only completed checkpoints for manual and automatic comp
   ]
   const messages = parseAgyMessages(rows.map((row) => JSON.stringify(row)).join('\n'))
   const divider = { role: 'compaction', text: '', timestampMs: Date.parse(created_at) } as const
-  expect(messages).toEqual([
+  expect(withoutIds(messages)).toEqual([
     { role: 'user', text: '/compact', timestampMs: null },
     divider,
     { role: 'assistant', text: 'reply', timestampMs: null },
@@ -142,7 +143,7 @@ test('Antigravity shows MCP tool calls with arguments and results, except the bu
       .map((row) => JSON.stringify(row))
       .join('\n'),
   )
-  expect(messages).toEqual([
+  expect(withoutIds(messages)).toEqual([
     {
       role: 'command',
       text: '{"a":1,"b":0}',
@@ -206,7 +207,7 @@ test('Antigravity shows run_command calls with output and user shell commands by
         .replace('Completed At: y', 'Completed At: 2026-01-01T21:00:12+09:00'),
     )[1]?.durationMs,
   ).toBe(12000)
-  expect(messages).toEqual([
+  expect(withoutIds(messages)).toEqual([
     { role: 'user', text: 'run', timestampMs },
     {
       role: 'command',
@@ -232,6 +233,7 @@ test('Antigravity shows run_command calls with output and user shell commands by
   const commands = parseAgyUserShellCommands(history, id)
   expect(commands).toEqual([
     {
+      id: `shell-${commands[0]!.timestampMs}`,
       role: 'command',
       text: 'ls -la',
       ranBy: 'user',
@@ -283,6 +285,7 @@ test('Antigravity attaches each generated image once to the reply that follows i
   const cat = [undefined, undefined, [url('cat_1.jpg')], undefined, undefined]
   expect(images(transcript)).toEqual([...cat, [url('dog_2.jpg')]])
   expect(parse(transcript).at(-1)).toEqual({
+    id: `images-${url('dog_2.jpg')}`,
     role: 'assistant',
     text: '',
     images: [url('dog_2.jpg')],
