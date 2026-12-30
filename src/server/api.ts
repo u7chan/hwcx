@@ -9,14 +9,15 @@ import { listThreads, readConversation } from './conversation/history'
 import { PagePreviews } from './conversation/page-previews'
 import { PullRequests } from './conversation/pull-request'
 import { conversationRoutes } from './conversation/routes'
-import { workspaceRoutes, type TemporaryFiles } from './conversation/workspace-routes'
+import { TemporaryFiles } from './conversation/temporary-files'
+import { workspaceRoutes } from './conversation/workspace-routes'
 import { ScheduledMessages } from './conversation/scheduled'
 import { createMcp } from './mcp/mcp'
 import { mcpRoutes } from './mcp/routes'
 import { remoteMcpRoutes } from './mcp/remote-routes'
 import { Notifier } from './notifications/notifier'
 import { notificationRoutes } from './notifications/routes'
-import { savedAgents } from './projects/agents'
+import { findTarget, savedAgents } from './projects/agents'
 import { createLauncher } from './projects/launch'
 import { agentSelector, projectRoutes, workspaceSelector } from './projects/routes'
 import { appSettingsRoutes } from './app-settings/routes'
@@ -145,7 +146,10 @@ export function createApi(dir: string, overrides: Partial<Dependencies> = {}) {
   notifier.watchWhileSubscribed()
   const selectAgent = agentSelector(dir, closing)
   const selectWorkspace = workspaceSelector(dir, closing)
-  const temporaryFiles: TemporaryFiles = new Map()
+  const temporaryFiles = new TemporaryFiles(async (agentId) => {
+    const agent = findTarget(dir, agentId)
+    return agent && messages.recordedSession(agent)
+  })
   const onServer = env.HWCX_SERVER === '1'
   const selfRestart = createSelfRestart(dir, onServer)
   return createAuth(dir, (id) => {

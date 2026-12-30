@@ -159,7 +159,7 @@ export class Exchanges {
       }
       if (!offset) return [message]
       addText(text.length)
-      return parts
+      return parts.map((part, position) => (position ? { ...part, continuesMessage: true } : part))
     }
     const items: Message[] = []
     for (const message of messages) items.push(...incoming(message, items.length))

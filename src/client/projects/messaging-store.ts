@@ -15,7 +15,7 @@ function notify(text: string) {
 
 export function watchApprovals() {
   openUpdateStream<{ request: SendApproval | null }>(
-    '/api' + api.approval.$path(),
+    () => '/api' + api.approval.$path(),
     ({ request }) => (approval.value = request),
     () => (approval.value = null),
   )

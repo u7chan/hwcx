@@ -436,6 +436,7 @@ test('Antigravity combined input keeps user text and separate cards for each que
   )
   expect(items.map((m) => m.text)).toEqual(['first', 'request\nbody', 'notify\nbody', 'last'])
   expect(items.map((m) => m.exchange?.kind)).toEqual([undefined, 'request', 'notify', undefined])
+  expect(items.map((m) => m.continuesMessage)).toEqual([undefined, true, true, true])
   expect(
     messages.exchanges.history('agy', 'changed', [{ role: 'user', text, timestampMs: 1000 }], [])
       .messages,

@@ -30,11 +30,13 @@ async function mentionedImageUrl(
   return `/api/conversation/workspace-images?${query}`
 }
 
-export async function withMentionedFiles(
+export async function withMentionedFiles<
+  T extends Pick<Message, 'role' | 'text' | 'images' | 'inlineImages' | 'links'>,
+>(
   agent: Target,
-  message: Message,
+  message: T,
   temporaryPaths = new Set<string>(),
-): Promise<Message> {
+): Promise<T & Pick<Message, 'images' | 'inlineImages' | 'links'>> {
   if (message.role !== 'assistant') return message
   const references = [...new Set(message.text.match(filePathPattern))]
   const paths = references.map(localPath)

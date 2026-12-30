@@ -42,3 +42,4 @@
 - Signal の変更は、その場ではなくマイクロタスクで画面に反映される（`flushSync` でも待てない）。設定から戻るときにプロジェクト一覧のスクロール位置を直すのは、反映を待ってからにする（`src/client/projects/page-transition.ts`）。
 - メニューから画面を開くと、閉じる途中のメニューが切り替え前の画面として撮られ、一緒に動いてしまう。切り替え中は、閉じたポップオーバーの transition を切る（`src/client/projects/page-transition.css`）。
 - サイドバーのヘッダーは、一覧のスクロールバー分の余白を `::after` で取る。ヘッダー自体に `scrollbar-gutter` を付けるには `overflow: hidden` が必要で、ポートボタンのポップアップが切れる（`src/client/global.css`）。
+- 会話の `.messages` は `overflow-anchor: none` にし、過去分の追加や画像の遅延表示によるずれを `visible-item.ts` で直す。Safari の対応に頼れず、ブラウザの補正も働くと二重にずれるため。

@@ -16,7 +16,7 @@ import { readGeneratedImage } from './generated-images'
 import { mentionedCommits } from './commits'
 import { withMentionedFiles } from './mentioned-files'
 import { imageResponse, privateHeaders } from './private-response'
-import type { TemporaryFiles } from './workspace-routes'
+import type { TemporaryFiles } from './temporary-files'
 import type { PullRequests } from './pull-request'
 import type { agentSelector } from '../projects/routes'
 import { findTarget } from '../projects/agents'
@@ -29,7 +29,8 @@ import type { AgentMessages } from '../messaging/messages'
 import { maxScheduleAheadMs } from '../../shared/scheduled'
 import { isShellCommand } from '../../shared/shell-command'
 import { isSlashCommand, plainTextHint } from '../../shared/slash-command'
-import { outputVersion, withoutOutputs } from './command-output'
+import { outputVersion, withoutOutputs, type DisplayedMessage } from './command-output'
+import { olderItemsOf, pageStart } from './pages'
 import { conversationId, messagesIn, type listThreads, type readConversation } from './history'
 import type { sendQueuedNow, sendMessage, stopMessage, trustFolder } from '../terminal/messages'
 import { NotInstalledError } from '../terminal/installation'
@@ -37,6 +38,8 @@ import { repositoryRoot } from '../projects/repositories'
 import { uuidPattern } from '../uuid'
 import { providerOf, providers } from '../providers/providers'
 import { providerLabels } from '../../shared/project'
+
+type OlderPageRequest = { conversation: string; head: string; version: string; before: string }
 
 const projectThreadsUnsupported = 'このCLIでは別の作業先の会話を選べません'
 
@@ -118,8 +121,11 @@ export function conversationRoutes(
     }
   }
 
-  async function read(agent: Parameters<typeof getHistory>[0]) {
-    const history = await readHistory(agent)
+  type Agent = Parameters<typeof getHistory>[0]
+  type Unreadable =
+    NotInstalledError | Extract<Awaited<ReturnType<typeof getHistory>>, string | null>
+
+  function noticeOf(agent: Agent, history: Unreadable) {
     if (history instanceof NotInstalledError)
       return {
         tuiNotice: history.message,
@@ -127,7 +133,6 @@ export function conversationRoutes(
         switchable: false,
         notInstalled: true,
       }
-    if (!history || typeof history !== 'object') temporaryFiles.delete(agent.id)
     if (history === 'stopped')
       return {
         tuiNotice: `TUIで${providerLabels[agent.cli]}を起動してください`,
@@ -152,45 +157,91 @@ export function conversationRoutes(
       events.recheckAfterStartup()
       return { starting: true as const }
     }
-    if (!history)
-      return {
-        tuiNotice: providers[agent.cli].tuiNotice,
-        stopped: false,
-        switchable: providers[agent.cli].startsConversationFromGui,
-      }
+    return {
+      tuiNotice: providers[agent.cli].tuiNotice,
+      stopped: false,
+      switchable: providers[agent.cli].startsConversationFromGui,
+    }
+  }
+
+  async function readItems(agent: Agent) {
+    const readOrder = temporaryFiles.startReading()
+    const history = await readHistory(agent)
+    if (!history || typeof history !== 'object' || history instanceof NotInstalledError) {
+      temporaryFiles.follow(agent.id, readOrder)
+      return { notice: noticeOf(agent, history) }
+    }
     await providers[agent.cli].stopLog?.apply(dir, history.threadPrefix, history.messages)
     const stopped = !!history.stopped
     const queued = stopped ? [] : queues.waiting(agent.id, history)
     const display = stopped
       ? { messages: history.messages, compactingSinceMs: undefined }
       : compactions.apply(agent.id, history)
-    const temporaryPaths = new Set<string>()
-    const [messages, commits] = await Promise.all([
-      Promise.all(
-        display.messages.map((message) =>
-          withMentionedFiles(agent, messageAttachments(dir, message), temporaryPaths),
-        ),
-      ),
-      mentionedCommits(agent.cwd, display.messages),
-    ])
-    for (const [index, hashes] of commits.entries()) {
-      if (hashes.length) messages[index] = { ...messages[index], commits: hashes }
-    }
-    if (temporaryPaths.size) temporaryFiles.set(agent.id, temporaryPaths)
-    else temporaryFiles.delete(agent.id)
+    const conversation = conversationId(history)
     const exchanged = exchanges.history(
       agent.id,
-      conversationId(history),
-      messages,
+      conversation,
+      display.messages.map((message) => messageAttachments(dir, message)),
       queued.map((message) => messageAttachments(dir, message)),
     )
+    const items = withoutOutputs(exchanged.messages, history)
+    temporaryFiles.follow(agent.id, readOrder, conversation, items)
     return {
-      ...history,
-      compactingSinceMs: display.compactingSinceMs,
-      scheduled: scheduled.view(agent.id),
-      delegationReservations: reservations.view(agent.id),
-      messages: withoutOutputs(exchanged.messages, history),
-      ...(exchanged.queued ? { queued: withoutOutputs(exchanged.queued, history) } : {}),
+      conversation,
+      items,
+      state: {
+        ...history,
+        compactingSinceMs: display.compactingSinceMs,
+        scheduled: scheduled.view(agent.id),
+        delegationReservations: reservations.view(agent.id),
+        ...(exchanged.queued ? { queued: withoutOutputs(exchanged.queued, history) } : {}),
+      },
+    }
+  }
+
+  async function withMentions(agent: Agent, conversation: string, items: DisplayedMessage[]) {
+    const [messages, commits] = await Promise.all([
+      Promise.all(
+        items.map(async (item) => {
+          const paths = new Set<string>()
+          const message = await withMentionedFiles(agent, item, paths)
+          temporaryFiles.allow(agent.id, conversation, item, paths)
+          return message
+        }),
+      ),
+      mentionedCommits(agent.cwd, items),
+    ])
+    return messages.map((message, index) =>
+      commits[index]?.length ? { ...message, commits: commits[index] } : message,
+    )
+  }
+
+  async function readFrom(agent: Agent, wanted?: { conversation: string; from: string }) {
+    const current = await readItems(agent)
+    if (current.notice) return current.notice
+    const { conversation, items, state } = current
+    const wantedStart =
+      wanted?.conversation === conversation ? items.findIndex(({ id }) => id === wanted.from) : -1
+    const start = wantedStart < 0 ? pageStart(items) : wantedStart
+    return {
+      ...state,
+      messages: await withMentions(agent, conversation, items.slice(start)),
+      ...olderItemsOf(items, start),
+    }
+  }
+
+  async function readOlder(agent: Agent, requested: OlderPageRequest) {
+    const current = await readItems(agent)
+    if (current.notice || current.conversation !== requested.conversation) return
+    const { conversation, items } = current
+    const head = items.findIndex(({ id }) => id === requested.head)
+    const end = items.findIndex(({ id }) => id === requested.before)
+    if (end <= 0 || end > head || olderItemsOf(items, head).olderVersion !== requested.version)
+      return
+    const start = pageStart(items, end)
+    return {
+      messages: await withMentions(agent, conversation, items.slice(start, end)),
+      before: olderItemsOf(items, start).before,
     }
   }
 
@@ -264,34 +315,43 @@ export function conversationRoutes(
         }
       },
     )
-    .get('/conversation/events', selectAgent, (c) => {
-      const { session, target } = c.env
-      let previous: History | null = null
-      let working = false
-      return events.subscribe(
-        session!,
-        c.req.raw.signal,
-        async () => {
-          try {
-            const next = await read(findTarget(dir, target!.id) ?? target!)
-            working = 'working' in next && next.working
-            if ('tuiNotice' in next || 'starting' in next) {
+    .get(
+      '/conversation/events',
+      selectAgent,
+      validator('query', (query: { conversation?: string; from?: string }) => query),
+      (c) => {
+        const { session, target } = c.env
+        const { conversation, from } = c.req.valid('query')
+        let wanted = conversation && from ? { conversation, from } : undefined
+        let previous: History | null = null
+        let working = false
+        return events.subscribe(
+          session!,
+          c.req.raw.signal,
+          async () => {
+            try {
+              const next = await readFrom(findTarget(dir, target!.id) ?? target!, wanted)
+              working = 'working' in next && next.working
+              if ('tuiNotice' in next || 'starting' in next) {
+                previous = null
+                return next
+              }
+              const [first] = next.messages
+              wanted = first && { conversation: conversationId(next), from: first.id }
+              if (Bun.deepEquals(previous, next)) return
+              const update = historyDelta(previous ?? undefined, next)
+              previous = next
+              return update
+            } catch (error) {
+              console.error(c.req.path, error)
               previous = null
-              return next
+              return { error: '会話履歴を取得できません' }
             }
-            if (Bun.deepEquals(previous, next)) return
-            const update = historyDelta(previous ?? undefined, next)
-            previous = next
-            return update
-          } catch (error) {
-            console.error(c.req.path, error)
-            previous = null
-            return { error: '会話履歴を取得できません' }
-          }
-        },
-        () => working,
-      )
-    })
+          },
+          () => working,
+        )
+      },
+    )
     .post(
       '/conversation/send-now',
       selectAgent,
@@ -628,13 +688,27 @@ export function conversationRoutes(
         }
       },
     )
-    .get('/conversation/history', selectAgent, async (c) => {
-      try {
-        const agent = c.env.target!
-        return c.json(await read(agent), 200)
-      } catch (error) {
-        console.error(c.req.path, error)
-        return c.json({ error: '会話履歴を取得できません' }, 503)
-      }
-    })
+    .get(
+      '/conversation/history',
+      selectAgent,
+      validator('query', (query: Partial<OlderPageRequest>, c) => {
+        const { before, conversation, head, version } = query
+        return before === undefined || (conversation && head && version)
+          ? query
+          : c.json({ error: '過去の会話を指定してください' }, 400)
+      }),
+      async (c) => {
+        const requested = c.req.valid('query')
+        try {
+          const agent = c.env.target!
+          if (requested.before === undefined) return c.json(await readFrom(agent), 200)
+          const page = await readOlder(agent, requested as OlderPageRequest)
+          if (!page) return c.json({ error: '会話が更新されました' }, 409, privateHeaders)
+          return c.json(page, 200, privateHeaders)
+        } catch (error) {
+          console.error(c.req.path, error)
+          return c.json({ error: '会話履歴を取得できません' }, 503)
+        }
+      },
+    )
 }

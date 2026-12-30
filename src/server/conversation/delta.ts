@@ -11,6 +11,8 @@ export type History = Omit<
   'messages'
 > & {
   messages: DisplayedMessage[]
+  before: string | null
+  olderVersion: string
   queued?: DisplayedMessage[]
   compactingSinceMs?: number
   scheduled?: ScheduledMessage

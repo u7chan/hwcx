@@ -40,6 +40,8 @@ test('conversation history requires a session and returns ordered messages', asy
     working: false,
     blocked: false,
     delegationReservations: [],
+    before: null,
+    olderVersion: expect.any(String),
   })
 })
 
@@ -60,6 +62,8 @@ test('conversation history reports a pending confirmation in the TUI', async () 
     working: false,
     blocked: true,
     delegationReservations: [],
+    before: null,
+    olderVersion: expect.any(String),
   })
 })
 
@@ -80,6 +84,8 @@ test('conversation history reports work in progress before the reply arrives', a
     working: true,
     blocked: false,
     delegationReservations: [],
+    before: null,
+    olderVersion: expect.any(String),
   })
 })
 
@@ -310,6 +316,8 @@ test('stopped conversation history preserves saved messages and omits queued dra
     working: false,
     blocked: false,
     delegationReservations: [],
+    before: null,
+    olderVersion: expect.any(String),
     stopped: true,
   })
 })

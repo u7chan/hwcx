@@ -244,6 +244,7 @@ function ExchangeCard({ message, exchange }: { message: HistoryMessage; exchange
   return (
     <article
       class={'message agent-message' + (message.queued ? ' queued-message' : '')}
+      data-item-id={message.id}
       data-direction={direction}
       data-awaiting-response={awaitingResponse || undefined}
     >
@@ -289,7 +290,7 @@ export const MessageItem = memo(({ message }: MessageProps) => {
   if (message.exchange) return <ExchangeCard message={message} exchange={message.exchange} />
   const text = message.content.value
   return (
-    <article class={messageClass(message)}>
+    <article class={messageClass(message)} data-item-id={message.id}>
       {message.role === 'compaction' ? (
         <div class="turn-notice history-divider">圧縮しました</div>
       ) : message.role === 'command' || message.role === 'notification' ? (
