@@ -169,7 +169,12 @@ function HistoryEnd({
     const lastMessage = lastMessageEnd.current?.previousElementSibling
     scrollTo(last.reveal ? lastMessage : end.current, 'nearest')
   }, [last, text])
+  const footerPositioned = useRef(false)
   useEffect(() => {
+    if (!footerPositioned.current) {
+      footerPositioned.current = true
+      return
+    }
     if (queued.length || scheduledAtMs || delegationCount) scrollTo(end.current, 'nearest')
   }, [queued.length, scheduledAtMs, delegationCount])
   return (
