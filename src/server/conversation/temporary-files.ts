@@ -45,7 +45,7 @@ export class TemporaryFiles {
 
   async allowedPaths(agentId: string | undefined, path: string) {
     if (!agentId || !path.startsWith('/tmp/')) return
-    const session = await this.currentSession(agentId)
+    const session = await this.currentSession(agentId).catch(() => undefined)
     const known = this.permissions.get(agentId)
     if (!session || !known?.conversation?.startsWith(session)) return
     return new Set([...known.paths.values()].flatMap((paths) => [...paths]))

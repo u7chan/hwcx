@@ -45,6 +45,16 @@ test('files are refused once the conversation changes, even before it is read ag
   expect(await allowed()).toEqual([])
 })
 
+test('files are refused while the current conversation cannot be confirmed', async () => {
+  const files = new TemporaryFiles(async () => {
+    throw new Error('unavailable')
+  })
+  const one = reply('1', 'a')
+  files.follow('agent', files.startReading(), 'first', [one])
+  files.allow('agent', 'first', one, paths('a'))
+  expect(await files.allowedPaths('agent', '/tmp/a')).toBeUndefined()
+})
+
 test('a late read cannot bring back files of a replaced conversation or reply', async () => {
   const { session, files, allowed } = setup()
   const one = reply('1', 'a')
