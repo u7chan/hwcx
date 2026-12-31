@@ -28,6 +28,9 @@ export function MessageDialog() {
       }}
     >
       {confirmation && <small>{confirmation.description}</small>}
+      {message?.details?.map((detail) => (
+        <small key={detail}>{detail}</small>
+      ))}
       {requiredText && (
         <label class="required-text">
           <small>{requiredText.label}</small>

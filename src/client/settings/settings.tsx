@@ -39,6 +39,7 @@ import {
 } from './notifications-store'
 import { ProvidersPage, ProvidersRow } from './providers'
 import { RegisteredMcpDetailPage, RegisteredMcpPage } from './remote-mcp'
+import { RestartAgentsRow } from './restart-agents'
 import { RuntimePage } from './runtime'
 import { RestartButton, SelfRestartFailure, SelfRestartPage } from './self-restart'
 import { selfRestartFailure, selfRestartSettings } from './self-restart-store'
@@ -263,6 +264,7 @@ function TopPage() {
           label="動的 MCP"
           onOpen={() => openSettingsPage('registered-mcp')}
         />
+        <RestartAgentsRow />
       </SettingsGroup>
       <SettingsGroup title="この端末">
         <NotificationsRow />

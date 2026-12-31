@@ -10,11 +10,12 @@ type Confirmation = {
 export const dialogMessage = signal<{
   message: string
   confirmation?: Confirmation
+  details?: string[]
   commandOutput?: string
 } | null>(null)
 
-export function showMessage(message: string, confirmation?: Confirmation) {
-  dialogMessage.value = { message, confirmation }
+export function showMessage(message: string, confirmation?: Confirmation, details?: string[]) {
+  dialogMessage.value = { message, confirmation, details }
 }
 
 export function showCommandFailure(message: string, commandOutput: string) {

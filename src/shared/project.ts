@@ -126,6 +126,8 @@ export function isInactive(status: AgentStatus | undefined) {
   return !!status?.state && inactiveStates.has(status.state)
 }
 
+export type RestartedAgents = Record<'restarted' | 'skipped' | 'failed', Agent['id'][]>
+
 export type FavoritePath = { path: string; worktreeIds: Worktree['id'][] }
 
 export type Project = {
