@@ -235,11 +235,12 @@ export function projectRoutes(
   }
 
   async function restartRunningAgents() {
-    const statuses = await getAgentStatuses(savedAgents(dir), dir)
     const result: RestartedAgents = { restarted: [], skipped: [], failed: [] }
-    for (const [id, status] of Object.entries(statuses)) {
+    for (const saved of savedAgents(dir)) {
+      const { id } = saved
+      const status = (await getAgentStatuses([saved], dir))[id]
       const agent = findTarget(dir, id)
-      if (!agent || agent.paused || status.state === 'stopped') continue
+      if (!agent || agent.paused || status?.state === 'stopped') continue
       if (!isInactive(status) || reservations.delegatingAgentIds().has(id)) {
         result.skipped.push(id)
         continue

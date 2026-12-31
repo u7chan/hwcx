@@ -515,8 +515,8 @@ test('restarting all agents leaves busy, delegating, stopped and paused ones alo
   )
   const attempted: string[] = []
   const app = createApi(dir, {
-    getAgentStatuses: async () =>
-      Object.fromEntries(Object.entries(states).map(([id, state]) => [id, { state }])),
+    getAgentStatuses: async (agents) =>
+      Object.fromEntries(agents.map(({ id }) => [id, { state: states[id]! }])),
     restart: async ({ id }) => {
       attempted.push(id)
       if (id === 'failing') throw new Error('failed')
@@ -536,6 +536,25 @@ test('restarting all agents leaves busy, delegating, stopped and paused ones alo
     failed: ['failing'],
   })
   expect(attempted).toEqual(['idle', 'done', 'failing', 'startedWorking'])
+})
+
+test('restarting all agents checks each one again when its turn comes', async () => {
+  const states: Record<string, string> = { codex: 'idle', claude: 'idle', agy: 'idle' }
+  const attempted: string[] = []
+  const app = createApi(dir, {
+    getAgentStatuses: async (agents) =>
+      Object.fromEntries(agents.map(({ id }) => [id, { state: states[id]! }])),
+    restart: async ({ id }) => {
+      attempted.push(id)
+      states.claude = 'stopped'
+      states.agy = 'confirm'
+      return { address: 't1', resumed: true }
+    },
+  })
+  const cookie = (await submit(app, 'register')).headers.get('set-cookie')!.split(';')[0]!
+  const response = await app.request('/agents/restart', { method: 'POST', headers: { cookie } })
+  expect(await response.json()).toEqual({ restarted: ['codex'], skipped: ['agy'], failed: [] })
+  expect(attempted).toEqual(['codex'])
 })
 
 test('restarting all agents is refused while it is already running', async () => {
