@@ -314,7 +314,7 @@ export async function closeAgent(
     } else {
       await loadProjects()
     }
-    if ('branchError' in data && data.branchError) showMessage(data.branchError)
+    if ('notice' in data && data.notice) showMessage(data.notice)
     else if (addsNextAgent) openNextAgentDialog(projectId)
     return { error: '' }
   } catch {

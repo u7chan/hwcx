@@ -15,4 +15,5 @@
 - `gh pr list --head` はブランチ名だけで絞り込み、フォークからの同名ブランチも返す。別人のプルリクエストを出さないよう、`isCrossRepository` のものは除く（`src/server/conversation/pull-request.ts`）。
 - エージェントは、ローカルと違う名前でブランチをプッシュすることがある。プルリクエストはプッシュ先の名前に属するため、上流のブランチ名を先に調べる。`origin/main` を上流にしたままのブランチもあるので、デフォルトブランチは候補から除く（`src/server/conversation/pull-request.ts`）。
 - `git worktree remove --force` は、確認画面を開いたあとに増えた変更も黙って消す。そのため、画面で見せた変更の指紋（インデックス・状態・サイズ・ctime）を受け取り、エージェントの終了前と終了後の両方で一致を確かめてから実行する（`src/server/projects/close-agent.ts`）。
+- `git worktree remove` は、削除中に開発サーバーなどがファイルを作ると「Directory not empty」で失敗するが、Git の登録は消える。再実行もできなくなるため、失敗しても登録が消えていれば削除済みとして扱う（`src/server/projects/close-agent.ts`）。
 - サブモジュールや未追跡の Git リポジトリは、親の `git status` では1項目にまとまり、中の変更が増えても指紋が変わらない。そのため、これらを含むワークツリーは変更を破棄して削除できないようにする（`src/server/projects/repositories.ts`）。

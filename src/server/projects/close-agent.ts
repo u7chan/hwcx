@@ -10,7 +10,7 @@ import {
   type Target,
 } from './agents'
 import { prepareWorktreeRemoval } from './cleanup'
-import { removeWorktree, uncommittedChanges } from './repositories'
+import { isWorktreeUnregistered, removeWorktree, uncommittedChanges } from './repositories'
 
 export type CloseRequest = {
   confirmed?: string
@@ -108,7 +108,7 @@ export async function closeAgent(
       const result = await close(target, statuses[target.id]?.state ?? confirmed ?? '')
       if (result.warning) return { warning: result.warning }
     }
-    let branchKept = false
+    const notices: string[] = []
     if (removal) {
       const error = await removalConflict(dir, agent, request)
       if (error) return { error }
@@ -121,18 +121,23 @@ export async function closeAgent(
       )
         return { error: 'ブランチの状態が変わりました。画面を開き直してからお試しください' }
       const force = request.discardChanges !== undefined
-      if (!removeWorktree(current.root, agent.cwd, { force }))
-        return {
-          error: 'ワークツリーを削除できませんでした。使用状況やロック、変更内容を確認してください',
-        }
-      if (current.removeBranch) branchKept = !current.removeBranch()
+      if (!removeWorktree(current.root, agent.cwd, { force })) {
+        if (!isWorktreeUnregistered(current.root, agent.cwd))
+          return {
+            error:
+              'ワークツリーを削除できませんでした。使用状況やロック、変更内容を確認してください',
+          }
+        notices.push(
+          `ワークツリーは削除しましたが、フォルダーが一部残っています。開発サーバーなどが動いていれば止めてから、フォルダーを削除してください: ${agent.cwd}`,
+        )
+      }
+      if (current.removeBranch && !current.removeBranch())
+        notices.push('ワークツリーは削除しましたが、ブランチを削除できませんでした')
     }
     for (const id of targetIds) removeAgent(dir, id)
     return {
       projects: projectList(dir),
-      ...(branchKept
-        ? { branchError: 'ワークツリーは削除しましたが、ブランチを削除できませんでした' }
-        : {}),
+      ...(notices.length ? { notice: notices.join('\n') } : {}),
     }
   } finally {
     for (const id of targetIds) closing.delete(id)

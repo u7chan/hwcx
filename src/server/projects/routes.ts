@@ -59,6 +59,7 @@ import {
   savedAgents,
   setAgentNotifications,
   setCompactionPostponed,
+  findClosableTarget,
   findTarget,
   type Target,
   findWorktreeWorkspace,
@@ -677,7 +678,7 @@ export function projectRoutes(
         return body
       }),
       async (c) => {
-        const agent = findTarget(dir, c.req.param('id'))
+        const agent = findClosableTarget(dir, c.req.param('id'))
         if (!agent) return c.json({ error: 'エージェントが見つかりません' }, 404)
         try {
           const result = await closeAgent(dir, agent, c.req.valid('json'), {
