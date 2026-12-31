@@ -43,11 +43,13 @@ import type { HistoryEvents } from '../conversation/events'
 import type { SelfRestart } from '../self-restart/self-restart'
 import {
   canDisableSkills,
+  isInactive,
   isPermissionMode,
   type AgentSettings,
   type AgentStatuses,
   type NewAgent,
   type Provider,
+  type RestartedAgents,
 } from '../../shared/project'
 import {
   updateAgent,
@@ -231,6 +233,26 @@ export function projectRoutes(
       events.changed()
     }
   }
+
+  async function restartRunningAgents() {
+    const statuses = await getAgentStatuses(savedAgents(dir), dir)
+    const result: RestartedAgents = { restarted: [], skipped: [], failed: [] }
+    for (const [id, status] of Object.entries(statuses)) {
+      const agent = findTarget(dir, id)
+      if (!agent || agent.paused || status.state === 'stopped') continue
+      if (!isInactive(status) || reservations.delegatingAgentIds().has(id)) {
+        result.skipped.push(id)
+        continue
+      }
+      const failure = await restartAgent(agent)
+      if (!failure) result.restarted.push(id)
+      else if (failure.status === 409) result.skipped.push(id)
+      else result.failed.push(id)
+    }
+    return result
+  }
+
+  let restartingAll = false
   return new Hono<{ Bindings: AuthBindings }>()
     .get('/models', async (c) => c.json(await readCatalog()))
     .get(
@@ -709,6 +731,19 @@ export function projectRoutes(
         return c.json({ error: reason }, 503)
       } finally {
         events.changed()
+      }
+    })
+    .post('/agents/restart', async (c) => {
+      if (restartingAll) return c.json({ error: 'すでに再起動しています' }, 409)
+      restartingAll = true
+      try {
+        return c.json(await restartRunningAgents(), 200)
+      } catch (error) {
+        console.error(c.req.path, error)
+        const reason = knownFailureReason(error) ?? 'エージェントを再起動できませんでした'
+        return c.json({ error: reason }, 503)
+      } finally {
+        restartingAll = false
       }
     })
     .post('/agents/:id/restart', async (c) => {

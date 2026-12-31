@@ -1,5 +1,5 @@
 import { rmSync } from 'node:fs'
-import { afterEach, beforeEach, expect, test } from 'bun:test'
+import { afterEach, beforeEach, expect, spyOn, test } from 'bun:test'
 import { createApi } from '../../../src/server/api'
 import { writeRemoteMcp } from '../../../src/server/mcp/remote-registry'
 import {
@@ -14,6 +14,7 @@ import {
 import { closeAgent } from '../../../src/server/projects/close-agent'
 import { parseModelInfo, parseScreenSettings } from '../../../src/server/providers/model-info'
 import { readAgentSession, saveAgentSession } from '../../../src/server/projects/sessions'
+import { DelegationReservations } from '../../../src/server/messaging/delegation-reservations'
 import { AgentMessages } from '../../../src/server/messaging/messages'
 import { HistoryEvents } from '../../../src/server/conversation/events'
 import { writeSettings } from '../../../src/server/settings'
@@ -483,6 +484,82 @@ test('restarting keeps the agent and refuses while it is busy', async () => {
     'claude',
     'agy',
   ])
+})
+
+test('restarting all agents leaves busy, delegating, stopped and paused ones alone', async () => {
+  const saved = await Bun.file(dir + '/agents.json').json()
+  const states: Record<string, string> = {
+    idle: 'idle',
+    done: 'done',
+    failing: 'idle',
+    startedWorking: 'idle',
+    working: 'working',
+    blocked: 'blocked',
+    confirm: 'confirm',
+    delegating: 'idle',
+    stopped: 'stopped',
+    paused: 'idle',
+  }
+  await Bun.write(
+    dir + '/agents.json',
+    JSON.stringify(
+      Object.keys(states).map((id) => ({
+        ...saved[1],
+        id,
+        ...(id === 'paused' ? { paused: true } : {}),
+      })),
+    ),
+  )
+  using _delegating = spyOn(DelegationReservations.prototype, 'delegatingAgentIds').mockReturnValue(
+    new Set(['delegating']),
+  )
+  const attempted: string[] = []
+  const app = createApi(dir, {
+    getAgentStatuses: async () =>
+      Object.fromEntries(Object.entries(states).map(([id, state]) => [id, { state }])),
+    restart: async ({ id }) => {
+      attempted.push(id)
+      if (id === 'failing') throw new Error('failed')
+      return id === 'startedWorking' ? 'busy' : { address: 't1', resumed: true }
+    },
+  })
+  const headers = { cookie: '' }
+  const restartAll = () => app.request('/agents/restart', { method: 'POST', headers })
+  expect((await restartAll()).status).toBe(401)
+  expect(attempted).toEqual([])
+  headers.cookie = (await submit(app, 'register')).headers.get('set-cookie')!.split(';')[0]!
+  const response = await restartAll()
+  expect(response.status).toBe(200)
+  expect(await response.json()).toEqual({
+    restarted: ['idle', 'done'],
+    skipped: ['startedWorking', 'working', 'blocked', 'confirm', 'delegating'],
+    failed: ['failing'],
+  })
+  expect(attempted).toEqual(['idle', 'done', 'failing', 'startedWorking'])
+})
+
+test('restarting all agents is refused while it is already running', async () => {
+  const started = Promise.withResolvers<void>()
+  const gate = Promise.withResolvers<void>()
+  const attempted: string[] = []
+  const app = createApi(dir, {
+    getAgentStatuses: async () => ({ claude: { state: 'idle' } }),
+    restart: async ({ id }) => {
+      attempted.push(id)
+      started.resolve()
+      await gate.promise
+      return { address: 't1', resumed: true }
+    },
+  })
+  const cookie = (await submit(app, 'register')).headers.get('set-cookie')!.split(';')[0]!
+  const restartAll = () => app.request('/agents/restart', { method: 'POST', headers: { cookie } })
+  const first = restartAll()
+  await started.promise
+  expect((await restartAll()).status).toBe(409)
+  gate.resolve()
+  expect((await first).status).toBe(200)
+  expect(attempted).toEqual(['claude'])
+  expect((await restartAll()).status).toBe(200)
 })
 
 test('restarting an unused Antigravity conversation forgets it and opens a new one', async () => {
