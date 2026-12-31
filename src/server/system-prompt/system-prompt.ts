@@ -1,4 +1,5 @@
 import {
+  defaultSystemPrompt,
   maxSystemPromptLength,
   type SystemPromptOutdated,
   type SystemPromptSettings,
@@ -18,7 +19,7 @@ const includeEnvironmentFile = (dir: string) => dir + '/system-prompt-environmen
 
 export function readSystemPromptSettings(dir: string): SystemPromptSettings {
   return {
-    text: readSettings(textFile(dir), ''),
+    text: readSettings(textFile(dir), defaultSystemPrompt),
     includeEnvironment: readSettings(includeEnvironmentFile(dir), true),
   }
 }
