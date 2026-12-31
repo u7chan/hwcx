@@ -186,6 +186,11 @@ export function removeWorktree(root: string, path: string, { force = false } = {
   return gitSync(root, 'worktree', 'remove', ...(force ? ['--force'] : []), '--', path).success
 }
 
+export function isWorktreeUnregistered(root: string, path: string) {
+  const trees = detailedWorktrees(root)
+  return trees.length > 0 && !trees.some((tree) => tree.path === path)
+}
+
 export async function createWorktree(path: string, base: string) {
   const name = 'hwcx-' + crypto.randomUUID().slice(0, 8)
   const target = path + '-' + name

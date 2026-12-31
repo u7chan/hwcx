@@ -416,6 +416,11 @@ export function prepareWorktreeRemoval(
   force = false,
 ): { root: string; linked: DetailedWorktree; removeBranch?: () => boolean } | { error: string } {
   const checkout = agentCheckout(dir, agentId)
+  if (checkout && !checkout.linked && worktreePath !== checkout.project.worktrees[0]?.path)
+    return {
+      error:
+        'ワークツリーが見つかりません。「エージェント」→「終了」でエージェントを一覧から消せます',
+    }
   if (checkout?.linked?.path !== worktreePath) return { error: 'メインの作業先は削除できません' }
   const { project, linked } = checkout
   const root = project.worktrees[0].path

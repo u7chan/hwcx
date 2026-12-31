@@ -12,7 +12,7 @@ import { initializeProject } from '../../../src/server/projects/initialize'
 import { findTarget, savedAgents } from '../../../src/server/projects/agents'
 import type { Project, UncommittedChanges } from '../../../src/shared/project'
 import { expect, test } from 'bun:test'
-import { mkdirSync, mkdtempSync, rmSync, symlinkSync } from 'node:fs'
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, rmSync, symlinkSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import {
   repositoryRoot,
@@ -495,6 +495,70 @@ test('worktree deletion protects main, dirty and unconfirmed shared trees and ke
     expect(targets(dir).map((agent) => agent.cwd)).toEqual([root])
     await Bun.$`git -C ${root} show-ref --verify --quiet refs/heads/topic`
   } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('agents can be closed after their worktree is partly removed or disappears', async () => {
+  const dir = mkdtempSync(tmpdir() + '/hwcx-partial-removal-')
+  const linked = dir + '/linked'
+  const undeletable = linked + '/cache'
+  try {
+    const root = dir + '/repo'
+    await Bun.$`git init -q -b main ${root}`
+    await Bun.write(root + '/.gitignore', 'cache/')
+    await Bun.$`git -C ${root} add .`
+    await Bun.$`git -C ${root} -c user.name=test -c user.email=test@example.org commit -qm init`
+    registerProject(dir, root)
+    const closed: string[] = []
+    const app = createApi(dir, {
+      open: async () => 't1',
+      close: async (agent) => {
+        closed.push(agent.id)
+        return {}
+      },
+    })
+    const cookie = (await submit(app, 'register')).headers.get('set-cookie')!.split(';')[0]!
+    const project = registeredProjects(dir)[0]!
+    const post = (path: string, body: object) =>
+      app.request(path, {
+        method: 'POST',
+        headers: { cookie, 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      })
+    const add = async () => {
+      await Bun.$`git -C ${root} worktree add -q ${linked} -B topic`.quiet()
+      const response = await post('/projects/' + project.id + '/agents', {
+        name: 'Codex',
+        provider: 'codex',
+        worktreeId: linked,
+      })
+      return (await response.json()).id as string
+    }
+
+    const partlyRemoved = await add()
+    await Bun.write(undeletable + '/file', 'cache')
+    chmodSync(undeletable, 0o555)
+    const removal = await post('/agents/' + partlyRemoved + '/close', { deleteWorktree: linked })
+    expect(removal.status).toBe(200)
+    expect((await removal.json()).notice).toContain(linked)
+    expect(existsSync(undeletable + '/file')).toBe(true)
+    expect(worktrees(root)).toHaveLength(1)
+    expect(savedAgents(dir)).toEqual([])
+    chmodSync(undeletable, 0o755)
+    rmSync(linked, { recursive: true })
+
+    const orphaned = await add()
+    await Bun.$`git -C ${root} worktree remove ${linked}`
+    const refused = await post('/agents/' + orphaned + '/close', { deleteWorktree: linked })
+    expect(refused.status).toBe(409)
+    expect((await refused.json()).error).toContain('終了')
+    expect(closed).toEqual([partlyRemoved])
+    expect((await post('/agents/' + orphaned + '/close', {})).status).toBe(200)
+    expect(closed).toEqual([partlyRemoved, orphaned])
+    expect(savedAgents(dir)).toEqual([])
+  } finally {
+    if (existsSync(undeletable)) chmodSync(undeletable, 0o755)
     rmSync(dir, { recursive: true, force: true })
   }
 })

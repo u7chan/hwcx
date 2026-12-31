@@ -206,7 +206,16 @@ export function findTarget(dir: string, id: string): Target | undefined {
   const agent = savedAgents(dir).find((item) => item.id === id)
   if (!agent) return
   const workspace = findWorktreeWorkspace(dir, agent.projectId, agent.worktreeId)
-  if (!workspace) return
+  if (workspace) return toTarget(dir, agent, workspace.cwd)
+}
+
+export function findClosableTarget(dir: string, id: string): Target | undefined {
+  const agent = savedAgents(dir).find((item) => item.id === id)
+  return agent && (findTarget(dir, id) ?? toTarget(dir, agent, agent.worktreeId))
+}
+
+function toTarget(dir: string, agent: SavedAgent, cwd: string): Target {
+  const { id } = agent
   return {
     id,
     cli: agent.provider,
@@ -218,7 +227,7 @@ export function findTarget(dir: string, id: string): Target | undefined {
     compactionPostponed: agent.compactionPostponed,
     remoteMcpServers: agent.remoteMcpServers,
     ...(agent.isolation ? { isolation: { ...agent.isolation, dir: isolatedDir(dir, id) } } : {}),
-    cwd: workspace.cwd,
+    cwd,
     name: terminalName(id),
   }
 }
