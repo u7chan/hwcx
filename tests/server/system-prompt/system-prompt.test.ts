@@ -15,7 +15,7 @@ import {
   taggedSystemPrompt,
   writeSystemPromptSettings,
 } from '../../../src/server/system-prompt/system-prompt'
-import { maxSystemPromptLength } from '../../../src/shared/system-prompt'
+import { defaultSystemPrompt, maxSystemPromptLength } from '../../../src/shared/system-prompt'
 import { createSandbox, submit } from '../../helpers'
 
 const dir = await createSandbox()
@@ -109,6 +109,7 @@ test('saving validates the text and leaves Antigravity rules unchanged until the
     })
 
   mkdirSync(dir + '/messaging', { recursive: true })
+  writeSystemPromptSettings(dir, { text: '', includeEnvironment: true })
   const launch = () => messagingOptions(findTarget(dir, id)!, true, dir, {})
   expect(launchedAgySystemPrompt(id, dir)).toBe('')
   const [, workspace] = launch()
@@ -140,6 +141,9 @@ test('the environment follows the prompt by default, only on a server', async ()
   const dir = await createSandbox()
   const server = { HWCX_SERVER: '1' }
   try {
+    expect(readSystemPrompt(dir, server)).toBe(defaultSystemPrompt + '\n\n' + describeEnvironment())
+    expect(readSystemPrompt(dir, {})).toBe(defaultSystemPrompt)
+    writeSystemPromptSettings(dir, { text: '', includeEnvironment: true })
     expect(readSystemPrompt(dir, server)).toBe(describeEnvironment())
     expect(readSystemPrompt(dir, {})).toBe('')
     writeSystemPromptSettings(dir, { text: prompt, includeEnvironment: true })
