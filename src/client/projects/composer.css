@@ -396,11 +396,6 @@
 
   & :is(.system-prompt-outdated, .remote-mcp-selected, .skills-off) {
     margin-left: auto;
-
-    & .model-panel {
-      width: 240px;
-      white-space: normal;
-    }
   }
 
   & .system-prompt-outdated ~ :is(.remote-mcp-selected, .skills-off),
@@ -424,9 +419,11 @@
     & .model-panel {
       right: 0;
       left: auto;
+      width: 240px;
       padding: 12px;
       color: var(--color-text);
       line-height: 1.7;
+      white-space: normal;
       transform-origin: right bottom;
     }
   }
