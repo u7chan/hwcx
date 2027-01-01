@@ -19,13 +19,14 @@ import {
   fileDiff,
   fileListShown,
   filePreview,
-  filePreviewShown,
+  filePreviewOpen,
   fileUrl,
   hasDiff,
   hasRawView,
   loadFilePreview,
   openFilePreview,
   previewBesideChat,
+  previewMatchesWorkspace,
   rawPreview,
   rawSwitchInBar,
   returnToAgentPreview,
@@ -305,9 +306,10 @@ function PreviewBody({ split }: { split: boolean }) {
 
 export function FilePreview() {
   const dialog = useRef<HTMLDialogElement>(null)
-  const preview = filePreview.value
-  const commit = commitPreview.value
-  const listed = fileListShown.value
+  const matchesWorkspace = previewMatchesWorkspace.value
+  const preview = matchesWorkspace ? filePreview.value : null
+  const commit = matchesWorkspace ? commitPreview.value : null
+  const listed = matchesWorkspace && fileListShown.value
   const showsTree = listed && (!preview || (previewBesideChat.value && treeBesidePreview.value))
   const showsPage = !listed || !!preview
   const panes: Panes = showsTree && showsPage ? 'both' : showsTree ? 'tree' : 'page'
@@ -329,7 +331,7 @@ export function FilePreview() {
   }
   const addToInput = worktree ? undefined : addDraftAndClose
   const browserMovesPage = useRef(false)
-  useSideBySideWhenWide(dialog, filePreviewShown.value, browserMovesPage)
+  useSideBySideWhenWide(dialog, filePreviewOpen.value, browserMovesPage)
   useSlideBetweenPages(dialog, panes, browserMovesPage)
   return (
     <dialog

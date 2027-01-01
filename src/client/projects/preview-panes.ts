@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef } from 'hono/jsx'
 import {
   fileListShown,
   filePreview,
+  filePreviewOpen,
   previewRestored,
   setPreviewBesideChat,
   setTreeBesidePreview,
@@ -47,7 +48,12 @@ export function useSideBySideWhenWide(
   useEffect(() => {
     const preview = dialog.current
     const host = preview?.parentElement
-    if (!open || !preview || !host) return
+    if (!preview) return
+    if (!open) {
+      if (preview.open) preview.close()
+      return
+    }
+    if (!host || !preview.isConnected || !filePreviewOpen.peek()) return
     const place = () => {
       const sideBySide = host.clientWidth >= minSideBySideWidth
       setTreeBesidePreview(host.clientWidth >= minTreeBesidePreviewWidth)

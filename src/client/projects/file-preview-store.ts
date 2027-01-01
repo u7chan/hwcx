@@ -1,4 +1,4 @@
-import { signal } from 'hono/jsx/signal'
+import { computed, signal } from 'hono/jsx/signal'
 import type { CommitFile } from '../../server/conversation/commits'
 import type { LinkedFile } from '../../server/conversation/linked-files'
 import type { WorkspaceFile } from '../../server/conversation/workspace-tree'
@@ -411,12 +411,12 @@ export function returnToAgentPreview() {
   return true
 }
 
-let agentIdBesidePreview: string | undefined
+const agentIdBesidePreview = signal<string | undefined>(undefined)
 
 export function leaveBrowsedWorktreeOnAgentSwitch() {
   const agentId = selectedAgentId.value
-  if (agentId === agentIdBesidePreview) return
-  agentIdBesidePreview = agentId
+  if (agentId === agentIdBesidePreview.peek()) return
+  agentIdBesidePreview.value = agentId
   leaveBrowsedWorktree()
 }
 
@@ -434,13 +434,24 @@ function previewState() {
 }
 
 const previewStates = new Map<string, ReturnType<typeof previewState>>()
-let shownWorkspaceKey: string | undefined
+const shownWorkspaceKey = signal<string | undefined>(undefined)
+
+export const previewMatchesWorkspace = computed(
+  () =>
+    shownWorkspaceKey.value === viewedWorkspaceKey.value &&
+    (!browsedWorktree.value || agentIdBesidePreview.value === selectedAgentId.value),
+)
+
+export const filePreviewOpen = computed(
+  () => previewMatchesWorkspace.value && filePreviewShown.value,
+)
 
 export function switchFilePreviewWithWorkspace() {
   const key = viewedWorkspaceKey.value
-  if (key === shownWorkspaceKey) return
-  if (shownWorkspaceKey) previewStates.set(shownWorkspaceKey, previewState())
-  shownWorkspaceKey = key
+  const previousKey = shownWorkspaceKey.peek()
+  if (key === previousKey) return
+  if (previousKey) previewStates.set(previousKey, previewState())
+  shownWorkspaceKey.value = key
   const state = key ? previewStates.get(key) : undefined
   const shown = !!state?.shown
   previewRestored.value = shown
@@ -458,6 +469,7 @@ export function switchFilePreviewWithWorkspace() {
 }
 
 export function openWorktreeFiles(worktree: WorktreeRef) {
+  agentIdBesidePreview.value = selectedAgentId.peek()
   browsedWorktree.value = worktree
   switchFilePreviewWithWorkspace()
   openFiles()
