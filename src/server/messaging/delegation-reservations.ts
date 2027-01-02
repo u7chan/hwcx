@@ -190,7 +190,7 @@ export class DelegationReservations {
         model: agent.model,
         effort: agent.effort,
         sourceMessagePreview:
-          unsentMessage(request).slice(0, sourceMessagePreviewLength) || undefined,
+          [...unsentMessage(request)].slice(0, sourceMessagePreviewLength).join('') || undefined,
         trigger,
       }
       if (this.launching.has(request)) return { ...shown, state: 'sending' }

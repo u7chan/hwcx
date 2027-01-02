@@ -404,6 +404,13 @@ test('a message for a working source is held until the request is sent', async (
   expect(instructions).toEqual(['軽微な指摘は見送って'])
 })
 
+test('a message preview does not split an emoji at its end', async () => {
+  const { reservations, reserve } = setup()
+  const shown = 'a' + ' '.repeat(298) + '😀'
+  await reserve('completed', shown + '続き')
+  expect(reservations.view('claude')[0]?.sourceMessagePreview).toBe(shown)
+})
+
 test('a message for a blocked source is held as well', async () => {
   const { source, reserve } = setup()
   source.status = 'blocked'
