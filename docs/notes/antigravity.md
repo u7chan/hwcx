@@ -9,6 +9,7 @@
 - 端末タイトルの会話 ID は送信前に空のことがあり（agy 1.6.0）、モデル情報だけは空 ID でも使う。モデル名末尾のエフォート重複は省き、旧形式タイトルの起動済み端末はフッターから補う。
 - Linux では、agy は進行中の会話の presence lock ファイルを開いたままにする。プロセスが開いているファイルから、進行中の会話 ID を特定する（`src/server/providers/agy.ts`）。
 - `/new` は、最初の発言で transcript が作られる前に lock を取る。transcript がない lock も、進行中の会話として扱う（`src/server/providers/agy.ts`）。
+- スキルの実行も `/new` などと同じ `slash_command` として `history.jsonl` に残る。読み飛ばすと、スキルで始めた会話が作業先と結び付かず、GUI に表示できない。会話を切り替えるコマンドだけを除き、題名は transcript の最初の発言から取る（`src/server/providers/agy.ts`）。
 - `--dangerously-skip-permissions` は `--mode` と独立している。フルアクセスを指定した場合はフッターの実行モードより起動時の指定を優先して表示する。
 - フッター右下の先頭の項目（`auto · Gemini 4 Hydrogen · low` の `auto`）は、`--mode` で指定する実行モード（accept-edits・auto・plan）を表す（`src/server/providers/model-info.ts`）。
 - `agy models` には、Gemini 4 系と Helium のほかに Orchestrator（`gemini-pro-orchestrator…`）と Claude のモデルも並ぶ。選択肢には `gemini-` の後に数字が続くモデル、`gemini-helium`、Claude だけを出す（`src/server/providers/models.ts`）。

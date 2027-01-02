@@ -105,6 +105,24 @@ test('Antigravity lists sandbox threads by last prompt with the first prompt as 
   ])
 })
 
+test('Antigravity keeps conversations that start with a skill but not switches between them', () => {
+  const started = crypto.randomUUID()
+  const row = { workspace: sandbox, type: 'slash_command', timestamp: 1000 }
+  const history = [
+    { ...row, conversationId: started, display: '/new' },
+    { ...row, conversationId: started, display: '/review src', timestamp: 2000 },
+    { workspace: sandbox, conversationId: started, display: 'thanks', timestamp: 3000 },
+    ...['/new', '/clear', '/resume'].map((display) => ({
+      ...row,
+      conversationId: crypto.randomUUID(),
+      display,
+    })),
+  ]
+  expect(parseAgyThreads(history.map((item) => JSON.stringify(item)).join('\n'), sandbox)).toEqual([
+    { id: started, title: undefined, updatedAt: 3 },
+  ])
+})
+
 test('Antigravity reports usage against auto-compaction separately from raw capacity', () => {
   const id = crypto.randomUUID()
   const title = `agy ${id} 17719 1048576 3.4607421875`

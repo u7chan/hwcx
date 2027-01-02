@@ -1,0 +1,112 @@
+import { useEffect, useRef, useState } from 'hono/jsx'
+import type { SlashItem } from '../../shared/slash-items'
+import { loadSlashItems, slashItems } from './slash-items-store'
+import './slash-menu.css'
+
+function commandAtCaret({ value, selectionStart, selectionEnd }: HTMLTextAreaElement) {
+  const [, indent, command] = /^(\s*)(\/\S*)/.exec(value) ?? []
+  if (indent === undefined || !command || selectionStart !== selectionEnd) return null
+  const end = indent.length + command.length
+  return selectionStart > indent.length && selectionStart <= end
+    ? { start: indent.length, end, text: command }
+    : null
+}
+
+function matchingItems(items: SlashItem[], command: string) {
+  const query = command.slice(1).toLowerCase()
+  const rank = ({ name }: SlashItem) => {
+    const lowered = name.toLowerCase()
+    if (lowered === query) return 0
+    if (lowered.startsWith(query)) return 1
+    return lowered.includes(query) ? 2 : 3
+  }
+  return items.filter((item) => rank(item) < 3).sort((a, b) => rank(a) - rank(b))
+}
+
+export function useSlashMenu(agentId: string, onComplete: (field: HTMLTextAreaElement) => void) {
+  const [command, setCommand] = useState<string | null>(null)
+  const [activeIndex, setActiveIndex] = useState(0)
+  const items = command === null ? [] : matchingItems(slashItems.value, command)
+
+  function follow(field: HTMLTextAreaElement) {
+    const next = commandAtCaret(field)?.text ?? null
+    if (next === command) return
+    if (next !== null && command === null) void loadSlashItems(agentId)
+    setCommand(next)
+    setActiveIndex(0)
+  }
+
+  function close() {
+    setCommand(null)
+  }
+
+  function complete(field: HTMLTextAreaElement, { insertText }: SlashItem) {
+    const target = commandAtCaret(field)
+    if (!target) return
+    const rest = field.value.slice(target.end)
+    const inserted = /^\s/.test(rest) ? insertText.trimEnd() : insertText
+    field.value = field.value.slice(0, target.start) + inserted + rest
+    const caret = target.start + inserted.length
+    field.setSelectionRange(caret, caret)
+    close()
+    onComplete(field)
+  }
+
+  function handleKey(event: KeyboardEvent) {
+    const active = items[activeIndex]
+    if (!active || event.isComposing || event.keyCode === 229) return false
+    const field = event.currentTarget as HTMLTextAreaElement
+    const step = { ArrowDown: 1, ArrowUp: -1 }[event.key]
+    if (step) setActiveIndex((activeIndex + step + items.length) % items.length)
+    else if (event.key === 'Escape') close()
+    else if ((event.key === 'Enter' || event.key === 'Tab') && !event.shiftKey) {
+      if (event.key === 'Enter' && active.insertText.trim() === command) return false
+      complete(field, active)
+    } else return false
+    event.preventDefault()
+    return true
+  }
+
+  return { items, activeIndex, setActiveIndex, follow, close, complete, handleKey }
+}
+
+export function SlashMenu({
+  items,
+  activeIndex,
+  onActivate,
+  onSelect,
+}: {
+  items: SlashItem[]
+  activeIndex: number
+  onActivate: (index: number) => void
+  onSelect: (item: SlashItem) => void
+}) {
+  const list = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    const option = list.current?.children[activeIndex]
+    if (!list.current || !(option instanceof HTMLElement)) return
+    const bottom = option.offsetTop + option.offsetHeight - list.current.clientHeight
+    list.current.scrollTop = Math.min(option.offsetTop, Math.max(bottom, list.current.scrollTop))
+  }, [activeIndex, items.length])
+  return (
+    <div class="slash-menu" role="listbox" ref={list} hidden={!items.length}>
+      {items.map((item, index) => (
+        <button
+          key={item.insertText}
+          type="button"
+          role="option"
+          tabindex={-1}
+          aria-selected={index === activeIndex ? 'true' : 'false'}
+          onPointerDown={(event) => event.preventDefault()}
+          onPointerMove={(event) => {
+            if (event.pointerType === 'mouse' && index !== activeIndex) onActivate(index)
+          }}
+          onClick={() => onSelect(item)}
+        >
+          <span class="slash-name">{item.insertText.trim()}</span>
+          <span class="slash-description">{item.description}</span>
+        </button>
+      ))}
+    </div>
+  )
+}

@@ -112,20 +112,24 @@ export function agySessionFromTitle(title: string) {
   if (id && uuid.test(id)) return id
 }
 
+const conversationSwitch = /^\/(?:new|clear|resume)(?:\s|$)/
+
 export function parseAgyThreads(content: string, cwd: string) {
-  const threads = new Map<string, { id: string; title: string; updatedAt: number }>()
+  const threads = new Map<string, { id: string; title?: string; updatedAt: number }>()
   for (const row of completeRecords(content)) {
     const id = row?.conversationId
     if (
       row?.workspace !== cwd ||
       !uuid.test(id) ||
-      row.type === 'slash_command' ||
       typeof row.display !== 'string' ||
       !row.display.trim() ||
+      (row.type === 'slash_command' && conversationSwitch.test(row.display)) ||
       !Number.isFinite(row.timestamp)
     )
       continue
-    const title = threads.get(id)?.title ?? threadTitle(row.display.trim())
+    const known = threads.get(id)
+    const startsWithCommand = !known && row.type === 'slash_command'
+    const title = known || startsWithCommand ? known?.title : threadTitle(row.display.trim())
     threads.set(id, { id, title, updatedAt: row.timestamp / 1000 })
   }
   return [...threads.values()].sort((a, b) => b.updatedAt - a.updatedAt)
