@@ -3,6 +3,8 @@ import { hasUnsavedVariable } from '../environment/environment-store'
 import { hasUnsavedEnvFile } from '../projects/env-file-store'
 import { hasUnsavedFavoritePrompt } from '../projects/favorite-prompts-store'
 import { hasUnsavedDelegationPrompt } from '../settings/delegation-prompts-store'
+import { hasUnsavedCallback, hasUnsavedToken } from '../settings/isolation-store'
+import { hasUnsavedRemoteMcp } from '../settings/remote-mcp-store'
 import { hasUnsavedSelfRestart } from '../settings/self-restart-store'
 import { hasUnsavedSystemPrompt } from '../settings/system-prompt-store'
 import { holdReloadWhen } from './revision-store'
@@ -15,6 +17,9 @@ function unsavedEdits() {
     hasUnsavedVariable.value && '環境変数',
     hasUnsavedFavoritePrompt.value && 'お気に入りのプロンプト',
     hasUnsavedEnvFile() && '.env ファイル',
+    hasUnsavedRemoteMcp.value && '追加する動的 MCP',
+    hasUnsavedToken.value && '長期トークン',
+    hasUnsavedCallback.value && 'ChatGPT ログインの URL',
   ].filter((name) => name !== false)
 }
 
