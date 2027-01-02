@@ -36,6 +36,17 @@ export function useSlashMenu(agentId: string, onComplete: (field: HTMLTextAreaEl
   const [requestedIndex, setActiveIndex] = useState(0)
   const items = command === null ? [] : matchingItems(slashItems.value, command)
   const activeIndex = Math.min(requestedIndex, Math.max(0, items.length - 1))
+  const open = command !== null
+
+  useEffect(() => {
+    if (!open) return
+    const closeOnPressOutside = ({ target }: PointerEvent) => {
+      const keepsMenu = '.slash-menu, .composer textarea, .composer .expand'
+      if (!(target as Element).closest(keepsMenu)) close()
+    }
+    document.addEventListener('pointerdown', closeOnPressOutside)
+    return () => document.removeEventListener('pointerdown', closeOnPressOutside)
+  }, [open])
 
   function follow(field: HTMLTextAreaElement) {
     const next = commandAtCaret(field)?.text ?? null
