@@ -25,8 +25,9 @@ function matchingItems(items: SlashItem[], command: string) {
 
 export function useSlashMenu(agentId: string, onComplete: (field: HTMLTextAreaElement) => void) {
   const [command, setCommand] = useState<string | null>(null)
-  const [activeIndex, setActiveIndex] = useState(0)
+  const [requestedIndex, setActiveIndex] = useState(0)
   const items = command === null ? [] : matchingItems(slashItems.value, command)
+  const activeIndex = Math.min(requestedIndex, Math.max(0, items.length - 1))
 
   function follow(field: HTMLTextAreaElement) {
     const next = commandAtCaret(field)?.text ?? null
@@ -42,7 +43,7 @@ export function useSlashMenu(agentId: string, onComplete: (field: HTMLTextAreaEl
 
   function complete(field: HTMLTextAreaElement, { insertText }: SlashItem) {
     const target = commandAtCaret(field)
-    if (!target) return
+    if (!target) return close()
     const rest = field.value.slice(target.end)
     const inserted = /^\s/.test(rest) ? insertText.trimEnd() : insertText
     field.value = field.value.slice(0, target.start) + inserted + rest
@@ -56,6 +57,10 @@ export function useSlashMenu(agentId: string, onComplete: (field: HTMLTextAreaEl
     const active = items[activeIndex]
     if (!active || event.isComposing || event.keyCode === 229) return false
     const field = event.currentTarget as HTMLTextAreaElement
+    if (!commandAtCaret(field)) {
+      close()
+      return false
+    }
     const step = { ArrowDown: 1, ArrowUp: -1 }[event.key]
     if (step) setActiveIndex((activeIndex + step + items.length) % items.length)
     else if (event.key === 'Escape') close()
@@ -89,7 +94,13 @@ export function SlashMenu({
     list.current.scrollTop = Math.min(option.offsetTop, Math.max(bottom, list.current.scrollTop))
   }, [activeIndex, items.length])
   return (
-    <div class="slash-menu" role="listbox" ref={list} hidden={!items.length}>
+    <div
+      class="slash-menu"
+      role="listbox"
+      ref={list}
+      hidden={!items.length}
+      onMouseDown={(event) => event.preventDefault()}
+    >
       {items.map((item, index) => (
         <button
           key={item.insertText}
@@ -97,7 +108,6 @@ export function SlashMenu({
           role="option"
           tabindex={-1}
           aria-selected={index === activeIndex ? 'true' : 'false'}
-          onPointerDown={(event) => event.preventDefault()}
           onPointerMove={(event) => {
             if (event.pointerType === 'mouse' && index !== activeIndex) onActivate(index)
           }}

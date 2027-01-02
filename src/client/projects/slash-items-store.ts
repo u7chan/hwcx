@@ -5,6 +5,7 @@ import { conversationMode } from './navigation-store'
 import { getSelectedAgent, restartingAgentIds, selectedAgentId } from './projects-store'
 
 const itemsByAgent = signal<Record<string, SlashItem[]>>({})
+const latestRequests = new Map<string, symbol>()
 
 export const slashItems = computed(() => itemsByAgent.value[selectedAgentId.value ?? ''] ?? [])
 
@@ -15,10 +16,14 @@ const readyAgentId = computed(() => {
 })
 
 export async function loadSlashItems(agentId: string) {
+  const request = Symbol()
+  latestRequests.set(agentId, request)
   try {
     const response = await api.conversation['slash-items'].$get({ query: { agentId } })
     if (!response.ok) return
-    itemsByAgent.value = { ...itemsByAgent.value, [agentId]: await response.json() }
+    const items = await response.json()
+    if (latestRequests.get(agentId) === request)
+      itemsByAgent.value = { ...itemsByAgent.value, [agentId]: items }
   } catch {
     return
   }

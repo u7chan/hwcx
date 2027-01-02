@@ -5,3 +5,5 @@
 - Claude Code は組み込みコマンドにだけ `builtin: true` を付ける。画面を開くものや内部用のものが混ざり、更新で増えるため、組み込みは GUI で使えるものだけを名前で選ぶ（`src/server/providers/claude-slash-items.ts`）。
 - Antigravity は `session/new` のたびに空の会話を残し、`session/close` でも消えない。`agy conversations clean` でも `brain/` のフォルダーが残るため、1件の会話を作業先を変えながら `session/resume` で使い回す。同じ会話を同時に開かないよう、問い合わせは1本ずつ行う（`src/server/providers/agy-slash-items.ts`）。
 - Antigravity の一覧には、返答ではなく使用量を表示する `/usage` も混ざるため、候補から外す（`src/server/providers/agy-slash-items.ts`）。
+- Android のキーボードは英字の入力も変換中（`isComposing`）として扱うことがあり、変換中に候補を隠すと英字を打っても出ない。そのため変換中も候補は出し、Enter や矢印だけを候補の操作に使わない（`src/client/projects/slash-menu.tsx`）。
+- 入力欄の `select` は、範囲選択だけでなく `setSelectionRange` でカーソルを動かしたときにも発生しうる。候補の確定直後に開き直さないよう、範囲選択のときだけ候補を閉じる（`src/client/projects/composer.tsx`）。

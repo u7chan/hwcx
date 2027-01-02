@@ -278,6 +278,9 @@ function MessageForm({
   const disabled = sendDisabled || submitting
   const slashMenu = useSlashMenu(agent.id, (field) => applyInput(field, false))
   const offersSlashItems = !busy && !shellMode
+  function followSlashCommand(event: Event) {
+    if (offersSlashItems) slashMenu.follow(event.currentTarget as HTMLTextAreaElement)
+  }
   function applyInput(field: HTMLTextAreaElement, composing: boolean) {
     const entersShellMode = !shellMode && !composing && isShellCommand(agent.provider, field.value)
     if (entersShellMode) {
@@ -406,14 +409,17 @@ function MessageForm({
           addFiles(pasted)
         }}
         onInput={(event) => {
-          const field = event.currentTarget as HTMLTextAreaElement
-          applyInput(field, (event as InputEvent).isComposing)
-          slashMenu.follow(field)
+          applyInput(event.currentTarget as HTMLTextAreaElement, (event as InputEvent).isComposing)
+          followSlashCommand(event)
         }}
-        onClick={(event) => slashMenu.follow(event.currentTarget as HTMLTextAreaElement)}
+        onClick={followSlashCommand}
         onKeyUp={(event) => {
           if (['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key))
-            slashMenu.follow(event.currentTarget as HTMLTextAreaElement)
+            followSlashCommand(event)
+        }}
+        onSelect={(event) => {
+          const { selectionStart, selectionEnd } = event.currentTarget as HTMLTextAreaElement
+          if (selectionStart !== selectionEnd) slashMenu.close()
         }}
         onBlur={slashMenu.close}
         onCompositionEnd={(event) => applyInput(event.currentTarget as HTMLTextAreaElement, false)}
