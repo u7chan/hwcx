@@ -63,6 +63,7 @@ async function inquire(cwd: string, sessionFile: string, command: string[]) {
     throw new Error('Antigravity disconnected')
   } finally {
     proc.kill()
+    await proc.exited
   }
 }
 

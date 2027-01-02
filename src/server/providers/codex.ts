@@ -256,6 +256,7 @@ export async function withCodex<T>(
   function notificationOf(method: string) {
     const notification = notifications.get(method) ?? Promise.withResolvers<void>()
     notifications.set(method, notification)
+    if (disconnected) notification.resolve()
     return notification
   }
 
@@ -276,6 +277,7 @@ export async function withCodex<T>(
     } finally {
       disconnected = true
       for (const waiting of calls.values()) waiting.reject(new Error('Codex disconnected'))
+      for (const notification of notifications.values()) notification.resolve()
     }
   }
   void receive()

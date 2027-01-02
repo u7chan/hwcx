@@ -58,7 +58,9 @@ export class SlashItems {
     const running = this.reading.get(key)
     if (running) return running
     const reading = read(agent.cwd, this.dir).then((items) =>
-      items.filter(({ name }) => !namesHandledByHwcx.includes(name)),
+      items.filter(
+        ({ name, insertText }) => !insertText.startsWith('/') || !namesHandledByHwcx.includes(name),
+      ),
     )
     this.reading.set(key, reading)
     try {

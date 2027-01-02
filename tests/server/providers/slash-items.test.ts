@@ -62,12 +62,27 @@ test('Codex lists the skills it has when it never reports a change', async () =>
   expect(items.map(({ name }) => name)).toEqual(['own'])
 })
 
+test('Codex stops waiting for its plugins when it disconnects', async () => {
+  const command = [
+    'bun',
+    '-e',
+    `for await (const line of console) {
+      console.log(JSON.stringify({ id: JSON.parse(line).id, result: {} }))
+      process.exit()
+    }`,
+  ]
+  const startedAt = performance.now()
+  await expect(readCodexSlashItems(dir, { command, waitMs: 4000 })).rejects.toThrow('disconnected')
+  expect(performance.now() - startedAt).toBeLessThan(3000)
+})
+
 const fakeAgy = (log: string, missing = '') => [
   'bun',
   '-e',
   `import { appendFileSync } from 'node:fs'
   const log = (text) => appendFileSync(${JSON.stringify(log)}, text + '\\n')
   const write = (message) => console.log(JSON.stringify({ jsonrpc: '2.0', ...message }))
+  process.on('SIGTERM', () => setTimeout(() => { log('closed'); process.exit() }, 100))
   for await (const line of console) {
     const { id, method, params } = JSON.parse(line)
     if (method === 'initialize') { write({ id, result: {} }); continue }
@@ -100,8 +115,10 @@ test('Antigravity reuses one conversation, one inquiry at a time', async () => {
   expect(readFileSync(log, 'utf8').trim().split('\n')).toEqual([
     'session/new  one',
     'listed',
+    'closed',
     `session/resume ${saved} two`,
     'listed',
+    'closed',
   ])
 
   await readAgySlashItems(state + '/one', state, fakeAgy(log, saved))

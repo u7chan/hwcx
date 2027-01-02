@@ -85,6 +85,12 @@ test('commands that hwcx handles itself are neither repeated nor offered by the 
   for (const name of handled) expect(await unreachable.offers(agy, name)).toBe(false)
 })
 
+test('Codex skills named like hwcx commands stay listed', async () => {
+  const items = create()
+  answer = async () => [{ name: 'resume', description: '', insertText: '$resume ' }]
+  expect(namesOf(await items.list({ ...agy, cli: 'codex' }))).toEqual(['new', 'compact', 'resume'])
+})
+
 test('isolated agents never use the skills of the host', async () => {
   const items = new SlashItems(dir)
   for (const cli of ['codex', 'claude', 'agy'] as const) {
