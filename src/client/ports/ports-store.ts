@@ -48,7 +48,7 @@ export async function stopPorts(ports: PreviewPort[]) {
 export function watchPorts() {
   effect(() => {
     void agentStatuses.value
-    void loadPorts()
+    if (!document.hidden) void loadPorts()
   })
   document.addEventListener('visibilitychange', () => {
     if (!document.hidden) void loadPorts()
