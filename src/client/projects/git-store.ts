@@ -61,6 +61,7 @@ export function clearPullResult(projectId: string) {
 
 const maxConcurrentRefreshes = 2
 let refreshing = false
+let refreshPending = false
 
 async function refreshInTurn(projectIds: string[]) {
   refreshing = true
@@ -72,6 +73,10 @@ async function refreshInTurn(projectIds: string[]) {
     await Promise.all(Array.from({ length: maxConcurrentRefreshes }, work))
   } finally {
     refreshing = false
+    if (refreshPending) {
+      refreshPending = false
+      refreshVisibleProjects()
+    }
   }
 }
 
@@ -95,7 +100,8 @@ function refreshVisibleProjects() {
 
 export function watchGit() {
   if (!projectBranches.value) return
-  untracked(refreshVisibleProjects)
+  if (refreshing) refreshPending = true
+  else untracked(refreshVisibleProjects)
   document.addEventListener('visibilitychange', refreshVisibleProjects)
   return () => document.removeEventListener('visibilitychange', refreshVisibleProjects)
 }
