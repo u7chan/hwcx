@@ -97,6 +97,22 @@ test('Codex skills named like hwcx commands stay listed', async () => {
   expect(namesOf(await items.list({ ...agy, cli: 'codex' }))).toEqual(['new', 'compact', 'resume'])
 })
 
+test('agents with skills turned off are not offered skills but can still run them', async () => {
+  const items = create()
+  answer = async () => [
+    itemOf('review'),
+    { ...itemOf('init'), group: 'builtin' },
+    { ...itemOf('imagegen'), insertText: '$imagegen ', group: 'builtin' },
+  ]
+  const skillsOff = { ...agy, skillsDisabled: true }
+  expect(namesOf(await items.list(skillsOff))).toEqual(['new', 'compact', 'init'])
+  expect(await items.offers(skillsOff, 'review')).toBe(true)
+  expect(namesOf(await items.list(agy))).toEqual(['new', 'compact', 'review', 'init', 'imagegen'])
+  now = 5 * 60_000
+  answer = () => Promise.reject(new Error('down'))
+  expect(namesOf(await items.list(skillsOff))).toEqual(['new', 'compact', 'init'])
+})
+
 test('isolated agents never use the skills of the host', async () => {
   const items = new SlashItems(dir)
   for (const cli of ['codex', 'claude', 'agy'] as const) {
