@@ -329,6 +329,10 @@ function MessageForm({
       onDragOver={(event: DragEvent) => {
         if (busy || removing || !event.dataTransfer?.types.includes('Files')) return
         event.preventDefault()
+        if (shellMode) {
+          event.dataTransfer.dropEffect = 'none'
+          return
+        }
         setDraggingFiles(true)
       }}
       onDragLeave={(event: DragEvent) => {
@@ -339,6 +343,7 @@ function MessageForm({
         setDraggingFiles(false)
         if (busy || removing || !event.dataTransfer?.files.length) return
         event.preventDefault()
+        if (shellMode) return
         addFiles(Array.from(event.dataTransfer.files))
       }}
       onSubmit={async (event) => {
@@ -390,7 +395,7 @@ function MessageForm({
         autocapitalize={shellMode ? 'none' : 'sentences'}
         spellcheck={!shellMode}
         onPaste={(event) => {
-          if (busy || removing || !event.clipboardData) return
+          if (busy || removing || shellMode || !event.clipboardData) return
           const pasted = clipboardFiles(event.clipboardData)
           if (!pasted.length) return
           event.preventDefault()
