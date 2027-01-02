@@ -10,6 +10,17 @@ export function* completeRecords(content: string) {
   }
 }
 
+export async function* jsonMessages<T>(stream: ReadableStream<Uint8Array>): AsyncGenerator<T> {
+  const decoder = new TextDecoder()
+  let buffer = ''
+  for await (const chunk of stream) {
+    buffer += decoder.decode(chunk, { stream: true })
+    const lines = buffer.split('\n')
+    buffer = lines.pop()!
+    for (const line of lines) if (line.trim()) yield JSON.parse(line)
+  }
+}
+
 export function fileReaderCachedByMtime<T>(parse: (content: string, path: string) => T) {
   const known = new Map<string, { mtimeMs: number; value: T }>()
   return async (path: string) => {

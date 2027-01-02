@@ -175,6 +175,7 @@ export function createServer(dir: string, events = new HistoryEvents()) {
       if (path === '/api/conversation/send') server.timeout(req, 75)
       if (path === '/api/conversation/pull-request') server.timeout(req, 45)
       if (path === '/api/self-restart/failure') server.timeout(req, 0)
+      if (path === '/api/conversation/slash-items') server.timeout(req, 45)
       if (path === '/api/runtime/isolated') server.timeout(req, 20)
       if (path === '/api/docker-cache') server.timeout(req, 30)
       if (path === '/api/temp-usage') server.timeout(req, 30)

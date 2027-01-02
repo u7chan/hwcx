@@ -17,6 +17,7 @@
 - [CLI の起動](cli-startup.md) — 再開する会話、信頼確認、スキルの無効化、自動圧縮、システムプロンプト
 - [Codex](codex.md) — Codex の記録の形と app-server
 - [Claude Code](claude-code.md) — Claude Code の記録の形、モデル、キャッシュ
+- [入力欄の候補](slash-items.md) — 3つの CLI に問い合わせるスキルとコマンドの一覧
 - [Antigravity（agy）](antigravity.md) — Antigravity の transcript、ロック、中断
 - [コンテキスト圧縮](compaction.md) — 圧縮中の判定と使用量
 - [エージェント間通信](messaging.md) — MCP での送受信とプレビューの決まり

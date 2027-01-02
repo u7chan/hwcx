@@ -18,7 +18,7 @@ import { withCodexReader } from '../isolation/codex-program'
 import { readHomeFile, withHomeFile } from '../isolation/home-files'
 import { homeInside, isolatedHome, sharedInside } from '../isolation/paths'
 import { codexHome } from './cli-homes'
-import { completeRecords, fileReaderCachedByMtime } from './records'
+import { completeRecords, fileReaderCachedByMtime, jsonMessages } from './records'
 import { untaggedSystemPrompt } from '../system-prompt/system-prompt'
 import { mcpCallMessage } from './mcp-call'
 
@@ -231,10 +231,15 @@ export function codexMessages(turn: Turn) {
 }
 
 type Call = <T>(method: string, params: object) => Promise<T>
+type Notified = (method: string) => Promise<void>
+type CodexMessage = { id?: number; method?: string; result?: unknown; error?: unknown }
 
 type CodexOptions = { cwd?: string; timeoutMs?: number; command?: string[] }
 
-export async function withCodex<T>(read: (call: Call) => Promise<T>, options: CodexOptions = {}) {
+export async function withCodex<T>(
+  read: (call: Call, notified: Notified) => Promise<T>,
+  options: CodexOptions = {},
+) {
   const proc = Bun.spawn(options.command ?? ['codex', 'app-server', '--stdio'], {
     ...(options.cwd ? { cwd: options.cwd } : {}),
     stdin: 'pipe',
@@ -243,32 +248,51 @@ export async function withCodex<T>(read: (call: Call) => Promise<T>, options: Co
     timeout: options.timeoutMs ?? 15000,
     killSignal: 'SIGKILL',
   })
-  const reader = proc.stdout.pipeThrough(new TextDecoderStream()).getReader()
-  let buffer = ''
+  const calls = new Map<number, PromiseWithResolvers<unknown>>()
+  const notifications = new Map<string, PromiseWithResolvers<void>>()
+  let disconnected = false
   let id = 0
-  async function call<T>(method: string, params: object): Promise<T> {
-    proc.stdin.write(JSON.stringify({ id: ++id, method, params }) + '\n')
-    await proc.stdin.flush()
-    while (true) {
-      const end = buffer.indexOf('\n')
-      if (end < 0) {
-        const { value, done } = await reader.read()
-        if (done) throw new Error('Codex disconnected')
-        buffer += value
-        continue
+
+  function notificationOf(method: string) {
+    const notification = notifications.get(method) ?? Promise.withResolvers<void>()
+    notifications.set(method, notification)
+    return notification
+  }
+
+  async function receive() {
+    try {
+      for await (const message of jsonMessages<CodexMessage>(proc.stdout)) {
+        if (message.id === undefined) {
+          if (message.method) notificationOf(message.method).resolve()
+          continue
+        }
+        const waiting = calls.get(message.id)
+        calls.delete(message.id)
+        if (message.error) waiting?.reject(new Error('Codex request failed'))
+        else waiting?.resolve(message.result)
       }
-      const reply = JSON.parse(buffer.slice(0, end))
-      buffer = buffer.slice(end + 1)
-      if (reply.id !== id) continue
-      if (reply.error) throw new Error('Codex request failed')
-      return reply.result
+    } catch (error) {
+      console.error('codex app-server', error)
+    } finally {
+      disconnected = true
+      for (const waiting of calls.values()) waiting.reject(new Error('Codex disconnected'))
     }
+  }
+  void receive()
+
+  async function call<T>(method: string, params: object): Promise<T> {
+    if (disconnected) throw new Error('Codex disconnected')
+    const waiting = Promise.withResolvers<unknown>()
+    calls.set(++id, waiting)
+    proc.stdin.write(JSON.stringify({ id, method, params }) + '\n')
+    await proc.stdin.flush()
+    return (await waiting.promise) as T
   }
 
   try {
     await call('initialize', { clientInfo: { name: 'hwcx', version: '0.1.0' } })
     proc.stdin.write('{"method":"initialized","params":{}}\n')
-    return await read(call)
+    return await read(call, (method) => notificationOf(method).promise)
   } finally {
     try {
       proc.stdin.end()
