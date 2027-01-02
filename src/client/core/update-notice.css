@@ -64,7 +64,7 @@
   }
 }
 
-:root:has(:is(.environment-dialog, .favorite-prompts-dialog)[open]) .update-notice {
+:root:has(dialog:modal) .update-notice {
   top: calc(var(--visible-top, 0px) + 12px);
   padding: 12px 16px;
 

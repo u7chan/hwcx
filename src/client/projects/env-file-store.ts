@@ -79,6 +79,7 @@ async function readEnvFile(id: string, path: string) {
   }
   const { version, ignored, entries } = result.data
   const rows = rowsWithDrafts(entries, unsavedRows.get(id) ?? [], version === null)
+  unsavedRows.set(id, rows.filter(isChanged))
   envEditor.value = { id, path, version, ignored, rows }
 }
 
