@@ -61,6 +61,7 @@ import {
 } from './settings-page-store'
 import { SystemPromptPage } from './system-prompt'
 import { systemPrompt } from './system-prompt-store'
+import { TempUsageRow } from './temp-usage'
 import { palette, palettes, theme, themes } from './theme-store'
 import { ThreeChoices } from './three-choices'
 import './settings.css'
@@ -280,6 +281,7 @@ function TopPage() {
           />
         )}
         <DockerCacheRow />
+        <TempUsageRow />
         <SettingsLink
           icon={runtimeIconPath}
           label="実行環境"

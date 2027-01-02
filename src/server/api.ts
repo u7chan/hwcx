@@ -34,6 +34,8 @@ import {
 } from './terminal/terminal'
 import { createDockerCache } from './docker-cache/docker-cache'
 import { dockerCacheRoutes } from './docker-cache/routes'
+import { createTempUsage } from './temp-usage/temp-usage'
+import { tempUsageRoutes } from './temp-usage/routes'
 import { isolationRoutes } from './isolation/routes'
 import { portRoutes } from './ports/routes'
 import { usageRoutes } from './usage/routes'
@@ -75,6 +77,7 @@ type Dependencies = {
   env: Record<string, string | undefined>
   getAgentTerminals: typeof agentTerminals
   dockerCache: ReturnType<typeof createDockerCache>
+  tempUsage: ReturnType<typeof createTempUsage>
   saveStandardCompaction: typeof saveClaudeCompactionWindow
   readCatalog: typeof getCatalog
 }
@@ -100,6 +103,7 @@ export function createApi(dir: string, overrides: Partial<Dependencies> = {}) {
     env = process.env,
     getAgentTerminals = agentTerminals,
     dockerCache = createDockerCache(),
+    tempUsage = createTempUsage(),
     saveStandardCompaction = saveClaudeCompactionWindow,
     readCatalog = getCatalog,
   } = overrides
@@ -203,6 +207,7 @@ export function createApi(dir: string, overrides: Partial<Dependencies> = {}) {
     .route('/', appSettingsRoutes(dir, saveStandardCompaction))
     .route('/', selfRestartRoutes(selfRestart))
     .route('/', dockerCacheRoutes(onServer, dockerCache))
+    .route('/', tempUsageRoutes(onServer, tempUsage))
     .route('/', notificationRoutes(dir, notifier))
     .route('/', portRoutes(dir, env, getAgentTerminals))
     .route('/', remoteMcpRoutes(dir))

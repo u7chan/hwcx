@@ -1,16 +1,11 @@
 import { Fragment, useEffect, useRef } from 'hono/jsx'
 import type { Child } from 'hono/jsx'
 import { Dialog, showDialog } from '../dialog'
+import { gbText } from '../gb-text'
 import { UsageBar, UsageValue } from '../usage/usage'
 import { usageLevel } from '../usage/usage-view'
 import { cpuPercent, hostLoad, hostLoadShown } from './host-load-store'
 import './host-load.css'
-
-const bytesPerGb = 1024 ** 3
-
-function gbText(bytes: number) {
-  return `${(bytes / bytesPerGb).toFixed(1)} GB`
-}
 
 function loadView(percent: number | null) {
   return {
