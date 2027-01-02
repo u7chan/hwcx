@@ -421,7 +421,9 @@ function MessageForm({
           const { selectionStart, selectionEnd } = event.currentTarget as HTMLTextAreaElement
           if (selectionStart !== selectionEnd) slashMenu.close()
         }}
-        onBlur={slashMenu.close}
+        onBlur={() => {
+          if (!usesTouchKeyboard()) slashMenu.close()
+        }}
         onCompositionEnd={(event) => applyInput(event.currentTarget as HTMLTextAreaElement, false)}
         onKeyDown={(event) => {
           const field = event.currentTarget as HTMLTextAreaElement

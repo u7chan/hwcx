@@ -9,3 +9,4 @@
 - 入力欄の `select` は、範囲選択だけでなく `setSelectionRange` でカーソルを動かしたときにも発生しうる。候補の確定直後に開き直さないよう、範囲選択のときだけ候補を閉じる（`src/client/projects/composer.tsx`）。
 - Antigravity の一覧は名前と説明だけで、最初から付いているものを見分ける印がない。そのため名前で選んで「ビルトイン」に分ける。CLI の更新で増えた分は、足すまで「スキル」に入る（`src/server/providers/agy-slash-items.ts`）。
 - スキルをオフにしたエージェントでは候補からスキルを外す。Codex の一覧は「ビルトイン」に分ける標準のものも含めてすべてスキルなので、問い合わせ自体を省く。Claude Code は自作のコマンドとスキルを見分ける印を返さないため、自作のコマンドも一緒に外れる（`src/server/conversation/slash-items.ts`）。
+- iPhone はキーボードを閉じると入力欄のフォーカスも外れ、ほかの場所を押したときの `blur` と区別できない。そのためタッチ端末では `blur` で候補を閉じず、候補の外を押したときに閉じる（`src/client/projects/slash-menu.tsx`、`src/client/projects/composer.tsx`）。
