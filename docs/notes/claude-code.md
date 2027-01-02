@@ -21,6 +21,7 @@
 - Bash ツールの記録には所要時間がなく、`tool_use` と `tool_result` の `timestamp` 差を使うため権限確認待ちも含まれる。複数ツール呼び出しは応答生成完了後に実行されるため、すぐ終わるコマンドでも1秒以上と測られることがある（`src/server/providers/claude.ts`）。
 - Bash ツールの結果には終了コード項目がなく、失敗（`is_error`）時の本文先頭 `Exit code N` からしか取れない。`grep` の一致なしなど非エラー扱いの終了コードは `toolUseResult.returnCodeInterpretation` に解釈だけ残り、終了コードは取れない（`src/server/providers/claude.ts`）。
 - スラッシュコマンドは、`<command-name>`・`<command-message>`・`<command-args>` を並べたユーザー発言として記録される。出力は続く `<local-command-stdout>` に入り、ANSI エスケープを含むことがある（`src/server/providers/claude.ts`）。
+- スキルの実行（`/スキル名`）は、スラッシュコマンドと逆に `<command-message>`・`<command-name>` の順で記録され、引数がなければ `<command-args>` も付かない。出力は残らず通常の返答が続くため、コマンドではなくユーザーの発言として表示する（`src/server/providers/claude.ts`）。
 - 作業中に送った発言は、ツール実行の合間に読み取られると、ユーザー発言ではなく `attachment` 行の `queued_command` として記録される。応答の後に読み取られたときは、通常のユーザー発言になる。`queued_command` にはタスクの完了通知や別のエージェントからの連絡も入るため、`origin.kind` が `human` のものだけを表示する（`src/server/providers/claude.ts`）。
 - 応答を終えた後に届いたバックグラウンドタスクの通知は、`origin.kind` が `task-notification` のユーザー発言として記録され、エージェントの次のターンを始める。本文は `<task-notification>` で囲まれ、タスク名は `<summary>` の引用符の中に入る（`src/server/providers/claude.ts`）。
 - 記録の各行の `cwd` は、エージェントが Bash で `cd` すると移動先に変わる。記録フォルダーの名前は `/a-b` と `/a/b` で同じになるため、会話の作業フォルダーは最初の行の `cwd` だけで照合する（`src/server/providers/claude.ts`）。
