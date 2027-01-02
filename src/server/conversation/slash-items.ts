@@ -15,8 +15,12 @@ const hwcxItems: SlashItem[] = [
 ]
 const namesHandledByHwcx = ['new', 'clear', 'compact', 'resume']
 
-type Agent = Pick<Target, 'id' | 'cli' | 'cwd' | 'isolation'>
+type Agent = Pick<Target, 'id' | 'cli' | 'cwd' | 'isolation' | 'skillsDisabled'>
 type ReadItems = (cwd: string, dir: string) => Promise<SlashItem[]>
+
+function withoutSkills(items: SlashItem[]) {
+  return items.filter(({ group }) => group !== 'skill')
+}
 
 export class SlashItems {
   private readonly cached = new Map<string, { items: SlashItem[]; expiresAt: number }>()
@@ -31,14 +35,19 @@ export class SlashItems {
 
   async list(agent: Agent) {
     const read = this.readerOf(agent)
-    if (!read) return hwcxItems
+    const listsOnlySkills = agent.cli === 'codex'
+    if (!read || (agent.skillsDisabled && listsOnlySkills)) return hwcxItems
+    const listed = (items: SlashItem[]) => [
+      ...hwcxItems,
+      ...(agent.skillsDisabled ? withoutSkills(items) : items),
+    ]
     try {
-      return [...hwcxItems, ...(await this.latest(agent, read))]
+      return listed(await this.latest(agent, read))
     } catch (error) {
       const outdated = this.cached.get(cacheKey(agent))
       if (!outdated) throw error
       console.error('slash items', agent.cli, error)
-      return [...hwcxItems, ...outdated.items]
+      return listed(outdated.items)
     }
   }
 
