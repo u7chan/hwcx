@@ -57,6 +57,7 @@ import { FilePreview } from './projects/file-preview'
 import { loadModels } from './projects/models-store'
 import { watchAgentStatuses } from './projects/agent-status-store'
 import { watchDraftFiles } from './projects/drafts-store'
+import { prepareSlashItems } from './projects/slash-items-store'
 import {
   refreshPullRequestAfterWork,
   watchPullRequest,
@@ -161,6 +162,7 @@ void checkSession(() => Promise.all([loadAppSettings(), loadLastChoices()])).the
   effect(prepareSettingsPage)
   effect(refreshConversationLog)
   effect(watchDraftFiles)
+  effect(prepareSlashItems)
   effect(watchHistory)
   effect(loadListedThreads)
   effect(updateClockAtCacheExpiry)

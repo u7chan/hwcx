@@ -20,6 +20,7 @@ import { ModelInfo } from './model-info'
 import { now } from '../now-store'
 import { appendPrompt, requestPrompt, requestedPrompt } from './favorite-prompts-store'
 import { appendQuote, requestQuote, requestedQuote } from './quote-store'
+import { SlashMenu, useSlashMenu } from './slash-menu'
 import { StrokeIcon, boxIconPath, clockIconPath } from './stroke-icon'
 import { ComposerUsage } from '../usage/usage'
 import { ToggleSwitch } from '../toggle-switch'
@@ -275,6 +276,11 @@ function MessageForm({
   const [submitting, setSubmitting] = useState(submittedElsewhere)
   const [attachmentsHidden, setAttachmentsHidden] = useState(submittedElsewhere)
   const disabled = sendDisabled || submitting
+  const slashMenu = useSlashMenu(agent.id, (field) => applyInput(field, false))
+  const offersSlashItems = !busy && !shellMode
+  function followSlashCommand(event: Event) {
+    if (offersSlashItems) slashMenu.follow(event.currentTarget as HTMLTextAreaElement)
+  }
   function applyInput(field: HTMLTextAreaElement, composing: boolean) {
     const entersShellMode = !shellMode && !composing && isShellCommand(agent.provider, field.value)
     if (entersShellMode) {
@@ -354,6 +360,7 @@ function MessageForm({
         const typed = field.value
         const text = (shellMode ? '!' : '') + typed
         field.value = ''
+        slashMenu.close()
         setShellMode(false)
         setSubmitting(true)
         setAttachmentsHidden(hasFiles)
@@ -403,7 +410,18 @@ function MessageForm({
         }}
         onInput={(event) => {
           applyInput(event.currentTarget as HTMLTextAreaElement, (event as InputEvent).isComposing)
+          followSlashCommand(event)
         }}
+        onClick={followSlashCommand}
+        onKeyUp={(event) => {
+          if (['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key))
+            followSlashCommand(event)
+        }}
+        onSelect={(event) => {
+          const { selectionStart, selectionEnd } = event.currentTarget as HTMLTextAreaElement
+          if (selectionStart !== selectionEnd) slashMenu.close()
+        }}
+        onBlur={slashMenu.close}
         onCompositionEnd={(event) => applyInput(event.currentTarget as HTMLTextAreaElement, false)}
         onKeyDown={(event) => {
           const field = event.currentTarget as HTMLTextAreaElement
@@ -417,6 +435,7 @@ function MessageForm({
             leaveShellMode()
             return
           }
+          if (offersSlashItems && slashMenu.handleKey(event)) return
           if (
             event.key !== 'Enter' ||
             event.shiftKey ||
@@ -564,6 +583,14 @@ function MessageForm({
           />
         </button>
       )}
+      <SlashMenu
+        items={offersSlashItems ? slashMenu.items : []}
+        activeIndex={slashMenu.activeIndex}
+        onActivate={slashMenu.setActiveIndex}
+        onSelect={(item) => {
+          if (input.current) slashMenu.complete(input.current, item)
+        }}
+      />
     </form>
   )
 }
