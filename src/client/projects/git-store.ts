@@ -1,4 +1,4 @@
-import { signal, untracked } from 'hono/jsx/signal'
+import { computed, signal, untracked } from 'hono/jsx/signal'
 import { api } from '../api'
 import { showMessage } from '../dialog-store'
 import type { BranchSync, Worktree } from '../../shared/project'
@@ -75,15 +75,27 @@ async function refreshInTurn(projectIds: string[]) {
   }
 }
 
-export function watchGit() {
+const projectBranches = computed(() => {
   const state = projectsState.value
-  if (state.status !== 'ready') return
-  function refresh() {
-    if (document.hidden || refreshing || state.status !== 'ready') return
-    const activeFirst = state.projects.toSorted((a, b) => b.agents.length - a.agents.length)
-    void refreshInTurn(activeFirst.map((project) => project.id))
-  }
-  untracked(refresh)
-  document.addEventListener('visibilitychange', refresh)
-  return () => document.removeEventListener('visibilitychange', refresh)
+  if (state.status !== 'ready') return ''
+  return state.projects
+    .map(({ id, worktrees }) =>
+      [id, ...worktrees.map((tree) => `${tree.id} ${tree.branch}`).sort()].join('\t'),
+    )
+    .sort()
+    .join('\n')
+})
+
+function refreshVisibleProjects() {
+  const state = projectsState.peek()
+  if (document.hidden || refreshing || state.status !== 'ready') return
+  const activeFirst = state.projects.toSorted((a, b) => b.agents.length - a.agents.length)
+  void refreshInTurn(activeFirst.map((project) => project.id))
+}
+
+export function watchGit() {
+  if (!projectBranches.value) return
+  untracked(refreshVisibleProjects)
+  document.addEventListener('visibilitychange', refreshVisibleProjects)
+  return () => document.removeEventListener('visibilitychange', refreshVisibleProjects)
 }
