@@ -42,12 +42,13 @@ export const agentIconPath =
   'M12 8V4H8M6 8h12a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2ZM2 14h2M20 14h2M15 13v2M9 13v2'
 
 export async function loadProjects() {
+  if (projectsState.peek().status === 'error') projectsState.value = { status: 'loading' }
   try {
     const response = await api.projects.$get()
     if (!response.ok) throw new Error()
     projectsState.value = { status: 'ready', projects: await response.json() }
   } catch {
-    projectsState.value = { status: 'error' }
+    if (projectsState.peek().status !== 'ready') projectsState.value = { status: 'error' }
   }
 }
 

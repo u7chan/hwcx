@@ -30,6 +30,7 @@ import { formatFinishedTime } from './clock'
 import { ProviderIcon } from './provider-icons'
 import { AttentionIcon, Spinner } from './status-icon'
 import { AddAgent } from './add-agent'
+import { Notice } from './notice'
 import { previewPorts } from '../ports/ports-store'
 import { portsIconPath } from '../ports/ports'
 import './projects.css'
@@ -45,6 +46,7 @@ import { chatHash } from './navigation-store'
 import {
   agentFamiliesByWorktree,
   groupDisclosure,
+  loadProjects,
   projectsState,
   reorderAgents,
   reorderProjects,
@@ -463,7 +465,14 @@ function ProjectList() {
         <Spinner />
       </p>
     )
-  if (state.status === 'error') return <p>プロジェクトを取得できません</p>
+  if (state.status === 'error')
+    return (
+      <Notice icon="failed" text="プロジェクトを取得できません">
+        <button type="button" onClick={() => void loadProjects()}>
+          再試行
+        </button>
+      </Notice>
+    )
   if (!state.projects.length) return <p>プロジェクトはありません</p>
   return <ActiveList projects={state.projects} />
 }
