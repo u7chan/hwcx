@@ -1,0 +1,74 @@
+.update-notice {
+  box-sizing: border-box;
+  inset: calc(var(--visible-top, 0px) + 64px) auto auto 50%;
+  translate: -50% 0;
+  width: max-content;
+  max-width: calc(100vw - 24px);
+  margin: 0;
+  padding: 6px 6px 6px 16px;
+  border: 1px solid var(--color-border);
+  border-radius: 12px;
+  background: var(--color-surface);
+  color: var(--color-text);
+  box-shadow: var(--shadow-floating);
+  font-size: 15px;
+
+  &:popover-open {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  & button {
+    min-width: 44px;
+    min-height: 44px;
+    border: 0;
+    border-radius: var(--radius-md);
+    font-size: 15px;
+    cursor: pointer;
+  }
+
+  & .update-reload {
+    margin-left: 10px;
+    padding-inline: 14px;
+    background: var(--color-primary);
+    color: var(--color-on-primary);
+
+    &:active {
+      background: var(--color-primary-pressed);
+    }
+
+    @media (hover: hover) and (pointer: fine) {
+      &:hover {
+        background: var(--color-primary-pressed);
+      }
+    }
+  }
+
+  & .update-dismiss {
+    display: grid;
+    place-items: center;
+    padding: 0;
+    background: transparent;
+    color: var(--color-text-muted);
+
+    &:active {
+      background: var(--color-active);
+    }
+
+    @media (hover: hover) and (pointer: fine) {
+      &:hover {
+        background: var(--color-hover);
+      }
+    }
+  }
+}
+
+:root:has(dialog:modal) .update-notice {
+  top: calc(var(--visible-top, 0px) + 12px);
+  padding: 12px 16px;
+
+  & button {
+    display: none;
+  }
+}
