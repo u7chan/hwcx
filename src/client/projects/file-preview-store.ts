@@ -100,7 +100,7 @@ let rememberedListPreview: RememberedPreview | null = null
 
 export function showFileList() {
   rememberedListPreview = null
-  commitPreview.value = null
+  clearCommitPreview()
   previewRestored.value = false
   fileListShown.value = true
   filePreviewShown.value = true
@@ -254,13 +254,32 @@ function countLines(lines: DiffLine[], kind: DiffLine['kind']) {
 
 export const commitPreview = signal<CommitPreviewState | null>(null)
 
-async function commitFileLines(hash: string, { path }: CommitFile): Promise<DiffLine[]> {
+const maxConcurrentCommitDiffs = 4
+let commitRequests = new AbortController()
+
+function abortCommitRequests() {
+  commitRequests.abort()
+  commitRequests = new AbortController()
+  return commitRequests.signal
+}
+
+function clearCommitPreview() {
+  abortCommitRequests()
+  commitPreview.value = null
+}
+
+async function commitFileLines(
+  hash: string,
+  { path }: CommitFile,
+  signal: AbortSignal,
+): Promise<DiffLine[]> {
   const header: DiffLine = { kind: 'file', text: path }
   const note = (text: string): DiffLine[] => [header, { kind: 'note', text }]
   try {
-    const response = await api.conversation['commit-diff'].$get({
-      query: { ...viewedFileQuery(path), hash },
-    })
+    const response = await api.conversation['commit-diff'].$get(
+      { query: { ...viewedFileQuery(path), hash } },
+      { init: { signal } },
+    )
     if (!response.ok) return note(((await response.json()) as { error: string }).error)
     const lines = parseDiff(decodeText(await response.arrayBuffer()).text)
     if (!lines.length) return note('表示できる差分はありません')
@@ -270,11 +289,29 @@ async function commitFileLines(hash: string, { path }: CommitFile): Promise<Diff
   }
 }
 
-async function loadCommit(hash: string): Promise<Omit<CommitPreviewState, 'hash'>> {
+async function commitLinesByFile(hash: string, files: CommitFile[], signal: AbortSignal) {
+  const lines: DiffLine[][] = []
+  let nextIndex = 0
+  async function loadRemaining() {
+    while (nextIndex < files.length && !signal.aborted) {
+      const index = nextIndex++
+      lines[index] = await commitFileLines(hash, files[index]!, signal)
+    }
+  }
+  await Promise.all(Array.from({ length: maxConcurrentCommitDiffs }, loadRemaining))
+  signal.throwIfAborted()
+  return lines
+}
+
+async function loadCommit(
+  hash: string,
+  signal: AbortSignal,
+): Promise<Omit<CommitPreviewState, 'hash'>> {
   try {
-    const response = await api.conversation.commits.$get({
-      query: { ...viewedWorkspaceQuery(), hash },
-    })
+    const response = await api.conversation.commits.$get(
+      { query: { ...viewedWorkspaceQuery(), hash } },
+      { init: { signal } },
+    )
     if (!response.ok) return (await response.json()) as { error: string }
     const summary = (await response.json()) as {
       hash: string
@@ -283,7 +320,7 @@ async function loadCommit(hash: string): Promise<Omit<CommitPreviewState, 'hash'
       subject: string
       files: CommitFile[]
     }
-    const lines = await Promise.all(summary.files.map((file) => commitFileLines(hash, file)))
+    const lines = await commitLinesByFile(hash, summary.files, signal)
     return {
       fullHash: summary.hash,
       committedAtMs: summary.committedAtMs,
@@ -302,9 +339,10 @@ async function loadCommit(hash: string): Promise<Omit<CommitPreviewState, 'hash'
 }
 
 async function loadCommitPreview(hash: string) {
+  const signal = abortCommitRequests()
   const opening = { hash }
   commitPreview.value = opening
-  const result = await loadCommit(hash)
+  const result = await loadCommit(hash, signal)
   if (commitPreview.value === opening) commitPreview.value = { hash, ...result }
 }
 
@@ -351,7 +389,7 @@ export function openLinkedFile(file: PreviewFile) {
 export async function loadFilePreview({ path, view, change, withheld, anchor }: PreviewFile) {
   revealedRow.value = null
   const opening = { path, view, change, withheld, anchor }
-  commitPreview.value = null
+  clearCommitPreview()
   filePreview.value = opening
   if (hasDiff(opening)) void loadDiff(path)
   if (editsEnvFile(opening)) void loadEnvFile(path)
@@ -391,7 +429,7 @@ export async function closeFilePreview(slideOut?: Promise<unknown>) {
   await slideOut
   if (filePreviewShown.value) return
   filePreview.value = null
-  commitPreview.value = null
+  clearCommitPreview()
   fileListShown.value = false
   leaveBrowsedWorktree()
 }
@@ -460,7 +498,7 @@ export function switchFilePreviewWithWorkspace() {
   filePreviewShown.value = shown
   fileListShown.value = shown && state.listShown
   filePreview.value = null
-  commitPreview.value = null
+  clearCommitPreview()
   setRawPreview(shown && state.raw)
   setDiffShown(shown && state.diff)
   if (shown && state.listShown) void loadWorkspaceFiles()
