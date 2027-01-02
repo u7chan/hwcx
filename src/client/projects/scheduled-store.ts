@@ -58,22 +58,24 @@ export async function scheduleMessage(text: string) {
   const agentId = selectedAgentId.peek()
   const threadPrefix = currentThread.value
   if (!agentId || !threadPrefix) return false
+  const dueAtMs = scheduleDueAtMs.value
   sendError.value = ''
   try {
     const response = await api.conversation.scheduled.$post({
       query: { agentId },
-      json: { text, threadPrefix, dueAtMs: scheduleDueAtMs.value },
+      json: { text, threadPrefix, dueAtMs },
     })
     const data = await response.json()
     if ('error' in data) {
-      sendError.value = data.error
+      if (selectedAgentId.peek() === agentId) sendError.value = data.error
       return false
     }
-    schedulingAgentId.value = null
-    scheduledMessage.value = { text, dueAtMs: scheduleDueAtMs.value }
+    if (schedulingAgentId.peek() === agentId) schedulingAgentId.value = null
+    if (selectedAgentId.peek() === agentId) scheduledMessage.value = { text, dueAtMs }
     return true
   } catch {
-    sendError.value = '予約できませんでした。もう一度お試しください'
+    if (selectedAgentId.peek() === agentId)
+      sendError.value = '予約できませんでした。もう一度お試しください'
     return false
   }
 }
@@ -87,13 +89,14 @@ export async function cancelScheduledMessage() {
     const response = await api.conversation.scheduled.$delete({ query: { agentId: agent.id } })
     const data = await response.json()
     if ('error' in data) {
-      sendError.value = data.error
+      if (selectedAgentId.peek() === agent.id) sendError.value = data.error
       return
     }
-    scheduledMessage.value = null
+    if (selectedAgentId.peek() === agent.id) scheduledMessage.value = null
     await restoreDraft(agent.projectId, agent.id, { unsent: data.text })
   } catch {
-    sendError.value = '予約を取り消せませんでした。もう一度お試しください'
+    if (selectedAgentId.peek() === agent.id)
+      sendError.value = '予約を取り消せませんでした。もう一度お試しください'
   } finally {
     cancellingSchedule.value = false
   }
