@@ -398,6 +398,10 @@
   }
 }
 
+.close-branch-notice code {
+  overflow-wrap: anywhere;
+}
+
 .closing-agents {
   display: grid;
   gap: 8px;

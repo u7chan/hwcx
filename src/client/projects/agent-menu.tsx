@@ -417,7 +417,12 @@ export function AgentMenu({
                     <Spinner />
                   </small>
                 ) : (
-                  branchInfo?.branch && (
+                  branchInfo?.branch &&
+                  (branchInfo.noCommits ? (
+                    <small class="close-branch-notice">
+                      ブランチ <code>{branchInfo.branch}</code> も削除されます
+                    </small>
+                  ) : (
                     <div class="close-option">
                       <ToggleSwitch
                         label="ブランチも削除"
@@ -435,7 +440,7 @@ export function AgentMenu({
                         <span role="alert">未マージのコミットも削除されます</span>
                       )}
                     </div>
-                  )
+                  ))
                 )}
                 {hasChanges && changes && (
                   <div class="close-option">
