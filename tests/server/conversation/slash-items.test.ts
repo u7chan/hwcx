@@ -99,18 +99,23 @@ test('Codex skills named like hwcx commands stay listed', async () => {
 
 test('agents with skills turned off are not offered skills but can still run them', async () => {
   const items = create()
-  answer = async () => [
-    itemOf('review'),
-    { ...itemOf('init'), group: 'builtin' },
-    { ...itemOf('imagegen'), insertText: '$imagegen ', group: 'builtin' },
-  ]
-  const skillsOff = { ...agy, skillsDisabled: true }
+  answer = async () => [itemOf('review'), { ...itemOf('init'), group: 'builtin' }]
+  const claude = { ...agy, cli: 'claude' as const }
+  const skillsOff = { ...claude, skillsDisabled: true }
   expect(namesOf(await items.list(skillsOff))).toEqual(['new', 'compact', 'init'])
   expect(await items.offers(skillsOff, 'review')).toBe(true)
-  expect(namesOf(await items.list(agy))).toEqual(['new', 'compact', 'review', 'init', 'imagegen'])
+  expect(namesOf(await items.list(claude))).toEqual(['new', 'compact', 'review', 'init'])
   now = 5 * 60_000
   answer = () => Promise.reject(new Error('down'))
   expect(namesOf(await items.list(skillsOff))).toEqual(['new', 'compact', 'init'])
+})
+
+test('Codex is not asked for its skills while they are turned off', async () => {
+  const items = create()
+  answer = () => Promise.reject(new Error('down'))
+  const skillsOff = { ...agy, cli: 'codex' as const, skillsDisabled: true }
+  expect(namesOf(await items.list(skillsOff))).toEqual(['new', 'compact'])
+  expect(reads).toBe(0)
 })
 
 test('isolated agents never use the skills of the host', async () => {

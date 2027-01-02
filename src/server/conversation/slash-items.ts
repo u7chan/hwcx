@@ -19,7 +19,7 @@ type Agent = Pick<Target, 'id' | 'cli' | 'cwd' | 'isolation' | 'skillsDisabled'>
 type ReadItems = (cwd: string, dir: string) => Promise<SlashItem[]>
 
 function withoutSkills(items: SlashItem[]) {
-  return items.filter(({ group, insertText }) => group !== 'skill' && !insertText.startsWith('$'))
+  return items.filter(({ group }) => group !== 'skill')
 }
 
 export class SlashItems {
@@ -35,7 +35,8 @@ export class SlashItems {
 
   async list(agent: Agent) {
     const read = this.readerOf(agent)
-    if (!read) return hwcxItems
+    const listsOnlySkills = agent.cli === 'codex'
+    if (!read || (agent.skillsDisabled && listsOnlySkills)) return hwcxItems
     const listed = (items: SlashItem[]) => [
       ...hwcxItems,
       ...(agent.skillsDisabled ? withoutSkills(items) : items),
