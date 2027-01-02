@@ -1,4 +1,4 @@
-import { signal, untracked } from 'hono/jsx/signal'
+import { computed, signal, untracked } from 'hono/jsx/signal'
 import { api } from '../api'
 import { showMessage } from '../dialog-store'
 import type { BranchSync, Worktree } from '../../shared/project'
@@ -61,6 +61,7 @@ export function clearPullResult(projectId: string) {
 
 const maxConcurrentRefreshes = 2
 let refreshing = false
+let refreshPending = false
 
 async function refreshInTurn(projectIds: string[]) {
   refreshing = true
@@ -72,18 +73,35 @@ async function refreshInTurn(projectIds: string[]) {
     await Promise.all(Array.from({ length: maxConcurrentRefreshes }, work))
   } finally {
     refreshing = false
+    if (refreshPending) {
+      refreshPending = false
+      refreshVisibleProjects()
+    }
   }
 }
 
-export function watchGit() {
+const projectBranches = computed(() => {
   const state = projectsState.value
-  if (state.status !== 'ready') return
-  function refresh() {
-    if (document.hidden || refreshing || state.status !== 'ready') return
-    const activeFirst = state.projects.toSorted((a, b) => b.agents.length - a.agents.length)
-    void refreshInTurn(activeFirst.map((project) => project.id))
-  }
-  untracked(refresh)
-  document.addEventListener('visibilitychange', refresh)
-  return () => document.removeEventListener('visibilitychange', refresh)
+  if (state.status !== 'ready') return ''
+  return state.projects
+    .map(({ id, worktrees }) =>
+      [id, ...worktrees.map((tree) => `${tree.id} ${tree.branch}`).sort()].join('\t'),
+    )
+    .sort()
+    .join('\n')
+})
+
+function refreshVisibleProjects() {
+  const state = projectsState.peek()
+  if (document.hidden || refreshing || state.status !== 'ready') return
+  const activeFirst = state.projects.toSorted((a, b) => b.agents.length - a.agents.length)
+  void refreshInTurn(activeFirst.map((project) => project.id))
+}
+
+export function watchGit() {
+  if (!projectBranches.value) return
+  if (refreshing) refreshPending = true
+  else untracked(refreshVisibleProjects)
+  document.addEventListener('visibilitychange', refreshVisibleProjects)
+  return () => document.removeEventListener('visibilitychange', refreshVisibleProjects)
 }
