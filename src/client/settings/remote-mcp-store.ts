@@ -8,6 +8,9 @@ const emptyDraft: RemoteMcpServer = { name: '', url: '' }
 export const remoteMcpServers = signal<RegisteredRemoteMcpServer[] | null>(null)
 export const remoteMcpChecks = signal(createChecks())
 export const remoteMcpDraft = signal(emptyDraft)
+export const hasUnsavedRemoteMcp = computed(
+  () => !!(remoteMcpDraft.value.name.trim() || remoteMcpDraft.value.url.trim()),
+)
 const selectedRemoteMcpName = signal<string | null>(null)
 export const selectedRemoteMcp = computed(
   () => remoteMcpServers.value?.find(({ name }) => name === selectedRemoteMcpName.value) ?? null,

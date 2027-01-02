@@ -11,6 +11,7 @@ import {
 import { api } from '../api'
 import { agentStatuses } from '../projects/agent-status-store'
 import { projectsState } from '../projects/projects-store'
+import { settingsPage } from './settings-page-store'
 
 export const isolationSettings = signal<IsolationSettings | null>(null)
 export const isolationEnabled = computed(() =>
@@ -21,10 +22,16 @@ export const savingIsolation = signal(false)
 export const askingConsent = signal<IsolatedProvider | null>(null)
 export const disabledWhileRunning = signal<ReadonlySet<IsolatedProvider>>(new Set())
 export const tokenDraft = signal('')
+export const hasUnsavedToken = computed(
+  () => settingsPage.value === 'isolation/token' && !!tokenDraft.value.trim(),
+)
 export const replacingToken = signal(false)
 export const chatGptLoginUrl = signal('')
 export const chatGptLoginUnavailable = signal(false)
 export const callbackDraft = signal('')
+export const hasUnsavedCallback = computed(
+  () => settingsPage.value === 'isolation/chatgpt' && !!callbackDraft.value.trim(),
+)
 export const loggingInAgain = signal(false)
 
 async function requestSettings(
