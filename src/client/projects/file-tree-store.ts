@@ -392,7 +392,10 @@ export function revealRow(path: string) {
   revealedRow.value = { path }
 }
 
+let latestFilesRequest = 0
+
 export async function loadWorkspaceFiles() {
+  const request = ++latestFilesRequest
   const key = viewedWorkspaceKey.peek()
   let error = ''
   let files: WorkspaceFile[] | undefined
@@ -402,6 +405,7 @@ export async function loadWorkspaceFiles() {
     })
     const data = await response.json()
     if (viewedWorkspaceKey.peek() !== key) return
+    if (request !== latestFilesRequest) return 'files' in data ? data.files : undefined
     if ('files' in data) {
       workspaceFiles.value = data.files
       files = data.files
@@ -423,7 +427,8 @@ export async function loadWorkspaceFiles() {
   } catch {
     error = 'ファイルの一覧を取得できません'
   }
-  if (viewedWorkspaceKey.peek() === key) fileListError.value = error
+  if (viewedWorkspaceKey.peek() === key && request === latestFilesRequest)
+    fileListError.value = error
   return files
 }
 
