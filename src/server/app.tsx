@@ -177,6 +177,7 @@ export function createServer(dir: string, events = new HistoryEvents()) {
       if (path === '/api/self-restart/failure') server.timeout(req, 0)
       if (path === '/api/runtime/isolated') server.timeout(req, 20)
       if (path === '/api/docker-cache') server.timeout(req, 30)
+      if (path === '/api/temp-usage') server.timeout(req, 30)
       if (path === '/api/docker-cache/prune') server.timeout(req, 0)
       if (path.startsWith('/api/mcp/')) server.timeout(req, 30)
       const env: AuthBindings = { disconnect }

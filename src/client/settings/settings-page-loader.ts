@@ -43,6 +43,7 @@ import {
   loadSystemPrompt,
   saveSystemPrompt,
 } from './system-prompt-store'
+import { loadTempUsage } from './temp-usage-store'
 
 let shownPage: SettingsPage | null = null
 
@@ -54,6 +55,7 @@ function leaveUnavailablePage() {
 const prepare: Partial<Record<SettingsPage, () => void>> = {
   top: () => {
     void loadDockerCache()
+    void loadTempUsage()
     void loadIsolation()
   },
   'system-prompt': () => void loadSystemPrompt(),
