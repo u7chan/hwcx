@@ -25,6 +25,7 @@ import { forgetProjectVariables } from '../environment/variables'
 import { validator } from 'hono/validator'
 import { isLaunchablePermissionMode } from '../providers/commands'
 import { offersModel, type getCatalog } from '../providers/models'
+import type { SlashItems } from '../conversation/slash-items'
 import type { readConversation } from '../conversation/history'
 import { currentSettings } from './current-settings'
 import { providers } from '../providers/providers'
@@ -165,9 +166,11 @@ export function projectRoutes(
     launch,
     reservations,
     readCatalog,
+    slashItems,
     getHistory,
   }: {
     readCatalog: typeof getCatalog
+    slashItems: Pick<SlashItems, 'forget'>
     getHistory: typeof readConversation
     open: typeof openTerminal
     close: typeof closeTerminal
@@ -222,6 +225,7 @@ export function projectRoutes(
           error: '作業中・入力待ち・起動中のエージェントは再起動できません',
           status: 409,
         } as const
+      slashItems.forget(agent)
       if (agent.cli === 'agy' && !restarted.resumed) {
         removeAgentSession(dir, agent.id)
         startFirstAgyConversation(dir, events, agent, restarted.address)

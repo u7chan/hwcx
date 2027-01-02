@@ -1,4 +1,8 @@
 import type { Capabilities } from '../../shared/capabilities'
+import type { SlashItem } from '../../shared/slash-items'
+import { readAgySlashItems } from './agy-slash-items'
+import { readClaudeSlashItems } from './claude-slash-items'
+import { readCodexSlashItems } from './codex-slash-items'
 import { providerLabels, type Provider } from '../../shared/project'
 import type { ContextUsage } from '../conversation/context'
 import type { Message } from '../conversation/history'
@@ -88,6 +92,7 @@ type Definition = {
   title?(threadPrefix: string, cwd: string): Promise<string | null>
   recordedSystemPrompt?(threadPrefix: string, cwd: string): Promise<string | undefined>
   recordedCapabilities(threadPrefix: string, agent: HistoryOwner): Promise<Capabilities | undefined>
+  readSlashItems?(cwd: string, dir: string): Promise<SlashItem[]>
   listThreads(cwd: string): Promise<ThreadSummary[]>
   projectThreads?: {
     list(cwd: string): Promise<ThreadSummary[]>
@@ -213,12 +218,18 @@ function isolatedCodexDefinition(home: CodexHome): Definition {
 }
 
 export const providers: Record<Provider, Definition> = {
-  codex: codexDefinition,
-  claude: claudeDefinition(userClaudeHome, (info, cwd) => claudeSession(info.pid, cwd), {
-    list: listClaudeProjectThreads,
-    copy: copyClaudeProjectThread,
-  }),
-  agy: agyDefinition(userAgyHome, (info, cwd) => agySession(info.pid, cwd), listAgyThreads),
+  codex: { ...codexDefinition, readSlashItems: (cwd) => readCodexSlashItems(cwd) },
+  claude: {
+    ...claudeDefinition(userClaudeHome, (info, cwd) => claudeSession(info.pid, cwd), {
+      list: listClaudeProjectThreads,
+      copy: copyClaudeProjectThread,
+    }),
+    readSlashItems: readClaudeSlashItems,
+  },
+  agy: {
+    ...agyDefinition(userAgyHome, (info, cwd) => agySession(info.pid, cwd), listAgyThreads),
+    readSlashItems: (cwd, dir) => readAgySlashItems(cwd, dir),
+  },
 }
 
 export function providerOf({ id, cli, isolation }: Pick<Target, 'id' | 'cli' | 'isolation'>) {

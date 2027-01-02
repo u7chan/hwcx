@@ -30,6 +30,7 @@ import { maxScheduleAheadMs } from '../../shared/scheduled'
 import { isShellCommand } from '../../shared/shell-command'
 import { isSlashCommand, plainTextHint } from '../../shared/slash-command'
 import { outputVersion, withoutOutputs, type DisplayedMessage } from './command-output'
+import type { SlashItems } from './slash-items'
 import { olderItemsOf, pageStart } from './pages'
 import { conversationId, messagesIn, type listThreads, type readConversation } from './history'
 import type { sendQueuedNow, sendMessage, stopMessage, trustFolder } from '../terminal/messages'
@@ -61,6 +62,7 @@ export function conversationRoutes(
     trust,
     pullRequests,
     temporaryFiles,
+    slashItems,
   }: {
     exchanges: Exchanges
     queues: MessageQueues
@@ -76,11 +78,27 @@ export function conversationRoutes(
     trust: typeof trustFolder
     pullRequests: PullRequests
     temporaryFiles: TemporaryFiles
+    slashItems: SlashItems
   },
 ) {
   const compactions = new Compactions(() => events.changed())
 
   const interrupting = new Set<string>()
+
+  async function slashCommandRefusal(agent: Agent, text: string) {
+    if (providers[agent.cli].allowsSlashCommandsFromGui || text.trim() === '/compact') return
+    const name = text.trim().split(/\s/)[0]!.slice(1)
+    try {
+      if (await slashItems.offers(agent, name)) return
+    } catch (error) {
+      console.error('slash items', agent.cli, error)
+      return {
+        error: 'コマンドの一覧を確認できないため、送信しませんでした。もう一度お試しください',
+        status: 503,
+      } as const
+    }
+    return { error: 'このコマンドはTUIで実行してください。' + plainTextHint, status: 400 } as const
+  }
 
   async function interruptQueue(
     agent: Parameters<typeof getHistory>[0],
@@ -275,6 +293,14 @@ export function conversationRoutes(
       } catch (error) {
         console.error(c.req.path, error)
         return c.json({ error: '会話を引き継げませんでした。もう一度お試しください' }, 503)
+      }
+    })
+    .get('/conversation/slash-items', selectAgent, async (c) => {
+      try {
+        return c.json(await slashItems.list(c.env.target!), 200)
+      } catch (error) {
+        console.error(c.req.path, error)
+        return c.json({ error: 'スキルとコマンドの一覧を取得できません' }, 503)
       }
     })
     .get('/conversation/capabilities', selectAgent, async (c) => {
@@ -581,8 +607,8 @@ export function conversationRoutes(
           } else if (text.trim() === '/new') {
             text = providers[cli].newConversationCommand
           } else if (isSlashCommand(text)) {
-            if (!providers[cli].allowsSlashCommandsFromGui && text.trim() !== '/compact')
-              return c.json({ error: 'このコマンドはTUIで実行してください。' + plainTextHint }, 400)
+            const refusal = await slashCommandRefusal(agent, text)
+            if (refusal) return c.json({ error: refusal.error }, refusal.status)
           } else if (text.startsWith('/')) {
             text = ' ' + text
           }

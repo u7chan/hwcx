@@ -23,6 +23,7 @@ import { agentSelector, projectRoutes, workspaceSelector } from './projects/rout
 import { appSettingsRoutes } from './app-settings/routes'
 import { saveClaudeCompactionWindow } from './providers/claude-settings'
 import { getCatalog } from './providers/models'
+import { SlashItems } from './conversation/slash-items'
 import { sendQueuedNow, sendMessage, stopMessage, trustFolder } from './terminal/messages'
 import { NotInstalledError, requireHc } from './terminal/installation'
 import {
@@ -80,6 +81,7 @@ type Dependencies = {
   tempUsage: ReturnType<typeof createTempUsage>
   saveStandardCompaction: typeof saveClaudeCompactionWindow
   readCatalog: typeof getCatalog
+  slashItems: SlashItems
 }
 
 export function createApi(dir: string, overrides: Partial<Dependencies> = {}) {
@@ -106,6 +108,7 @@ export function createApi(dir: string, overrides: Partial<Dependencies> = {}) {
     tempUsage = createTempUsage(),
     saveStandardCompaction = saveClaudeCompactionWindow,
     readCatalog = getCatalog,
+    slashItems = new SlashItems(dir),
   } = overrides
   const messages = overrides.messages ?? new AgentMessages(dir, events)
   const scheduled = overrides.scheduled ?? new ScheduledMessages(dir, events, messages.queues, send)
@@ -190,6 +193,7 @@ export function createApi(dir: string, overrides: Partial<Dependencies> = {}) {
       '/',
       projectRoutes(dir, closing, {
         readCatalog,
+        slashItems,
         getHistory,
         open,
         close,
@@ -231,6 +235,7 @@ export function createApi(dir: string, overrides: Partial<Dependencies> = {}) {
         trust,
         pullRequests,
         temporaryFiles,
+        slashItems,
       }),
     )
     .route('/', workspaceRoutes(selectWorkspace, { previews, temporaryFiles }))

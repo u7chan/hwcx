@@ -1,6 +1,7 @@
 import { rmSync } from 'node:fs'
 import { afterEach, beforeEach, expect, test } from 'bun:test'
 import { createApi } from '../../../src/server/api'
+import { SlashItems } from '../../../src/server/conversation/slash-items'
 import { createSandbox, messageForm, submit, withoutIds } from '../../helpers'
 
 let dir: string
@@ -38,6 +39,7 @@ test('conversation send accepts only authenticated same-origin valid messages', 
 test('text that only starts with a slash is delivered as a message, not a command', async () => {
   const received: string[] = []
   const app = createApi(dir, {
+    slashItems: new SlashItems(dir, () => async () => []),
     send: async (text) => {
       received.push(text)
       return 'sent' as const
