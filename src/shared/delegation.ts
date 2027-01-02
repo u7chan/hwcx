@@ -21,6 +21,7 @@ export type DelegationReservation = {
   provider: Provider
   model?: string
   effort?: string
+  sourceMessagePreview?: string
   trigger?: DelegationTrigger
   state?: 'currentTurn' | 'nextTurn' | 'newPullRequest' | 'sending' | 'confirming'
   failure?: string

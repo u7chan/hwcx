@@ -396,7 +396,8 @@ test('a request reserved while idle waits for the next work', async () => {
 test('a message for a working source is held until the request is sent', async () => {
   const { reservations, instructions, reserve, change } = setup()
   expect(await reserve('completed', '軽微な指摘は見送って')).toBe('reserved')
-  const { id } = reservations.view('claude')[0]!
+  const { id, sourceMessagePreview } = reservations.view('claude')[0]!
+  expect(sourceMessagePreview).toBe('軽微な指摘は見送って')
   expect(reservations.request('claude', id)?.sourceMessage).toBe('軽微な指摘は見送って')
   expect(instructions).toEqual([])
   await change({ status: 'done', completedTurns: 4 })
@@ -424,6 +425,7 @@ test('a message for an idle source is sent once before its work is awaited', asy
   sending.resolve(true)
   await Bun.sleep(1)
   expect(messageToSource.sent).toEqual([' /home の変更で PR を出して'])
+  expect(reservations.view('claude')[0]?.sourceMessagePreview).toBeUndefined()
   expect(reservations.unsentSourceMessage('claude', id)).toBe('')
   await change({ status: 'working' })
   await change({ status: 'done', completedTurns: 5 })
@@ -489,6 +491,7 @@ test('a message is neither sent again nor given back once it may have reached th
   const restarted = create()
   expect(restarted.view('claude')[0]).toMatchObject({ retryable: false })
   expect(restarted.view('claude')[0]?.failure).toContain('会話を確認してください')
+  expect(restarted.view('claude')[0]?.sourceMessagePreview).toBeUndefined()
   expect(restarted.unsentSourceMessage('claude', id)).toBe('')
   sending.reject(new Error('unknown'))
   await Bun.sleep(1)
