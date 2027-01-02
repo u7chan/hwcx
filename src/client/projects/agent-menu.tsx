@@ -380,9 +380,20 @@ export function AgentMenu({
               ),
             )
             if (deleting && result.error) {
-              const latest = await loadUncommittedChanges(agentId)
+              const [latestBranch, latest] = await Promise.all([
+                loadAgentWorktreeBranch(agentId),
+                loadUncommittedChanges(agentId),
+              ])
               if (latest?.fingerprint !== changes?.fingerprint) setDiscardsChanges(false)
               setChanges(latest)
+              if (latestBranch) {
+                if (
+                  latestBranch.branch !== branchInfo?.branch ||
+                  latestBranch.merged !== branchInfo.merged
+                )
+                  setDeleteBranch(!!latestBranch.branch && latestBranch.merged)
+                setBranchInfo(latestBranch)
+              }
             }
             setSaving(false)
             setWarning(result.warning ?? '')
@@ -417,7 +428,12 @@ export function AgentMenu({
                     <Spinner />
                   </small>
                 ) : (
-                  branchInfo?.branch && (
+                  branchInfo?.branch &&
+                  (branchInfo.noCommits ? (
+                    <small class="close-branch-notice">
+                      ブランチ <code>{branchInfo.branch}</code> も削除されます
+                    </small>
+                  ) : (
                     <div class="close-option">
                       <ToggleSwitch
                         label="ブランチも削除"
@@ -435,7 +451,7 @@ export function AgentMenu({
                         <span role="alert">未マージのコミットも削除されます</span>
                       )}
                     </div>
-                  )
+                  ))
                 )}
                 {hasChanges && changes && (
                   <div class="close-option">

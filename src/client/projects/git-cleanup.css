@@ -380,10 +380,6 @@
   & .toggle-switch {
     background: transparent;
   }
-
-  & .cleanup-badge[data-tone='neutral'] {
-    background: var(--color-fill-strong);
-  }
 }
 
 .close-branch-meta {
@@ -396,6 +392,10 @@
   & code {
     overflow-wrap: anywhere;
   }
+}
+
+.close-branch-notice code {
+  overflow-wrap: anywhere;
 }
 
 .closing-agents {
