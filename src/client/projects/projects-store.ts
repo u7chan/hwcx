@@ -538,6 +538,10 @@ function delegationRoot(agent: Agent, agents: Agent[]): Agent {
   return source ? delegationRoot(source, agents) : agent
 }
 
+export function isDelegated(agent: Agent, agents: Agent[]) {
+  return delegationRoot(agent, agents) !== agent
+}
+
 export type AgentFamily = { root: Agent; delegated: Agent[] }
 
 export function agentFamiliesByWorktree(agents: Agent[]): AgentFamily[][] {

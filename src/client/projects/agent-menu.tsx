@@ -26,6 +26,7 @@ import {
   agentIconPath,
   closeAgent,
   delegatedAgentsOf,
+  isDelegated,
   loadAgentWorktreeBranch,
   loadUncommittedChanges,
   moveAgent,
@@ -95,6 +96,7 @@ export function AgentMenu({
   const agent = project?.agents.find((agent) => agent.id === agentId)
   const isolation = agent?.isolation
   const paused = agent?.paused
+  const delegated = !!agent && isDelegated(agent, project?.agents ?? [])
   const delegatedAgents = delegatedAgentsOf(agentId, project?.agents ?? [])
   const worktreeAgents = project?.agents.filter((agent) => agent.worktreeId === worktreeId) ?? []
   const sharingAgentIds = worktreeAgents.map((agent) => agent.id).filter((id) => id !== agentId)
@@ -141,6 +143,24 @@ export function AgentMenu({
       {label}
     </button>
   ))
+
+  const closeButton = (label: string) => (
+    <button
+      type="button"
+      class="danger"
+      onClick={() => {
+        worktreeRequest.current++
+        setDeleting(false)
+        setBranchInfo(null)
+        setDeleteBranch(false)
+        setLoadingWorktree(false)
+        open(close.current)
+      }}
+    >
+      <StrokeIcon path="M12 2v10M18.36 6.64a9 9 0 1 1-12.73 0" />
+      {label}
+    </button>
+  )
 
   const submenus = {
     move: { label: '移動', items: moveItems },
@@ -213,21 +233,7 @@ export function AgentMenu({
               委譲先をまとめて終了
             </button>
           )}
-          <button
-            type="button"
-            class="danger"
-            onClick={() => {
-              worktreeRequest.current++
-              setDeleting(false)
-              setBranchInfo(null)
-              setDeleteBranch(false)
-              setLoadingWorktree(false)
-              open(close.current)
-            }}
-          >
-            <StrokeIcon path="M12 2v10M18.36 6.64a9 9 0 1 1-12.73 0" />
-            終了
-          </button>
+          {!delegated && closeButton('終了')}
         </>
       ),
     },
@@ -235,11 +241,14 @@ export function AgentMenu({
   const slideTo = (name: keyof typeof submenus) =>
     slideMenu(menu.current!, 'submenu', () => setSubmenu(name))
   const rows = Math.max(
-    1 + primaryActions.length + [movable, linked, notificationsOn.value].filter(Boolean).length,
+    1 +
+      primaryActions.length +
+      [movable, delegated || linked, notificationsOn.value].filter(Boolean).length,
     1 +
       Math.max(
         movable ? moves.length : 0,
-        (paused ? 2 : isolation ? 3 : 4) + (delegatedAgents.length ? 1 : 0),
+        (paused ? 1 : isolation ? 2 : 3) +
+          [!delegated, delegatedAgents.length].filter(Boolean).length,
       ),
   )
 
@@ -302,7 +311,8 @@ export function AgentMenu({
             >
               {submenus.agent.items}
             </Submenu>
-            {linked && (
+            {delegated && closeButton('エージェントを終了')}
+            {linked && !delegated && (
               <button
                 type="button"
                 class="danger"
