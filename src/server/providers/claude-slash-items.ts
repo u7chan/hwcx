@@ -60,10 +60,11 @@ export function claudeSlashItems(output: string): SlashItem[] {
     const commands: ClaudeCommand[] = response.response.commands
     return commands
       .filter(({ name, builtin }) => !builtin || builtinsUsableFromGui.includes(name))
-      .map(({ name, description = '', descriptionEnding = '', menuDescription }) => ({
+      .map(({ name, description = '', descriptionEnding = '', menuDescription, builtin }) => ({
         name,
         description: menuDescription ?? withoutEnding(description, descriptionEnding),
         insertText: `/${name} `,
+        group: builtin ? 'builtin' : 'skill',
       }))
   }
   throw new Error('Claude Code did not list its commands')

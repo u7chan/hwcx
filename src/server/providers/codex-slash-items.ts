@@ -5,6 +5,7 @@ type CodexSkill = {
   name: string
   description: string
   enabled: boolean
+  scope: string
   interface?: { shortDescription?: string | null } | null
 }
 
@@ -23,10 +24,11 @@ export function readCodexSlashItems(
       return data
         .flatMap(({ skills }) => skills)
         .filter(({ enabled }) => enabled)
-        .map(({ name, description, interface: shown }) => ({
+        .map(({ name, description, scope, interface: shown }) => ({
           name,
           description: shown?.shortDescription || description,
           insertText: `$${name} `,
+          group: scope === 'system' ? 'builtin' : 'skill',
         }))
     },
     { cwd, command },

@@ -585,6 +585,7 @@ function MessageForm({
       )}
       <SlashMenu
         items={offersSlashItems ? slashMenu.items : []}
+        grouped={slashMenu.grouped}
         activeIndex={slashMenu.activeIndex}
         onActivate={slashMenu.setActiveIndex}
         onSelect={(item) => {

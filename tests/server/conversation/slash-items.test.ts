@@ -4,6 +4,7 @@ import { createApi } from '../../../src/server/api'
 import { SlashItems } from '../../../src/server/conversation/slash-items'
 import { findTarget } from '../../../src/server/projects/agents'
 import { providerOf } from '../../../src/server/providers/providers'
+import type { SlashItem } from '../../../src/shared/slash-items'
 import { createSandbox, messageForm, submit } from '../../helpers'
 
 const dir = await createSandbox()
@@ -18,7 +19,12 @@ const isolatedAgy = {
   ...agy,
   isolation: { dir: dir + '/isolated', folder: 'work' },
 } as unknown as typeof agy
-const itemOf = (name: string) => ({ name, description: '', insertText: `/${name} ` })
+const itemOf = (name: string): SlashItem => ({
+  name,
+  description: '',
+  insertText: `/${name} `,
+  group: 'skill',
+})
 const namesOf = (items: { name: string }[]) => items.map(({ name }) => name)
 
 let now = 0
@@ -87,7 +93,7 @@ test('commands that hwcx handles itself are neither repeated nor offered by the 
 
 test('Codex skills named like hwcx commands stay listed', async () => {
   const items = create()
-  answer = async () => [{ name: 'resume', description: '', insertText: '$resume ' }]
+  answer = async () => [{ name: 'resume', description: '', insertText: '$resume ', group: 'skill' }]
   expect(namesOf(await items.list({ ...agy, cli: 'codex' }))).toEqual(['new', 'compact', 'resume'])
 })
 

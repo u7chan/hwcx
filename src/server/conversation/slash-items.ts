@@ -5,8 +5,13 @@ import { providerOf } from '../providers/providers'
 const lifetimeMs = 5 * 60_000
 
 const hwcxItems: SlashItem[] = [
-  { name: 'new', description: '新しい会話を始める', insertText: '/new' },
-  { name: 'compact', description: 'コンテキストを圧縮する', insertText: '/compact' },
+  { name: 'new', description: '新しい会話を始める', insertText: '/new', group: 'command' },
+  {
+    name: 'compact',
+    description: 'コンテキストを圧縮する',
+    insertText: '/compact',
+    group: 'command',
+  },
 ]
 const namesHandledByHwcx = ['new', 'clear', 'compact', 'resume']
 
