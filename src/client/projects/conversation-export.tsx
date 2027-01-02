@@ -10,6 +10,7 @@ function renderedConversation(
   title: string,
   messages: HistoryMessage[],
   showTools: boolean,
+  workspacePath: string,
   exportedAtMs: number,
 ) {
   const container = document.createElement('div')
@@ -20,7 +21,7 @@ function renderedConversation(
         <h1>{title}</h1>
         <small>{formatDateTime(exportedAtMs)} に保存</small>
       </header>
-      {messageRows(messages, { showTools })}
+      {messageRows(messages, { showTools, workspacePath })}
     </main>,
   )
   const page = document.implementation.createHTMLDocument(title)
@@ -44,15 +45,17 @@ function showDates(page: Document, messages: HistoryMessage[]) {
 
 function removeControls(page: Document) {
   for (const element of page.querySelectorAll(
-    '.copy-button, .image-viewer, .user-text-toggle, .link-action, .message-audio audio, .exchange-peer svg',
+    '.copy-button, .image-viewer, .model-panel, .file-icon, .user-text-toggle, .link-action, .message-audio audio, .exchange-peer svg',
   ))
     element.remove()
   for (const text of page.querySelectorAll('.user-text')) text.removeAttribute('style')
-  for (const path of page.querySelectorAll('.middle-ellipsis'))
+  for (const path of page.querySelectorAll('.middle-ellipsis')) {
     path.textContent = path.firstElementChild!.textContent
+    path.classList.remove('middle-ellipsis')
+  }
   for (const thumbnail of page.querySelectorAll('.thumbnail'))
     thumbnail.replaceWith(...thumbnail.childNodes)
-  for (const control of page.querySelectorAll('button, a:not([href^="http"])')) {
+  for (const control of page.querySelectorAll('button, a:not([href^="http" i])')) {
     const label = page.createElement('span')
     if (!control.matches('.markdown-link, .commit-link, .agent-id-link'))
       label.className = control.className
@@ -70,6 +73,7 @@ export async function conversationHtml({
   title,
   messages,
   showTools,
+  workspacePath,
   exportedAtMs,
   styles,
   loadImage,
@@ -77,11 +81,12 @@ export async function conversationHtml({
   title: string
   messages: HistoryMessage[]
   showTools: boolean
+  workspacePath: string
   exportedAtMs: number
   styles: string
   loadImage: (source: string) => Promise<string | null>
 }) {
-  const page = renderedConversation(title, messages, showTools, exportedAtMs)
+  const page = renderedConversation(title, messages, showTools, workspacePath, exportedAtMs)
   showDates(page, messages)
   removeControls(page)
 

@@ -478,7 +478,7 @@ export function Conversation({ agent }: { agent: Agent & { projectId: string } }
                         !!exportingAgentId.value ||
                         !Array.isArray(historyState.value) ||
                         !historyState.value.length,
-                      onSelect: () => void exportConversation(agent.id, name),
+                      onSelect: () => void exportConversation(agent, name),
                     },
                   ]
                 : undefined

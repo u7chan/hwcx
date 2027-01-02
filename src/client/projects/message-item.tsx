@@ -1,7 +1,7 @@
 import { toggleDetails } from './toggle-details'
 import { shortAgentId, type Exchange } from '../../shared/messaging'
 import { agentHash } from '../../shared/project'
-import { getSelectedAgent, projectsState, worktreePath } from './projects-store'
+import { projectsState, selectedWorktreePath } from './projects-store'
 import { useLayoutEffect, useRef, useState } from 'hono/jsx'
 import { flushSync, memo } from 'hono/jsx/dom'
 import { formatClock } from './clock'
@@ -70,7 +70,7 @@ function messageWebLink(href: string) {
   return messagePreviewUrl(url, previewPorts.value, location.hostname)
 }
 
-function AssistantBody({ message }: { message: HistoryMessage }) {
+function AssistantBody({ message, workspacePath = selectedWorktreePath.value }: MessageProps) {
   return (
     <>
       <Markdown
@@ -81,7 +81,7 @@ function AssistantBody({ message }: { message: HistoryMessage }) {
         commits={message.commits}
         openCommit={(hash) => void openCommitPreview(hash)}
         agentPage={agentPage}
-        localLink={messageFileLink}
+        localLink={(href, label) => messageFileLink(href, label, workspacePath)}
         webLink={messageWebLink}
       />
       {!!message.links?.length && <FileLinks links={message.links} />}
@@ -112,13 +112,12 @@ const taskStatusLabels: Record<string, string | undefined> = {
 
 const longCommandMs = 1000
 
-type MessageProps = { message: HistoryMessage }
+type MessageProps = { message: HistoryMessage; workspacePath?: string }
 
-function shellCommandParts(message: HistoryMessage) {
+function shellCommandParts(message: HistoryMessage, workspacePath: string) {
   const command = message.content.value
   if (message.ranBy !== 'agent') return { command }
-  const agent = getSelectedAgent()
-  return splitLeadingDirectory(command, agent ? worktreePath(agent) : '')
+  return splitLeadingDirectory(command, workspacePath)
 }
 
 function CommandOutput({ message, output }: MessageProps & { output: LoadState }) {
@@ -140,10 +139,10 @@ function CommandOutput({ message, output }: MessageProps & { output: LoadState }
   )
 }
 
-function CommandBody({ message }: MessageProps) {
+function CommandBody({ message, workspacePath = selectedWorktreePath.value }: MessageProps) {
   const isShellCommand = message.role === 'command' && !message.slashCommand && !message.mcpTool
   const { command, directory } = isShellCommand
-    ? shellCommandParts(message)
+    ? shellCommandParts(message, workspacePath)
     : { command: message.content.value }
   return (
     <details
@@ -286,7 +285,7 @@ function ExchangeCard({ message, exchange }: { message: HistoryMessage; exchange
   )
 }
 
-export const MessageItem = memo(({ message }: MessageProps) => {
+export const MessageItem = memo(({ message, workspacePath }: MessageProps) => {
   if (message.exchange) return <ExchangeCard message={message} exchange={message.exchange} />
   const text = message.content.value
   return (
@@ -294,7 +293,7 @@ export const MessageItem = memo(({ message }: MessageProps) => {
       {message.role === 'compaction' ? (
         <div class="turn-notice history-divider">圧縮しました</div>
       ) : message.role === 'command' || message.role === 'notification' ? (
-        <CommandBody message={message} />
+        <CommandBody message={message} workspacePath={workspacePath} />
       ) : message.role === 'user' ? (
         <>
           {!!message.images?.length && (
@@ -322,7 +321,7 @@ export const MessageItem = memo(({ message }: MessageProps) => {
           {text.trim() && <UserText text={text} />}
         </>
       ) : (
-        <AssistantBody message={message} />
+        <AssistantBody message={message} workspacePath={workspacePath} />
       )}
       {(message.role === 'user' || message.role === 'assistant') && (
         <div class="message-meta">

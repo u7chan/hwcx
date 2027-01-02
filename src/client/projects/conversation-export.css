@@ -31,6 +31,15 @@
     }
   }
 
+  & .file-chip {
+    padding-block: var(--space-md);
+
+    & :is(span, .file-path) {
+      white-space: normal;
+      overflow-wrap: anywhere;
+    }
+  }
+
   & .missing-image {
     padding: var(--space-md) var(--space-lg);
     border: 1px dashed var(--color-border);
@@ -60,6 +69,10 @@
       height: auto;
     }
   }
+}
+
+:root:has(> body > .conversation-export) {
+  background-color: var(--color-surface);
 }
 
 @media print {

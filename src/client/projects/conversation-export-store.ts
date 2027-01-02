@@ -5,6 +5,7 @@ import { showMessage } from '../dialog-store'
 import { appSettings } from '../settings/app-settings-store'
 import { conversationHtml } from './conversation-export'
 import type { HistoryMessage } from './history-store'
+import { worktreePath, type WorktreeRef } from './projects-store'
 
 export const exportingAgentId = signal<string | null>(null)
 
@@ -86,8 +87,10 @@ function download(file: Blob, name: string) {
   setTimeout(() => URL.revokeObjectURL(link.href), 60_000)
 }
 
-export async function exportConversation(agentId: string, title: string) {
+export async function exportConversation(agent: WorktreeRef & { id: string }, title: string) {
   if (exportingAgentId.peek()) return
+  const agentId = agent.id
+  const workspacePath = worktreePath(agent)
   exportingAgentId.value = agentId
   try {
     const [messages, styles] = await Promise.all([readWholeConversation(agentId), loadStyles()])
@@ -96,6 +99,7 @@ export async function exportConversation(agentId: string, title: string) {
       title,
       messages: messages.map(withoutOutput),
       showTools: appSettings.peek().showToolCalls,
+      workspacePath,
       exportedAtMs,
       styles,
       loadImage,

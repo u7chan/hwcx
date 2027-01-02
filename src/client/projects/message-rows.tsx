@@ -8,10 +8,12 @@ export function messageRows(
     showTools,
     turnInProgress = false,
     startsPage = () => false,
+    workspacePath,
   }: {
     showTools: boolean
     turnInProgress?: boolean
     startsPage?: (id: string) => boolean
+    workspacePath?: string
   },
 ) {
   const currentTurnStart = messages.findLastIndex((message) => message.role === 'user')
@@ -30,9 +32,16 @@ export function messageRows(
   })
   return rows.map((row) => {
     if ('tools' in row)
-      return <ToolGroup key={row.key} tools={row.tools} inProgress={row.inProgress} />
+      return (
+        <ToolGroup
+          key={row.key}
+          tools={row.tools}
+          inProgress={row.inProgress}
+          workspacePath={workspacePath}
+        />
+      )
     if (!showTools && (row.ranBy === 'agent' || row.role === 'notification'))
       return <TurnNotice key={row.id} message={row} />
-    return <MessageItem key={row.id} message={row} />
+    return <MessageItem key={row.id} message={row} workspacePath={workspacePath} />
   })
 }

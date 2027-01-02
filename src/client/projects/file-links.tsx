@@ -8,7 +8,6 @@ import {
   openMessageFile,
 } from './file-preview-store'
 import { markdownTarget } from './markdown-link'
-import { selectedWorktreePath } from './projects-store'
 import { StrokeIcon, downloadIconPath, fileIconPath } from './stroke-icon'
 
 const pageIconPath =
@@ -66,8 +65,8 @@ export function FileLinks({ links }: { links: LinkedFile[] }) {
   )
 }
 
-export function messageFileLink(href: string, label: Child) {
-  const target = markdownTarget('', href, selectedWorktreePath.value)
+export function messageFileLink(href: string, label: Child, workspacePath: string) {
+  const target = markdownTarget('', href, workspacePath)
   if (!target?.path) return
   const view = filePreviewKind(target.path)
   if (view === 'pdf')
