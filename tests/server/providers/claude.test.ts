@@ -297,6 +297,29 @@ test('Claude shows slash commands with their output instead of the raw tags', ()
   ])
 })
 
+test('Claude shows skill runs as typed messages instead of the raw tags', () => {
+  const row = (role: string, content: unknown, isMeta = false) =>
+    JSON.stringify({
+      type: role,
+      cwd: sandbox,
+      sessionId: 'active',
+      isMeta,
+      message: { role, content },
+    })
+  const skill = '<command-message>review</command-message>\n<command-name>/review</command-name>'
+  const history = [
+    row('user', skill),
+    row('user', [{ type: 'text', text: 'Skill instructions' }], true),
+    row('assistant', [{ type: 'text', text: 'Reviewed' }]),
+    row('user', skill + '\n<command-args>src/a.ts\n<b>all</b></command-args>'),
+  ]
+  expect(withoutIds(parseClaudeHistory(history.join('\n'), 'active', sandbox).messages)).toEqual([
+    { role: 'user', text: '/review', timestampMs: null },
+    { role: 'assistant', text: 'Reviewed', timestampMs: null },
+    { role: 'user', text: '/review src/a.ts\n<b>all</b>', timestampMs: null },
+  ])
+})
+
 test('Claude shows messages typed by the user that it read in the middle of a turn', () => {
   const row = { cwd: sandbox, sessionId: 'active', timestamp: '2026-01-01T00:00:00Z' }
   const queued = (prompt: string, fields: object = {}) => ({

@@ -84,6 +84,8 @@ const userShellOutput =
   /^<bash-stdout>([\s\S]*)<\/bash-stdout><bash-stderr>([\s\S]*)<\/bash-stderr>$/
 const userSlashCommand =
   /^<command-name>(\/[^<]+)<\/command-name>\s*<command-message>[\s\S]*?<\/command-message>\s*<command-args>([\s\S]*)<\/command-args>$/
+const userSkillRun =
+  /^<command-message>[^<]*<\/command-message>\s*<command-name>(\/[^<]+)<\/command-name>(?:\s*<command-args>([\s\S]*)<\/command-args>)?$/
 const userSlashOutput = /^<local-command-stdout>([\s\S]*)<\/local-command-stdout>$/
 const interruptedPrompt = /^\[Request interrupted by user(?: for tool use)?\]$/
 
@@ -226,6 +228,11 @@ function readUserSlashCommand(body: string, timestampMs: number | null, state: H
   return false
 }
 
+function typedSkillRun(text: string) {
+  const [, command, args = ''] = userSkillRun.exec(text) ?? []
+  return command && [command, args.trim()].filter(Boolean).join(' ')
+}
+
 function splitMcpToolName(name: string, givenServers: string[]) {
   function toolOf(server: string) {
     const prefix = `mcp__${server}__`
@@ -292,7 +299,8 @@ function readMessageRow(row: TranscriptRow, state: HistoryState) {
     )
       return
   }
-  const text = textContent(body)
+  const recordedText = textContent(body)
+  const text = (role === 'user' && typedSkillRun(recordedText)) || recordedText
   if (role === 'user' && interruptedPrompt.test(text)) {
     const last = state.messages.at(-1)
     if (last) last.turnEndStatus = 'interrupted'
