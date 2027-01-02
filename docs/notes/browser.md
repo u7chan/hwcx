@@ -20,6 +20,7 @@
 - 長押しでドラッグを始めても、すぐに指を離すとタップとして扱われ、行を押したことになる。そのため、押すと画面が開く行では、ドラッグ中の `touchend` の既定の動作も止める（`src/client/settings/sortable-row.tsx`）。
 - iPhone（WebKit）では、本文の中に置いた画像の拡大表示を長押しすると、画像の保存メニューではなく文字の選択になることがある。そのため、拡大表示では選択を禁止する（`src/client/projects/image-preview.css`）。
 - 会話の HTML 保存では、描画した会話を `createHTMLDocument` の文書へ複製してから加工する。表示中の文書のまま画像の参照先を変えると、読み込みの失敗で画像が代替文字に置き換わることがある。画像は1つの文字列にまとめると大きさの上限を超えることがあるため、`Blob` に分けて渡す（`src/client/projects/conversation-export.tsx`）。
+- モーダルの `<dialog>` を開いている間は、`z-index` を上げても背面に隠れる。編集中のダイアログの上にも更新の知らせを出すため、`popover` で最前面に表示する（`src/client/core/update-notice.tsx`）。
 
 ## xterm.js
 

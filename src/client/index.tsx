@@ -45,6 +45,7 @@ import { watchPorts } from './ports/ports-store'
 import { followSystemTheme } from './settings/theme-store'
 import { appSettings, applyTitle, loadAppSettings } from './settings/app-settings-store'
 import { loadCoreStatus } from './core/core-store'
+import { UpdateNotice } from './core/update-notice'
 import { Usage, UsageDialog } from './usage/usage'
 import { watchNow } from './now-store'
 import { watchUsage } from './usage/usage-store'
@@ -73,6 +74,7 @@ function App() {
       style={sidebarWidth > 0 ? { '--sidebar-width': `${sidebarWidth}px` } : undefined}
     >
       <MessageDialog />
+      <UpdateNotice />
       <Messaging />
       <UsageDialog />
       <GitCleanupDialog />

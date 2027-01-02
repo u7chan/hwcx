@@ -31,6 +31,10 @@ export function isChanged({ added, draft }: EnvRow) {
   return !!added || draft !== undefined
 }
 
+export function hasUnsavedEnvFile() {
+  return [...unsavedRows.values()].some((rows) => rows.length > 0)
+}
+
 async function request<T>(
   response: Promise<{ status: number; ok: boolean; json: () => Promise<unknown> }>,
 ): Promise<{ data: T } | { error: string; status?: number }> {
