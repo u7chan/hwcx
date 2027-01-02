@@ -51,6 +51,7 @@ const moves: { destination: MoveDestination; label: string; icon: string }[] = [
 type PrimaryAction = {
   label: string
   iconPath: string
+  disabled?: boolean
   onSelect: () => void
 }
 
@@ -62,7 +63,7 @@ export function AgentMenu({
   notificationsDisabled,
   busy,
   restartable,
-  primaryAction,
+  primaryActions = [],
   first = true,
   last = true,
 }: {
@@ -73,7 +74,7 @@ export function AgentMenu({
   notificationsDisabled?: boolean
   busy: boolean
   restartable: boolean
-  primaryAction?: PrimaryAction
+  primaryActions?: PrimaryAction[]
   first?: boolean
   last?: boolean
 }) {
@@ -234,7 +235,7 @@ export function AgentMenu({
   const slideTo = (name: keyof typeof submenus) =>
     slideMenu(menu.current!, 'submenu', () => setSubmenu(name))
   const rows = Math.max(
-    1 + [primaryAction, movable, linked, notificationsOn.value].filter(Boolean).length,
+    1 + primaryActions.length + [movable, linked, notificationsOn.value].filter(Boolean).length,
     1 +
       Math.max(
         movable ? moves.length : 0,
@@ -259,18 +260,20 @@ export function AgentMenu({
           </SlidSubmenu>
         ) : (
           <>
-            {primaryAction && (
+            {primaryActions.map(({ label, iconPath, disabled, onSelect }) => (
               <button
+                key={label}
                 type="button"
+                disabled={disabled}
                 onClick={() => {
                   menu.current?.hidePopover()
-                  primaryAction.onSelect()
+                  onSelect()
                 }}
               >
-                <StrokeIcon path={primaryAction.iconPath} />
-                {primaryAction.label}
+                <StrokeIcon path={iconPath} />
+                {label}
               </button>
-            )}
+            ))}
             {notificationsOn.value && (
               <ToggleSwitch
                 label={

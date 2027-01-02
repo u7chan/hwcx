@@ -247,11 +247,13 @@ function AgentRow({
         notificationsDisabled={agent.notificationsDisabled}
         busy={status === 'working'}
         restartable={!status || !unrestartableStatuses.has(status)}
-        primaryAction={{
-          label: 'エージェント情報',
-          iconPath: infoIconPath,
-          onSelect: () => showAgentInfoDialog(infoDialog.current, agent.id, name),
-        }}
+        primaryActions={[
+          {
+            label: 'エージェント情報',
+            iconPath: infoIconPath,
+            onSelect: () => showAgentInfoDialog(infoDialog.current, agent.id, name),
+          },
+        ]}
         first={first}
         last={last}
       />
