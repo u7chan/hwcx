@@ -380,9 +380,20 @@ export function AgentMenu({
               ),
             )
             if (deleting && result.error) {
-              const latest = await loadUncommittedChanges(agentId)
+              const [latestBranch, latest] = await Promise.all([
+                loadAgentWorktreeBranch(agentId),
+                loadUncommittedChanges(agentId),
+              ])
               if (latest?.fingerprint !== changes?.fingerprint) setDiscardsChanges(false)
               setChanges(latest)
+              if (latestBranch) {
+                if (
+                  latestBranch.branch !== branchInfo?.branch ||
+                  latestBranch.merged !== branchInfo.merged
+                )
+                  setDeleteBranch(!!latestBranch.branch && latestBranch.merged)
+                setBranchInfo(latestBranch)
+              }
             }
             setSaving(false)
             setWarning(result.warning ?? '')
