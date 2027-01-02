@@ -88,6 +88,13 @@ function withSourceMessage({ prompt, sourceMessage }: LaunchDelegation) {
 
 const unconfirmedFailures = [unconfirmedSourceMessage, launchFailures.sourceInstructionUnconfirmed]
 
+const sourceMessagePreviewLength = 300
+
+function unsentMessage({ delegation, failure }: StoredRequest) {
+  if (failure && unconfirmedFailures.includes(failure)) return ''
+  return delegation.sourceMessage ?? ''
+}
+
 function isRetryable(request: ImmediateRequest | StoredReservation) {
   if (request.failure) return retryableFailures.includes(request.failure)
   return !!request.trigger && request.waitingFor === 'newPullRequest'
@@ -182,6 +189,8 @@ export class DelegationReservations {
         provider: agent.provider,
         model: agent.model,
         effort: agent.effort,
+        sourceMessagePreview:
+          [...unsentMessage(request)].slice(0, sourceMessagePreviewLength).join('') || undefined,
         trigger,
       }
       if (this.launching.has(request)) return { ...shown, state: 'sending' }
@@ -288,8 +297,7 @@ export class DelegationReservations {
   unsentSourceMessage(sourceAgentId: string, id?: string) {
     const request = this.requestsFrom(sourceAgentId).find((item) => item.id === id)
     if (!request || this.confirming.has(request)) return ''
-    if (request.failure && unconfirmedFailures.includes(request.failure)) return ''
-    return request.delegation.sourceMessage ?? ''
+    return unsentMessage(request)
   }
 
   cancel(sourceAgentId: string, id?: string) {

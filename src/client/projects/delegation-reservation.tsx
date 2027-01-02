@@ -192,7 +192,8 @@ function DelegationReservation({
   reservation: Reservation
   onOpen: () => void
 }) {
-  const { id, promptName, icon, trigger, state, failure, retryable } = reservation
+  const { id, promptName, icon, sourceMessagePreview, trigger, state, failure, retryable } =
+    reservation
   const recipient = reservation.recipientId
   const status = recipient && agentStatuses.value[recipient]?.state
   const needsAttention = status === 'confirm' || status === 'blocked' || status === 'stopped'
@@ -217,6 +218,12 @@ function DelegationReservation({
           {promptName}
         </button>
         <ReservedAgent {...reservation} />
+        {sourceMessagePreview && (
+          <span class="reserved-message">
+            <small>この会話への伝言</small>
+            <span>{sourceMessagePreview}</span>
+          </span>
+        )}
         {href && (
           <a class="recipient-attention" href={href}>
             {status === 'stopped' ? '依頼先が未起動です' : '依頼先で確認が必要です'}
