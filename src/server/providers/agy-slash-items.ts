@@ -17,6 +17,20 @@ type AcpMessage = {
 
 const inquiryTimeoutMs = 20_000
 const terminalOnlyCommands = ['usage']
+const builtins = [
+  'agy-customizations',
+  'antigravity-guide',
+  'boost',
+  'browser',
+  'goal',
+  'grill-me',
+  'learn',
+  'plan',
+  'run-workflow',
+  'schedule',
+  'swarm',
+  'teamwork',
+]
 
 async function inquire(cwd: string, sessionFile: string, command: string[]) {
   const proc = Bun.spawn(command, {
@@ -47,7 +61,12 @@ async function inquire(cwd: string, sessionFile: string, command: string[]) {
       if (update?.sessionUpdate === 'available_commands_update')
         items = (update.availableCommands ?? [])
           .filter(({ name }) => !terminalOnlyCommands.includes(name))
-          .map(({ name, description = '' }) => ({ name, description, insertText: `/${name} ` }))
+          .map(({ name, description = '' }) => ({
+            name,
+            description,
+            insertText: `/${name} `,
+            group: builtins.includes(name) ? 'builtin' : 'skill',
+          }))
       else if (id !== undefined && error && id !== resumeId)
         throw new Error('Antigravity request failed')
       else if (id === initializeId && savedSession)

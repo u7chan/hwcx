@@ -45,6 +45,14 @@
     }
   }
 
+  & .slash-heading {
+    padding: 8px 10px 2px;
+    color: var(--color-text-subtle);
+    font-size: 12px;
+    font-weight: 600;
+    line-height: 18px;
+  }
+
   & .slash-name {
     flex: none;
     max-width: 60%;

@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os'
 import { readAgySlashItems } from '../../../src/server/providers/agy-slash-items'
 import { claudeSlashItems } from '../../../src/server/providers/claude-slash-items'
 import { readCodexSlashItems } from '../../../src/server/providers/codex-slash-items'
+import type { SlashItem } from '../../../src/shared/slash-items'
 
 const dir = mkdtempSync(tmpdir() + '/hwcx-slash-')
 afterAll(() => rmSync(dir, { recursive: true, force: true }))
@@ -21,9 +22,9 @@ test('Claude offers every installed skill but only the chosen built-in commands'
     { type: 'control_response', response: { request_id: 'slash-items', response: { commands } } },
   ]
   expect(claudeSlashItems(output.map((row) => JSON.stringify(row)).join('\n'))).toEqual([
-    { name: 'mine', description: 'Mine', insertText: '/mine ' },
-    { name: 'team:deploy', description: 'Deploy', insertText: '/team:deploy ' },
-    { name: 'verify', description: 'Short', insertText: '/verify ' },
+    { name: 'mine', description: 'Mine', insertText: '/mine ', group: 'skill' },
+    { name: 'team:deploy', description: 'Deploy', insertText: '/team:deploy ', group: 'skill' },
+    { name: 'verify', description: 'Short', insertText: '/verify ', group: 'builtin' },
   ])
   expect(() => claudeSlashItems('')).toThrow()
 })
@@ -41,9 +42,9 @@ const fakeCodex = (notifies: boolean) => [
       write({ id, result: {} })
     }
     if (method === 'skills/list') write({ id, result: { data: [{ skills: [
-      skill('own', { interface: { shortDescription: 'short' } }),
+      skill('own', { scope: 'system', interface: { shortDescription: 'short' } }),
       skill('off', { enabled: false }),
-      ...(loaded ? [skill('plugin:late', { interface: null })] : []),
+      ...(loaded ? [skill('plugin:late', { scope: 'user', interface: null })] : []),
     ] }] } })
   }`,
 ]
@@ -51,8 +52,13 @@ const fakeCodex = (notifies: boolean) => [
 test('Codex lists skills after its plugins are loaded, even if it reported them early', async () => {
   const startedAt = performance.now()
   expect(await readCodexSlashItems(dir, { command: fakeCodex(true), waitMs: 5000 })).toEqual([
-    { name: 'own', description: 'short', insertText: '$own ' },
-    { name: 'plugin:late', description: 'plugin:late long', insertText: '$plugin:late ' },
+    { name: 'own', description: 'short', insertText: '$own ', group: 'builtin' },
+    {
+      name: 'plugin:late',
+      description: 'plugin:late long',
+      insertText: '$plugin:late ',
+      group: 'skill',
+    },
   ])
   expect(performance.now() - startedAt).toBeLessThan(5000)
 })
@@ -96,7 +102,7 @@ const fakeAgy = (log: string, missing = '') => [
     log('listed')
     write({ method: 'session/update', params: { update: {
       sessionUpdate: 'available_commands_update',
-      availableCommands: [{ name: 'goal', description: 'Goal' }, { name: 'usage' }],
+      availableCommands: [{ name: 'goal', description: 'Goal' }, { name: 'mine' }, { name: 'usage' }],
     } } })
   }`,
 ]
@@ -108,8 +114,11 @@ test('Antigravity reuses one conversation, one inquiry at a time', async () => {
   const lists = await Promise.all(
     ['one', 'two'].map((folder) => readAgySlashItems(`${state}/${folder}`, state, fakeAgy(log))),
   )
-  const goal = { name: 'goal', description: 'Goal', insertText: '/goal ' }
-  expect(lists).toEqual([[goal], [goal]])
+  const items: SlashItem[] = [
+    { name: 'goal', description: 'Goal', insertText: '/goal ', group: 'builtin' },
+    { name: 'mine', description: '', insertText: '/mine ', group: 'skill' },
+  ]
+  expect(lists).toEqual([items, items])
   const saved = JSON.parse(readFileSync(state + '/agy-slash-session.json', 'utf8'))
   expect(saved).toStartWith('created-')
   expect(readFileSync(log, 'utf8').trim().split('\n')).toEqual([
@@ -131,5 +140,5 @@ test('a failed Antigravity inquiry does not block the next one', async () => {
   mkdirSync(state)
   await expect(readAgySlashItems(state, state, ['false'])).rejects.toThrow()
   expect(existsSync(state + '/agy-slash-session.json')).toBe(false)
-  expect(await readAgySlashItems(state, state, fakeAgy(state + '/log'))).toHaveLength(1)
+  expect(await readAgySlashItems(state, state, fakeAgy(state + '/log'))).toHaveLength(2)
 })

@@ -1,7 +1,14 @@
 import { useEffect, useRef, useState } from 'hono/jsx'
-import type { SlashItem } from '../../shared/slash-items'
+import type { SlashItem, SlashItemGroup } from '../../shared/slash-items'
 import { loadSlashItems, slashItems } from './slash-items-store'
 import './slash-menu.css'
+
+const groupLabels: Record<SlashItemGroup, string> = {
+  command: 'コマンド',
+  skill: 'スキル',
+  builtin: 'ビルトイン',
+}
+const groupOrder = Object.keys(groupLabels) as SlashItemGroup[]
 
 function commandAtCaret({ value, selectionStart, selectionEnd }: HTMLTextAreaElement) {
   const [, indent, command] = /^(\s*)(\/\S*)/.exec(value) ?? []
@@ -14,6 +21,7 @@ function commandAtCaret({ value, selectionStart, selectionEnd }: HTMLTextAreaEle
 
 function matchingItems(items: SlashItem[], command: string) {
   const query = command.slice(1).toLowerCase()
+  if (!query) return groupOrder.flatMap((group) => items.filter((item) => item.group === group))
   const rank = ({ name }: SlashItem) => {
     const lowered = name.toLowerCase()
     if (lowered === query) return 0
@@ -72,26 +80,40 @@ export function useSlashMenu(agentId: string, onComplete: (field: HTMLTextAreaEl
     return true
   }
 
-  return { items, activeIndex, setActiveIndex, follow, close, complete, handleKey }
+  return {
+    items,
+    grouped: command === '/',
+    activeIndex,
+    setActiveIndex,
+    follow,
+    close,
+    complete,
+    handleKey,
+  }
 }
 
 export function SlashMenu({
   items,
+  grouped,
   activeIndex,
   onActivate,
   onSelect,
 }: {
   items: SlashItem[]
+  grouped: boolean
   activeIndex: number
   onActivate: (index: number) => void
   onSelect: (item: SlashItem) => void
 }) {
   const list = useRef<HTMLDivElement>(null)
   useEffect(() => {
-    const option = list.current?.children[activeIndex]
-    if (!list.current || !(option instanceof HTMLElement)) return
+    const option = list.current?.querySelectorAll('button')[activeIndex]
+    if (!list.current || !option) return
+    const previous = option.previousElementSibling
+    const heading = previous?.matches('.slash-heading') ? (previous as HTMLElement) : null
+    const top = activeIndex ? (heading ?? option).offsetTop : 0
     const bottom = option.offsetTop + option.offsetHeight - list.current.clientHeight
-    list.current.scrollTop = Math.min(option.offsetTop, Math.max(bottom, list.current.scrollTop))
+    list.current.scrollTop = Math.min(top, Math.max(bottom, list.current.scrollTop))
   }, [activeIndex, items.length])
   return (
     <div
@@ -101,7 +123,12 @@ export function SlashMenu({
       hidden={!items.length}
       onMouseDown={(event) => event.preventDefault()}
     >
-      {items.map((item, index) => (
+      {items.flatMap((item, index) => [
+        grouped && item.group !== items[index - 1]?.group && (
+          <div key={item.group} class="slash-heading">
+            {groupLabels[item.group]}
+          </div>
+        ),
         <button
           key={item.insertText}
           type="button"
@@ -115,8 +142,8 @@ export function SlashMenu({
         >
           <span class="slash-name">{item.insertText.trim()}</span>
           <span class="slash-description">{item.description}</span>
-        </button>
-      ))}
+        </button>,
+      ])}
     </div>
   )
 }
