@@ -8,15 +8,16 @@ import { SelectionToolbar } from './selection-toolbar'
 import { FilePreview } from './file-preview'
 import { addDraftReference, draggedReference, setDraggedReference } from './references-store'
 import { Composer } from './composer'
-import { MessageItem, TurnNotice } from './message-item'
+import { MessageItem } from './message-item'
+import { messageRows } from './message-rows'
+import { exportConversation, exportingAgentId } from './conversation-export-store'
 import { ScheduledMessage } from './scheduled-message'
 import { DelegationReservations } from './delegation-reservation'
 import { IsolatedAgents, IsolatedBadge, IsolatedScope } from './isolated-agents'
 import { PermissionRequestDetail } from './permission-request'
-import { ToolGroup, isGroupableToolCall, type ToolRun } from './tool-group'
 import { useEffect, useRef, useState } from 'hono/jsx'
 import { TerminalView } from './terminal'
-import { StrokeIcon, trustIconPath, warningIconPath } from './stroke-icon'
+import { StrokeIcon, downloadIconPath, trustIconPath, warningIconPath } from './stroke-icon'
 import { Elapsed } from './elapsed'
 import { AttentionIcon, Spinner } from './status-icon'
 import type { Agent } from '../../shared/project'
@@ -312,32 +313,14 @@ const History = memo(function History({ agentId }: { agentId: string }) {
         <IsolatedAgents />
       </>
     )
-  const currentTurnStart = history.findLastIndex((message) => message.role === 'user')
-  const turnInProgress = working.value
-  const rows: (HistoryMessage | ToolRun)[] = []
-  history.forEach((message, index) => {
-    const previous = rows.at(-1)
-    if (!showTools || !isGroupableToolCall(message)) rows.push(message)
-    else if (previous && 'tools' in previous && !startsLoadedPage(message.id))
-      previous.tools.push(message)
-    else
-      rows.push({
-        key: 'tools-' + message.id,
-        tools: [message],
-        inProgress: turnInProgress && index > currentTurnStart,
-      })
-  })
-
   return (
     <>
       <IsolatedScope />
       <OlderHistory />
-      {rows.map((row) => {
-        if ('tools' in row)
-          return <ToolGroup key={row.key} tools={row.tools} inProgress={row.inProgress} />
-        if (!showTools && (row.ranBy === 'agent' || row.role === 'notification'))
-          return <TurnNotice key={row.id} message={row} />
-        return <MessageItem key={row.id} message={row} />
+      {messageRows(history, {
+        showTools,
+        turnInProgress: working.value,
+        startsPage: startsLoadedPage,
       })}
       <HistoryEnd
         key={`${conversationId}-${lostRangeCount}`}
@@ -479,13 +462,25 @@ export function Conversation({ agent }: { agent: Agent & { projectId: string } }
             notificationsDisabled={agent.notificationsDisabled}
             busy={canStop}
             restartable={mode === 'TUI' || !(busy || canStop || blocked.value)}
-            primaryAction={
+            primaryActions={
               mode === 'GUI'
-                ? {
-                    label: '会話履歴',
-                    iconPath: threadsIconPath,
-                    onSelect: openThreadList,
-                  }
+                ? [
+                    {
+                      label: '会話履歴',
+                      iconPath: threadsIconPath,
+                      onSelect: openThreadList,
+                    },
+                    {
+                      label: '会話をHTMLで保存',
+                      iconPath: downloadIconPath,
+                      disabled:
+                        !!loading ||
+                        !!exportingAgentId.value ||
+                        !Array.isArray(historyState.value) ||
+                        !historyState.value.length,
+                      onSelect: () => void exportConversation(agent, name),
+                    },
+                  ]
                 : undefined
             }
           />
@@ -533,6 +528,12 @@ export function Conversation({ agent }: { agent: Agent & { projectId: string } }
             </span>
             <span class="live-label">{liveStatusLabel()}</span>
             {workingSinceMs.value != null && <Elapsed sinceMs={workingSinceMs.value} />}
+          </div>
+        )}
+        {exportingAgentId.value === agent.id && (
+          <div class="live-status" role="status">
+            <Spinner size={14} />
+            <span>会話を保存中…</span>
           </div>
         )}
         {!loading && blocked.value && <PermissionRequestDetail />}

@@ -17,7 +17,11 @@ export function isGroupableToolCall(message: HistoryMessage) {
   )
 }
 
-export function ToolGroup({ tools, inProgress }: Omit<ToolRun, 'key'>) {
+export function ToolGroup({
+  tools,
+  inProgress,
+  workspacePath,
+}: Omit<ToolRun, 'key'> & { workspacePath?: string }) {
   const collapsible = tools.length >= minimumCollapsedToolCalls && !inProgress
   const failures = tools.filter(
     (message) => message.commandFailed || message.taskStatus === 'failed',
@@ -30,7 +34,7 @@ export function ToolGroup({ tools, inProgress }: Omit<ToolRun, 'key'>) {
         {!!failures && <span class="tool-group-failures">失敗 {failures}件</span>}
       </summary>
       {tools.map((message) => (
-        <MessageItem key={message.id} message={message} />
+        <MessageItem key={message.id} message={message} workspacePath={workspacePath} />
       ))}
     </details>
   )
